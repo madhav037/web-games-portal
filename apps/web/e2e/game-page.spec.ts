@@ -17,3 +17,10 @@ test('a player opens a Game from the home page and gets its sandboxed iframe', a
   );
   await expect(frame).toHaveAttribute('allow', 'fullscreen; autoplay; gamepad');
 });
+
+test('an unknown Game shows the not-found page with a 404 status', async ({ page }) => {
+  const response = await page.goto('/game/no-such-game');
+
+  expect(response?.status()).toBe(404);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Game not found');
+});

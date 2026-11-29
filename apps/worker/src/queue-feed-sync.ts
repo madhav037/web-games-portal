@@ -11,12 +11,11 @@ try {
   process.exit(1);
 }
 
-const jobQueue = new BullMqJobQueue(env.REDIS_URL);
+const logger = new ConsoleLogger('feed-sync', { json: true });
+const jobQueue = new BullMqJobQueue(env.REDIS_URL, (error) => logger.error(error));
 try {
   const jobId = await jobQueue.add('feed-sync', { version: 1, feedName: PLAYGAMA });
-  new ConsoleLogger('feed-sync', { json: true }).log(
-    `Queued job ${jobId} for the ${PLAYGAMA} Feed`,
-  );
+  logger.log(`Queued job ${jobId} for the ${PLAYGAMA} Feed`);
 } finally {
   await jobQueue.close();
 }

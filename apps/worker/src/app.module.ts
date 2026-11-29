@@ -1,4 +1,10 @@
-import { type DynamicModule, Inject, Module, type OnApplicationShutdown } from '@nestjs/common';
+import {
+  type DynamicModule,
+  Inject,
+  Logger,
+  Module,
+  type OnApplicationShutdown,
+} from '@nestjs/common';
 import { createPrismaClient, PrismaClient } from '@wgp/db';
 import { BullMqJobQueue, type JobQueue } from '@wgp/jobs';
 import { Env } from './common/env.js';
@@ -17,7 +23,13 @@ export class AppModule implements OnApplicationShutdown {
       module: AppModule,
       providers: [
         { provide: Env, useValue: env },
-        { provide: JOB_QUEUE, useFactory: () => new BullMqJobQueue(env.REDIS_URL) },
+        {
+          provide: JOB_QUEUE,
+          useFactory: () => {
+            const logger = new Logger('JobQueue');
+            return new BullMqJobQueue(env.REDIS_URL, (error) => logger.error(error));
+          },
+        },
         { provide: PrismaClient, useFactory: () => createPrismaClient(env.DATABASE_URL) },
         FeedSyncJob,
       ],

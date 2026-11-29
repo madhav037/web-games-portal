@@ -26,7 +26,7 @@ describe('feed-sync job', () => {
     const connection = { url: redis.getConnectionUrl() };
     applyMigrations(databaseUrl);
     worker = await createWorker(loadEnv({ DATABASE_URL: databaseUrl, REDIS_URL: connection.url }));
-    jobQueue = new BullMqJobQueue(connection.url);
+    jobQueue = new BullMqJobQueue(connection.url, () => undefined);
     prisma = createPrismaClient(databaseUrl);
     feedSyncQueue = new Queue('feed-sync', { connection });
     feedSyncEvents = new QueueEvents('feed-sync', { connection });

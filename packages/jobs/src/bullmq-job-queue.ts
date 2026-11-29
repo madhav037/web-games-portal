@@ -12,7 +12,10 @@ export class BullMqJobQueue implements JobQueue {
   private readonly queues = new Map<string, Queue>();
   private readonly workers: Worker[] = [];
 
-  constructor(private readonly redisUrl: string) {}
+  constructor(
+    private readonly redisUrl: string,
+    private readonly onError: (error: Error) => void,
+  ) {}
 
   async add<N extends JobName>(name: N, payload: JobPayloads[N]): Promise<string> {
     const job = await this.queue(name).add(name, payload, jobOptions);
@@ -52,7 +55,7 @@ export class BullMqJobQueue implements JobQueue {
         }
       },
       { connection: { url: this.redisUrl } },
-    );
+    ).on('error', this.onError);
     this.workers.push(worker);
   }
 
@@ -64,7 +67,7 @@ export class BullMqJobQueue implements JobQueue {
   private queue(name: string): Queue {
     let queue = this.queues.get(name);
     if (!queue) {
-      queue = new Queue(name, { connection: { url: this.redisUrl } });
+      queue = new Queue(name, { connection: { url: this.redisUrl } }).on('error', this.onError);
       this.queues.set(name, queue);
     }
     return queue;
