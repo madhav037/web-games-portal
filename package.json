@@ -17,6 +17,7 @@
     "format:check": "prettier --check .",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "node --test \".claude/hooks/*.test.mjs\" && pnpm -r --if-present test",
+    "e2e": "pnpm --filter @wgp/web e2e",
     "openapi:generate": "pnpm --filter @wgp/api openapi && pnpm --filter @wgp/api-contract generate"
   },
   "devDependencies": {
