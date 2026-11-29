@@ -15,7 +15,7 @@ Read the sections that touch your ticket before writing code. Each decision is m
 
 - The website reads data only through the generated API client. Business logic and database access live in `api`/`worker`.
 - Backend code follows the Go-ready rules (technical-design §16).
-- New infrastructure, a vendor, or a package the docs don't name needs the user's yes and an ADR first.
+- New infrastructure, a vendor, or a package the docs don't name needs the user's yes and an ADR first. Exception: during an autonomous run a package is installed and logged, and gets its ADR once the user keeps it.
 - Editing `business-plan` or `technical-design`: change the `.md` and the matching `.html` together, and keep the `[V]` verified / `[E]` estimate labels. Specs, tickets, ADRs and handoffs are `.md` only.
 
 ## Build flow
@@ -29,7 +29,7 @@ This is the only planning flow in this repo. Superpowers brainstorming/writing-p
 | Spec         | `/to-spec`: one GitHub issue per **feature**                                                            | user types it                          |
 | Tickets      | `/to-tickets`: vertical-slice issues with native "blocked by" links                                     | user types it                          |
 | Preflight    | run brief: what needs the user, what Claude decides alone (`docs/agents/autonomous-run.md`)             | Claude, when the user types a Build    |
-| Build        | `/implement <issue>` for one ticket; `/implement-spec` for a whole spec with parallel agents            | unsupervised after the user's "go"     |
+| Build        | `/implement <issue>` for one ticket; `/implement-spec` for a whole spec with parallel agents            | user types it; runs alone after "go"   |
 | Inside build | `mattpocock-skills:tdd` at the agreed seams, then `mattpocock-skills:code-review`                       | automatic                              |
 | PR review    | `/ocr:review`, then `/ocr:post` to put findings on the PR                                               | user or Claude, before the user merges |
 
