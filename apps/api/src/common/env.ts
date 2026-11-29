@@ -1,3 +1,4 @@
+import 'reflect-metadata';
 import { Expose, plainToInstance, Type } from 'class-transformer';
 import { IsInt, IsUrl, Max, Min, validateSync } from 'class-validator';
 

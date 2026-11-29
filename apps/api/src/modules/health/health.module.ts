@@ -18,6 +18,7 @@ const logger = new Logger('Health');
         new Pool({
           connectionString: env.DATABASE_URL,
           connectionTimeoutMillis: 1_000,
+          query_timeout: 1_000,
         }).on('error', (error) => logger.warn(`Postgres: ${error.message}`)),
     },
     {
