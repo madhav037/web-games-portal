@@ -6,7 +6,9 @@ export interface GameCursor {
 }
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const isoPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
+// shortcut: the cursor keeps milliseconds, so a published_at written with microseconds (SQL now()) could repeat a Game across pages; carry microseconds once a non-Prisma writer sets published_at
 export function encodeGameCursor({ publishedAt, id }: GameCursor): string {
   return Buffer.from(JSON.stringify([publishedAt.toISOString(), id])).toString('base64url');
 }
@@ -17,7 +19,9 @@ export function decodeGameCursor(cursor: string): GameCursor {
     const [publishedAt, id]: unknown[] = value;
     if (typeof publishedAt === 'string' && typeof id === 'string' && uuidPattern.test(id)) {
       const date = new Date(publishedAt);
-      if (!Number.isNaN(date.getTime())) return { publishedAt: date, id };
+      if (isoPattern.test(publishedAt) && date.toISOString() === publishedAt) {
+        return { publishedAt: date, id };
+      }
     }
   }
   throw new AppError('VALIDATION_FAILED', 'Invalid request', [

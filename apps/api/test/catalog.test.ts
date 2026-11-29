@@ -179,6 +179,10 @@ describe('GET /v1/games lists the Catalog', () => {
     ['an object', encodeCursor({ publishedAt: '2026-01-01T00:00:00.000Z' })],
     ['a bad date', encodeCursor(['yesterday', '00000000-0000-7000-8000-000000000001'])],
     ['a bad id', encodeCursor(['2026-01-01T00:00:00.000Z', 'not-a-uuid'])],
+    [
+      'a date Postgres cannot hold',
+      encodeCursor(['-271821-04-20T00:00:00.000Z', '00000000-0000-7000-8000-000000000001']),
+    ],
   ])('rejects a cursor that is %s as VALIDATION_FAILED', async (_case, cursor) => {
     const response = await fetch(`${api.baseUrl}/v1/games?cursor=${cursor}`);
 
