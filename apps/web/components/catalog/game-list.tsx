@@ -2,7 +2,8 @@ import type { Game } from '@wgp/api-contract';
 import Link from 'next/link';
 
 // shortcut: sizes thumbnails through Playgama's CDN width parameter, until the worker pre-sizes them into R2 (technical-design §8)
-function thumbnailSrcSet(thumbnailUrl: string): string {
+function thumbnailSrcSet(thumbnailUrl: string): string | undefined {
+  if (!URL.canParse(thumbnailUrl)) return undefined;
   return [320, 448]
     .map((width) => {
       const url = new URL(thumbnailUrl);
