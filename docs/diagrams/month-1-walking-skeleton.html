@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Month 1 and the walking skeleton · Web Games Portal</title>
+    <link rel="stylesheet" href="assets/diagram.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Month 1 and the walking skeleton</h1>
+      <p class="meta">
+        UML sequence, activity and ER diagrams · updated 2026-11-29 · source:
+        <code>docs/business-plan.md</code> §8 Month 1, <code>docs/technical-design.md</code> §7 and
+        §10, ADR 0005, ADR 0006
+      </p>
+
+      <p>
+        The walking skeleton is the thinnest path through every part of the system: a player opens
+        the home page, sees games read from Postgres, and plays one in the game page's iframe. The
+        worker fills the catalog through a real queued job. The last figure shows the order of the
+        seven month-1 specs and what blocks what.
+      </p>
+
+      <h2>1. A player opens the home page and plays a game</h2>
+      <figure class="diagram" data-animated>
+        <svg
+          viewBox="0 0 900 520"
+          role="img"
+          aria-label="Sequence diagram: the browser asks web for the home page, web calls the API through the generated client, the API reads Postgres, HTML comes back; the game page loads the game from Playgama in an iframe."
+        >
+          <defs>
+            <marker id="arrow-seq" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="currentColor" />
+            </marker>
+          </defs>
+
+          <g class="participants">
+            <rect class="object" x="10" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="80" y="29" text-anchor="middle">Browser</text>
+            <text class="sub" x="80" y="45" text-anchor="middle">phone or PC</text>
+            <rect class="object" x="190" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="260" y="29" text-anchor="middle">web</text>
+            <text class="sub" x="260" y="45" text-anchor="middle">Next.js</text>
+            <rect class="object" x="370" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="440" y="29" text-anchor="middle">api</text>
+            <text class="sub" x="440" y="45" text-anchor="middle">NestJS /v1</text>
+            <rect class="object" x="550" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="620" y="29" text-anchor="middle">Postgres 18</text>
+            <text class="sub" x="620" y="45" text-anchor="middle">via Prisma</text>
+            <rect class="object" x="730" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="800" y="29" text-anchor="middle">Playgama</text>
+            <text class="sub" x="800" y="45" text-anchor="middle">feed's CDN</text>
+            <line class="lane" x1="80" y1="54" x2="80" y2="508" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="260" y1="54" x2="260" y2="508" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="440" y1="54" x2="440" y2="508" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="620" y1="54" x2="620" y2="508" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="800" y1="54" x2="800" y2="508" stroke="#d6d3cb" stroke-dasharray="6 4" />
+          </g>
+
+          <g data-step="1">
+            <path class="flow" d="M80 90 H258" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-seq)" />
+            <text class="label" x="170" y="83" text-anchor="middle">GET /</text>
+          </g>
+          <g data-step="2">
+            <path class="flow" d="M260 130 H438" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-seq)" />
+            <text class="label" x="350" y="123" text-anchor="middle">GET /v1/games</text>
+          </g>
+          <g data-step="3">
+            <path class="flow" d="M440 170 H618" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-seq)" />
+            <text class="label" x="530" y="163" text-anchor="middle">active games</text>
+          </g>
+          <g data-step="4">
+            <path class="flow dashed" d="M620 210 H442" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-seq)" />
+            <text class="label" x="530" y="203" text-anchor="middle">rows</text>
+          </g>
+          <g data-step="5">
+            <path class="flow dashed" d="M440 250 H262" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-seq)" />
+            <text class="label" x="350" y="243" text-anchor="middle">200 { data, meta }</text>
+          </g>
+          <g data-step="6">
+            <path class="flow dashed" d="M260 290 H82" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-seq)" />
+            <text class="label" x="170" y="283" text-anchor="middle">home HTML</text>
+          </g>
+          <g data-step="7">
+            <path class="flow" d="M80 340 H258" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-seq)" />
+            <text class="label" x="170" y="333" text-anchor="middle">GET /game/&lt;slug&gt;</text>
+          </g>
+          <g data-step="8">
+            <path class="flow" d="M260 380 H438" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-seq)" />
+            <text class="label" x="350" y="373" text-anchor="middle">GET /v1/games/&lt;slug&gt;</text>
+          </g>
+          <g data-step="9">
+            <path class="flow dashed" d="M440 420 H262" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-seq)" />
+            <text class="label" x="350" y="413" text-anchor="middle">200 { data } · 404</text>
+          </g>
+          <g data-step="10">
+            <path class="flow dashed" d="M260 460 H82" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-seq)" />
+            <text class="label" x="170" y="453" text-anchor="middle">page + iframe</text>
+          </g>
+          <g data-step="11">
+            <path class="flow" d="M80 496 H798" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-seq)" />
+            <text class="label" x="440" y="489" text-anchor="middle">iframe loads the embed URL; game files come from Playgama</text>
+          </g>
+        </svg>
+        <figcaption>
+          Boxes across the top are the participants; dashed vertical lines are their lifelines.
+          Solid arrows are calls, dashed arrows are responses. Time runs top to bottom.
+        </figcaption>
+        <ol class="steps">
+          <li>
+            <b>The browser asks <code>web</code> for the home page.</b> Later, Cloudflare answers most
+            of these from cache; the skeleton runs locally, so every request reaches
+            <code>web</code>.
+          </li>
+          <li>
+            <b><code>web</code> calls the API through the generated client</b>
+            (<code>packages/api-contract</code>, ADR 0001). The website never touches the database.
+          </li>
+          <li><b>The API's catalog module reads active games</b> from Postgres through Prisma.</li>
+          <li><b>Postgres returns the rows.</b> The catalog module owns the <code>games</code> table (ADR 0006).</li>
+          <li>
+            <b>The API answers in the envelope</b> (ADR 0003): <code>{ data: [...], meta: { nextCursor } }</code>,
+            with <code>x-request-id</code> on the response.
+          </li>
+          <li>
+            <b><code>web</code> returns server-rendered HTML</b> with no personal data, so the page
+            stays cacheable.
+          </li>
+          <li><b>The player taps a game</b>; the browser asks for <code>/game/&lt;slug&gt;</code>.</li>
+          <li><b><code>web</code> asks the API for that one game</b> by slug.</li>
+          <li>
+            <b>The API reads Postgres as in steps 3–4</b> and returns <code>{ data }</code>, or an
+            unknown slug gets <code>404</code> with code <code>GAME_NOT_FOUND</code>, which
+            <code>web</code> shows as its not-found page.
+          </li>
+          <li><b><code>web</code> returns the game page</b> with the sandboxed iframe pointing at the game's embed URL.</li>
+          <li>
+            <b>The iframe loads the game straight from Playgama.</b> Game files never pass through
+            our servers, and the feed shows its own ads inside the game.
+          </li>
+        </ol>
+      </figure>
+
+      <h2>2. The worker fills the catalog: <code>feed-sync</code></h2>
+      <figure class="diagram" data-animated>
+        <svg
+          viewBox="0 0 1010 460"
+          role="img"
+          aria-label="Activity diagram: a schedule or a manual command queues a feed-sync job in Redis, the worker reads the Playgama sample file and upserts the feed and its games into Postgres; on error the job is retried and finally lands in the dead-letter queue."
+        >
+          <defs>
+            <marker id="arrow-sync" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="currentColor" />
+            </marker>
+          </defs>
+
+          <g class="lanes">
+            <rect class="lane" x="10" y="10" width="990" height="110" fill="none" stroke="#d6d3cb" />
+            <rect class="lane" x="10" y="120" width="990" height="110" fill="none" stroke="#d6d3cb" />
+            <rect class="lane" x="10" y="230" width="990" height="110" fill="none" stroke="#d6d3cb" />
+            <rect class="lane" x="10" y="340" width="990" height="110" fill="none" stroke="#d6d3cb" />
+            <line class="lane" x1="54" y1="10" x2="54" y2="450" stroke="#d6d3cb" />
+            <text class="name" x="32" y="65" text-anchor="middle" transform="rotate(-90 32 65)">Trigger</text>
+            <text class="name" x="32" y="175" text-anchor="middle" transform="rotate(-90 32 175)">Redis</text>
+            <text class="name" x="32" y="285" text-anchor="middle" transform="rotate(-90 32 285)">worker</text>
+            <text class="name" x="32" y="395" text-anchor="middle" transform="rotate(-90 32 395)">Postgres</text>
+          </g>
+
+          <g data-step="1">
+            <path class="flow" d="M98 65 H130" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-sync)" />
+            <circle class="solid" cx="90" cy="65" r="8" fill="#1d1d1f" />
+            <rect class="box" x="130" y="43" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="190" y="62" text-anchor="middle">Start a sync</text>
+            <text class="sub" x="190" y="78" text-anchor="middle">nightly or cmd</text>
+          </g>
+
+          <g data-step="2">
+            <path class="flow" d="M190 87 V153" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-sync)" />
+            <text class="label" x="198" y="128">JobQueue.add</text>
+            <rect class="object" x="130" y="153" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="190" y="172" text-anchor="middle">feed-sync job</text>
+            <text class="sub" x="190" y="188" text-anchor="middle">versioned JSON</text>
+          </g>
+
+          <g data-step="3">
+            <path class="flow" d="M190 197 V263" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-sync)" />
+            <text class="label" x="198" y="238">picked up</text>
+            <rect class="box" x="130" y="263" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="190" y="282" text-anchor="middle">Read sample</text>
+            <text class="sub" x="190" y="298" text-anchor="middle">~10 games</text>
+          </g>
+
+          <g data-step="4">
+            <path class="flow" d="M250 285 H300" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-sync)" />
+            <rect class="box" x="300" y="263" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="360" y="282" text-anchor="middle">Upsert feed</text>
+            <text class="sub" x="360" y="298" text-anchor="middle">Playgama row</text>
+            <path class="flow" d="M360 307 V373" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-sync)" />
+            <rect class="object" x="300" y="373" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="360" y="400" text-anchor="middle">feeds</text>
+          </g>
+
+          <g data-step="5">
+            <path class="flow" d="M420 285 H470" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-sync)" />
+            <rect class="box" x="470" y="263" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="530" y="282" text-anchor="middle">Upsert games</text>
+            <text class="sub" x="530" y="298" text-anchor="middle">by feed game id</text>
+            <path class="flow" d="M530 307 V373" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-sync)" />
+            <rect class="object" x="470" y="373" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="530" y="400" text-anchor="middle">games</text>
+          </g>
+
+          <g data-step="6">
+            <path class="flow" d="M590 285 H658" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-sync)" />
+            <polygon class="box" points="680,263 702,285 680,307 658,285" fill="#fff" stroke="#1d1d1f" />
+          </g>
+
+          <g data-step="7">
+            <path class="flow" d="M702 285 H779" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-sync)" />
+            <text class="label" x="740" y="278" text-anchor="middle">[ok]</text>
+            <circle cx="792" cy="285" r="11" fill="none" stroke="currentColor" stroke-width="1.5" />
+            <circle class="solid" cx="792" cy="285" r="6" fill="#1d1d1f" />
+          </g>
+
+          <g data-step="8">
+            <path class="flow dashed" d="M680 263 V197" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-sync)" />
+            <text class="label" x="688" y="238">[error]</text>
+            <rect class="box" x="620" y="153" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="680" y="172" text-anchor="middle">Retry</text>
+            <text class="sub" x="680" y="188" text-anchor="middle">with backoff</text>
+          </g>
+
+          <g data-step="9">
+            <path class="flow dashed" d="M740 175 H820" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-sync)" />
+            <text class="label" x="780" y="166" text-anchor="middle">gives up</text>
+            <rect class="object" x="820" y="153" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="890" y="172" text-anchor="middle">Dead-letter</text>
+            <text class="sub" x="890" y="188" text-anchor="middle">queue</text>
+          </g>
+        </svg>
+        <figcaption>
+          Each band (swimlane) is where the work happens. Rounded boxes are actions, square boxes are
+          stored things (a queued job, a table), the diamond is a decision. Dashed arrows are the
+          failure path.
+        </figcaption>
+        <ol class="steps">
+          <li>
+            <b>A sync starts</b> from the nightly repeatable job or from a <code>pnpm</code> command
+            run by hand.
+          </li>
+          <li>
+            <b>The job is queued through <code>JobQueue</code></b> as plain versioned JSON in Redis
+            (BullMQ behind the interface, so a Go worker could replace it later).
+          </li>
+          <li>
+            <b>The worker picks the job up and reads the committed sample file</b> of about ten real
+            Playgama games. Spec 3 swaps this file for Playgama's live catalog JSON plus filters.
+          </li>
+          <li><b>The worker upserts the Playgama row</b> into <code>feeds</code>.</li>
+          <li>
+            <b>The worker upserts each game</b> into <code>games</code>, matched on the feed and the
+            feed's own game ID. Running the job twice leaves the same rows: it is idempotent.
+          </li>
+          <li><b>Did it work?</b></li>
+          <li><b>Yes:</b> the job ends.</li>
+          <li><b>No:</b> BullMQ retries the job with backoff.</li>
+          <li>
+            <b>When retries run out</b>, the job moves to the dead-letter queue, where an alert will
+            watch it once monitoring arrives (month 2).
+          </li>
+        </ol>
+      </figure>
+
+      <h2>3. The skeleton's tables</h2>
+      <figure class="diagram">
+        <svg
+          viewBox="0 0 660 320"
+          role="img"
+          aria-label="ER diagram: one feed supplies zero or many games; each game belongs to exactly one feed."
+        >
+          <rect class="object" x="20" y="20" width="230" height="118" fill="#fff" stroke="#1d1d1f" />
+          <line class="lane" x1="20" y1="50" x2="250" y2="50" stroke="#d6d3cb" />
+          <text class="name" x="135" y="40" text-anchor="middle">feeds</text>
+          <text class="sub" x="32" y="70">PK id uuid v7</text>
+          <text class="sub" x="32" y="92">name (unique)</text>
+          <text class="sub" x="32" y="114">created_at · updated_at</text>
+
+          <rect class="object" x="400" y="20" width="240" height="282" fill="#fff" stroke="#1d1d1f" />
+          <line class="lane" x1="400" y1="50" x2="640" y2="50" stroke="#d6d3cb" />
+          <text class="name" x="520" y="40" text-anchor="middle">games</text>
+          <text class="sub" x="412" y="70">PK id uuid v7</text>
+          <text class="sub" x="412" y="92">FK feed_id</text>
+          <text class="sub" x="412" y="114">feed_game_id</text>
+          <text class="sub" x="412" y="136">slug (unique, fixed)</text>
+          <text class="sub" x="412" y="158">title</text>
+          <text class="sub" x="412" y="180">embed_url</text>
+          <text class="sub" x="412" y="202">thumbnail_url</text>
+          <text class="sub" x="412" y="224">status (enum)</text>
+          <text class="sub" x="412" y="246">published_at</text>
+          <text class="sub" x="412" y="268">created_at · updated_at</text>
+          <text class="sub" x="412" y="290">unique (feed_id, feed_game_id)</text>
+
+          <path class="flow" d="M250 66 H400" stroke="#1d1d1f" fill="none" />
+          <line class="flow" x1="262" y1="58" x2="262" y2="74" stroke="#1d1d1f" />
+          <line class="flow" x1="270" y1="58" x2="270" y2="74" stroke="#1d1d1f" />
+          <circle class="box" cx="372" cy="66" r="5" fill="#fff" stroke="#1d1d1f" />
+          <path class="flow" d="M400 56 L384 66 L400 76" stroke="#1d1d1f" fill="none" />
+          <text class="label" x="325" y="56" text-anchor="middle">supplies</text>
+        </svg>
+        <figcaption>
+          Crow's-foot notation. <code>||</code> at <code>feeds</code> means exactly one; the circle
+          and three-pronged foot at <code>games</code> mean zero or many.
+        </figcaption>
+      </figure>
+      <ul>
+        <li>One Feed supplies zero or many Games; every Game comes from exactly one Feed (GLOSSARY).</li>
+        <li>
+          Only the columns the skeleton's path needs. Categories and tags arrive with spec 3; the
+          R2 <code>thumbnail_key</code> arrives in month 2.
+        </li>
+        <li>
+          IDs are UUID v7 generated by Postgres 18; public URLs use the slug, which never changes
+          once set (ADR 0006).
+        </li>
+        <li>
+          <code>status</code> is <code>active</code>, <code>hidden</code> or <code>broken</code>.
+          Games are never deleted.
+        </li>
+      </ul>
+
+      <h2>4. Month 1: the seven specs and what blocks what</h2>
+      <figure class="diagram" data-animated>
+        <svg
+          viewBox="0 0 1020 260"
+          role="img"
+          aria-label="Activity diagram: walking skeleton and brand design start in parallel; the Playgama import follows the skeleton; discovery pages and the game page start when skeleton, brand and import are done; PWA and SEO follow both; the test deployment comes last before the 31 December checkpoint."
+        >
+          <defs>
+            <marker id="arrow-plan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="currentColor" />
+            </marker>
+          </defs>
+
+          <g data-step="1">
+            <path class="flow" d="M28 130 H56" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-plan)" />
+            <circle class="solid" cx="20" cy="130" r="8" fill="#1d1d1f" />
+            <rect class="solid" x="58" y="60" width="6" height="140" fill="#1d1d1f" />
+          </g>
+
+          <g data-step="2">
+            <path class="flow" d="M64 72 H100" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-plan)" />
+            <rect class="box" x="100" y="50" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="160" y="69" text-anchor="middle">1 Skeleton</text>
+            <text class="sub" x="160" y="85" text-anchor="middle">end-to-end path</text>
+          </g>
+
+          <g data-step="3">
+            <path class="flow" d="M64 192 H100" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-plan)" />
+            <rect class="box" x="100" y="170" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="160" y="189" text-anchor="middle">2 Brand</text>
+            <text class="sub" x="160" y="205" text-anchor="middle">you pick a look</text>
+          </g>
+
+          <g data-step="4">
+            <path class="flow" d="M220 72 H260" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-plan)" />
+            <rect class="box" x="260" y="50" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="320" y="69" text-anchor="middle">3 Import</text>
+            <text class="sub" x="320" y="85" text-anchor="middle">500+ games</text>
+          </g>
+
+          <g data-step="5">
+            <path class="flow" d="M380 72 H418" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-plan)" />
+            <path class="flow" d="M220 192 H418" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-plan)" />
+            <rect class="solid" x="420" y="60" width="6" height="140" fill="#1d1d1f" />
+            <path class="flow" d="M426 72 H460" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-plan)" />
+            <rect class="box" x="460" y="50" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="520" y="69" text-anchor="middle">4 Discovery</text>
+            <text class="sub" x="520" y="85" text-anchor="middle">home · search</text>
+          </g>
+
+          <g data-step="6">
+            <path class="flow" d="M426 192 H460" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-plan)" />
+            <rect class="box" x="460" y="170" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="520" y="189" text-anchor="middle">5 Game page</text>
+            <text class="sub" x="520" y="205" text-anchor="middle">play · similar</text>
+          </g>
+
+          <g data-step="7">
+            <path class="flow" d="M580 72 H618" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-plan)" />
+            <path class="flow" d="M580 192 H618" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-plan)" />
+            <rect class="solid" x="620" y="60" width="6" height="140" fill="#1d1d1f" />
+            <path class="flow" d="M626 130 H660" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-plan)" />
+            <rect class="box" x="660" y="108" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="720" y="127" text-anchor="middle">6 PWA + SEO</text>
+            <text class="sub" x="720" y="143" text-anchor="middle">manifest · meta</text>
+          </g>
+
+          <g data-step="8">
+            <path class="flow" d="M780 130 H820" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-plan)" />
+            <rect class="box" x="820" y="108" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="880" y="127" text-anchor="middle">7 Test deploy</text>
+            <text class="sub" x="880" y="143" text-anchor="middle">10 testers</text>
+          </g>
+
+          <g data-step="9">
+            <path class="flow" d="M940 130 H967" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-plan)" />
+            <circle cx="980" cy="130" r="11" fill="none" stroke="currentColor" stroke-width="1.5" />
+            <circle class="solid" cx="980" cy="130" r="6" fill="#1d1d1f" />
+            <text class="label" x="980" y="165" text-anchor="middle">31 Dec</text>
+          </g>
+        </svg>
+        <figcaption>
+          Thick bars are fork (work splits into parallel tracks) and join (waits for every incoming
+          track). Rounded boxes are the specs; the bull's-eye is the month-1 checkpoint.
+        </figcaption>
+        <ol class="steps">
+          <li><b>1 December: work splits into two tracks.</b></li>
+          <li>
+            <b>Spec 1, walking skeleton:</b> the monorepo plus this page's figures 1–3, local compose,
+            and CI. It blocks every other code spec.
+          </li>
+          <li>
+            <b>Spec 2, brand and design system, in parallel:</b> 2–3 visual directions as throwaway
+            prototypes; you pick one, then the tokens and UI primitives are built.
+          </li>
+          <li>
+            <b>Spec 3, Playgama import:</b> needs only the skeleton. The real catalog JSON, filters,
+            categories and tags, 500+ active games.
+          </li>
+          <li>
+            <b>Join, then spec 4, discovery pages:</b> starts only once skeleton, brand and import
+            are all done, so the pages are built once on the chosen design with real data.
+          </li>
+          <li><b>Spec 5, game page,</b> runs alongside spec 4 with the same blockers.</li>
+          <li><b>Join, then spec 6, PWA + basic SEO:</b> needs both page specs finished.</li>
+          <li>
+            <b>Spec 7, test deployment:</b> the full container stack through a Cloudflare quick
+            tunnel; 10 testers try the pass mark.
+          </li>
+          <li>
+            <b>31 December checkpoint:</b> 500+ games, Lighthouse ≥ 90 on mobile, 10 testers, a game
+            playing in under 10 s. If behind, cut the install prompt, then tag pages.
+          </li>
+        </ol>
+      </figure>
+    </main>
+    <script src="assets/player.js"></script>
+  </body>
+</html>

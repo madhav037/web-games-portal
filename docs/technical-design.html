@@ -147,7 +147,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
 
 <header class="top">
   <div class="wrap">
-    <div class="eyebrow">Technical design · Updated 28 Nov 2026</div>
+    <div class="eyebrow">Technical design · Updated 29 Nov 2026</div>
     <h1>Web Games Portal: Technical Design</h1>
     <p class="lede">Architecture and every technical decision, with the reason behind it: the stack real game portals use, built for 1 million monthly users, cheap to run, and ready to move to Go later.</p>
     <div class="legend">
@@ -218,7 +218,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
         <tr><td class="num">T1</td><td>Website</td><td><b>Next.js + TypeScript</b></td><td>Used by CrazyGames, CoolMath, GameDistribution; server rendering for SEO</td><td>Nuxt, Rails, Vite single-page app</td><td><span class="chip ok">Decided</span></td></tr>
         <tr><td class="num">T2</td><td>Styling</td><td><b>Tailwind CSS</b></td><td>Widely used; lots of ready-made components</td><td>CSS Modules</td><td><span class="chip ok">Decided</span></td></tr>
         <tr><td class="num">T3</td><td>Backend</td><td><b>TypeScript + NestJS</b>, Go-ready</td><td>One language; structured; enough for our load</td><td>Go (later, per service)</td><td><span class="chip ok">Decided</span></td></tr>
-        <tr><td class="num">T4</td><td>Database</td><td><b>PostgreSQL</b> (managed)</td><td>Industry standard, portable</td><td>MySQL, MongoDB</td><td><span class="chip ok">Decided</span></td></tr>
+        <tr><td class="num">T4</td><td>Database</td><td><b>PostgreSQL 18</b> (managed); conventions in ADR 0006</td><td>Industry standard, portable; built-in <code>uuidv7()</code></td><td>MySQL, MongoDB</td><td><span class="chip ok">Decided</span></td></tr>
         <tr><td class="num">T5</td><td>DB access</td><td><b>Prisma</b> + Prisma Migrate SQL files in <code>packages/db</code> (ADR 0002)</td><td>Most-used Node DB library; SQL usable from any language</td><td>Drizzle, TypeORM</td><td><span class="chip ok">Decided</span></td></tr>
         <tr><td class="num">T6</td><td>Queue / cache</td><td><b>Redis + BullMQ</b></td><td>Standard; one system for cache, queue, counters</td><td>Kafka (~100× our scale), RabbitMQ</td><td><span class="chip ok">Decided</span></td></tr>
         <tr><td class="num">T7</td><td>CDN / security</td><td><b>Cloudflare</b> + R2</td><td>Used by Poki, CrazyGames, CoolMath; no download fees</td><td>CloudFront + S3</td><td><span class="chip ok">Decided</span></td></tr>
@@ -393,7 +393,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
         <tr><td>Rendering</td><td>Home / categories: static + background refresh (ISR, 5–15 min). Game pages: ISR, refreshed when the game changes. Search: server-rendered, short cache. Personal parts: in the browser.</td></tr>
         <tr><td>Data access</td><td><b>Only through the generated API client.</b> No database access from Next.js.</td></tr>
         <tr><td>Styling</td><td>Tailwind; our own brand tokens; components chosen by the developer</td></tr>
-        <tr><td>PWA</td><td>Manifest, service worker (site shell, icons, recent pages), offline page, install prompt after a second visit</td></tr>
+        <tr><td>PWA</td><td>Manifest, <b>hand-written</b> service worker, no library (site shell, icons, recent pages), offline page, install prompt after a second visit</td></tr>
         <tr><td>Images</td><td>Thumbnails pre-sized (WebP/AVIF, 1×/2×) by the worker, stored in R2, served via Cloudflare. No Next.js image optimization.</td></tr>
         <tr><td>SEO</td><td>Metadata, canonical URLs, split sitemaps, robots.txt, <code>VideoGame</code> + <code>BreadcrumbList</code> structured data, preview cards; <code>hreflang</code> when languages arrive</td></tr>
         <tr><td>Game iframe</td><td><code>sandbox</code> (scripts, same-origin, popups, forms, adjusted per feed), <code>allow="fullscreen; autoplay; gamepad"</code>, lazy-loaded, fullscreen button</td></tr>
@@ -509,8 +509,8 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
         <tr><td><code>users</code></td><td>id, email, username, avatar_url, role, deleted_at</td><td></td></tr>
         <tr><td><code>auth_identities</code></td><td>user_id, provider, provider_user_id</td><td>google / email</td></tr>
         <tr><td><code>sessions</code></td><td>user_id, token_hash, expires_at, last_seen_at</td><td>Readable from any language</td></tr>
-        <tr><td><code>games</code></td><td>slug, title, description, how_to_play, controls, thumbnail_key, orientation, is_multiplayer, status, source_id, embed_url</td><td>One copy per game</td></tr>
-        <tr><td><code>game_sources</code></td><td>name, api_config, revenue_terms_note</td><td>One row per feed</td></tr>
+        <tr><td><code>games</code></td><td>slug, title, description, how_to_play, controls, thumbnail_url, orientation, is_multiplayer, status, feed_id, feed_game_id, embed_url</td><td>One copy per game; thumbnails linked from the feed in month 1, R2 key added in month 2</td></tr>
+        <tr><td><code>feeds</code></td><td>name, api_config, revenue_terms_note</td><td>One row per feed</td></tr>
         <tr><td><code>categories</code> · <code>tags</code></td><td>slug, name (+ join tables)</td><td></td></tr>
         <tr><td><code>favorites</code> · <code>play_history</code> · <code>ratings</code></td><td>user_id, game_id, …</td><td></td></tr>
         <tr><td><code>challenges</code></td><td>code, game_id, creator_user_id, message, opens</td><td></td></tr>
@@ -523,6 +523,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
     </table>
   </div>
   <p class="small muted" style="margin-top:0.6rem">Indexes: <code>games(slug)</code>, <code>games(status, published_at)</code>, GIN full-text on title + description, trigram on title, <code>game_stats_daily(date, plays)</code>.</p>
+  <p class="small" style="margin-top:0.4rem"><b>Conventions (ADR 0006):</b> snake_case plural tables; UUID v7 keys generated by Postgres; constraints in the database; <code>created_at</code>/<code>updated_at</code>; each API module owns its tables; soft delete only for <code>users</code>; Squawk lints migrations in CI.</p>
 </section>
 
 <section id="cache">
@@ -792,7 +793,6 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
   <div class="grid3">
     <div class="panel"><span class="chip sketch">T9 / T16</span><h3>Hosting + production deploy</h3><p class="small">Before launch (month 3)</p></div>
     <div class="panel"><span class="chip open">Open</span><h3>Email provider</h3><p class="small">Month 2</p></div>
-    <div class="panel"><span class="chip open">Open</span><h3>PWA service-worker library</h3><p class="small">Month 1</p></div>
     <div class="panel"><span class="chip open">Open</span><h3>Consent tool</h3><p class="small">Month 2; must be Google-certified for EEA ads</p></div>
     <div class="panel"><span class="chip open">Open</span><h3>TURN server</h3><p class="small">Self-hosted coturn or managed; month 4</p></div>
     <div class="panel"><span class="chip open">Open</span><h3>Chat filter + age check</h3><p class="small">Filter library and 13+ confirmation flow; month 4</p></div>
