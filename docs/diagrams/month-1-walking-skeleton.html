@@ -131,7 +131,8 @@
           <li><b><code>web</code> asks the API for that one game</b> by slug.</li>
           <li>
             <b>The API reads Postgres as in steps 3–4</b> and returns <code>{ data }</code>, or an
-            unknown slug gets <code>404</code> with code <code>GAME_NOT_FOUND</code>, which
+            unknown slug, or a game that is <code>hidden</code> or <code>broken</code>, gets
+            <code>404</code> with code <code>GAME_NOT_FOUND</code>, which
             <code>web</code> shows as its not-found page.
           </li>
           <li><b><code>web</code> returns the game page</b> with the sandboxed iframe pointing at the game's embed URL.</li>
