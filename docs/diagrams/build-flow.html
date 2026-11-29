@@ -24,7 +24,7 @@
         <svg
           viewBox="0 0 1110 400"
           role="img"
-          aria-label="Activity diagram: you grill, Claude diagrams, specs, tickets and implements, GitHub holds the issues and PR, you test and merge or send it back for a fix."
+          aria-label="Activity diagram: you grill, Claude diagrams, specs and tickets, you settle the preflight and say go, Claude implements unsupervised, GitHub holds the issues and PR, you test and merge or send it back for a fix."
         >
           <defs>
             <marker
@@ -88,10 +88,15 @@
           </g>
 
           <g data-step="5">
-            <path class="flow" d="M670 200 H690" stroke="#1d1d1f" fill="none" marker-end="url(#arrow)" />
+            <path class="flow" d="M610 178 V80 H690" stroke="#1d1d1f" fill="none" marker-end="url(#arrow)" />
+            <rect class="box" x="690" y="58" width="100" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="740" y="77" text-anchor="middle">Preflight</text>
+            <text class="sub" x="740" y="93" text-anchor="middle">run brief</text>
+            <path class="flow" d="M740 102 V178" stroke="#1d1d1f" fill="none" marker-end="url(#arrow)" />
+            <text class="label" x="748" y="150">"go"</text>
             <rect class="box" x="690" y="178" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
             <text class="name" x="750" y="197" text-anchor="middle">Implement</text>
-            <text class="sub" x="750" y="213" text-anchor="middle">tdd · review</text>
+            <text class="sub" x="750" y="213" text-anchor="middle">solo · tdd</text>
             <path class="flow" d="M750 222 V290" stroke="#1d1d1f" fill="none" marker-end="url(#arrow)" />
             <text class="label" x="758" y="262">opens</text>
             <rect class="object" x="690" y="290" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
@@ -120,7 +125,7 @@
           </g>
 
           <g data-step="9">
-            <path class="flow dashed" d="M1030 58 V34 H750 V178" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow)" />
+            <path class="flow dashed" d="M1030 58 V34 H800 V178" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow)" />
             <text class="label" x="890" y="28" text-anchor="middle">[fails] back for a fix</text>
           </g>
 
@@ -160,9 +165,14 @@
             approve them, and each becomes an issue with native "blocked by" links.
           </li>
           <li>
-            <b>You type <code>/implement #&lt;ticket&gt;</code></b>; Claude builds test-first on a
-            branch, runs the checks and the spec + standards review, then opens a pull request with
-            a "how to test" checklist.
+            <b>You type <code>/implement-spec #&lt;spec&gt;</code></b> (or
+            <code>/implement #&lt;ticket&gt;</code>). First the <b>preflight</b>: Claude sorts every
+            ticket's needs into "needs you before go", "deferred" and "Claude decides", you settle
+            the first list, and the run brief goes on the issue. After your "go", Claude builds
+            unsupervised: test-first, the advisor for judgment calls, every unsettled choice logged.
+            It opens one pull request per spec (one per ticket for <code>/implement</code>) with a
+            "how to test" checklist, then reports the decision log (keep, change now, or later) and
+            what still needs you. Rules: <code>docs/agents/autonomous-run.md</code>.
           </li>
           <li>
             <b>Multi-agent review</b> with <code>/ocr:review</code>; <code>/ocr:post</code> puts the
@@ -174,7 +184,7 @@
             <b>If not</b>, it goes back to Claude: a fix on the same branch, or a new ticket for
             anything bigger.
           </li>
-          <li><b>If yes</b>, you squash-merge the pull request; the ticket closes itself.</li>
+          <li><b>If yes</b>, you squash-merge the pull request; its spec and tickets close themselves.</li>
           <li>
             <b>Done.</b> At the end of the session, <code>/session-recap</code> explains what
             happened and <code>/handoff</code> leaves notes for the next agent.
