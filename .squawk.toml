@@ -1,7 +1,3 @@
 assume_in_transaction = true
 pg_version = "18.0"
-excluded_rules = [
-  "require-concurrent-index-creation",
-  "require-lock-timeout",
-  "require-statement-timeout",
-]
+excluded_rules = ["require-concurrent-index-creation"]

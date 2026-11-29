@@ -8,8 +8,10 @@ interface FeedGame {
   images: string[];
 }
 
+export const PLAYGAMA = 'Playgama';
+
 // shortcut: the Playgama Feed reads a committed sample file, spec 3 swaps it for the live catalog
-const feedSources: Record<string, readonly FeedGame[]> = { Playgama: playgamaSample };
+const feedSources: Record<string, readonly FeedGame[]> = { [PLAYGAMA]: playgamaSample };
 
 export async function syncFeed(prisma: PrismaClient, feedName: string): Promise<void> {
   const source = feedSources[feedName];
@@ -60,10 +62,12 @@ async function freeSlug(prisma: PrismaClient, base: string): Promise<string> {
 }
 
 function slugify(title: string): string {
-  return title
-    .normalize('NFKD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
+  return (
+    title
+      .normalize('NFKD')
+      .replace(/\p{M}/gu, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'game'
+  );
 }

@@ -1,3 +1,6 @@
+SET lock_timeout = '5s';
+SET statement_timeout = '60s';
+
 -- CreateEnum
 CREATE TYPE "game_status" AS ENUM ('active', 'hidden', 'broken');
 

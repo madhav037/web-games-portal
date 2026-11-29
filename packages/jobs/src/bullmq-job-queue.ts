@@ -8,8 +8,6 @@ const jobOptions = {
   removeOnFail: 1_000,
 } satisfies JobsOptions;
 
-export const deadLetterQueueName = (name: JobName): string => `${name}-dlq`;
-
 export class BullMqJobQueue implements JobQueue {
   private readonly queues = new Map<string, Queue>();
   private readonly workers: Worker[] = [];
@@ -18,7 +16,10 @@ export class BullMqJobQueue implements JobQueue {
 
   async add<N extends JobName>(name: N, payload: JobPayloads[N]): Promise<string> {
     const job = await this.queue(name).add(name, payload, jobOptions);
-    return job.id ?? '';
+    if (!job.id) {
+      throw new Error(`BullMQ returned no id for a ${name} job`);
+    }
+    return job.id;
   }
 
   async schedule<N extends JobName>(name: N, payload: JobPayloads[N], cron: string): Promise<void> {
@@ -30,7 +31,7 @@ export class BullMqJobQueue implements JobQueue {
   }
 
   process<N extends JobName>(name: N, processor: JobProcessor<N>): void {
-    const deadLetters = this.queue(deadLetterQueueName(name));
+    const deadLetters = this.queue(`${name}-dlq`);
     // shortcut: a job that fails without throwing in the processor (stalled too often) skips the dead-letter queue, add a 'failed' listener when monitoring arrives
     const worker = new Worker<JobPayloads[N]>(
       name,

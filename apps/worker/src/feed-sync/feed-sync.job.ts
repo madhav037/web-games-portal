@@ -2,9 +2,9 @@ import { Inject, Injectable, type OnApplicationBootstrap } from '@nestjs/common'
 import { PrismaClient } from '@wgp/db';
 import type { JobQueue } from '@wgp/jobs';
 import { JOB_QUEUE } from '../common/tokens.js';
-import { syncFeed } from './sync-feed.js';
+import { PLAYGAMA, syncFeed } from './sync-feed.js';
 
-export const NIGHTLY_AT_3_UTC = '0 3 * * *';
+const nightlyAt3Utc = '0 3 * * *';
 
 @Injectable()
 export class FeedSyncJob implements OnApplicationBootstrap {
@@ -15,10 +15,6 @@ export class FeedSyncJob implements OnApplicationBootstrap {
 
   async onApplicationBootstrap(): Promise<void> {
     this.jobQueue.process('feed-sync', (payload) => syncFeed(this.prisma, payload.feedName));
-    await this.jobQueue.schedule(
-      'feed-sync',
-      { version: 1, feedName: 'Playgama' },
-      NIGHTLY_AT_3_UTC,
-    );
+    await this.jobQueue.schedule('feed-sync', { version: 1, feedName: PLAYGAMA }, nightlyAt3Utc);
   }
 }

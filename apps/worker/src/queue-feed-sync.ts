@@ -1,5 +1,7 @@
+import { ConsoleLogger } from '@nestjs/common';
 import { BullMqJobQueue } from '@wgp/jobs';
 import { type Env, loadEnv } from './common/env.js';
+import { PLAYGAMA } from './feed-sync/sync-feed.js';
 
 let env: Env;
 try {
@@ -11,8 +13,10 @@ try {
 
 const jobQueue = new BullMqJobQueue(env.REDIS_URL);
 try {
-  const jobId = await jobQueue.add('feed-sync', { version: 1, feedName: 'Playgama' });
-  console.log(`Queued feed-sync job ${jobId} for the Playgama Feed`);
+  const jobId = await jobQueue.add('feed-sync', { version: 1, feedName: PLAYGAMA });
+  new ConsoleLogger('feed-sync', { json: true }).log(
+    `Queued job ${jobId} for the ${PLAYGAMA} Feed`,
+  );
 } finally {
   await jobQueue.close();
 }
