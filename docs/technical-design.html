@@ -1,0 +1,805 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Technical Design · Web Games Portal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: engineering reference. Reading column, wide diagrams and tables break out, sticky section nav, status chips on every decision. */
+:root {
+  --bg: #f5f7fb; --surface: #ffffff; --fg: #141a2e; --muted: #5a6380; --line: #dde2ee;
+  --accent: #2f55e0; --accent-soft: #e6ecfd; --accent-2: #0f9d8a; --accent-2-soft: #dcf4f0;
+  --ok: #157a4f; --ok-soft: #e1f4ea; --warn: #8a5a00; --warn-soft: #fbf0d6; --bad: #b42335; --bad-soft: #fbe3e6;
+  --est: #a1306b; --est-soft: #f9e4ef;
+  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e1220; --surface: #161b2d; --fg: #e7eaf4; --muted: #9aa3c0; --line: #2a3150;
+    --accent: #7d98ff; --accent-soft: #1f2a52; --accent-2: #4fd1bd; --accent-2-soft: #12322e;
+    --ok: #5fd39a; --ok-soft: #123326; --warn: #f0c060; --warn-soft: #3a2d10; --bad: #ff7d8c; --bad-soft: #3d1820;
+    --est: #f08cc0; --est-soft: #3b1730;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.6; }
+.wrap { max-width: 1080px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3, h4 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(2.1rem, 6vw, 3.4rem); font-weight: 800; letter-spacing: -0.02em; }
+h2 { font-size: clamp(1.5rem, 3.4vw, 2rem); font-weight: 800; letter-spacing: -0.01em; }
+h3 { font-size: 1.1rem; font-weight: 600; }
+h4 { font-size: 0.95rem; font-weight: 600; }
+p { margin: 0; max-width: 70ch; }
+a { color: var(--accent); }
+a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+code { font-family: var(--font-mono); font-size: 0.84em; background: var(--accent-soft); padding: 0.05rem 0.3rem; border-radius: 4px; overflow-wrap: anywhere; }
+pre { margin: 0; font-family: var(--font-mono); font-size: 0.82rem; line-height: 1.55; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; overflow-x: auto; }
+.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.eyebrow { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.muted { color: var(--muted); }
+.small { font-size: 0.875rem; }
+
+header.top { background: var(--surface); border-bottom: 1px solid var(--line); }
+header.top .wrap { padding-block: 2.75rem 2rem; display: grid; gap: 1rem; }
+.lede { font-size: 1.1rem; color: var(--muted); max-width: 64ch; }
+.legend { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; font-size: 0.85rem; color: var(--muted); align-items: center; }
+
+.chip { display: inline-block; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; padding: 0.1rem 0.45rem; border-radius: 4px; white-space: nowrap; vertical-align: 0.12em; }
+.chip.ok { color: var(--ok); background: var(--ok-soft); }
+.chip.open { color: var(--warn); background: var(--warn-soft); }
+.chip.sketch { color: var(--accent-2); background: var(--accent-2-soft); }
+.chip.est { color: var(--est); background: var(--est-soft); }
+.chip.v { color: var(--accent); background: var(--accent-soft); }
+.chip.bad { color: var(--bad); background: var(--bad-soft); }
+
+nav.toc { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+nav.toc .wrap { display: flex; gap: 0.25rem; overflow-x: auto; padding-block: 0.5rem; scrollbar-width: none; }
+nav.toc a { flex: none; text-decoration: none; color: var(--muted); font-size: 0.85rem; font-weight: 500; padding: 0.35rem 0.65rem; border-radius: 6px; }
+nav.toc a:hover { color: var(--fg); background: var(--accent-soft); }
+
+main section { padding-block: 3rem 0.5rem; scroll-margin-top: 3.25rem; }
+.sec-head { display: grid; gap: 0.45rem; margin-bottom: 1.5rem; }
+.stack { display: grid; gap: 1.25rem; }
+.grid2, .grid3, .grid4 { display: grid; gap: 1rem; }
+.grid2 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.grid3 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+.grid4 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+.grid2 > *, .grid3 > *, .grid4 > * { min-width: 0; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 1.1rem; display: grid; gap: 0.6rem; align-content: start; }
+ul.clean { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.35rem; }
+.callout { border-left: 4px solid var(--accent); background: var(--accent-soft); padding: 0.95rem 1.15rem; border-radius: 0 8px 8px 0; display: grid; gap: 0.35rem; }
+.callout.warn { border-color: var(--warn); background: var(--warn-soft); }
+
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.stat { background: var(--surface); padding: 1rem 1.1rem; display: grid; gap: 0.3rem; align-content: start; }
+.stat .v { font-family: var(--font-display); font-size: 1.7rem; font-weight: 800; line-height: 1; letter-spacing: -0.02em; }
+.stat .k { font-size: 0.85rem; color: var(--muted); }
+
+.tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+th, td { text-align: left; padding: 0.6rem 0.8rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; background: var(--bg); }
+tr:last-child td { border-bottom: 0; }
+
+/* architecture */
+.arch { display: grid; gap: 0.55rem; }
+.tier { border: 1px dashed var(--line); border-radius: 12px; padding: 0.85rem; display: grid; gap: 0.55rem; background: color-mix(in srgb, var(--surface) 50%, transparent); }
+.tier .lbl { font-size: 0.7rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.tier .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 0.55rem; }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 0.65rem 0.8rem; display: grid; gap: 0.15rem; min-width: 0; }
+.box b { font-size: 0.93rem; }
+.box span { font-size: 0.8rem; color: var(--muted); overflow-wrap: anywhere; }
+.box.edge { border-color: var(--accent); background: var(--accent-soft); }
+.box.data { border-color: var(--accent-2); background: var(--accent-2-soft); }
+.down { text-align: center; color: var(--accent); font-weight: 700; line-height: 1; font-size: 1.1rem; }
+.side { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 0.55rem; }
+
+/* funnel */
+.funnel { display: grid; gap: 0.5rem; }
+.fl { display: grid; grid-template-columns: 1fr auto; gap: 0.75rem; align-items: center; padding: 0.6rem 0.9rem; border-radius: 8px; background: var(--accent); color: #fff; font-size: 0.9rem; margin-inline: auto; width: 100%; }
+.fl.f2 { width: 88%; background: color-mix(in srgb, var(--accent) 80%, var(--accent-2)); }
+.fl.f3 { width: 70%; background: color-mix(in srgb, var(--accent) 50%, var(--accent-2)); }
+.fl.f4 { width: 52%; background: var(--accent-2); }
+.fl b { font-family: var(--font-mono); white-space: nowrap; }
+@media (max-width: 560px) { .fl, .fl.f2, .fl.f3, .fl.f4 { width: 100%; } }
+
+/* sequence steps */
+ol.seq { list-style: none; margin: 0; padding: 0; counter-reset: s; display: grid; gap: 0.45rem; }
+/* normal text flow (not grid) so inline <code> stays inside the sentence */
+ol.seq li { counter-increment: s; position: relative; padding-left: 2.3rem; min-height: 1.6rem; font-size: 0.9rem; line-height: 1.65; }
+ol.seq li::before { content: counter(s); position: absolute; left: 0; top: 0.05rem; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-family: var(--font-mono); font-size: 0.78rem; font-weight: 600; display: grid; place-items: center; }
+ol.seq code, .rule code { white-space: nowrap; }
+
+/* cache stack */
+.layers { display: grid; gap: 0.4rem; }
+.layer { display: grid; grid-template-columns: minmax(9rem, 13rem) 1fr minmax(6rem, 10rem); gap: 0.75rem; align-items: center; padding: 0.7rem 0.95rem; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); font-size: 0.88rem; }
+.layer b { font-family: var(--font-display); }
+.layer .ttl { font-family: var(--font-mono); font-size: 0.8rem; color: var(--muted); text-align: right; }
+.layer:nth-child(1) { border-left: 6px solid var(--accent); }
+.layer:nth-child(2) { border-left: 6px solid color-mix(in srgb, var(--accent) 75%, var(--accent-2)); }
+.layer:nth-child(3) { border-left: 6px solid color-mix(in srgb, var(--accent) 50%, var(--accent-2)); }
+.layer:nth-child(4) { border-left: 6px solid color-mix(in srgb, var(--accent) 25%, var(--accent-2)); }
+.layer:nth-child(5) { border-left: 6px solid var(--accent-2); }
+@media (max-width: 640px) { .layer { grid-template-columns: 1fr; } .layer .ttl { text-align: left; } }
+
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 0.75rem; }
+.step { background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--accent); border-radius: 10px; padding: 0.9rem; display: grid; gap: 0.35rem; align-content: start; }
+.step .lvl { font-family: var(--font-mono); font-size: 0.75rem; color: var(--accent); font-weight: 600; }
+.step .cost { font-family: var(--font-mono); font-size: 0.85rem; font-weight: 600; }
+
+.rule { position: relative; padding-left: 1.5rem; font-size: 0.9rem; }
+.rule::before { content: "✓"; position: absolute; left: 0; top: 0; color: var(--ok); font-weight: 700; }
+.rule.x::before { content: "!"; color: var(--warn); }
+
+footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <div class="eyebrow">Technical design · Updated 28 Nov 2026</div>
+    <h1>Web Games Portal: Technical Design</h1>
+    <p class="lede">Architecture and every technical decision, with the reason behind it: the stack real game portals use, built for 1 million monthly users, cheap to run, and ready to move to Go later.</p>
+    <div class="legend">
+      <span><span class="chip ok">Decided</span></span>
+      <span><span class="chip open">Open</span></span>
+      <span><span class="chip sketch">Sketch</span> rough, finalize later</span>
+      <span><span class="chip v">Verified</span> primary source</span>
+      <span><span class="chip est">Estimate</span> check before relying on it</span>
+    </div>
+  </div>
+</header>
+
+<nav class="toc" aria-label="Sections">
+  <div class="wrap">
+    <a href="#arch">Architecture</a><a href="#decisions">Decisions</a><a href="#research">Research</a><a href="#reqs">Requirements</a><a href="#load">Load</a><a href="#flows">Flows</a><a href="#frontend">Frontend</a><a href="#aeo">SEO + AEO</a><a href="#realtime">Chat + voice</a><a href="#backend">Backend</a><a href="#data">Data</a><a href="#cache">Caching</a><a href="#queues">Queues</a><a href="#go">Go-ready</a><a href="#monitor">Monitoring</a><a href="#security">Security</a><a href="#deploy">Deployment</a><a href="#costs">Costs</a><a href="#scale">Scaling</a><a href="#failures">Failures</a><a href="#testing">Testing</a><a href="#open">Open</a>
+  </div>
+</nav>
+
+<main class="wrap">
+
+<section id="arch">
+  <div class="sec-head">
+    <div class="eyebrow">Overview</div>
+    <h2>Architecture</h2>
+    <p>Cloudflare sits in front and serves most traffic from its cache. Behind it, three Docker containers do the work. Game files never touch our servers; they load from the feeds' own CDNs.</p>
+  </div>
+  <div class="arch" aria-label="System architecture">
+    <div class="tier"><span class="lbl">Players</span>
+      <div class="row"><div class="box"><b>Phone / PC browser</b><span>Installable PWA; the game runs on the player's device</span></div></div>
+    </div>
+    <div class="down" aria-hidden="true">↓</div>
+    <div class="tier"><span class="lbl">Edge</span>
+      <div class="row"><div class="box edge"><b>Cloudflare</b><span>DNS · TLS · CDN cache · WAF · DDoS · bot rules · rate limits · R2 storage (thumbnails, our own games)</span></div></div>
+    </div>
+    <div class="down" aria-hidden="true">↓</div>
+    <div class="tier"><span class="lbl">Our containers (Docker)</span>
+      <div class="row">
+        <div class="box"><b>web · Next.js</b><span>Server-rendered pages for SEO; talks to the API only; PWA; admin pages</span></div>
+        <div class="box"><b>api · NestJS</b><span>All business logic: auth, catalog, search, library, ratings, challenges, events</span></div>
+        <div class="box"><b>worker · NestJS</b><span>Queues + scheduled jobs: events, feed sync, health checks, emails, thumbnails</span></div>
+        <div class="box"><b>realtime · Socket.IO</b><span>Phase 2: friend rooms, text chat, voice signaling + TURN relay</span></div>
+      </div>
+    </div>
+    <div class="down" aria-hidden="true">↓</div>
+    <div class="tier"><span class="lbl">Data</span>
+      <div class="row">
+        <div class="box data"><b>PostgreSQL (managed)</b><span>Source of truth; backups and point-in-time restore</span></div>
+        <div class="box data"><b>Redis</b><span>Cache · BullMQ queues · live counters · rate limits · session cache</span></div>
+      </div>
+    </div>
+    <div class="side" style="margin-top:0.5rem">
+      <div class="box"><b>External services</b><span>Game feeds (games load from their CDNs) · ad networks · Google OAuth · email provider</span></div>
+      <div class="box"><b>Monitoring</b><span>Sentry · Grafana Cloud (metrics, logs, alerts) · uptime checks · Cloudflare analytics · GA4</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="decisions">
+  <div class="sec-head">
+    <div class="eyebrow">Decision log</div>
+    <h2>Every technical decision and why</h2>
+    <p class="small muted">Principle T0: widely used, long-lived tools that real portals use. Avoid lock-in and trends.</p>
+  </div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>ID</th><th>Area</th><th>Choice</th><th>Why</th><th>Rejected / later</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td class="num">T1</td><td>Website</td><td><b>Next.js + TypeScript</b></td><td>Used by CrazyGames, CoolMath, GameDistribution; server rendering for SEO</td><td>Nuxt, Rails, Vite single-page app</td><td><span class="chip ok">Decided</span></td></tr>
+        <tr><td class="num">T2</td><td>Styling</td><td><b>Tailwind CSS</b></td><td>Widely used; lots of ready-made components</td><td>CSS Modules</td><td><span class="chip ok">Decided</span></td></tr>
+        <tr><td class="num">T3</td><td>Backend</td><td><b>TypeScript + NestJS</b>, Go-ready</td><td>One language; structured; enough for our load</td><td>Go (later, per service)</td><td><span class="chip ok">Decided</span></td></tr>
+        <tr><td class="num">T4</td><td>Database</td><td><b>PostgreSQL</b> (managed)</td><td>Industry standard, portable</td><td>MySQL, MongoDB</td><td><span class="chip ok">Decided</span></td></tr>
+        <tr><td class="num">T5</td><td>DB access</td><td><b>Prisma</b> + plain SQL migration files</td><td>Most-used Node DB library; SQL usable from any language</td><td>Drizzle, TypeORM</td><td><span class="chip ok">Decided</span></td></tr>
+        <tr><td class="num">T6</td><td>Queue / cache</td><td><b>Redis + BullMQ</b></td><td>Standard; one system for cache, queue, counters</td><td>Kafka (~100× our scale), RabbitMQ</td><td><span class="chip ok">Decided</span></td></tr>
+        <tr><td class="num">T7</td><td>CDN / security</td><td><b>Cloudflare</b> + R2</td><td>Used by Poki, CrazyGames, CoolMath; no download fees</td><td>CloudFront + S3</td><td><span class="chip ok">Decided</span></td></tr>
+        <tr><td class="num">T8</td><td>Runtime</td><td><b>Docker servers behind Cloudflare</b></td><td>Standard, portable; Next.js on Workers needs an adapter and the recommended approach keeps changing</td><td>All on Cloudflare Workers</td><td><span class="chip ok">Decided</span></td></tr>
+        <tr><td class="num">T9</td><td>Hosting</td><td>Free tiers → cheap US cloud server (e.g. Hetzner)</td><td>Low cost; Docker moves anywhere</td><td>Google Cloud, AWS later</td><td><span class="chip sketch">Sketch</span></td></tr>
+        <tr><td class="num">T10</td><td>Login</td><td><b>In the API</b> (Passport): Google + email link; sessions in our DB</td><td>Keeps "website only talks to the API"; Go can read the same sessions</td><td>Auth.js in Next.js</td><td><span class="chip ok">Decided</span></td></tr>
+        <tr><td class="num">T11</td><td>Monitoring</td><td><b>Sentry + Grafana Cloud + uptime</b></td><td>Industry standard; free tiers</td><td>Datadog</td><td><span class="chip ok">Decided</span></td></tr>
+        <tr><td class="num">T12</td><td>Search</td><td><b>Postgres full-text + pg_trgm</b></td><td>Small catalog, no extra system</td><td>Meilisearch / Typesense later</td><td><span class="chip ok">Decided</span></td></tr>
+        <tr><td class="num">T13</td><td>Repo</td><td><b>Monorepo, pnpm workspaces</b></td><td>Web, API, worker and contract together</td><td>Separate repos</td><td><span class="chip ok">Decided</span></td></tr>
+        <tr><td class="num">T14</td><td>API contract</td><td><b>OpenAPI</b> + generated TS client</td><td>Any language can implement it</td><td>tRPC (TS-only)</td><td><span class="chip ok">Decided</span></td></tr>
+        <tr><td class="num">T15</td><td>Analytics</td><td><b>GA4</b> + our own events pipeline</td><td>Marketing + game stats</td><td>Plausible, PostHog</td><td><span class="chip ok">Decided</span></td></tr>
+        <tr><td class="num">T16</td><td>Production deploy</td><td>—</td><td>—</td><td>—</td><td><span class="chip sketch">Sketch</span></td></tr>
+        <tr><td class="num">T17</td><td>Real-time</td><td><b>Socket.IO</b> service + Redis adapter</td><td>Widely used; rooms, reconnection; Redis already in the stack</td><td>Plain WebSockets, chat SaaS</td><td><span class="chip ok">Decided · phase 2</span></td></tr>
+        <tr><td class="num">T18</td><td>Voice</td><td><b>WebRTC peer-to-peer</b> (≤ 4) + STUN/TURN</td><td>Browser standard; audio goes player-to-player, so it's cheap</td><td>Media server (LiveKit) if rooms &gt; 4</td><td><span class="chip ok">Decided · phase 2</span></td></tr>
+        <tr><td class="num">T19</td><td>SEO + AEO</td><td>Full server text, structured data, Bing + IndexNow, <b>AI crawlers allowed</b></td><td>AI answers come from search indexes; crawlers don't run JavaScript</td><td>—</td><td><span class="chip ok">Decided</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="research">
+  <div class="sec-head">
+    <div class="eyebrow">Evidence</div>
+    <h2>What real game portals run on</h2>
+    <p class="small muted">From HTTP headers and page source, 28 Nov 2026 <span class="chip v">Verified</span> unless marked.</p>
+  </div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Platform</th><th>Frontend</th><th>Hosting / CDN</th><th>Backend / other</th></tr></thead>
+      <tbody>
+        <tr><td><b>Poki</b></td><td>React, server-rendered</td><td>Cloudflare → Google Cloud + AWS S3 (Ireland)</td><td>Go <span class="chip est">Job post</span></td></tr>
+        <tr><td><b>CrazyGames</b></td><td>Next.js</td><td>Cloudflare; Workers for some logic</td><td>AWS AppSync for its friends system</td></tr>
+        <tr><td><b>CoolMath Games</b></td><td>Next.js</td><td>Cloudflare</td><td>not found</td></tr>
+        <tr><td><b>GameDistribution</b></td><td>Next.js</td><td>nginx</td><td>not found</td></tr>
+        <tr><td>Miniclip</td><td>Nuxt (Vue)</td><td>AWS S3 + CloudFront</td><td>not found</td></tr>
+        <tr><td>Y8</td><td>Ruby on Rails</td><td>nginx</td><td></td></tr>
+        <tr><td>Armor Games</td><td>jQuery (older)</td><td>Cloudflare</td><td></td></tr>
+        <tr><td>Playgama</td><td>Vite single-page app</td><td>Cloudflare</td><td></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout" style="margin-top:1rem">
+    <p class="small"><b>Pattern:</b> React / Next.js on normal servers behind a CDN, mostly Cloudflare. No portal published its database; PostgreSQL is our standard choice. Vercel's free plan is non-commercial per its terms <span class="chip est">Not re-checked</span>; we don't use it.</p>
+  </div>
+</section>
+
+<section id="reqs">
+  <div class="sec-head">
+    <div class="eyebrow">Requirements</div>
+    <h2>What the system must do</h2>
+  </div>
+  <div class="stats">
+    <div class="stat"><span class="v">1M MAU</span><span class="k">~150k daily · ~15k online at peak</span></div>
+    <div class="stat"><span class="v">&lt; 2.5 s</span><span class="k">largest paint on mobile; Lighthouse ≥ 90</span></div>
+    <div class="stat"><span class="v">&lt; 200 ms</span><span class="k">cached page, worldwide</span></div>
+    <div class="stat"><span class="v">p95 &lt; 300 ms</span><span class="k">API response time</span></div>
+    <div class="stat"><span class="v">99.9%</span><span class="k">monthly availability for pages</span></div>
+    <div class="stat"><span class="v">&lt; 10 s</span><span class="k">to start a game on a mid-range phone on 4G</span></div>
+  </div>
+  <div class="grid3" style="margin-top:1rem">
+    <div class="panel"><h3>Safety</h3><p class="small">Family-safe catalog, no chat, minimal personal data.</p></div>
+    <div class="panel"><h3>Privacy</h3><p class="small">GDPR/CCPA consent, account deletion, not directed to children (COPPA).</p></div>
+    <div class="panel"><h3>Portability</h3><p class="small">Any service can change host; the backend can move to Go piece by piece.</p></div>
+  </div>
+</section>
+
+<section id="load">
+  <div class="sec-head">
+    <div class="eyebrow">Load estimate</div>
+    <h2>What 1M monthly users actually means</h2>
+    <p class="small muted">Typical casual web-game assumptions <span class="chip est">Estimate</span></p>
+  </div>
+  <div class="grid2">
+    <div class="panel">
+      <h3>Page views: where they're served</h3>
+      <div class="funnel">
+        <div class="fl"><span>Page views per day</span><b>~1M+</b></div>
+        <div class="fl f2"><span>Served from Cloudflare's cache</span><b>≥ 90%</b></div>
+        <div class="fl f3"><span>Reach our servers</span><b>~100k / day</b></div>
+        <div class="fl f4"><span>Origin load</span><b>~1–5 req/s</b></div>
+      </div>
+    </div>
+    <div class="tbl">
+      <table>
+        <thead><tr><th>Item</th><th>Volume</th><th>Peak</th></tr></thead>
+        <tbody>
+          <tr><td>Daily users</td><td class="num">100–150k</td><td class="num">10–15k online</td></tr>
+          <tr><td>API calls</td><td class="num">~1–1.5M / day</td><td class="num">~100 req/s</td></tr>
+          <tr><td>Play events</td><td class="num">~3M / day</td><td class="num">~200 / s</td></tr>
+          <tr><td>DB writes (batched)</td><td class="num">low tens / s</td><td></td></tr>
+          <tr><td>Game files</td><td colspan="2">Feeds' CDNs: <b>$0, no load for us</b></td></tr>
+          <tr><td>Raw events</td><td class="num">~300 MB / day</td><td>30–90 days kept</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="callout" style="margin-top:1rem"><p class="small"><b>Conclusion:</b> medium load. One API instance handles the peak; two give redundancy. <b>No Kafka, Kubernetes or microservices needed at 1M MAU.</b></p></div>
+</section>
+
+<section id="flows">
+  <div class="sec-head">
+    <div class="eyebrow">Request flows</div>
+    <h2>How the main actions work</h2>
+  </div>
+  <div class="grid2">
+    <div class="panel"><h3>Page view (most traffic)</h3>
+      <ol class="seq">
+        <li>Browser → Cloudflare. If cached, returned immediately.</li>
+        <li>If not cached: <code>web</code> renders it, calling the API (Redis, then Postgres).</li>
+        <li>Cached at Cloudflare with <code>s-maxage</code> + <code>stale-while-revalidate</code>.</li>
+        <li>Signed-in parts load in the browser afterwards, so pages stay cacheable.</li>
+      </ol></div>
+    <div class="panel"><h3>Playing a game</h3>
+      <ol class="seq">
+        <li>Game page loads the feed's game in a sandboxed iframe.</li>
+        <li>Game files come from the feed's CDN; the feed's SDK shows ads.</li>
+        <li>Browser sends start, heartbeat and stop events in batches (<code>sendBeacon</code>).</li>
+      </ol></div>
+    <div class="panel"><h3>Login</h3>
+      <ol class="seq">
+        <li>"Sign in with Google" → API → Google → back to the API.</li>
+        <li>API stores a session (only the token's hash) and sets an <code>httpOnly; Secure</code> cookie on <code>.example.com</code>.</li>
+        <li>Email link: one-time link valid 15 min, sent through a queued job.</li>
+        <li>Guest favorites and history merge into the account on first login.</li>
+      </ol></div>
+    <div class="panel"><h3>Play-events pipeline</h3>
+      <ol class="seq">
+        <li><code>POST /v1/events</code>: batched, validated, rate-limited.</li>
+        <li>BullMQ <code>events</code> queue → worker inserts every ~5 s or 1,000 events.</li>
+        <li>Redis counters updated; flushed to <code>game_stats_daily</code> every minute.</li>
+        <li>Nightly rollups; raw events deleted after retention.</li>
+      </ol></div>
+    <div class="panel"><h3>Challenge a friend</h3>
+      <ol class="seq">
+        <li>API creates a short code: <code>/c/AbC123</code>.</li>
+        <li>The link opens a cached "your friend challenged you" page with a preview card.</li>
+      </ol></div>
+    <div class="panel"><h3>Nightly feed sync</h3>
+      <ol class="seq">
+        <li>Worker reads each feed's catalog API.</li>
+        <li>Adds or updates games (one copy per game); thumbnails copied to R2.</li>
+        <li>Queues health checks; purges the cache for changed pages.</li>
+      </ol>
+      <p class="small"><b>GameDistribution's terms</b> bar access "for monitoring availability" without consent. Open question: does that cover our health check? If yes, its games rely on player reports + feed status. <span class="chip open">Ask</span></p>
+      <p class="small">Brand-name filter at import; when a game is on several feeds, keep the copy that pays us most. <span class="chip ok">Decided</span></p>
+      <p class="small"><b>Feed order</b> (business B6, work in progress): Playgama first, plus GamePix if its terms are acceptable; GameDistribution and GameSnacks once AdSense is approved.</p></div>
+  </div>
+  <h3 style="margin-top:1.5rem">Feed catalog endpoints <span class="small muted">(found 2026-11-28)</span></h3>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Feed</th><th>Catalog source</th><th>Paging</th><th>Useful fields</th></tr></thead>
+      <tbody>
+        <tr><td>GameDistribution</td><td><code>catalog.api.gamedistribution.com/api/v2.0/rss/All/?…&amp;amount=50&amp;page=N&amp;format=json</code> (public)</td><td>~440 pages × 50</td><td>Md5, Url, Width/Height, Mobile, Category, Tag ("Kids Friendly", "No Blood"), Status, Asset</td></tr>
+        <tr><td>GameMonetize</td><td><code>gamemonetize.com/feed.php?format=0&amp;num=100&amp;page=N</code> (public)</td><td>~376 pages × 100</td><td>id, url, category, tags, thumb, width/height</td></tr>
+        <tr><td>GamePix</td><td><code>feeds.gamepix.com/v2/json?sid=&lt;id&gt;&amp;pagination=96&amp;page=N</code> (public)</td><td>next_url / last_page_url</td><td>id, namespace, category, orientation, quality_score, url</td></tr>
+        <tr><td>Playgama</td><td>JSON export from <code>widgets.playgama.com</code> (log in for our partner ID)</td><td>One file, ~3,085 games</td><td>id, slug, gameURL, genres, tags, mobileReady, screenOrientation</td></tr>
+        <tr><td>GameSnacks</td><td>Partner API <code>accounts.gamecenters.games.list</code></td><td>API paging</td><td>Needs AdSense, API key, allowlisting</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="frontend">
+  <div class="sec-head">
+    <div class="eyebrow">web</div>
+    <h2>Frontend</h2>
+  </div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Topic</th><th>Decision</th></tr></thead>
+      <tbody>
+        <tr><td>Rendering</td><td>Home / categories: static + background refresh (ISR, 5–15 min). Game pages: ISR, refreshed when the game changes. Search: server-rendered, short cache. Personal parts: in the browser.</td></tr>
+        <tr><td>Data access</td><td><b>Only through the generated API client.</b> No database access from Next.js.</td></tr>
+        <tr><td>Styling</td><td>Tailwind; our own brand tokens; components chosen by the developer</td></tr>
+        <tr><td>PWA</td><td>Manifest, service worker (site shell, icons, recent pages), offline page, install prompt after a second visit</td></tr>
+        <tr><td>Images</td><td>Thumbnails pre-sized (WebP/AVIF, 1×/2×) by the worker, stored in R2, served via Cloudflare. No Next.js image optimization.</td></tr>
+        <tr><td>SEO</td><td>Metadata, canonical URLs, split sitemaps, robots.txt, <code>VideoGame</code> + <code>BreadcrumbList</code> structured data, preview cards; <code>hreflang</code> when languages arrive</td></tr>
+        <tr><td>Game iframe</td><td><code>sandbox</code> (scripts, same-origin, popups, forms, adjusted per feed), <code>allow="fullscreen; autoplay; gamepad"</code>, lazy-loaded, fullscreen button</td></tr>
+        <tr><td>Ads / ad blockers</td><td>Our ads load only after consent, in reserved space. Site stays fully playable with ad blockers; no walls.</td></tr>
+        <tr><td>Performance budget</td><td>≤ 150 KB JavaScript on first load; self-hosted fonts with fallbacks</td></tr>
+        <tr><td>Accessibility</td><td>Keyboard navigation, visible focus, alt text, AA contrast</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="aeo">
+  <div class="sec-head">
+    <div class="eyebrow">T19</div>
+    <h2>SEO + AEO technical checklist</h2>
+    <p>AI assistants (ChatGPT, Perplexity, Gemini, Google AI Overviews) look things up in search indexes before answering. One set of pages serves both, as long as AI crawlers can read them.</p>
+  </div>
+  <div class="stack">
+    <div class="grid3">
+      <div class="panel"><h3>Readable without JavaScript</h3><p class="small">Full text in the first HTML response. AI crawlers mostly don't run JavaScript.</p></div>
+      <div class="panel"><h3>Answer-first pages</h3><p class="small">Game pages open with a 2–3 sentence direct answer, then how to play, controls, tips, FAQ. Question pages ("best 2-player games online") list games with our own play counts and ratings.</p></div>
+      <div class="panel"><h3>Structured data</h3><p class="small"><code>VideoGame</code> + <code>FAQPage</code> on game pages, <code>ItemList</code> on lists, <code>BreadcrumbList</code> everywhere. Validated in CI.</p></div>
+      <div class="panel"><h3>Indexing</h3><p class="small">Google Search Console + <b>Bing Webmaster Tools</b> (ChatGPT search reportedly leans on Bing <span class="chip est">Est.</span>). IndexNow pings on every change.</p></div>
+      <div class="panel"><h3>Measurement</h3><p class="small">GA4 channel for AI referrals (chatgpt.com, perplexity.ai, gemini, copilot) + a monthly check of 20 tracked questions.</p></div>
+      <div class="panel"><h3><code>llms.txt</code></h3><p class="small">Optional and cheap. Not confirmed as used by major engines <span class="chip est">Est.</span>. Poki, CrazyGames and CoolMath don't have one <span class="chip v">Verified</span>.</p></div>
+    </div>
+    <div class="callout warn">
+      <h4>Check Cloudflare's AI crawler settings at setup</h4>
+      <p class="small">Since 2025, new Cloudflare sites can block AI crawlers by default. A 2026 change reportedly blocks AI "agents" on pages with ads and can affect mixed-purpose crawlers <span class="chip est">Verify in the dashboard</span>. Explicitly allow search crawlers (Googlebot, Bingbot) and AI search crawlers (OAI-SearchBot, ChatGPT-User, PerplexityBot, ClaudeBot, Applebot) in both Cloudflare and robots.txt.</p>
+    </div>
+  </div>
+</section>
+
+<section id="realtime">
+  <div class="sec-head">
+    <div class="eyebrow">T17 · T18 · phase 2</div>
+    <h2>Friend rooms: chat and voice</h2>
+    <p>Private rooms for invited friends only: text chat in month 4, voice in month 5. Public chat with strangers stays out of scope.</p>
+  </div>
+  <div class="stack">
+    <div class="grid2">
+      <div class="panel"><h3>How a room works</h3>
+        <ol class="seq">
+          <li>A signed-in player (13+) taps "Play with friends", and the API creates a room and an invite link (<code>/r/AbC123</code>).</li>
+          <li>Friends open the link, sign in, and join the same game page, which connects to <code>realtime</code> over a WebSocket.</li>
+          <li><b>Text:</b> each message is rate-limited and filtered, then sent to the room. It is kept 30 days for handling reports.</li>
+          <li><b>Voice:</b> players exchange connection details through <code>realtime</code>, then audio flows directly between them. A TURN relay is used only when a direct connection fails. Voice is never recorded.</li>
+          <li>The game stays in its iframe. Chat sits beside it on desktop and in a drawer on phones. Our own fullscreen mode keeps a chat bubble visible.</li>
+        </ol></div>
+      <div class="panel"><h3>Safety (required before release)</h3>
+        <div class="rule"><span>Signed-in users who confirmed they're 13+; invite-only; no public rooms</span></div>
+        <div class="rule"><span>Up to 8 people in text chat, 4 in voice</span></div>
+        <div class="rule"><span>Word filter; links, images and phone numbers or emails blocked</span></div>
+        <div class="rule"><span>Mute, block, report, leave; room owner can remove people</span></div>
+        <div class="rule"><span>Rate limits on messages and room creation</span></div>
+        <div class="rule"><span>Reports go to an admin queue; repeat offenders lose chat access</span></div>
+        <div class="rule"><span>Chat history deleted after 30 days</span></div>
+      </div>
+    </div>
+    <div class="callout"><p class="small"><b>Load and cost <span class="chip est">Estimate</span>:</b> at 1M MAU with ~5% of daily users in rooms, that's a few thousand rooms and ~5–10k connections at peak. One <code>realtime</code> instance holds this, and the Redis adapter allows a second. Voice is peer-to-peer, so only relayed calls (often 10–20%) use our bandwidth. Extra cost: <b>~$20–100 / month at 1M MAU</b>.</p></div>
+  </div>
+</section>
+
+<section id="backend">
+  <div class="sec-head">
+    <div class="eyebrow">api</div>
+    <h2>Backend</h2>
+  </div>
+  <div class="stack">
+    <div class="grid4">
+      <div class="panel"><code>auth</code><p class="small">Google, email link, sessions, deletion</p></div>
+      <div class="panel"><code>users</code><p class="small">Profile, preferences</p></div>
+      <div class="panel"><code>catalog</code><p class="small">Games, categories, tags, similar, trending</p></div>
+      <div class="panel"><code>search</code><p class="small">Full-text + typo-tolerant</p></div>
+      <div class="panel"><code>library</code><p class="small">Favorites, history, continue playing</p></div>
+      <div class="panel"><code>ratings</code><p class="small">Likes, dislikes, scores</p></div>
+      <div class="panel"><code>challenges</code><p class="small">Short share links</p></div>
+      <div class="panel"><code>events</code><p class="small">Play events → queue</p></div>
+      <div class="panel"><code>reports</code><p class="small">Broken or content reports</p></div>
+      <div class="panel"><code>admin</code><p class="small">Hide/feature games; role + 2FA</p></div>
+      <div class="panel"><code>health</code><p class="small"><code>/health</code>, <code>/ready</code></p></div>
+    </div>
+    <div class="grid2">
+      <div class="panel"><h3>API conventions</h3>
+        <ul class="clean small">
+          <li>REST + JSON under <code>/v1</code>; <b>OpenAPI spec is the contract</b>, checked in CI</li>
+          <li>Validation on every endpoint (DTOs)</li>
+          <li>One error format with <code>code</code>, <code>message</code>, <code>requestId</code></li>
+          <li>Cursor pagination; a <code>requestId</code> on every request</li>
+          <li>Rate limits at Cloudflare + per user/IP in Redis</li>
+          <li>CORS limited to our domains</li>
+        </ul></div>
+      <div class="panel"><h3>Login details</h3>
+        <ul class="clean small">
+          <li>Passport: Google OAuth 2.0; email link via signed one-time token</li>
+          <li>Random 256-bit session token; DB stores <code>sha256</code> only; Redis cache 5 min</li>
+          <li><b>No passwords stored.</b> Data kept: email, username, avatar.</li>
+          <li>Account deletion within 30 days; play stats anonymized</li>
+        </ul></div>
+    </div>
+  </div>
+</section>
+
+<section id="data">
+  <div class="sec-head">
+    <div class="eyebrow">PostgreSQL</div>
+    <h2>Data model</h2>
+  </div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Table</th><th>Key columns</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td><code>users</code></td><td>id, email, username, avatar_url, role, deleted_at</td><td></td></tr>
+        <tr><td><code>auth_identities</code></td><td>user_id, provider, provider_user_id</td><td>google / email</td></tr>
+        <tr><td><code>sessions</code></td><td>user_id, token_hash, expires_at, last_seen_at</td><td>Readable from any language</td></tr>
+        <tr><td><code>games</code></td><td>slug, title, description, how_to_play, controls, thumbnail_key, orientation, is_multiplayer, status, source_id, embed_url</td><td>One copy per game</td></tr>
+        <tr><td><code>game_sources</code></td><td>name, api_config, revenue_terms_note</td><td>One row per feed</td></tr>
+        <tr><td><code>categories</code> · <code>tags</code></td><td>slug, name (+ join tables)</td><td></td></tr>
+        <tr><td><code>favorites</code> · <code>play_history</code> · <code>ratings</code></td><td>user_id, game_id, …</td><td></td></tr>
+        <tr><td><code>challenges</code></td><td>code, game_id, creator_user_id, message, opens</td><td></td></tr>
+        <tr><td><code>play_events</code></td><td>ts, game_id, session_key, user_id, type, duration_ms, country, device</td><td><b>Partitioned by day</b>, 30–90 days</td></tr>
+        <tr><td><code>game_stats_daily</code></td><td>game_id, date, plays, minutes, unique_players, likes</td><td>Trending + admin</td></tr>
+        <tr><td><code>reports</code> · <code>feed_sync_runs</code></td><td>target (game / message / user), reason, status · sync stats</td><td>Ops</td></tr>
+        <tr><td><code>rooms</code> · <code>room_members</code></td><td>code, game_id, owner · user, role, joined/left</td><td>Phase 2</td></tr>
+        <tr><td><code>chat_messages</code> · <code>user_blocks</code></td><td>room_id, user_id, body, hidden · blocked user</td><td><b>Deleted after 30 days</b>; phase 2</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="small muted" style="margin-top:0.6rem">Indexes: <code>games(slug)</code>, <code>games(status, published_at)</code>, GIN full-text on title + description, trigram on title, <code>game_stats_daily(date, plays)</code>.</p>
+</section>
+
+<section id="cache">
+  <div class="sec-head">
+    <div class="eyebrow">Caching</div>
+    <h2>Five layers, outermost first</h2>
+  </div>
+  <div class="layers">
+    <div class="layer"><b>Browser + service worker</b><span class="small">Site shell, JS, CSS, fonts, icons</span><span class="ttl">long · new file names per release</span></div>
+    <div class="layer"><b>Cloudflare edge</b><span class="small">Pages, thumbnails, public JSON; purged when a game changes</span><span class="ttl">pages 5–15 min + SWR · images 30 d</span></div>
+    <div class="layer"><b>Next.js ISR</b><span class="small">Rendered pages, refreshed on demand</span><span class="ttl">5–15 min</span></div>
+    <div class="layer"><b>Redis</b><span class="small">Trending, categories, game details, search, sessions, counters</span><span class="ttl">1–10 min</span></div>
+    <div class="layer"><b>PostgreSQL</b><span class="small">Source of truth</span><span class="ttl">—</span></div>
+  </div>
+  <div class="grid3" style="margin-top:1rem">
+    <div class="rule">Public pages never contain personal data, so they're always cacheable.</div>
+    <div class="rule">Personal data comes from the API with <code>private, no-store</code>.</div>
+    <div class="rule">Counters go to Redis first and are flushed every minute. No DB write per click.</div>
+  </div>
+</section>
+
+<section id="queues">
+  <div class="sec-head">
+    <div class="eyebrow">worker</div>
+    <h2>Queues and background jobs</h2>
+  </div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Job</th><th>Trigger</th><th>Work</th><th>On failure</th></tr></thead>
+      <tbody>
+        <tr><td><code>events</code></td><td>API ingest</td><td>Batch insert play events; update counters</td><td>Backoff retries → dead-letter queue</td></tr>
+        <tr><td><code>email</code></td><td>Login link</td><td>Send via provider</td><td>5 retries</td></tr>
+        <tr><td><code>thumbnails</code></td><td>Sync / upload</td><td>Resize, convert, upload to R2</td><td>3 retries</td></tr>
+        <tr><td><code>feed-sync</code></td><td>Nightly</td><td>Import or update games from each feed</td><td>Logged; alert</td></tr>
+        <tr><td><code>health-check</code></td><td>Nightly + after sync</td><td>Check each game URL; mark <code>broken</code> after 2 failures</td><td>Broken games hidden</td></tr>
+        <tr><td><code>stats-rollup</code></td><td>Every minute / nightly</td><td>Flush counters; rollups; delete old raw events</td><td>Idempotent</td></tr>
+        <tr><td><code>cache-purge</code></td><td>Game changed</td><td>Purge Cloudflare URLs</td><td>3 retries</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="small muted" style="margin-top:0.6rem">All jobs are idempotent and use plain versioned JSON. Each job type has a watched dead-letter queue. Real-time (friends, presence) is phase 2: Socket.IO with the Redis adapter, as a separate <code>realtime</code> service.</p>
+</section>
+
+<section id="go">
+  <div class="sec-head">
+    <div class="eyebrow">Future-proofing</div>
+    <h2>Go-ready design rules</h2>
+    <p>The backend starts in TypeScript but must be able to move to Go service by service.</p>
+  </div>
+  <div class="grid2">
+    <div class="panel"><h3>Rules we follow</h3>
+      <div class="rule"><span><b>OpenAPI contract</b> is the source of truth, so a Go service implements the same API.</span></div>
+      <div class="rule"><span><b>Website talks only to the API</b>, so only the API is ever replaced.</span></div>
+      <div class="rule"><span><b>Plain SQL migrations</b>, so Go tools run the same files.</span></div>
+      <div class="rule"><span><b>Services hold no state</b>, configured through env vars.</span></div>
+      <div class="rule"><span><b>Opaque sessions in Postgres</b>, which Go can validate.</span></div>
+      <div class="rule"><span><b>Queue jobs as plain JSON</b> behind one <code>JobQueue</code> interface.</span></div>
+      <div class="rule"><span><b>Everything in Docker</b>: a Go container replaces a Node one.</span></div>
+      <div class="rule"><span><b>Split by module</b>: move events ingest first if needed.</span></div>
+    </div>
+    <div class="panel"><h3>Known migration costs</h3>
+      <div class="rule x"><span><b>BullMQ is Node-only.</b> Moving the worker means draining queues and switching to a Go queue (e.g. asynq) or a neutral one (Redis Streams, RabbitMQ). The interface keeps the change small.</span></div>
+      <div class="rule x"><span><b>Prisma is TypeScript-only.</b> Go uses sqlc / pgx on the same schema; switch the migration runner once.</span></div>
+      <div class="rule x"><span><b>Passport</b> login is re-implemented with Go OAuth libraries; the session format stays the same.</span></div>
+      <div class="rule x"><span><b>Socket.IO</b> has its own protocol. A Go move likely means plain WebSockets with our own JSON messages on both sides, so we keep message formats simple and versioned.</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="monitor">
+  <div class="sec-head">
+    <div class="eyebrow">Observability</div>
+    <h2>Monitoring and alerts</h2>
+  </div>
+  <div class="stack">
+    <div class="grid4">
+      <div class="panel"><h3>Sentry</h3><p class="small">Errors in browser, server, API and worker, with stack traces and releases</p></div>
+      <div class="panel"><h3>Grafana Cloud</h3><p class="small">Dashboards + alerts: requests, errors, latency, CPU, DB, Redis, queues. Prometheus metrics, Loki logs.</p></div>
+      <div class="panel"><h3>Uptime checks</h3><p class="small">Every minute: homepage, a game page, <code>/health</code>, <code>/ready</code></p></div>
+      <div class="panel"><h3>Cloudflare + GA4</h3><p class="small">Traffic, cache hit rate, attacks; user behavior</p></div>
+    </div>
+    <div class="tbl">
+      <table>
+        <thead><tr><th>Alert</th><th>Threshold</th><th>Sent to</th></tr></thead>
+        <tbody>
+          <tr><td>Site or API down</td><td>2 failed checks in a row</td><td><span class="chip bad">Phone</span></td></tr>
+          <tr><td>API 5xx error rate</td><td>&gt; 2% for 5 min</td><td><span class="chip bad">Phone</span></td></tr>
+          <tr><td>API p95 latency</td><td>&gt; 800 ms for 10 min</td><td>Email</td></tr>
+          <tr><td>Queue backlog</td><td><code>events</code> &gt; 50k waiting, or dead-letter &gt; 0</td><td>Email</td></tr>
+          <tr><td>Database</td><td>connections or storage &gt; 80%</td><td>Email</td></tr>
+          <tr><td>Cache hit rate drop</td><td>&lt; 70% for 30 min</td><td>Email</td></tr>
+          <tr><td>Feed sync failed</td><td>any failed run</td><td>Email</td></tr>
+          <tr><td>New error type</td><td>first occurrence in Sentry</td><td>Email</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small muted">Logs: structured JSON with <code>requestId</code>, route, status, duration. No personal data. Kept 14–30 days.</p>
+  </div>
+</section>
+
+<section id="security">
+  <div class="sec-head">
+    <div class="eyebrow">Security and privacy</div>
+    <h2>Protecting the site and its players</h2>
+  </div>
+  <div class="grid2">
+    <div class="panel"><h3>Security</h3>
+      <div class="rule"><span>Cloudflare WAF, DDoS protection, bot rules, per-IP rate limits</span></div>
+      <div class="rule"><span>Origin accepts only Cloudflare traffic (allow-list or Tunnel)</span></div>
+      <div class="rule"><span>HTTPS + HSTS; secure session cookies</span></div>
+      <div class="rule"><span>Content Security Policy; sandboxed game iframes</span></div>
+      <div class="rule"><span>Secrets in env vars from a secret store, never in git</span></div>
+      <div class="rule"><span>Dependabot + <code>pnpm audit</code> in CI</span></div>
+      <div class="rule"><span>Admin: role + 2FA; admin actions logged</span></div>
+      <div class="rule"><span>Point-in-time DB restore; monthly restore test</span></div>
+    </div>
+    <div class="panel"><h3>Privacy and compliance</h3>
+      <div class="rule"><span><b>GDPR:</b> consent before analytics and ads; Google-certified consent tool for EEA ads <span class="chip est">Check</span></span></div>
+      <div class="rule"><span><b>CCPA:</b> "Do not sell or share" link; privacy policy wording</span></div>
+      <div class="rule"><span><b>COPPA:</b> general audience, not directed to children; revisit if analytics show many under-13s</span></div>
+      <div class="rule"><span>Minimal personal data; account deletion</span></div>
+      <div class="rule"><span>Family-safe catalog; content ratings checked at import</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="deploy">
+  <div class="sec-head">
+    <div class="eyebrow">Environments</div>
+    <h2>Deployment <span class="chip sketch">Sketch</span></h2>
+    <p class="small muted">Rough direction only. Details are decided before launch.</p>
+  </div>
+  <div class="stack">
+    <div class="steps">
+      <div class="step"><span class="lvl">Local dev</span><b>docker compose</b><span class="small muted">Postgres, Redis, api, worker, web on the developer's machine</span><span class="cost">Cost ₹0 · income ₹0</span></div>
+      <div class="step"><span class="lvl">Friends testing</span><b>Cloudflare Tunnel or free VM</b><span class="small muted">Share the local stack via Tunnel, or Oracle Always Free + Neon + Upstash free tiers <span class="chip est">Check limits</span></span><span class="cost">Cost ₹0 · income ₹0</span></div>
+      <div class="step"><span class="lvl">Launch · 0–10k MAU</span><b>One US cloud server</b><span class="small muted">e.g. Hetzner Ashburn: web, api, worker, Redis in Docker + managed Postgres + Cloudflare</span><span class="cost">Cost ~$20–40 / mo</span><span class="cost" style="color:var(--ok)">Income ~$0–90 / mo</span></div>
+      <div class="step"><span class="lvl">100k+ MAU</span><b>Two servers + load balancer</b><span class="small muted">Bigger managed DB; Redis on its own; realtime + TURN</span><span class="cost">Cost ~$100–300 / mo</span><span class="cost" style="color:var(--ok)">Income ~$240–1,500 / mo</span></div>
+      <div class="step"><span class="lvl">1M+ MAU</span><b>Managed containers / Kubernetes</b><span class="small muted">Any big cloud (Google Cloud like Poki, or AWS)</span><span class="cost">Cost ~$300–1,000+ / mo</span><span class="cost" style="color:var(--ok)">Income ~$3.6k–18k / mo</span></div>
+    </div>
+    <p class="small muted">Income is an estimate: MAU × 3–6 sessions per user × $0.6–3 per 1,000 sessions <span class="chip est">Estimate</span></p>
+    <div class="grid2">
+      <div class="panel"><h3>CI/CD (GitHub Actions)</h3>
+        <ol class="seq">
+          <li>Pull request: lint, type-check, tests, OpenAPI check, build images.</li>
+          <li>Merge to <code>main</code>: push images, run migrations, deploy one service at a time.</li>
+          <li>Smoke test; automatic rollback if health checks fail.</li>
+        </ol></div>
+      <div class="panel"><h3>Safe releases</h3>
+        <div class="rule"><span>Rollback = redeploy the previous image tag (one command)</span></div>
+        <div class="rule"><span>Migrations backward-compatible: add first, remove in a later release</span></div>
+      </div>
+    </div>
+    <pre aria-label="Repository structure">web-games-portal/
+├── apps/
+│   ├── web/            Next.js website (+ admin pages)
+│   ├── api/            NestJS API
+│   ├── worker/         NestJS worker (queues + scheduled jobs)
+│   └── realtime/       Socket.IO: friend rooms, chat, voice signaling (phase 2)
+├── packages/
+│   ├── api-contract/   OpenAPI spec + generated TypeScript client
+│   └── config/         shared lint / TS config
+├── db/migrations/      plain SQL migrations
+├── infra/              Dockerfiles, compose files, Grafana dashboards + alerts
+├── docs/               business-plan + technical-design (.md + .html)
+└── .github/workflows/  CI/CD</pre>
+  </div>
+</section>
+
+<section id="costs">
+  <div class="sec-head">
+    <div class="eyebrow">Running costs</div>
+    <h2>Costs and income by stage <span class="chip est">Estimate</span></h2>
+  </div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Item</th><th>Pre-launch</th><th>Launch</th><th>100k MAU</th><th>1M MAU</th></tr></thead>
+      <tbody>
+        <tr><td>Domain</td><td>–</td><td class="num">~$12 / yr</td><td>same</td><td>same</td></tr>
+        <tr><td>Cloudflare</td><td>Free</td><td>Free</td><td class="num">Free – $25</td><td class="num">$25–100</td></tr>
+        <tr><td>App server(s)</td><td>₹0</td><td class="num">$10–20</td><td class="num">$30–60</td><td class="num">$100–300</td></tr>
+        <tr><td>PostgreSQL</td><td>Free tier</td><td class="num">$0–19</td><td class="num">$19–70</td><td class="num">$70–300</td></tr>
+        <tr><td>Redis</td><td>local / free</td><td>on server</td><td class="num">$0–30</td><td class="num">$30–100</td></tr>
+        <tr><td>R2 storage</td><td>Free</td><td>Free</td><td class="num">$1–5</td><td class="num">$5–20</td></tr>
+        <tr><td>Sentry</td><td>Free</td><td>Free</td><td class="num">$0–26</td><td class="num">$26–80</td></tr>
+        <tr><td>Grafana Cloud</td><td>Free</td><td>Free</td><td>Free</td><td class="num">$0–50</td></tr>
+        <tr><td>Email</td><td>Free</td><td>Free</td><td class="num">$0–20</td><td class="num">$20–50</td></tr>
+        <tr><td>Realtime + TURN (phase 2)</td><td>–</td><td>–</td><td class="num">$0–20</td><td class="num">$20–100</td></tr>
+        <tr><td><b>Total costs / month</b></td><td><b>₹0</b></td><td class="num"><b>~$20–40</b></td><td class="num"><b>~$100–250</b></td><td class="num"><b>~$300–1,000</b></td></tr>
+        <tr style="background:var(--ok-soft)"><td><b>Estimated income / month</b></td><td><b>₹0</b></td><td class="num"><b>~$0–90</b></td><td class="num"><b>~$240–1,500</b></td><td class="num"><b>~$3.6k–18k</b></td></tr>
+        <tr style="background:var(--accent-soft)"><td><b>Net / month</b></td><td><b>₹0</b></td><td class="num"><b>−$40 to +$70</b></td><td class="num"><b>−$10 to +$1,400</b></td><td class="num"><b>+$2.6k to +$17.7k</b></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="small muted" style="margin-top:0.6rem">Income = MAU × 3–6 sessions per user × $0.6–3 per 1,000 sessions (blended rate after the feeds' costs and share; business plan 6.5). Game files cost nothing (feeds' CDNs). Meta ad spend not included.</p>
+</section>
+
+<section id="scale">
+  <div class="sec-head">
+    <div class="eyebrow">Scaling path</div>
+    <h2>What to add, and when</h2>
+  </div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Trigger</th><th>Action</th></tr></thead>
+      <tbody>
+        <tr><td>API CPU &gt; 60% at peak</td><td>Add a second API container / server behind the load balancer</td></tr>
+        <tr><td>DB CPU &gt; 60% or slow queries</td><td>Indexes → more Redis caching → bigger plan → read replica</td></tr>
+        <tr><td><code>play_events</code> too large</td><td>Shorter retention + rollups → ClickHouse for raw events</td></tr>
+        <tr><td>Search slow or weak</td><td>Add Meilisearch or Typesense</td></tr>
+        <tr><td>Events ingest is the hot path</td><td>First service to move to Go</td></tr>
+        <tr><td>Slow for players far away</td><td>Pages already at the edge; add an API region + DB read replica</td></tr>
+        <tr><td>Friend rooms launch (month 4)</td><td>Add the <code>realtime</code> service</td></tr>
+        <tr><td>Voice rooms need &gt; 4 people</td><td>Add a media server (SFU, e.g. LiveKit)</td></tr>
+        <tr><td>Many relayed voice calls</td><td>More TURN capacity or a managed TURN service</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="failures">
+  <div class="sec-head">
+    <div class="eyebrow">Resilience</div>
+    <h2>What happens when things break</h2>
+  </div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Failure</th><th>What players see</th><th>Handling</th></tr></thead>
+      <tbody>
+        <tr><td>PostgreSQL down</td><td>Cached pages work; login and favorites pause</td><td>Managed failover; friendly errors; alert</td></tr>
+        <tr><td>Redis down</td><td>Slower pages; queues pause</td><td>API reads Postgres directly; non-critical events dropped; alert</td></tr>
+        <tr><td>API down</td><td>Cached pages work; personal features hidden</td><td>Health checks + auto-restart; second instance later</td></tr>
+        <tr><td>A feed is down</td><td>Its games don't load</td><td>Marked broken and hidden (GameDistribution: player reports unless it allows the check); other feeds unaffected</td></tr>
+        <tr><td>Viral spike</td><td>Little change</td><td>Cloudflare absorbs pages; rate limits; add containers</td></tr>
+        <tr><td>Bad deployment</td><td>Errors after release</td><td>Smoke test + automatic rollback</td></tr>
+        <tr><td>DDoS / bots</td><td>Little change</td><td>Cloudflare protection; stricter rules</td></tr>
+        <tr><td>Invalid ad traffic</td><td>—</td><td>Bot rules; avoid low-quality paid placements; watch reports</td></tr>
+        <tr><td>Data loss</td><td>—</td><td>Point-in-time restore; monthly restore test</td></tr>
+        <tr><td>Leaked secret</td><td>—</td><td>Rotate keys; secrets never in git</td></tr>
+        <tr><td><code>realtime</code> down</td><td>Chat and voice pause; games keep working</td><td>Auto-restart; clients reconnect; second instance</td></tr>
+        <tr><td>AI crawlers blocked by mistake</td><td>Missing from AI answers</td><td>Monthly crawler-access check; alert on AI referral drop</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="testing">
+  <div class="sec-head">
+    <div class="eyebrow">Quality</div>
+    <h2>Testing strategy</h2>
+  </div>
+  <div class="grid3">
+    <div class="panel"><h3>Unit</h3><p class="small">Vitest / Jest: business logic and helpers</p></div>
+    <div class="panel"><h3>API integration</h3><p class="small">Real Postgres + Redis (Testcontainers); every endpoint checked against the OpenAPI contract</p></div>
+    <div class="panel"><h3>End-to-end</h3><p class="small">Playwright: home → search → play, login, favorite, challenge link, PWA install</p></div>
+    <div class="panel"><h3>Load test (pre-launch)</h3><p class="small">k6: API 200 req/s, events 500/s sustained, cached pages 2,000 req/s</p></div>
+    <div class="panel"><h3>Lighthouse CI</h3><p class="small">Performance budget and Core Web Vitals on every pull request</p></div>
+  </div>
+</section>
+
+<section id="open">
+  <div class="sec-head">
+    <div class="eyebrow">Still to decide</div>
+    <h2>Open technical decisions</h2>
+  </div>
+  <div class="grid3">
+    <div class="panel"><span class="chip sketch">T9 / T16</span><h3>Hosting + production deploy</h3><p class="small">Before launch (month 3)</p></div>
+    <div class="panel"><span class="chip open">Open</span><h3>Email provider</h3><p class="small">Month 2</p></div>
+    <div class="panel"><span class="chip open">Open</span><h3>PWA service-worker library</h3><p class="small">Month 1</p></div>
+    <div class="panel"><span class="chip open">Open</span><h3>Consent tool</h3><p class="small">Month 2; must be Google-certified for EEA ads</p></div>
+    <div class="panel"><span class="chip open">Open</span><h3>TURN server</h3><p class="small">Self-hosted coturn or managed; month 4</p></div>
+    <div class="panel"><span class="chip open">Open</span><h3>Chat filter + age check</h3><p class="small">Filter library and 13+ confirmation flow; month 4</p></div>
+  </div>
+</section>
+
+</main>
+
+<footer><div class="wrap">Companion document: <code>business-plan.html</code>. Agent-readable version: <code>technical-design.md</code>. Sources are listed in <code>technical-design.md</code>, section 24.</div></footer>
+</body>
+</html>

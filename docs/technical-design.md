@@ -1,0 +1,583 @@
+# Technical Design: Web Games Portal
+
+> **Purpose of this file:** the single source of truth for the technical side: architecture, every technical decision with its reason, load estimates, caching, queues, failure handling, monitoring, security, a rough deployment sketch, costs and the scaling path.
+> **Audience:** the developer and AI agents building the project.
+> **Companion file:** `business-plan.md` (goals, product scope, monthly plan).
+> **Last updated:** 2026-11-28
+
+---
+
+## 0. How to read this file (for agents)
+
+**Status labels:** `DECIDED` (agreed, don't change without asking) · `OPEN` (don't assume, ask) · `SKETCH` (rough direction only, to be finalized later).
+
+**Confidence labels:** `[V]` verified from a primary source · `[E]` estimate or unverified claim, to be checked before relying on it.
+
+**Rules for agents:**
+1. Follow the "Go-ready" design rules in section 16 in all backend code.
+2. The website never accesses the database directly. It only calls the API (section 8).
+3. Do not introduce new infrastructure (new databases, queues, vendors) without a decision entry here.
+4. Prefer widely used, long-lived tools over new or trendy ones (decision T0).
+
+---
+
+## 1. Summary
+
+```
+Player (phone / PC, installable PWA)
+  │
+  ▼
+Cloudflare: DNS · CDN cache · WAF / DDoS / bot protection · R2 file storage
+  │   most traffic ends here (cached pages, images, JSON)
+  ▼
+Our containers (Docker)
+  ├── web     Next.js: server-rendered pages for SEO, cached at Cloudflare
+  ├── api     NestJS: auth, catalog, search, favorites, history, ratings, challenges, events
+  ├── worker  NestJS standalone: queues and scheduled jobs
+  └── realtime  Socket.IO: friend rooms, text chat, voice signaling (phase 2) + TURN relay
+  │
+  ├── PostgreSQL (managed): source of truth
+  └── Redis: cache · job queue (BullMQ) · live counters · rate limits
+
+External: game feeds (games load from the feeds' CDNs) · ad networks · Google OAuth · email provider
+Monitoring: Sentry · Grafana Cloud (metrics, logs, alerts) · uptime checks · Cloudflare analytics
+```
+
+---
+
+## 2. Decision log
+
+| ID | Decision | Choice | Why | Alternatives considered | Status |
+|---|---|---|---|---|---|
+| T0 | Tool-selection principle | Widely used, long-lived, standard tools that real portals use; avoid lock-in | Long-term stability; easy to hire for and get help with | Newest frameworks | DECIDED |
+| T1 | Website framework | **Next.js (App Router) + TypeScript** | Used by CrazyGames, CoolMath Games and GameDistribution [V]; server rendering for SEO | Nuxt (Miniclip), Rails (Y8), Vite single-page app (Playgama) | DECIDED |
+| T2 | Styling | **Tailwind CSS** | Widely used; large choice of ready-made components; the developer owns UI decisions | CSS Modules | DECIDED |
+| T3 | Backend language and framework | **TypeScript + NestJS**, built to allow a later move to Go (section 16) | One language with the frontend; structured, widely used in companies; enough for our load | Go (as Poki reportedly uses [E]) | DECIDED |
+| T4 | Database | **PostgreSQL** (managed) | Industry standard; portable between hosts | MySQL, MongoDB | DECIDED |
+| T5 | Database access | **Prisma** as the query client; **migrations kept as reviewed plain SQL files** | Most widely used Node database library; SQL files stay usable from any language | Drizzle, TypeORM, raw SQL | DECIDED |
+| T6 | Cache, queue, counters | **Redis + BullMQ** | Standard Node job queue; Redis also covers cache, rate limits and counters | Kafka (only needed at ~100× our scale), RabbitMQ, Cloudflare Queues | DECIDED |
+| T7 | CDN, security, files | **Cloudflare** (CDN, WAF, DDoS, bot rules, R2) | Used by Poki, CrazyGames, CoolMath [V]; R2 has no download fees | AWS CloudFront + S3 | DECIDED |
+| T8 | Where the app runs | **Normal servers in Docker behind Cloudflare** (not Cloudflare Workers) | Standard and portable. Next.js on Workers needs an adapter, and Cloudflare's recommended approach for this has been changing [V] | Everything on Cloudflare Workers | DECIDED |
+| T9 | Hosting provider | Free tiers before launch; a cheap US cloud server (e.g. Hetzner Cloud) at launch | Low cost; Docker allows moving to Google Cloud or AWS later | Google Cloud Run, AWS, DigitalOcean | SKETCH |
+| T10 | Login | **Handled by the API** (NestJS + Passport): Google sign-in + email link, sessions stored in our database | Keeps "website only talks to the API"; any future Go service can read the same sessions | Auth.js inside Next.js (rejected: logic would live in the website) | DECIDED |
+| T11 | Monitoring | **Sentry + Grafana Cloud + uptime checks + Cloudflare analytics** | Industry standard; free tiers to start | Datadog (expensive), self-hosted Prometheus | DECIDED |
+| T12 | Search | **PostgreSQL full-text + trigram (pg_trgm)** | Catalog is small (tens of thousands of games at most, depending on feeds); no extra system | Meilisearch or Typesense later if needed | DECIDED |
+| T13 | Repo structure | **Monorepo with pnpm workspaces** | One place for web, API, worker, shared contract | Separate repos | DECIDED |
+| T14 | API contract | **OpenAPI spec as the contract**; TypeScript client generated from it | Any language can implement the same API (Go-ready) | tRPC (TypeScript-only, rejected) | DECIDED |
+| T15 | Analytics | **GA4** + our own play-events pipeline | GA4 for marketing; our pipeline for game stats | Plausible, PostHog | DECIDED |
+| T16 | Exact production deployment | — | — | — | SKETCH (finalize later) |
+| T17 | Real-time (friend rooms, text chat, presence) | **Socket.IO** in a separate `realtime` service, with the **Redis adapter** so it works across several servers | Widely used; handles rooms, reconnection, fallbacks; Redis already in the stack | Plain WebSockets (more work), hosted chat SaaS (lock-in, cost) | DECIDED (phase 2) |
+| T18 | Voice in friend rooms | **WebRTC peer-to-peer** (up to 4 people), signaling through `realtime`, **STUN + TURN** (self-hosted coturn or a managed TURN service) | Browser standard; audio goes player-to-player, so it's cheap | Media server (SFU, e.g. open-source LiveKit) later if rooms > 4 | DECIDED (phase 2) |
+| T19 | SEO + AEO technical setup | Full server-rendered text, structured data, Bing Webmaster Tools + IndexNow, **AI search crawlers explicitly allowed** (robots.txt + Cloudflare AI crawler settings), AI referral tracking | AI answers are drawn from search indexes; crawlers mostly don't run JavaScript | — | DECIDED |
+
+---
+
+## 3. Research: what real game portals use
+
+Checked from HTTP headers and page source on 2026-11-28 [V] unless marked:
+
+| Platform | Frontend | Hosting / CDN | Backend / other |
+|---|---|---|---|
+| Poki | React, server-rendered | Cloudflare → Google Cloud (`Via: 1.1 google`) + AWS S3 eu-west-1 | Go (job post) [E] |
+| CrazyGames | Next.js (+ Vite assets) | Cloudflare (cache HIT); Cloudflare Workers for some logic (Cloudflare case study) | AWS AppSync for its friends system (AWS blog) |
+| CoolMath Games | Next.js (`x-nextjs-cache`) | Cloudflare | not found |
+| GameDistribution | Next.js (`x-nextjs-cache`) | nginx | not found |
+| Miniclip | Nuxt (Vue) | AWS S3 + CloudFront | not found |
+| Y8 | Ruby on Rails (Turbo) | nginx | |
+| Armor Games | jQuery (older site) | Cloudflare | |
+| Playgama | Vite single-page app | Cloudflare | |
+
+**Conclusion:** the big modern portals run **React or Next.js on normal servers behind a CDN, mostly Cloudflare**. None published their database. PostgreSQL is our standard choice.
+
+**Note [E]:** Vercel's free (Hobby) plan is, per its terms, for non-commercial use, and an ad-funded site is commercial. Not re-checked this session. We don't plan to use Vercel anyway.
+
+---
+
+## 4. Requirements
+
+### 4.1 Functional (launch)
+Discovery (home, categories, tags, search, similar games), game page with framed play and fullscreen, challenge-a-friend links, 2-player section, optional accounts (Google + email link), favorites, history, ratings, broken-game reports, admin panel, SEO + AEO pages, legal pages, cookie consent, feed catalog import, automatic broken-game detection. **Phase 2:** friend rooms with private text chat (month 4) and voice (month 5), developer portal + SDK. Full list: `business-plan.md` section 5.
+
+### 4.2 Non-functional
+
+| Requirement | Target |
+|---|---|
+| Scale | 1M MAU · ~150k DAU · ~15k players online at peak |
+| Page speed (mobile) | Largest Contentful Paint < 2.5 s; Lighthouse performance ≥ 90 |
+| Cached page response | < 200 ms worldwide (Cloudflare edge) |
+| API response | p95 < 300 ms |
+| Availability | 99.9% monthly for pages (cached pages keep working even if the API is down) |
+| Game start | Playable in < 10 s on a mid-range phone on 4G |
+| Safety | Family-safe catalog, no chat, minimal personal data |
+| Privacy | GDPR/CCPA consent, account deletion, not directed to children (COPPA) |
+| Portability | Any service can move host; backend can move to Go piece by piece |
+
+---
+
+## 5. Load estimate (designing for 1M MAU)
+
+Assumptions are typical for casual web games [E]:
+
+| Item | Assumption | Result |
+|---|---|---|
+| DAU | 10–15% of MAU | 100–150k / day |
+| Peak online | ~10% of DAU | 10–15k |
+| Page views | ~8 per daily user | ~1M+ / day; **≥ 90% served from Cloudflare cache** → origin ~100k / day (~1–5 req/s) |
+| Game files | loaded from the feeds' CDNs | **$0 and no load for us** (our own games come from R2) |
+| API calls | ~10 per daily user | ~1–1.5M / day → **~15–20 req/s average, ~100 req/s peak** |
+| Play events | ~20 per daily user (start, stop, heartbeat) | ~3M / day → **~35 / s average, ~200 / s peak**, batched through the queue |
+| Database writes | events batched (e.g. 1 insert per 1,000 events) | low tens of writes per second |
+| Data growth | raw events ~100 bytes | ~300 MB / day raw → keep 30–90 days, then roll up into daily stats |
+
+**Conclusion:** medium load. One API instance can serve the peak, and two give redundancy. No Kafka, Kubernetes or microservices needed at 1M MAU.
+
+---
+
+## 6. Architecture
+
+### 6.1 Components
+
+| Component | Responsibility | Tech |
+|---|---|---|
+| Cloudflare | DNS, TLS, CDN cache, WAF, DDoS, bot rules, rate limits, R2 storage (thumbnails, our own games) | Cloudflare |
+| `web` | Server-renders pages; reads data only through the API; PWA; SEO metadata | Next.js, Tailwind |
+| `api` | All business logic and data access; REST JSON under `/v1`; OpenAPI contract | NestJS, Prisma, Passport |
+| `worker` | Queue consumers and scheduled jobs | NestJS standalone app, BullMQ |
+| PostgreSQL | Users, sessions, games, categories, favorites, history, ratings, stats, events | Managed Postgres |
+| Redis | Cache, BullMQ queues, counters, rate-limit buckets, session cache | Redis 7+ |
+| Admin | Internal pages in `web` behind admin role + 2FA | Next.js + API admin endpoints |
+
+### 6.2 Domains (SKETCH)
+
+| Domain | Points to |
+|---|---|
+| `example.com` | `web` (via Cloudflare) |
+| `api.example.com` | `api` (via Cloudflare; API responses mostly not cached) |
+| `cdn.example.com` | R2 bucket (thumbnails, our own games) |
+
+Session cookie is set on `.example.com` so the website (server side) and the API share the login.
+
+---
+
+## 7. Key request flows
+
+**7.1 Page view (most traffic)**
+1. Browser → Cloudflare. **If the page is cached → returned immediately** (most requests).
+2. If not cached → `web` renders it, calling the API for data, which reads Redis and then Postgres.
+3. The response is cached at Cloudflare with `s-maxage` + `stale-while-revalidate`, so later visitors never wait.
+4. Signed-in parts (favorites, "continue playing") load in the browser from the API after the page loads, so the page itself stays cacheable for everyone.
+
+**7.2 Playing a game**
+1. The game page loads the feed's game URL in a sandboxed iframe.
+2. Game files come from the feed's CDN. The feed's SDK shows its ads.
+3. The browser sends `game_start`, a heartbeat, and `game_stop` events in batches (`navigator.sendBeacon`).
+
+**7.3 Login**
+1. "Sign in with Google" → `api.example.com/v1/auth/google` → Google → callback to the API.
+2. The API creates or finds the user, stores a session (random token, **only its hash saved** in Postgres, cached in Redis) and sets an `httpOnly; Secure; SameSite=Lax` cookie on `.example.com`.
+3. Email link: the API emails a one-time link (valid for 15 minutes, single use) through a queued job.
+4. Guest favorites and history (kept on the device) are merged into the account on first login.
+
+**7.4 Favorite, rating, history**
+Browser → API → Postgres (with a short Redis cache for reads). Ratings are counted into Redis and rolled up into the game's stats.
+
+**7.5 Challenge a friend**
+The API creates a short code (`/c/AbC123`) linked to the game and an optional message. Opening the link shows a "your friend challenged you" page, which is cached and shareable on WhatsApp, Instagram and others, with a preview card.
+
+**7.6 Play-events pipeline**
+`POST /v1/events` (batched, validated, rate-limited) → BullMQ `events` queue → the worker inserts batches every ~5 s or every 1,000 events into a partitioned `play_events` table, and updates Redis counters (plays today, minutes played) → every minute, counters are written to `game_stats_daily` → a nightly job creates rollups and deletes raw events older than the retention period.
+
+**7.7 Feed catalog sync (nightly)**
+The worker's scheduled job reads each feed's catalog API → adds or updates games (one copy per game, deduplicated by title and source) → copies thumbnails to R2 → queues a health check → clears the Cloudflare cache for changed pages.
+
+Catalog endpoints found in the feeds research (2026-11-28; full terms in `business-plan.md` section 6):
+
+| Feed | Catalog source | Paging | Useful fields |
+|---|---|---|---|
+| GameDistribution | `https://catalog.api.gamedistribution.com/api/v2.0/rss/All/?collection=all&categories=All&tags=All&subType=all&type=all&mobile=all&rewarded=all&amount=50&page=N&format=json` (public) | `amount` + `page`; empty array past the end (~440 pages × 50) | `Md5` (id), `Url`, `Width`/`Height`, `Mobile`, `Category`, `Tag` (incl. "Kids Friendly", "No Blood"), `Status`, `Asset` (thumbnails) |
+| GameMonetize | `https://gamemonetize.com/feed.php?format=0&num=100&page=N` (public JSON) | `num` + `page`; empty past the end (~376 pages × 100) | `id`, `url`, `category`, `tags`, `thumb`, `width`/`height` |
+| GamePix | `https://feeds.gamepix.com/v2/json?sid=<our id>&pagination=96&page=N` (public JSON Feed 1.1) | `next_url` / `last_page_url` | `id`, `namespace`, `category`, `orientation`, `quality_score`, `url`, images |
+| Playgama | JSON file exported from `widgets.playgama.com` (log in so URLs carry our partner ID) | Whole file (~3,085 games) | `id`, `slug`, `gameURL` (embed), `genres`, `tags`, `mobileReady`, `screenOrientation`, `inGamePurchases` |
+| GameSnacks | GameSnacks Partner API `accounts.gamecenters.games.list` (needs AdSense, API key, allowlisting via interest form) | API paging | Game metadata for our game center |
+
+Rules from the feed contracts:
+- Games must be shown unmodified from the feed's own URL (no self-hosting or rewriting). Settled.
+- GameDistribution's terms say no access "for monitoring availability, performance, or functionality" without written consent. **Open question for GameDistribution:** does that cover our health check? If yes, its games rely on player reports plus the feed's `Status` field.
+
+Decided with business B6 (work in progress): an import filter that blocks titles using known brands (feeds include such games), and, when the same game is on several feeds, keeping the copy from the feed that pays us most.
+
+Feed order (business B6, work in progress): **Playgama** first, plus **GamePix** if its terms are acceptable. **GameDistribution** and **GameSnacks** once AdSense is approved.
+
+---
+
+## 8. Frontend (`web`)
+
+| Topic | Decision |
+|---|---|
+| Rendering | Home and category pages: static with background refresh (ISR, revalidate every 5–15 min). Game pages: ISR, refreshed when the game changes. Search: server-rendered, short cache. Personal parts: loaded in the browser. |
+| Data access | **Only through the generated API client** (from the OpenAPI contract). No database access from Next.js. |
+| Styling | Tailwind CSS; component choices owned by the developer. Our own brand tokens (colors, type, spacing) defined once. |
+| PWA | Web app manifest, service worker that caches the site shell, icons and recent pages; offline page; install prompt after a second visit. |
+| Images | Thumbnails pre-sized (e.g. 1× / 2×, WebP/AVIF) by the worker, stored in R2, served via Cloudflare. Next.js image optimization not used, to avoid server load and cost. |
+| SEO | Metadata per page, canonical URLs, `sitemap.xml` split into several files (games, categories), `robots.txt`, structured data (`VideoGame`, `BreadcrumbList`), Open Graph preview cards. `hreflang` added when languages are added. |
+| Game iframe | `sandbox="allow-scripts allow-same-origin allow-popups allow-forms"` (adjust per feed requirements), `allow="fullscreen; autoplay; gamepad"`, lazy-loaded, fullscreen button, orientation hint on phones. |
+| Ads on our pages | Loaded only after cookie consent; reserved space so the layout doesn't jump. |
+| Ad blockers | The site and games stay fully playable. No blocking walls (same policy as Poki). |
+| Performance budget | ≤ 150 KB of JavaScript on the first load for home and game pages; fonts self-hosted with fallbacks. |
+| Accessibility | Keyboard navigation, visible focus, alt text, color contrast AA. |
+
+### 8.1 SEO + AEO technical checklist (T19)
+
+| Item | How |
+|---|---|
+| Full text in the first HTML response | Server rendering. AI crawlers mostly don't run JavaScript, so anything loaded later in the browser is invisible to them. |
+| Answer-first page template | Each game page starts with a 2–3 sentence direct answer, then how to play, controls, tips, a short FAQ, similar games |
+| Question pages | A page type for questions ("best 2-player games to play online with a friend") with a ranked list and real facts from our data (play counts, ratings) |
+| Structured data | `VideoGame` + `FAQPage` on game pages; `ItemList` on list and question pages; `BreadcrumbList` everywhere; `Organization` + `WebSite` on the home page. Validated in CI. |
+| Indexing | Google Search Console + **Bing Webmaster Tools** (ChatGPT search reportedly leans on Bing's index [E]); **IndexNow** pings from the worker whenever a page is added or changed |
+| AI crawler access | robots.txt allows search crawlers (Googlebot, Bingbot) and AI search crawlers (e.g. OAI-SearchBot, ChatGPT-User, PerplexityBot, ClaudeBot, Applebot). **Cloudflare's AI crawler settings must be checked and set explicitly**: since 2025, new Cloudflare sites can block AI crawlers by default, and a 2026 change reportedly blocks AI "agents" on pages with ads and can affect mixed-purpose crawlers [E, verify in Cloudflare's dashboard at setup]. |
+| `llms.txt` | Optional, cheap to add (a plain-text guide to the site's main pages). Not confirmed as used by major AI engines [E]; Poki, CrazyGames and CoolMath don't have one [V]. |
+| Freshness | `lastmod` in sitemaps; "updated" dates on list pages; monthly refresh of question pages with new data |
+| Measurement | GA4 channel group for AI referrals (chatgpt.com, perplexity.ai, gemini.google.com, copilot.microsoft.com); Bing Webmaster AI performance reports where available; monthly manual check of 20 tracked questions |
+
+---
+
+## 9. Backend (`api`)
+
+### 9.1 Modules
+
+| Module | Responsibility |
+|---|---|
+| `auth` | Google sign-in, email link, sessions, logout, account deletion |
+| `users` | Profile (username, avatar), preferences |
+| `catalog` | Games, categories, tags, "similar games", trending lists |
+| `search` | Full-text + typo-tolerant search |
+| `library` | Favorites, play history, continue playing |
+| `ratings` | Likes and dislikes, aggregate scores |
+| `challenges` | Short share links |
+| `events` | Ingests play events → queue |
+| `reports` | Broken-game and content reports |
+| `admin` | Hide or feature games, edit descriptions, see reports (admin role + 2FA) |
+| `health` | `/health` (alive) and `/ready` (database + Redis reachable) |
+
+### 9.2 API conventions
+- REST + JSON under `/v1/...`. The **OpenAPI spec is the contract**: written or generated from code, checked in CI, and used to generate the TypeScript client for `web`.
+- Request validation on every endpoint (class-validator / DTOs).
+- One error format: `{ "error": { "code": "GAME_NOT_FOUND", "message": "...", "requestId": "..." } }`.
+- Cursor-based pagination for lists.
+- Every request gets a `requestId`, which is logged and returned in a header.
+- Rate limits: per IP at Cloudflare, plus per user and per IP in Redis for sensitive endpoints (login, events, reports).
+- CORS limited to our own domains.
+
+### 9.3 Login details (T10)
+- Passport strategies: Google OAuth 2.0; email link via a signed one-time token.
+- Sessions: a random 256-bit token in a cookie; `sessions` table stores `sha256(token)`, user, expiry, last seen. Cached in Redis for 5 minutes.
+- **No passwords stored.** Minimal personal data: email, username, avatar.
+- Account deletion removes personal data within 30 days, and play stats are anonymized.
+
+---
+
+## 10. Data model (initial)
+
+| Table | Key columns | Notes |
+|---|---|---|
+| `users` | id (uuid), email (unique, nullable), username, avatar_url, role, created_at, deleted_at | |
+| `auth_identities` | user_id, provider (`google` / `email`), provider_user_id | |
+| `sessions` | id, user_id, token_hash, expires_at, last_seen_at, user_agent | |
+| `games` | id, slug (unique), title, description, how_to_play, controls, thumbnail_key, orientation, is_multiplayer, status (`active` / `hidden` / `broken`), source_id, source_game_id, embed_url, published_at | One copy per game |
+| `game_sources` | id, name (feed), api_config, revenue_terms_note | |
+| `categories`, `game_categories` | slug, name; many-to-many | |
+| `tags`, `game_tags` | | |
+| `favorites` | user_id, game_id, created_at | primary key (user_id, game_id) |
+| `play_history` | user_id, game_id, last_played_at, play_count | |
+| `ratings` | user_id, game_id, value (+1 / −1), created_at | |
+| `challenges` | code (unique), game_id, creator_user_id (nullable), message, created_at, opens | |
+| `play_events` | ts, game_id, session_key (anonymous), user_id (nullable), type, duration_ms, country, device | **Partitioned by day**; 30–90 day retention |
+| `game_stats_daily` | game_id, date, plays, minutes, unique_players, likes, dislikes | Powers trending and admin |
+| `reports` | target_type (game / message / user), target_id, reason, note, created_at, status | Games, chat messages, users |
+| `rooms` | id, code (unique), game_id, owner_user_id, created_at, closed_at | Phase 2 |
+| `room_members` | room_id, user_id, role, joined_at, left_at | Phase 2 |
+| `chat_messages` | id, room_id, user_id, body, created_at, hidden | **Deleted after 30 days**; phase 2 |
+| `user_blocks` | user_id, blocked_user_id, created_at | Phase 2 |
+| `feed_sync_runs` | source_id, started_at, finished_at, added, updated, failed | |
+
+Indexes: `games(slug)`, `games(status, published_at)`, a GIN full-text index on title + description, a trigram index on title, `game_stats_daily(date, plays)`.
+
+---
+
+## 11. Caching strategy
+
+| Layer | What | Time to live | How it's refreshed |
+|---|---|---|---|
+| Browser + service worker | Site shell, JS, CSS, fonts, icons | Long (content-hashed files) | New file names on every release |
+| Cloudflare edge | Pages (HTML), thumbnails, public JSON | Pages: 5–15 min + stale-while-revalidate 1 day. Images: 30 days. | Purge by URL or tag when a game changes; ISR refresh |
+| Next.js ISR cache | Rendered pages | 5–15 min | Revalidated on demand when a game changes |
+| Redis | Trending lists, categories, game details, search results, sessions | 1–10 min | Overwritten on change; short time limits |
+| PostgreSQL | Source of truth | — | — |
+
+**Rules:**
+- Public pages never contain personal data, so they are always cacheable.
+- Personal data comes from the API, with `Cache-Control: private, no-store`.
+- Counters (plays, likes) are written to Redis first and flushed to Postgres every minute. No database write per click.
+
+---
+
+## 12. Queues and background jobs
+
+| Queue / job | Trigger | Work | Retries / failure |
+|---|---|---|---|
+| `events` | API ingest | Batch insert play events, update counters | Retries with backoff; failed batches go to a dead-letter queue |
+| `email` | Login link requested | Send the email through a provider | 5 retries |
+| `thumbnails` | Feed sync, admin upload | Resize and convert, upload to R2 | 3 retries |
+| `feed-sync` | Nightly (cron) | Import or update games from each feed | Logged in `feed_sync_runs`; alert on failure |
+| `health-check` | Nightly + after sync | Load each game URL and check it responds; mark `broken` after 2 failures | Broken games hidden automatically |
+| `stats-rollup` | Every minute / nightly | Flush counters; daily rollups; delete raw events past retention | Idempotent |
+| `cache-purge` | Game changed | Purge Cloudflare cache for the affected URLs | 3 retries |
+
+**Rules:** jobs are **idempotent** (safe to run twice), payloads are **plain JSON** with a version field, and each job type has a dead-letter queue that is watched by an alert.
+
+---
+
+## 13. Real-time: friend rooms, chat and voice
+
+- **Launch:** no real-time system needed. "Play with friends" = challenge links + the 2-player section. Multiplayer feed games use the feeds' own servers.
+- **Phase 2:** friend rooms with private text chat (month 4) and voice (month 5), in a separate `realtime` service (T17, T18).
+- **Our own multiplayer games (if built):** WebRTC peer-to-peer (e.g. an approach like Poki's open-source Netlib) or a small game server, designed when needed.
+
+### 13.1 How a friend room works
+
+1. A signed-in player (13+) taps "Play with friends" on a game → the API creates a room and an invite link (`/r/AbC123`).
+2. Friends open the link → sign in if needed → join the same game page. The page connects to `realtime` (WebSocket, authenticated with the session cookie).
+3. **Text chat:** messages go to `realtime` → checked (rate limit, profanity filter, no links or images) → sent to everyone in the room → saved in `chat_messages` (kept 30 days for reports).
+4. **Voice:** each player who turns on the mic exchanges connection details with the others through `realtime` (WebRTC signaling). Audio then flows **directly between players**; if a direct connection fails (strict networks), it goes through our **TURN relay**. Voice is never recorded or stored.
+5. The game itself stays in its iframe. The chat panel sits beside the game on desktop and in a drawer on phones. Our own fullscreen mode makes the whole page fullscreen (game + a small chat bubble), so chat stays reachable.
+
+### 13.2 Safety and moderation (required before release)
+
+| Control | Detail |
+|---|---|
+| Access | Signed-in users who confirmed they are 13+; invite-only rooms; no public rooms or matchmaking with strangers |
+| Room limits | Up to 8 in text chat, 4 in voice (peer-to-peer limit) |
+| Filters | Profanity and abuse word filter; links, images and contact details (phone, email) blocked in messages |
+| Player tools | Mute, block, report (message or user), leave; room owner can remove people |
+| Rate limits | Messages per second per user; room creation per hour per user |
+| Moderation | Reports go to an admin queue with the reported messages; repeat offenders lose chat access |
+| Data | Chat history kept 30 days, then deleted; deleted with the account on request |
+
+### 13.3 Load and cost [E]
+
+If ~5% of daily users use rooms at 1M MAU: a few thousand rooms at peak and ~5–10k open connections. One `realtime` instance (Node + Socket.IO) can typically hold this; the Redis adapter lets us add a second for redundancy. Voice is peer-to-peer, so only relayed calls (often 10–20% of connections) use our TURN bandwidth. Expected extra cost: **~$20–100/month at 1M MAU**.
+
+---
+
+## 14. Monitoring and alerts
+
+| Tool | What it covers |
+|---|---|
+| **Sentry** | Errors in the website (browser + server) and the API/worker, with stack traces and releases; performance traces |
+| **Grafana Cloud** | Dashboards and alerts: request rate, error rate, p95 latency, CPU and memory, Postgres connections, Redis memory, queue length and failures. Metrics via Prometheus format (`prom-client` in NestJS, node exporter on servers); logs via Loki (structured JSON logs) |
+| **Uptime checks** | Every 1 min: homepage, a game page, `api /health`, `/ready` |
+| **Cloudflare analytics** | Traffic, cache hit rate, attacks, bot traffic |
+| **GA4** | Users, sources, behavior (marketing view) |
+
+**Alert rules (starting points):**
+
+| Alert | Threshold | Where |
+|---|---|---|
+| Site or API down | 2 failed checks in a row | Phone (Telegram / email) |
+| API 5xx error rate | > 2% for 5 min | Phone |
+| API p95 latency | > 800 ms for 10 min | Email |
+| Queue backlog | `events` > 50k waiting, or dead-letter > 0 | Email |
+| Database | connections > 80% or storage > 80% | Email |
+| Cache hit rate drop | Cloudflare cache hit < 70% for 30 min | Email |
+| Feed sync failed | any failed run | Email |
+| New error type in Sentry | first occurrence | Email |
+
+**Logging:** structured JSON lines with `requestId`, user ID (if any), route, status and duration. No personal data in logs. Kept for 14–30 days.
+
+---
+
+## 15. Security and privacy
+
+**Security**
+- Cloudflare WAF managed rules, DDoS protection, bot rules, per-IP rate limits.
+- Origin servers accept traffic only from Cloudflare (firewall allow-list or Cloudflare Tunnel); no open admin ports.
+- HTTPS everywhere, HSTS; secure session cookies.
+- Content Security Policy on our pages; sandboxed game iframes.
+- Secrets in environment variables from the host's secret store, never in git.
+- Dependency updates via Dependabot; CI runs `pnpm audit` and tests.
+- Admin: role check + 2FA; admin actions logged.
+- Database backups with point-in-time restore (managed provider); a restore test once a month.
+- Input validation on every endpoint; Prisma uses parameterized queries.
+
+**Privacy and compliance**
+- **GDPR (EU/UK):** cookie consent before analytics and ads. A Google-certified consent tool is required for Google ads in the EEA/UK [E, check at setup].
+- **CCPA (California):** "Do not sell or share" link and privacy policy wording.
+- **COPPA:** general-audience site, not directed to children, with no age-targeted content. Revisit if analytics show a large under-13 audience.
+- Minimal personal data; account deletion; data processing listed in the privacy policy.
+- Family-safe catalog: feed content ratings checked at import; reported games reviewed.
+
+---
+
+## 16. Go-ready design rules (T3)
+
+The backend starts in TypeScript, but must allow moving any service to Go later with minimal pain:
+
+| Rule | Why it helps a Go move |
+|---|---|
+| **OpenAPI contract** is the source of truth for the API | A Go service implements the same contract; the website doesn't change |
+| Website talks **only to the API** (no database access, no business logic in Next.js) | Only the API gets replaced, never the website |
+| **Plain SQL migration files** in `db/migrations`, reviewed in PRs | Go tools (golang-migrate, dbmate) can run the same files |
+| **Services hold no state**; configuration through environment variables | Containers can be swapped one at a time |
+| **Sessions are opaque tokens in Postgres** (hash), not framework-specific | A Go service can validate the same sessions |
+| **Queue jobs are plain versioned JSON** behind one `JobQueue` interface | Business logic doesn't depend on BullMQ directly |
+| **Everything runs in Docker**, deployed the same way | A Go container replaces a Node container with no infrastructure change |
+| **Split by module**: events, catalog, auth can each become a service | Move the hottest path (events ingest) first |
+
+**Known migration costs (honest list):**
+- **BullMQ is Node-only.** Its Redis data format isn't designed to be read from Go. Moving the worker to Go means draining the queues and switching to a Go queue library (e.g. asynq), or switching both sides to a neutral system (Redis Streams, RabbitMQ). The `JobQueue` interface keeps this change contained.
+- **Prisma is TypeScript-only.** A Go service would use its own database library (e.g. sqlc or pgx) against the same schema. Migration history: switch the runner from Prisma Migrate to a Go-friendly runner pointed at the same SQL files (one-time setup).
+- **Passport login strategies** would be re-implemented with Go OAuth libraries. Session format stays the same.
+- **Socket.IO** has its own protocol on top of WebSockets. Go server libraries exist but lag behind; moving `realtime` to Go would likely mean switching both the browser and server to plain WebSockets with our own JSON messages. Keep message formats simple and versioned to make this easier.
+
+---
+
+## 17. Repository structure
+
+```
+web-games-portal/
+├── apps/
+│   ├── web/          Next.js website (+ admin pages)
+│   ├── api/          NestJS API
+│   ├── worker/       NestJS worker (queues + scheduled jobs)
+│   └── realtime/     Socket.IO service: friend rooms, chat, voice signaling (phase 2)
+├── packages/
+│   ├── api-contract/ OpenAPI spec + generated TypeScript client
+│   └── config/       shared lint/TS config
+├── db/
+│   └── migrations/   plain SQL migrations
+├── infra/
+│   ├── docker/       Dockerfiles
+│   ├── compose/      docker-compose for local + single-server production
+│   └── monitoring/   Grafana dashboards, alert rules
+├── docs/             this file + business-plan.md
+└── .github/workflows CI/CD
+```
+
+---
+
+## 18. Environments and deployment (SKETCH)
+
+| Stage | Setup | Cost / month [E] | Income / month [E] |
+|---|---|---|---|
+| **Local development** | `docker compose` runs Postgres, Redis, api, worker, web on the developer's machine | ₹0 | ₹0 |
+| **Pre-launch testing (friends)** | Option A: run the compose stack on the developer's machine and share it through a **Cloudflare Tunnel** (free, gives a public HTTPS link). Option B: a free-tier cloud VM (e.g. Oracle Cloud Always Free, if available in the region [E]) + Neon free Postgres + Upstash free Redis [E, check limits]. | ₹0 | ₹0 |
+| **Launch (0–10k MAU)** | One US cloud server (e.g. Hetzner Cloud Ashburn [E], ~$10–20 / month) running web, api, worker, Redis in Docker; **managed Postgres** with backups; Cloudflare in front | ~$20–40 | ~$0–90 |
+| **Growth (100k+ MAU)** | Second server + Cloudflare Load Balancing; bigger managed database; Redis managed or on its own server; `realtime` service + TURN | ~$100–300 | ~$240–1,500 |
+| **Large (1M+ MAU)** | Move containers to managed containers or Kubernetes on any big cloud (Google Cloud, like Poki, or AWS) | ~$300–1,000+ | ~$3.6k–18k |
+
+Income = MAU × sessions per user (3–6 a month) × $0.6–3 per 1,000 sessions (see `business-plan.md` sections 6.5 and 7).
+
+**CI/CD (GitHub Actions):**
+1. On pull request: lint, type-check, unit + integration tests, OpenAPI contract check, build Docker images.
+2. On merge to `main`: push images to a container registry (e.g. GitHub Container Registry), run database migrations, deploy (pull new images, restart one service at a time), smoke-test, auto-rollback if health checks fail.
+3. Rollback: redeploy the previous image tag with one command.
+
+**Migrations rule:** only backward-compatible changes per release (add columns first, remove them in a later release), so a rollback never breaks the database.
+
+---
+
+## 19. Costs by stage [E]
+
+| Item | Pre-launch | Launch (0–10k MAU) | 100k MAU | 1M MAU |
+|---|---|---|---|---|
+| Domain | – | ~$12 / year | same | same |
+| Cloudflare | Free | Free | Free / Pro ($20–25) | Pro + Load Balancing (~$25–100) |
+| App server(s) | ₹0 (local / free tier) | $10–20 | $30–60 | $100–300 |
+| PostgreSQL (managed) | Free tier | Free – $19 | $19–70 | $70–300 |
+| Redis | local / free tier | on the app server | $0–30 | $30–100 |
+| R2 storage | Free tier | Free tier | ~$1–5 | ~$5–20 |
+| Sentry | Free | Free | Free – $26 | $26–80 |
+| Grafana Cloud | Free | Free | Free | Free – $50 |
+| Email (login links) | Free tier | Free tier | ~$0–20 | ~$20–50 |
+| Realtime + TURN (phase 2) | – | – | ~$0–20 | ~$20–100 |
+| **Total costs / month** | **₹0** | **~$20–40** | **~$100–250** | **~$300–1,000** |
+| **Estimated income / month** | **₹0** | **~$0–90** | **~$240–1,500** | **~$3.6k–18k** |
+| **Net / month** | **₹0** | **~−$40 to +$70** | **~−$10 to +$1,400** | **~+$2.6k to +$17.7k** |
+
+Income = MAU × sessions per user (3–6 a month) × $0.6–3 per 1,000 sessions, a blended rate after the feeds' costs and share [E] (business plan 6.5). Game files cost nothing because they load from the feeds' CDNs. Meta ad spend isn't included (owned by the project owner).
+
+---
+
+## 20. Scaling path (what to add, and when)
+
+| Trigger | Action |
+|---|---|
+| API CPU > 60% at peak | Add a second API container / server behind the load balancer |
+| Database CPU > 60% or slow queries | Add indexes, move more reads to Redis, then upgrade the database plan; add a read replica for heavy reads |
+| `play_events` too large | Shorter retention + rollups; if still too big, move raw events to ClickHouse |
+| Search slow or not good enough | Add Meilisearch or Typesense |
+| Events ingest becomes the hot path | First service to move to Go (section 16) |
+| Players worldwide complain about speed | Pages are already at the edge; add an API region (e.g. EU) with a database read replica |
+| Friend rooms launch (month 4) | Add the `realtime` service (section 13) |
+| Voice rooms need more than 4 people | Add a media server (SFU, e.g. open-source LiveKit) |
+| Many relayed voice calls | Add TURN capacity or move to a managed TURN service |
+
+---
+
+## 21. Failure modes
+
+| Failure | What players see | Handling |
+|---|---|---|
+| PostgreSQL down | Cached pages still work; login and favorites pause | Managed failover; API returns friendly errors; alert |
+| Redis down | Slower pages; queues pause | API reads Postgres directly; events buffered or dropped (non-critical); alert |
+| API down | Cached pages still work; personal features hidden | Health checks + auto-restart; second instance at growth stage |
+| A feed is down | Its games don't load | Health check marks them broken and hides them (GameDistribution: player reports unless it allows the check); other feeds unaffected |
+| Viral traffic spike | Little change for players | Cloudflare absorbs page traffic; rate limits protect the API; add containers |
+| Bad deployment | Errors after release | Smoke test + automatic rollback; manual one-command rollback |
+| DDoS or bot attack | Little change | Cloudflare protection; stricter rules if needed |
+| Invalid ad traffic (bots) | Ad account risk | Cloudflare bot rules; avoid low-quality paid placements; watch ad network reports |
+| Data loss | — | Point-in-time restore; monthly restore test |
+| Leaked secret | — | Rotate keys; secrets never in git; access logs |
+| `realtime` down | Chat and voice pause; games keep working | Auto-restart; clients reconnect automatically; second instance via the Redis adapter |
+| AI crawlers blocked by mistake | Missing from AI answers | Monthly crawler-access check (Cloudflare settings + robots.txt); alert on sudden drop in AI referrals |
+
+---
+
+## 22. Testing strategy
+
+| Level | Tooling | Covers |
+|---|---|---|
+| Unit | Vitest / Jest | Business logic, helpers |
+| API integration | Jest + a real Postgres and Redis (Testcontainers) | Every endpoint against the OpenAPI contract |
+| End-to-end | Playwright | Key flows: open home → search → play; login; favorite; challenge link; PWA install |
+| Load test | k6, before launch | API 200 req/s and events 500/s sustained; cached pages at 2,000 req/s via Cloudflare |
+| Lighthouse CI | On pull requests | Performance budget and Core Web Vitals |
+
+---
+
+## 23. Open technical decisions
+
+| ID | Question | When |
+|---|---|---|
+| T9 / T16 | Exact hosting provider and production deployment details | Before launch (month 3) |
+| — | Email provider for login links | Month 2 |
+| — | PWA service-worker library | Month 1 |
+| — | Consent management tool (must be Google-certified for EEA ads) | Month 2 |
+| — | TURN: self-hosted coturn vs managed TURN service | Month 4 |
+| — | Profanity / abuse filter library and age-confirmation flow for chat | Month 4 |
+
+---
+
+## 24. Sources
+
+- Header and source checks of poki.com, crazygames.com, coolmathgames.com, gamedistribution.com, miniclip.com, y8.com, armorgames.com, playgama.com (2026-11-28) [V]
+- [Cloudflare case study: Poki](https://www.cloudflare.com/case-studies/poki) · [Cloudflare case study: CrazyGames](https://www.cloudflare.com/case-studies/crazygames/) · [AWS blog: CrazyGames friends system](https://aws.amazon.com/blogs/gametech/crazygames-upgrades-platform-with-real-time-friends-system-using-aws-appsync)
+- [Cloudflare: Next.js on Workers (OpenNext)](https://developers.cloudflare.com/workers/framework-guides/web-apps/opennext/)
+- [Cloudflare: Prisma with Hyperdrive](https://developers.cloudflare.com/hyperdrive/examples/connect-to-postgres/postgres-drivers-and-libraries/prisma-orm/) · [Prisma: Cloudflare Workers guide](https://www.prisma.io/docs/guides/cloudflare-workers)
+- [Cloudflare Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) · [Cloudflare KV pricing](https://developers.cloudflare.com/kv/platform/pricing)
+- [Cloudflare: OpenTelemetry export](https://developers.cloudflare.com/workers/observability/exporting-opentelemetry-data) · [Grafana: Workers to Grafana Cloud](https://grafana.com/blog/send-opentelemetry-traces-and-logs-from-cloudflare-workers-to-grafana-cloud/)
+- AEO: [Search Engine Journal](https://www.searchenginejournal.com/answer-engine-optimization/) · [Similarweb: AI search optimization](https://aisearch.similarweb.com/blog/ai-search-optimization-best-practices/) · [Surfer: AEO](https://surferseo.com/blog/answer-engine-optimization) · [Cloudflare: AI crawler defaults (2025)](https://cloudflare.com/press-releases/2025/cloudflare-just-changed-how-ai-crawlers-scrape-the-internet-at-large) · [Help Net Security: Cloudflare AI crawler changes (2026)](https://www.helpnetsecurity.com/2026/07/02/cloudflare-ai-crawler-controls/)
+- Robots.txt and game-page checks of poki.com, crazygames.com, coolmathgames.com (2026-11-28) [V]
+- [GitHub: poki/netlib](https://github.com/poki/netlib) · [Poki job post (Go)](https://jobs.lever.co/poki/65cf0948-e096-4db9-8e02-611adb25d681)
+- Poki developer docs: [SDK overview](https://developers.poki.com/guide/sdk-overview) · [Requirements](https://developers.poki.com/guide/requirements-quality)

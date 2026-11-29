@@ -1,0 +1,878 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Business Plan · Web Games Portal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: reading column with wide visual blocks; sticky section nav; status + confidence chips throughout. */
+:root {
+  --bg: #f5f7fb; --surface: #ffffff; --fg: #141a2e; --muted: #5a6380; --line: #dde2ee;
+  --accent: #2f55e0; --accent-soft: #e6ecfd; --accent-2: #0f9d8a; --accent-2-soft: #dcf4f0;
+  --ok: #157a4f; --ok-soft: #e1f4ea; --warn: #8a5a00; --warn-soft: #fbf0d6; --bad: #b42335; --bad-soft: #fbe3e6;
+  --est: #a1306b; --est-soft: #f9e4ef;
+  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e1220; --surface: #161b2d; --fg: #e7eaf4; --muted: #9aa3c0; --line: #2a3150;
+    --accent: #7d98ff; --accent-soft: #1f2a52; --accent-2: #4fd1bd; --accent-2-soft: #12322e;
+    --ok: #5fd39a; --ok-soft: #123326; --warn: #f0c060; --warn-soft: #3a2d10; --bad: #ff7d8c; --bad-soft: #3d1820;
+    --est: #f08cc0; --est-soft: #3b1730;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.6; }
+.wrap { max-width: 1080px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3, h4 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(2.1rem, 6vw, 3.4rem); font-weight: 800; letter-spacing: -0.02em; }
+h2 { font-size: clamp(1.5rem, 3.4vw, 2rem); font-weight: 800; letter-spacing: -0.01em; }
+h3 { font-size: 1.15rem; font-weight: 600; }
+h4 { font-size: 0.95rem; font-weight: 600; }
+p { margin: 0; max-width: 70ch; }
+a { color: var(--accent); }
+a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+code { font-family: var(--font-mono); font-size: 0.85em; background: var(--accent-soft); padding: 0.05rem 0.3rem; border-radius: 4px; }
+.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.eyebrow { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.muted { color: var(--muted); }
+.small { font-size: 0.875rem; }
+
+header.top { background: var(--surface); border-bottom: 1px solid var(--line); }
+header.top .wrap { padding-block: 2.75rem 2rem; display: grid; gap: 1rem; }
+.lede { font-size: 1.1rem; color: var(--muted); max-width: 64ch; }
+.legend { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; font-size: 0.85rem; color: var(--muted); align-items: center; }
+
+.chip { display: inline-block; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; padding: 0.1rem 0.45rem; border-radius: 4px; white-space: nowrap; vertical-align: 0.12em; }
+.chip.ok { color: var(--ok); background: var(--ok-soft); }
+.chip.open { color: var(--warn); background: var(--warn-soft); }
+.chip.est { color: var(--est); background: var(--est-soft); }
+.chip.poki { color: var(--accent); background: var(--accent-soft); }
+.chip.v { color: var(--accent-2); background: var(--accent-2-soft); }
+.chip.bad { color: var(--bad); background: var(--bad-soft); }
+
+nav.toc { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+nav.toc .wrap { display: flex; gap: 0.25rem; overflow-x: auto; padding-block: 0.5rem; scrollbar-width: none; }
+nav.toc a { flex: none; text-decoration: none; color: var(--muted); font-size: 0.85rem; font-weight: 500; padding: 0.35rem 0.65rem; border-radius: 6px; }
+nav.toc a:hover { color: var(--fg); background: var(--accent-soft); }
+
+main section { padding-block: 3rem 0.5rem; scroll-margin-top: 3.25rem; }
+.sec-head { display: grid; gap: 0.45rem; margin-bottom: 1.5rem; }
+.stack { display: grid; gap: 1.25rem; }
+.grid2, .grid3, .grid4 { display: grid; gap: 1rem; }
+.grid2 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.grid3 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+.grid4 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+.grid2 > *, .grid3 > *, .grid4 > * { min-width: 0; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 1.15rem; display: grid; gap: 0.65rem; align-content: start; }
+ul.clean { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.35rem; }
+.callout { border-left: 4px solid var(--accent); background: var(--accent-soft); padding: 0.95rem 1.15rem; border-radius: 0 8px 8px 0; display: grid; gap: 0.35rem; }
+.callout.warn { border-color: var(--warn); background: var(--warn-soft); }
+
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.stat { background: var(--surface); padding: 1rem 1.15rem; display: grid; gap: 0.3rem; align-content: start; }
+.stat .v { font-family: var(--font-display); font-size: 1.9rem; font-weight: 800; line-height: 1; letter-spacing: -0.02em; }
+.stat .k { font-size: 0.85rem; color: var(--muted); }
+
+.tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+th, td { text-align: left; padding: 0.6rem 0.85rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; background: var(--bg); }
+tr:last-child td { border-bottom: 0; }
+
+/* flow */
+.flow { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 0.85rem; }
+.node { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 0.85rem; display: grid; gap: 0.2rem; position: relative; }
+.node b { font-family: var(--font-display); }
+.node span { font-size: 0.85rem; color: var(--muted); }
+.node.hl { border-color: var(--accent); background: var(--accent-soft); }
+.flow .node:not(:last-child)::after { content: "→"; position: absolute; right: -0.7rem; top: 50%; transform: translateY(-50%); color: var(--accent); font-weight: 700; background: var(--bg); line-height: 1; }
+@media (max-width: 700px) { .flow .node:not(:last-child)::after { content: "↓"; right: 50%; top: auto; bottom: -0.8rem; transform: translateX(50%); } }
+
+/* range bars */
+.bars { display: grid; gap: 0.7rem; }
+.bar-row { display: grid; grid-template-columns: 8.5rem 1fr 6rem; gap: 0.75rem; align-items: center; font-size: 0.9rem; }
+.track { position: relative; height: 0.85rem; background: var(--bg); border: 1px solid var(--line); border-radius: 99px; overflow: hidden; }
+.fill { position: absolute; top: 0; bottom: 0; background: var(--accent); border-radius: 99px; }
+.fill.alt { background: var(--accent-2); }
+@media (max-width: 520px) { .bar-row { grid-template-columns: 1fr auto; } .bar-row .track { grid-column: 1 / -1; grid-row: 2; } }
+
+/* months */
+.months { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.5rem; }
+.mstep { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 0.75rem; display: grid; gap: 0.25rem; text-decoration: none; color: inherit; }
+.mstep:hover { border-color: var(--accent); }
+.mstep .m { font-family: var(--font-mono); font-size: 0.75rem; color: var(--accent); font-weight: 600; }
+.mstep b { font-size: 0.9rem; line-height: 1.25; }
+.mstep span { font-size: 0.78rem; color: var(--muted); }
+@media (max-width: 860px) { .months { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .months { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.month { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; scroll-margin-top: 3.5rem; }
+.month-head { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: baseline; justify-content: space-between; padding: 1rem 1.15rem; border-bottom: 1px solid var(--line); background: var(--bg); }
+.month-head .mn { font-family: var(--font-mono); color: var(--accent); font-weight: 600; font-size: 0.85rem; }
+.month-body { padding: 1.15rem; display: grid; gap: 1rem; }
+.checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+.checks li { display: grid; grid-template-columns: 1.1rem 1fr auto; gap: 0.5rem; align-items: start; font-size: 0.92rem; }
+.checks li::before { content: ""; width: 0.85rem; height: 0.85rem; border: 2px solid var(--accent); border-radius: 3px; margin-top: 0.3rem; }
+.owner { font-size: 0.68rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; padding: 0.1rem 0.4rem; border-radius: 4px; white-space: nowrap; }
+.owner.dev { color: var(--accent); background: var(--accent-soft); }
+.owner.po { color: var(--accent-2); background: var(--accent-2-soft); }
+.owner.both { color: var(--muted); background: var(--bg); border: 1px solid var(--line); }
+.pass { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 0.75rem; }
+.pass > div { border-radius: 8px; padding: 0.8rem 0.95rem; display: grid; gap: 0.25rem; font-size: 0.9rem; }
+.pass .ok { background: var(--ok-soft); }
+.pass .ok h4 { color: var(--ok); }
+.pass .behind { background: var(--warn-soft); }
+.pass .behind h4 { color: var(--warn); }
+
+/* gantt */
+.gantt { display: grid; grid-template-columns: minmax(8rem, 12rem) repeat(6, minmax(2.2rem, 1fr)); gap: 0.35rem 0.25rem; align-items: center; font-size: 0.85rem; min-width: 560px; }
+.gantt .gh { font-family: var(--font-mono); font-size: 0.72rem; color: var(--muted); text-align: center; }
+.gantt .gb { height: 1.1rem; border-radius: 4px; background: var(--accent); }
+.gantt .gb.light { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+.gantt .gb.teal { background: var(--accent-2); }
+
+/* scale steps */
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 0.75rem; }
+.step { background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--accent); border-radius: 10px; padding: 0.9rem; display: grid; gap: 0.35rem; align-content: start; }
+.step .lvl { font-family: var(--font-mono); font-size: 0.75rem; color: var(--accent); font-weight: 600; }
+
+.matrix td.c { text-align: center; }
+.dot { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--accent); }
+.dot.half { background: transparent; border: 2px solid var(--accent); }
+
+footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
+.sources ul { columns: 2 320px; column-gap: 2rem; }
+.sources li { break-inside: avoid; }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <div class="eyebrow">Business plan · Updated 28 Nov 2026 · Working name: TBD</div>
+    <h1>Web Games Portal: Business Plan</h1>
+    <p class="lede">A free, instant-play browser games site in the style of Poki, with our own name, UI and brand. How the market works, what we build, how we make money, and the month-by-month plan to 1 million users.</p>
+    <div class="legend">
+      <span><span class="chip ok">Decided</span> agreed ("work in progress" = starting plan we refine as we learn)</span>
+      <span><span class="chip open">Open</span> not decided yet</span>
+      <span><span class="chip v">Verified</span> checked directly</span>
+      <span><span class="chip poki">Poki claim</span> Poki's own figure</span>
+      <span><span class="chip est">Estimate</span> third-party or our model</span>
+    </div>
+  </div>
+</header>
+
+<nav class="toc" aria-label="Sections">
+  <div class="wrap">
+    <a href="#goal">Goal</a><a href="#decisions">Decisions</a><a href="#poki">How Poki works</a><a href="#aeo">Poki &amp; AI search</a><a href="#position">Positioning</a><a href="#product">Product</a><a href="#games">Games</a><a href="#money">Money</a><a href="#plan">6-month plan</a><a href="#growth">Growth</a><a href="#scale">Scaling</a><a href="#roles">Roles</a><a href="#risks">Risks</a><a href="#open">Open</a><a href="#sources">Sources</a>
+  </div>
+</nav>
+
+<main class="wrap">
+
+<section id="goal">
+  <div class="sec-head">
+    <div class="eyebrow">Summary</div>
+    <h2>The goal</h2>
+    <p>Players open the site and play instantly on phone or PC, with no download and no account needed. Games come from free HTML5 game feeds at launch. The site earns money from ads in and around the games.</p>
+  </div>
+  <div class="stats">
+    <div class="stat"><span class="v">1M</span><span class="k">monthly active users by month 6</span></div>
+    <div class="stat"><span class="v">6 months</span><span class="k">~2 build · ~1 launch · 3 grow</span></div>
+    <div class="stat"><span class="v">US-first</span><span class="k">plus India and the rest of the world</span></div>
+    <div class="stat"><span class="v">Revenue ≥ costs</span><span class="k">the site pays for itself within 6 months</span></div>
+  </div>
+</section>
+
+<section id="decisions">
+  <div class="sec-head">
+    <div class="eyebrow">Decision register</div>
+    <h2>What we've agreed</h2>
+  </div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>ID</th><th>Decision</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td class="num">B1</td><td>Same model and features as Poki, with our <b>own name, UI, brand and design</b></td><td><span class="chip ok">Decided</span></td></tr>
+        <tr><td class="num">B2</td><td>Headline goal: <b>1M monthly active users by month 6</b>, tracked with monthly checkpoints</td><td><span class="chip ok">Decided</span></td></tr>
+        <tr><td class="num">B3</td><td><b>US-first</b> market; India and global also served</td><td><span class="chip ok">Decided</span></td></tr>
+        <tr><td class="num">B4</td><td><b>General audience, all ages, family-safe games.</b> Not aimed at children, no "unblocked" branding.</td><td><span class="chip ok">Decided</span></td></tr>
+        <tr><td class="num">B5</td><td>As many free feed games as possible; our own games if time allows; licensed games if funded</td><td><span class="chip ok">Decided</span></td></tr>
+        <tr><td class="num">B6</td><td>Game feeds: <b>Playgama at launch, plus GamePix if its terms are acceptable; GameDistribution and GameSnacks once AdSense is approved.</b> Brand filter at import; duplicates keep the best-paying copy (see <a href="#games">Games</a>). <b>Work in progress</b>: we adjust as we go.</td><td><span class="chip ok">Decided</span></td></tr>
+        <tr><td class="num">B7</td><td>Feed ads from day 1, then AdSense / H5 Games Ads; <b>revenue ≥ costs within 6 months</b></td><td><span class="chip ok">Decided</span></td></tr>
+        <tr><td class="num">B8</td><td>Launch with the full player product; <b>developer portal + SDK in phase 2</b></td><td><span class="chip ok">Decided</span></td></tr>
+        <tr><td class="num">B9</td><td>~2 months build, ~1 month launch and measure, then grow; friends test before launch</td><td><span class="chip ok">Decided</span></td></tr>
+        <tr><td class="num">B10</td><td>Growth through SEO + AEO, daily short videos, play-with-friends sharing and Meta ads</td><td><span class="chip ok">Decided</span></td></tr>
+        <tr><td class="num">B11</td><td>SEO and AEO details</td><td><span class="chip open">Open</span></td></tr>
+        <tr><td class="num">B15</td><td><b>SEO and AEO (AI search) as one workstream, equal focus.</b> The same pages serve both, plus AEO extras.</td><td><span class="chip ok">Decided</span></td></tr>
+        <tr><td class="num">B16</td><td><b>Friend rooms with private chat and voice</b>, invited friends only. Text month 4, voice month 5.</td><td><span class="chip ok">Decided</span></td></tr>
+        <tr><td class="num">B12</td><td>Developer: all development + UI. Project owner: ads, videos, feeds, investors, business.</td><td><span class="chip ok">Decided</span></td></tr>
+        <tr><td class="num">B13</td><td>Final name and domain</td><td><span class="chip open">Open</span></td></tr>
+        <tr><td class="num">B14</td><td>Investor plan</td><td><span class="chip open">Open</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="poki">
+  <div class="sec-head">
+    <div class="eyebrow">Market understanding</div>
+    <h2>How Poki works</h2>
+    <p>Poki is a storefront and ad business for other studios' games. It doesn't make games; it picks the best ones, hosts them, sends players to them and earns from the ads.</p>
+  </div>
+  <div class="stack">
+    <div class="stats">
+      <div class="stat"><span class="v">~100M</span><span class="k">monthly players <span class="chip poki">Poki</span></span></div>
+      <div class="stat"><span class="v">1B</span><span class="k">plays in June 2025 <span class="chip poki">Poki</span></span></div>
+      <div class="stat"><span class="v">$100–200M</span><span class="k">revenue per year <span class="chip est">Estimate</span></span></div>
+      <div class="stat"><span class="v">~65</span><span class="k">staff, no outside funding <span class="chip poki">Poki</span></span></div>
+    </div>
+    <div class="flow" role="list" aria-label="Poki's model">
+      <div class="node" role="listitem"><b>Developer</b><span>Builds a web game, adds the Poki SDK</span></div>
+      <div class="node" role="listitem"><b>Poki checks it</b><span>Curation, QA, automated playtests</span></div>
+      <div class="node hl" role="listitem"><b>Players</b><span>Instant play, no install, no account</span></div>
+      <div class="node" role="listitem"><b>Ads</b><span>Video breaks, reward ads, display ads</span></div>
+      <div class="node" role="listitem"><b>Revenue share</b><span>Split between Poki and the developer</span></div>
+    </div>
+    <div class="grid3">
+      <div class="panel">
+        <h3>How it makes money</h3>
+        <ul class="clean small">
+          <li>~100% advertising. No in-app purchases, no subscription.</li>
+          <li><b>Midroll video ads:</b> the game offers natural pauses, and Poki decides whether an ad plays.</li>
+          <li><b>Rewarded ads:</b> the player chooses to watch for a reward. The best-paying format.</li>
+          <li>Mobile title-bar ads, website display ads, brand deals.</li>
+          <li>Developer deals: exclusive (reportedly 50/50 <span class="chip est">Unconfirmed</span>) or a one-time license fee.</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>Why it's hard to beat</h3>
+        <ul class="clean small">
+          <li>10+ years of Google ranking on generic game searches</li>
+          <li>Flywheel: players → developer income → better games → players</li>
+          <li>Exclusive games and playtest data</li>
+          <li>Self-funded, so it can stay light on ads</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>Rules it sets for games</h3>
+        <ul class="clean small">
+          <li>Only Poki's SDK may show ads; no outgoing links</li>
+          <li>No outside network requests without approval</li>
+          <li>No chat, no personal data (child safety)</li>
+          <li><b>Must stay playable with ad blockers.</b> Games may not block or nag; Poki handles any messaging.</li>
+          <li>Phone, tablet, desktop; loads in under ~10 s</li>
+        </ul>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="tbl">
+        <table>
+          <thead><tr><th>Poki's weak spot</th><th>Our opportunity</th></tr></thead>
+          <tbody>
+            <tr><td>Ads are nearly all its revenue</td><td>Same risk for us. Keep costs near zero.</td></tr>
+            <tr><td>Relies heavily on Google search</td><td>Compete on niches and social video, not generic searches</td></tr>
+            <tr><td>Large child audience (limits targeted ads)</td><td>General audience earns more per visit</td></tr>
+            <tr><td>Generic catalog</td><td>Play with friends, mobile PWA, faster discovery</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="tbl">
+        <table>
+          <thead><tr><th>Competitor</th><th>Model</th></tr></thead>
+          <tbody>
+            <tr><td>CrazyGames</td><td>Closest rival, similar model</td></tr>
+            <tr><td>GameDistribution, Playgama, GamePix</td><td>Spread games across many small sites</td></tr>
+            <tr><td>CoolMath, Miniclip, Y8, Armor Games</td><td>Older portals</td></tr>
+            <tr><td>App stores, Roblox, YouTube Playables</td><td>Compete for the same spare time</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="aeo">
+  <div class="sec-head">
+    <div class="eyebrow">Market understanding · AEO</div>
+    <h2>How Poki does in AI search</h2>
+    <p>AEO (answer or AI engine optimization) means getting named and linked inside answers from ChatGPT, Perplexity, Gemini and Google's AI Overviews. Checked on 28 Nov 2026.</p>
+  </div>
+  <div class="stack">
+    <div class="stats">
+      <div class="stat"><span class="v">Allowed</span><span class="k">AI crawlers aren't blocked in Poki's robots.txt <span class="chip v">Verified</span></span></div>
+      <div class="stat"><span class="v">~1,800</span><span class="k">words of server-rendered text on a Poki game page, plus FAQ structured data <span class="chip v">Verified</span></span></div>
+      <div class="stat"><span class="v">~79</span><span class="k">words on a sampled CrazyGames game page, no structured data <span class="chip v">Verified</span></span></div>
+      <div class="stat"><span class="v">≈ 0.04%</span><span class="k">of Poki's visits come from ChatGPT + Perplexity (~60k of ~150M) <span class="chip est">Estimate</span></span></div>
+    </div>
+    <div class="grid3">
+      <div class="panel"><h3>Poki is already good on-page</h3><p class="small">Long answers, FAQs, 34 languages. We can't beat it on generic "free online games" questions.</p></div>
+      <div class="panel"><h3>The gap: specific questions</h3><p class="small">"Best 2-player games to play online with a friend", "games to play on a video call", "no-download games for phones". Few portals build pages that answer these directly.</p></div>
+      <div class="panel"><h3>AI favors outside mentions</h3><p class="small">AI answers lean on pages that already rank, and on Reddit, lists, reviews and YouTube. AEO = good SEO + answer-shaped pages + being mentioned elsewhere.</p></div>
+    </div>
+    <div class="callout">
+      <h4>Our decision: SEO + AEO as one workstream, equal focus</h4>
+      <p class="small">AI assistants look things up in search indexes before answering (Google's for AI Overviews; ChatGPT reportedly leans on Bing's <span class="chip est">Est.</span>). So SEO is the foundation and AEO adds extras on top: answer-first pages, question pages with our own data, Bing + IndexNow, AI crawlers allowed (including Cloudflare's settings), off-site mentions, and a monthly check of 20 tracked questions. AI traffic is small for game portals today, so this is a low-cost bet on where search is heading.</p>
+    </div>
+  </div>
+</section>
+
+<section id="position">
+  <div class="sec-head">
+    <div class="eyebrow">Positioning</div>
+    <h2>Who we're for and why we're different</h2>
+  </div>
+  <div class="callout">
+    <h3>"Free games, instantly, on any device. Play with your friends."</h3>
+    <p class="small">General audience, all ages. Family-safe catalog. US first, then India and global.</p>
+  </div>
+  <div class="grid3" style="margin-top:1rem">
+    <div class="panel"><h3>Mobile-first app</h3><p class="small">An installable PWA built for phones first, in portrait and landscape.</p></div>
+    <div class="panel"><h3>Play with friends</h3><p class="small">A challenge link on every game, a strong 2-player section, and private friend rooms with chat and voice (phase 2).</p></div>
+    <div class="panel"><h3>Fast and clean</h3><p class="small">Instant loading, respectful ads, broken games hidden automatically.</p></div>
+  </div>
+</section>
+
+<section id="product">
+  <div class="sec-head">
+    <div class="eyebrow">Product scope</div>
+    <h2>What we're building</h2>
+  </div>
+  <div class="grid3">
+    <div class="panel" style="border-top:4px solid var(--accent)">
+      <div class="eyebrow">At launch · full player product</div>
+      <ul class="clean small">
+        <li><b>Discovery:</b> home (trending, new, popular), categories, tags, typo-tolerant search, similar games</li>
+        <li><b>Game page:</b> framed play, fullscreen, how to play, controls, rating, report broken</li>
+        <li><b>Play with friends:</b> challenge links (WhatsApp, copy, share), 2-player section</li>
+        <li><b>Mobile:</b> installable PWA, phone-first layout</li>
+        <li><b>Accounts (optional):</b> Google or email link; favorites, history and ratings sync</li>
+        <li><b>SEO:</b> server-rendered pages, sitemap, structured data</li>
+        <li><b>Trust:</b> privacy, terms, cookie consent, account deletion</li>
+        <li><b>Ops:</b> admin panel, analytics, monitoring, broken-game checks</li>
+      </ul>
+    </div>
+    <div class="panel" style="border-top:4px solid var(--accent-2)">
+      <div class="eyebrow">Phase 2 · months 4–6</div>
+      <ul class="clean small">
+        <li><b>Developer portal:</b> studios submit games, see stats, get a revenue share</li>
+        <li><b>Our own SDK:</b> ad breaks, gameplay events, analytics</li>
+        <li><b>Friend rooms:</b> private text chat (month 4) and voice (month 5); see below</li>
+        <li>Friends list and online presence</li>
+        <li>More languages (Spanish, Portuguese, Hindi are candidates)</li>
+        <li>Original games, if time allows</li>
+      </ul>
+    </div>
+    <div class="panel" style="border-top:4px solid var(--bad)">
+      <div class="eyebrow">Not possible or out of scope</div>
+      <ul class="clean small">
+        <li>Leaderboards for feed games (they don't send scores to us); only for our own games</li>
+        <li><b>Public chat with strangers</b> and open lobbies (child-safety risk)</li>
+        <li>In-app purchases (not the model)</li>
+      </ul>
+    </div>
+  </div>
+  <div class="panel" style="margin-top:1rem">
+    <div class="eyebrow">Phase 2 · Decided</div>
+    <h3>Friend rooms: private chat and voice</h3>
+    <div class="flow" role="list" aria-label="How a friend room works">
+      <div class="node" role="listitem"><b>Create</b><span>"Play with friends" makes a private room + invite link</span></div>
+      <div class="node" role="listitem"><b>Join</b><span>Friends open the link, sign in, land on the same game</span></div>
+      <div class="node hl" role="listitem"><b>Talk</b><span>Chat panel beside the game (drawer on phones); voice with mic on/off</span></div>
+      <div class="node" role="listitem"><b>Play</b><span>Multiplayer games: share the game's code in chat. Single-player: play side by side.</span></div>
+    </div>
+    <div class="grid2">
+      <div class="tbl"><table><thead><tr><th>Item</th><th>Detail</th></tr></thead><tbody>
+        <tr><td>Text chat</td><td>Month 4 · up to 8 people</td></tr>
+        <tr><td>Voice</td><td>Month 5 · up to 4 people · never recorded</td></tr>
+        <tr><td>Who</td><td>Signed-in users aged 13+; guests can play but not chat</td></tr>
+      </tbody></table></div>
+      <div class="panel" style="background:var(--warn-soft);border-color:transparent">
+        <h4>Safety controls</h4>
+        <p class="small">Invite-only (no strangers, no public rooms) · word filter · no links, images or contact details · mute, block, report · owner can remove people · rate limits · chat kept 30 days for reports only.</p>
+      </div>
+    </div>
+    <p class="small muted">Poki bans chat <i>inside games</i>. Ours sits outside the game, on our own page, private between invited friends.</p>
+  </div>
+</section>
+
+<section id="games">
+  <div class="sec-head">
+    <div class="eyebrow">Game supply</div>
+    <h2>Where the games come from</h2>
+    <p>Launch with the biggest catalog we can get from free feeds. One copy per game, broken games hidden automatically. <span class="chip ok">Decided</span></p>
+    <p class="small muted">Which feeds: <span class="chip ok">Decided</span> (B6), <b>work in progress</b>; we refine it as we sign up and see real numbers. Researched 2026-11-28 from each platform's own contracts, docs and public catalog feeds. "Its own claim" = the platform's marketing figure, not checked.</p>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><span class="v num">~21,960</span><span class="k">GameDistribution games in its public catalog API (verified)</span></div>
+    <div class="stat"><span class="v num">~37,600</span><span class="k">GameMonetize games in its public feed (verified)</span></div>
+    <div class="stat"><span class="v num">~16,900</span><span class="k">GamePix games in its public feed (verified)</span></div>
+    <div class="stat"><span class="v num">33–60%</span><span class="k">Our share of <b>net</b> ad revenue across the feeds with published terms</span></div>
+  </div>
+
+  <h3 style="margin-top:1.5rem">How a feed works for us</h3>
+  <ul class="small">
+    <li>We put the feed's game URL in an iframe. Game files and in-game ads come from the feed's servers.</li>
+    <li>The feed sells the in-game ads, takes its costs off the top, and pays us a <b>percentage of net revenue</b> (gross minus ad-platform and hosting costs, minus invalid traffic).</li>
+    <li>We may not change the games, host the files ourselves, or use them in native apps without written approval.</li>
+    <li>Catalogs come as JSON feeds. GameDistribution, GameMonetize and GamePix publish theirs without a login.</li>
+  </ul>
+
+  <h3 style="margin-top:1.5rem">Comparison <span class="small muted">(checked 2026-11-28)</span></h3>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Source</th><th>Games we can get</th><th>Our share</th><th>Payout</th><th>What we need first</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td><b>GameDistribution</b> (Azerion)</td><td class="num">~21,960 <span class="chip v">V</span></td><td><b>33% of net</b> <span class="chip v">V</span><br><span class="small muted">Terms of 19 Jun 2025, 3.1</span></td><td>From €100, within 60 days</td><td><b>Google Ad Manager account</b> (2.6), which needs <b>AdSense</b> first, so not usable until AdSense approves us</td><td>Largest. Tags like "Kids Friendly", "No Blood"</td></tr>
+        <tr><td><b>Playgama</b></td><td class="num">3,085 <span class="chip v">V</span><br><span class="small muted">10,000+ on its own site</span></td><td><b>40% of net</b> <span class="chip v">V</span><br><span class="small muted">"Up to 50%" on landing page</span></td><td>From $100, bank transfer</td><td>Partner sign-up and approval. <b>No Google approval needed</b></td><td>The old 70–90% figure is the <b>developer</b> share. About 24 titles use others' brands</td></tr>
+        <tr><td><b>GameMonetize</b></td><td class="num">~37,600 <span class="chip v">V</span></td><td>45% <span class="chip est">Its own claim</span></td><td>From $30, PayPal or USDT, Net 30</td><td>Sign-up</td><td>Biggest feed, weakest paperwork (no publisher contract published)</td></tr>
+        <tr><td><b>GamePix</b></td><td class="num">~16,900 <span class="chip v">V</span></td><td><span class="chip open">Not published</span></td><td><span class="chip open">Not published</span></td><td>Dashboard sign-up</td><td>Free white-label portal; separate kids site</td></tr>
+        <tr><td><b>Famobi</b> (html5games.com)</td><td class="num">653 <span class="chip v">V</span></td><td><span class="chip open">Negotiated</span></td><td><span class="chip open">Not published</span></td><td>Contact and a signed deal</td><td>Premium brands (Cut the Rope, Om Nom Run)</td></tr>
+        <tr><td><b>Google GameSnacks</b></td><td class="num">477 <span class="chip v">V</span></td><td><b>60% of ad revenue</b> <span class="chip v">V</span></td><td>Through AdSense</td><td><b>AdSense account</b> + interest form; beta Google can cancel</td><td>Our site must <b>not be directed to children</b></td></tr>
+        <tr><td><b>Gamezop</b></td><td class="num">250+ <span class="chip est">Its own claim</span></td><td><span class="chip open">Contract</span></td><td>₹500 for India-based partners (2025 trial)</td><td>Contact sales</td><td>Built for apps. Its terms say <b>players must be 18+</b></td></tr>
+        <tr><td><b>Y8</b></td><td colspan="5" class="small">No publisher feed found. Its revenue-share page now goes to the developer portal: a place to publish our own games (inference).</td></tr>
+        <tr><td><b>CrazyGames, Poki</b></td><td colspan="5" class="small">No publisher or embed program found (inference). Not a source.</td></tr>
+        <tr><td><b>Open-source games</b></td><td>Host ourselves</td><td>100% of our own ads</td><td>—</td><td>Check each licence</td><td>Code licence ≠ art licence</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 style="margin-top:1.5rem">What the contracts say about our questions</h3>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Question</th><th>Answer</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td><b>Paid traffic (Meta ads)</b></td><td>No contract mentions paid ads. GameDistribution allows only "Distributor-approved methods" and no incentives. Playgama bans incentivized and misleading traffic. GameSnacks follows AdSense policies.</td><td><span class="chip bad">Get written OK first</span></td></tr>
+        <tr><td><b>Our own site ads</b></td><td>Not forbidden. GameDistribution sells the ads <i>inside</i> its games and needs our Ad Manager account.</td><td><span class="chip open">Confirm in writing</span></td></tr>
+        <tr><td><b>Change or self-host games</b></td><td>Forbidden (GameDistribution, Playgama, GameSnacks)</td><td><span class="chip ok">Settled</span></td></tr>
+        <tr><td><b>Native apps</b></td><td>Forbidden without written approval</td><td><span class="chip ok">Settled</span></td></tr>
+        <tr><td><b>Checking games work</b></td><td>GameDistribution says no access "for monitoring availability, performance, or functionality" without written consent. Reads like an anti-benchmarking clause, but <b>may cover our nightly health check</b>.</td><td><span class="chip open">Ask GameDistribution</span></td></tr>
+        <tr><td><b>Invalid traffic</b></td><td>All feeds can withhold or claw back pay (GameDistribution: up to 90 days)</td><td><span class="chip ok">Settled</span></td></tr>
+        <tr><td><b>Ending the deal</b></td><td>30 days' notice either way. Feeds can pull games any time; we remove on request.</td><td><span class="chip ok">Settled</span></td></tr>
+        <tr><td><b>Children</b></td><td>GameSnacks: not directed to children. Gamezop: 18+. Famobi: 16+ consent.</td><td><span class="chip open">Legal check</span> Probably fine with B4 if we don't market to children</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="grid2" style="margin-top:1.5rem">
+    <div class="panel">
+      <h3>Licences and copyright</h3>
+      <p class="small"><b>"Feed-provided" does not mean safe.</b> By hand count, about 24 Playgama titles are named after others' brands (Sprunki, Plants vs Zombies, Squid Game, Poppy Playtime, Geometry Dash, Skibidi Toilet), plus about 45 "brainrot" meme games of unclear status. GameMonetize tags games "roblox". GameDistribution makes us promise our pages don't infringe. <b>Rule:</b> block known brand names at import; manually check the most-played games.</p>
+      <p class="small"><b>Paid licences:</b> MarketJS about $999–3,999 per game for one domain <span class="chip est">Est.</span> · CodeCanyon per item, Regular licence usually allows free-with-ads on one site <span class="chip est">Est.</span> · Famobi custom builds.</p>
+      <p class="small"><b>Open source:</b> MIT or Apache covers code only; art, music and names can differ. CC "NC" forbids ads. GPL means sharing source. Nothing checked game by game yet.</p>
+    </div>
+    <div class="panel">
+      <h3>Revenue impact <span class="chip est">Estimate</span> <span class="small muted">(recalculated 2026-11-28)</span></h3>
+      <p class="small">Our revenue per 1,000 sessions = gross (by country) × net (we assume 70–80% of gross) × our share (40%, Playgama).</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Traffic mix</th><th>US/UK · Europe · mid · India+rest</th><th>Per 1,000 sessions</th></tr></thead>
+        <tbody>
+          <tr><td>US-led</td><td class="num">40 · 15 · 15 · 30%</td><td class="num">$1.1–3.3</td></tr>
+          <tr><td>India-heavy</td><td class="num">20 · 10 · 20 · 50%</td><td class="num">$0.65–2.0</td></tr>
+        </tbody>
+      </table></div>
+      <p class="small"><b>New planning figure: $0.6–3</b> (was $1–3). The traffic mix moves it most. GameDistribution's 33% is ~18% lower; GameSnacks' 60% is 50% higher. Break-even still holds: month 5 on pace brings at least ~$360 against $50–150 of costs. Playgama pays from $100, 30+ days after month end, so cash arrives later. Replace with measured revenue after the first month of feed reports.</p>
+      <h3>Google's own game ads</h3>
+      <p class="small">H5 Games Ads is <b>by application</b> and needs an approved AdSense account; approval isn't guaranteed <span class="chip v">V</span>. For our own games in phase 2, not feed games.</p>
+    </div>
+  </div>
+
+  <div class="callout" style="margin-top:1.5rem">
+    <h4>Feed plan <span class="chip ok">Decided</span> <span class="small muted">(B6, work in progress)</span></h4>
+    <p class="small"><b>In progress.</b> A starting plan based on public terms only. We expect to change it as we see each feed's terms after sign-up, get answers to our questions, and see real revenue and game quality per feed.</p>
+    <ol class="small">
+      <li><b>Day one: Playgama</b> (40%, $100 threshold, no Google approval needed, brand filter on) <b>plus GamePix</b> if its terms are acceptable. Apply for AdSense as soon as the live site is eligible (month 3).</li>
+      <li><b>After AdSense approval: GameDistribution</b> (biggest catalog; needs Ad Manager, which needs AdSense) <b>and GameSnacks</b> (60%).</li>
+      <li><b>Later or never:</b> Famobi (premium deal), GameMonetize (filler after the IP filter), Gamezop (apps, 18+), Y8 (no feed).</li>
+      <li><b>Duplicates:</b> keep the copy from the feed that pays us most.</li>
+      <li><b>Brand filter:</b> block known brand names at import; manually check the most-played games.</li>
+    </ol>
+  </div>
+
+  <div class="callout warn" style="margin-top:1rem">
+    <h4>Still to check <span class="owner po">Project owner</span></h4>
+    <p class="small">GamePix share and terms (dashboard) · GameMonetize publisher agreement · Gamezop share (sales) · Famobi terms · written answers from each chosen feed: <b>Meta ads allowed?</b> Own site ads allowed? Does GameDistribution's clause cover our health check? No publisher accounts were created during this research.</p>
+  </div>
+</section>
+
+<section id="money">
+  <div class="sec-head">
+    <div class="eyebrow">Revenue</div>
+    <h2>How we make money</h2>
+  </div>
+  <div class="grid2">
+    <div class="panel">
+      <h3>Revenue sources over time</h3>
+      <div class="steps">
+        <div class="step"><span class="lvl">Day 1</span><b>Feed game ads</b><span class="small muted">The feed shares ad revenue with us</span></div>
+        <div class="step"><span class="lvl">Once eligible</span><b>AdSense + H5 Games Ads</b><span class="small muted">Our own page ads; games we host ourselves</span></div>
+        <div class="step"><span class="lvl">Phase 2+</span><b>Own SDK, exclusives, brand deals</b><span class="small muted">Higher share per session</span></div>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>Ad revenue per 1,000 sessions <span class="chip est">Estimate</span></h3>
+      <div class="bars" aria-label="Revenue per 1,000 sessions by country, scale 0 to 20 dollars">
+        <div class="bar-row"><span>US, UK</span><div class="track"><div class="fill" style="left:40%;width:60%"></div></div><span class="num">$8–20</span></div>
+        <div class="bar-row"><span>Europe</span><div class="track"><div class="fill" style="left:20%;width:30%"></div></div><span class="num">$4–10</span></div>
+        <div class="bar-row"><span>Brazil, Turkey</span><div class="track"><div class="fill" style="left:5%;width:10%"></div></div><span class="num">$1–3</span></div>
+        <div class="bar-row"><span>India</span><div class="track"><div class="fill" style="left:1.5%;width:6%"></div></div><span class="num">$0.3–1.5</span></div>
+        <div class="bar-row"><span><b>Our planning figure</b></span><div class="track"><div class="fill alt" style="left:3%;width:12%"></div></div><span class="num">$0.6–3</span></div>
+      </div>
+      <p class="small muted">Scale: $0–20. The planning figure is a blended rate after the feed's costs and share, recalculated from the feed terms (see <a href="#games">Games</a>). Low end: India-heavy traffic; high end: about 40% US/UK. It rises as US traffic grows and our own ads are approved.</p>
+    </div>
+  </div>
+  <div class="callout" style="margin-top:1rem">
+    <h4>"Pays for itself" means</h4>
+    <p class="small"><b>Monthly revenue ≥ monthly running costs</b> (hosting, database, monitoring, domain, tools). Meta ad spend is tracked separately. Costs stay tiny because most traffic is served from Cloudflare's cache and games load from the feeds' servers. Target: first break-even in <b>month 5</b>, required by <b>month 6</b>.</p>
+  </div>
+</section>
+
+<section id="plan">
+  <div class="sec-head">
+    <div class="eyebrow">Monthly checkpoints</div>
+    <h2>The 6-month plan</h2>
+    <p>At the end of each month, compare actual numbers with the targets. <b>On pace</b> means the plan is working. <b>Stretch</b> is the path to 1M, which usually needs a viral moment or investment.</p>
+  </div>
+  <div class="stack">
+    <div class="months">
+      <a class="mstep" href="#m1"><span class="m">M1</span><b>Build the foundation</b><span>internal</span></a>
+      <a class="mstep" href="#m2"><span class="m">M2</span><b>Full product + private beta</b><span>100+ testers</span></a>
+      <a class="mstep" href="#m3"><span class="m">M3</span><b>Public launch</b><span>10k MAU</span></a>
+      <a class="mstep" href="#m4"><span class="m">M4</span><b>SEO and content growth</b><span>40k MAU</span></a>
+      <a class="mstep" href="#m5"><span class="m">M5</span><b>Scale + break-even</b><span>120k MAU</span></a>
+      <a class="mstep" href="#m6"><span class="m">M6</span><b>Push to 1M</b><span>300k → 1M</span></a>
+    </div>
+
+    <div class="panel">
+      <h3>Monthly active users: on pace vs stretch</h3>
+      <div class="bars" aria-label="MAU targets, log scale from 1 thousand to 1 million">
+        <div class="bar-row"><span>M3</span><div class="track"><div class="fill" style="left:0;width:33%"></div></div><span class="num">10k</span></div>
+        <div class="bar-row"><span class="muted">M3 stretch</span><div class="track"><div class="fill alt" style="left:0;width:49%"></div></div><span class="num">30k</span></div>
+        <div class="bar-row"><span>M4</span><div class="track"><div class="fill" style="left:0;width:53%"></div></div><span class="num">40k</span></div>
+        <div class="bar-row"><span class="muted">M4 stretch</span><div class="track"><div class="fill alt" style="left:0;width:67%"></div></div><span class="num">100k</span></div>
+        <div class="bar-row"><span>M5</span><div class="track"><div class="fill" style="left:0;width:69%"></div></div><span class="num">120k</span></div>
+        <div class="bar-row"><span class="muted">M5 stretch</span><div class="track"><div class="fill alt" style="left:0;width:82%"></div></div><span class="num">300k</span></div>
+        <div class="bar-row"><span>M6</span><div class="track"><div class="fill" style="left:0;width:82%"></div></div><span class="num">300k</span></div>
+        <div class="bar-row"><span class="muted">M6 stretch</span><div class="track"><div class="fill alt" style="left:0;width:100%"></div></div><span class="num">1M</span></div>
+      </div>
+      <p class="small muted">Log scale (each step is ×10: 1k → 10k → 100k → 1M). Blue = on pace, teal = stretch.</p>
+    </div>
+
+    <!-- M1 -->
+    <article class="month" id="m1">
+      <div class="month-head"><div><span class="mn">MONTH 1</span><h3>Build the foundation</h3></div><span class="small muted">Internal only</span></div>
+      <div class="month-body">
+        <ul class="checks">
+          <li>Codebase, our own design system, local setup<span class="owner dev">Developer</span></li>
+          <li>Catalog import from Playgama (plus GamePix if its terms are acceptable)<span class="owner dev">Developer</span></li>
+          <li>Home, category, search and game pages on phone and PC<span class="owner dev">Developer</span></li>
+          <li>Installable PWA shell, SEO page structure<span class="owner dev">Developer</span></li>
+          <li>Test deployment on free hosting<span class="owner dev">Developer</span></li>
+          <li>Feed sign-ups; read terms (especially paid-traffic rules)<span class="owner po">Owner</span></li>
+          <li>Social handles on a working name; short-video content plan<span class="owner po">Owner</span></li>
+          <li>Competitor study: what Poki and CrazyGames rank for<span class="owner po">Owner</span></li>
+        </ul>
+        <div class="tbl"><table><thead><tr><th>Metric</th><th>Target</th></tr></thead><tbody>
+          <tr><td>Games imported</td><td class="num">500+</td></tr>
+          <tr><td>Mobile page speed (Lighthouse)</td><td class="num">≥ 90</td></tr>
+          <tr><td>Internal testers</td><td class="num">10</td></tr>
+        </tbody></table></div>
+        <div class="pass">
+          <div class="ok"><h4>Pass mark</h4><p>A friend can open the test link on a phone, find a game and start playing in under 10 seconds.</p></div>
+          <div class="behind"><h4>If behind</h4><p>Move accounts and ratings to month 2. Never cut speed or mobile quality.</p></div>
+        </div>
+      </div>
+    </article>
+
+    <!-- M2 -->
+    <article class="month" id="m2">
+      <div class="month-head"><div><span class="mn">MONTH 2</span><h3>Complete the product + private beta</h3></div><span class="small muted">100+ testers</span></div>
+      <div class="month-body">
+        <ul class="checks">
+          <li>Accounts, favorites, history, ratings, challenge links, 2-player section<span class="owner dev">Developer</span></li>
+          <li>All SEO page types, sitemap, structured data<span class="owner dev">Developer</span></li>
+          <li>Analytics, error tracking, monitoring and alerts<span class="owner dev">Developer</span></li>
+          <li>Privacy policy, terms, cookie consent, account deletion<span class="owner both">Both</span></li>
+          <li>Admin panel; automatic broken-game check<span class="owner dev">Developer</span></li>
+          <li>Private beta with friends and local communities<span class="owner po">Owner</span></li>
+          <li>First 20–30 short videos ready for launch<span class="owner po">Owner</span></li>
+        </ul>
+        <div class="tbl"><table><thead><tr><th>Metric</th><th>On pace</th><th>Stretch</th></tr></thead><tbody>
+          <tr><td>Games live</td><td class="num">1,000+</td><td class="num">2,000+</td></tr>
+          <tr><td>Beta testers</td><td class="num">100+</td><td class="num">300+</td></tr>
+          <tr><td>Return next day (D1)</td><td class="num">≥ 25%</td><td class="num">≥ 35%</td></tr>
+          <tr><td>Average session</td><td class="num">≥ 8 min</td><td class="num">≥ 12 min</td></tr>
+          <tr><td>Crash-free sessions</td><td class="num">≥ 99%</td><td class="num">≥ 99.5%</td></tr>
+        </tbody></table></div>
+        <div class="pass">
+          <div class="ok"><h4>Pass mark</h4><p>Testers come back on their own, and the top three feedback issues are fixed.</p></div>
+          <div class="behind"><h4>If behind</h4><p>Delay launch by no more than 2 weeks. Fix whatever stops people from playing first; cosmetic issues wait.</p></div>
+        </div>
+      </div>
+    </article>
+
+    <!-- M3 -->
+    <article class="month" id="m3">
+      <div class="month-head"><div><span class="mn">MONTH 3</span><h3>Public launch</h3></div><span class="small muted">10k MAU on pace · 30k stretch</span></div>
+      <div class="month-body">
+        <ul class="checks">
+          <li>Final or working name; buy the domain; production deployment<span class="owner both">Both</span></li>
+          <li>Sitemaps to Google Search Console + Bing Webmaster Tools; IndexNow on; AI crawlers allowed (incl. Cloudflare settings)<span class="owner dev">Developer</span></li>
+          <li>Start the monthly AI-answer check: 20 tracked questions in ChatGPT, Perplexity, Gemini, AI Overviews<span class="owner po">Owner</span></li>
+          <li>Post 1–2 short videos daily (Shorts, Reels, TikTok US)<span class="owner po">Owner</span></li>
+          <li>First small Meta ad tests: which games and creatives get clicks<span class="owner po">Owner</span></li>
+          <li>Apply for Google AdSense once eligible<span class="owner both">Both</span></li>
+          <li>Weekly fixes based on real player data<span class="owner dev">Developer</span></li>
+        </ul>
+        <div class="tbl"><table><thead><tr><th>Metric</th><th>On pace</th><th>Stretch</th></tr></thead><tbody>
+          <tr><td>MAU</td><td class="num">10k</td><td class="num">30k</td></tr>
+          <tr><td>DAU</td><td class="num">1k</td><td class="num">3k</td></tr>
+          <tr><td>D1 / D7 return</td><td class="num">≥ 20% / ≥ 8%</td><td class="num">≥ 30% / ≥ 12%</td></tr>
+          <tr><td>Games live</td><td class="num">1,500</td><td class="num">2,500</td></tr>
+          <tr><td>Pages indexed by Google</td><td class="num">1,000</td><td class="num">2,000</td></tr>
+          <tr><td>Traffic from search</td><td class="num">10%</td><td class="num">20%</td></tr>
+          <tr><td>Videos posted</td><td class="num">30+</td><td class="num">60+</td></tr>
+          <tr><td>Named in AI answers (of 20 tracked)</td><td class="num">0 (baseline)</td><td class="num">1</td></tr>
+          <tr><td>Revenue / month <span class="chip est">Est.</span></td><td class="num">$18–90</td><td class="num">$54–270</td></tr>
+          <tr><td>Running costs / month <span class="chip est">Est.</span></td><td class="num">$20–40</td><td class="num">$20–40</td></tr>
+        </tbody></table></div>
+        <div class="pass">
+          <div class="ok"><h4>Pass mark</h4><p>10k MAU and D1 ≥ 20%.</p></div>
+          <div class="behind"><h4>If behind</h4><p>If D1 &lt; 15%, fix the product (speed, game quality, discovery) <b>before</b> spending more on ads. If D1 is fine but traffic is low, double down on the video formats that work.</p></div>
+        </div>
+      </div>
+    </article>
+
+    <!-- M4 -->
+    <article class="month" id="m4">
+      <div class="month-head"><div><span class="mn">MONTH 4</span><h3>SEO and content growth</h3></div><span class="small muted">40k MAU on pace · 100k stretch</span></div>
+      <div class="month-body">
+        <ul class="checks">
+          <li>Expand SEO + AEO pages: categories, "games like X", question pages, reviewed descriptions<span class="owner dev">Developer</span></li>
+          <li>AdSense / H5 Games Ads approval and setup<span class="owner both">Both</span></li>
+          <li>Design the developer portal and SDK<span class="owner dev">Developer</span></li>
+          <li>Friend rooms with private text chat + report/block tools<span class="owner dev">Developer</span></li>
+          <li>Get mentioned off-site: Reddit, "best game sites" lists, YouTube creators<span class="owner po">Owner</span></li>
+          <li>Scale the best video formats; start a Discord / Reddit community<span class="owner po">Owner</span></li>
+          <li>Meta ads: retarget past players; promote the best games<span class="owner po">Owner</span></li>
+        </ul>
+        <div class="tbl"><table><thead><tr><th>Metric</th><th>On pace</th><th>Stretch</th></tr></thead><tbody>
+          <tr><td>MAU</td><td class="num">40k</td><td class="num">100k</td></tr>
+          <tr><td>DAU</td><td class="num">5k</td><td class="num">12k</td></tr>
+          <tr><td>D1 / D7 return</td><td class="num">≥ 22% / ≥ 10%</td><td class="num">≥ 30% / ≥ 14%</td></tr>
+          <tr><td>Pages indexed</td><td class="num">2,500</td><td class="num">4,000</td></tr>
+          <tr><td>Traffic from search</td><td class="num">20%</td><td class="num">30%</td></tr>
+          <tr><td>Named in AI answers (of 20)</td><td class="num">1</td><td class="num">3</td></tr>
+          <tr><td>Revenue / month <span class="chip est">Est.</span></td><td class="num">$96–480</td><td class="num">$240–1,200</td></tr>
+          <tr><td>Running costs / month <span class="chip est">Est.</span></td><td class="num">$30–60</td><td class="num">$40–80</td></tr>
+        </tbody></table></div>
+        <div class="pass">
+          <div class="ok"><h4>Pass mark</h4><p>MAU grows ≥ 3× month on month, and search traffic is clearly rising in Search Console.</p></div>
+          <div class="behind"><h4>If behind</h4><p>Check which pages Google indexes and ranks. Cut thin pages and improve the best 100 game pages before adding more.</p></div>
+        </div>
+      </div>
+    </article>
+
+    <!-- M5 -->
+    <article class="month" id="m5">
+      <div class="month-head"><div><span class="mn">MONTH 5</span><h3>Scale what works, first break-even</h3></div><span class="small muted">120k MAU on pace · 300k stretch</span></div>
+      <div class="month-body">
+        <ul class="checks">
+          <li>Developer portal + SDK beta with 3–5 studios<span class="owner both">Both</span></li>
+          <li>PWA install prompts, "continue playing", return-visit features<span class="owner dev">Developer</span></li>
+          <li>Voice in friend rooms (opt-in, up to 4 people)<span class="owner dev">Developer</span></li>
+          <li>Meta ads boosting videos already proven to work without ads<span class="owner po">Owner</span></li>
+          <li>First exclusive or licensed games if funded; our own simple game if there's time<span class="owner both">Both</span></li>
+          <li>First non-English language if data shows demand<span class="owner dev">Developer</span></li>
+        </ul>
+        <div class="tbl"><table><thead><tr><th>Metric</th><th>On pace</th><th>Stretch</th></tr></thead><tbody>
+          <tr><td>MAU</td><td class="num">120k</td><td class="num">300k</td></tr>
+          <tr><td>DAU</td><td class="num">15k</td><td class="num">40k</td></tr>
+          <tr><td>D1 / D7 return</td><td class="num">≥ 22% / ≥ 10%</td><td class="num">≥ 30% / ≥ 15%</td></tr>
+          <tr><td>Traffic from search</td><td class="num">30%</td><td class="num">40%</td></tr>
+          <tr><td>Named in AI answers (of 20)</td><td class="num">3</td><td class="num">6</td></tr>
+          <tr><td>Revenue / month <span class="chip est">Est.</span></td><td class="num">$360–1,800</td><td class="num">$900–4,500</td></tr>
+          <tr><td>Running costs / month <span class="chip est">Est.</span></td><td class="num">$50–150</td><td class="num">$80–200</td></tr>
+        </tbody></table></div>
+        <div class="pass">
+          <div class="ok"><h4>Pass mark</h4><p><b>First month with revenue ≥ running costs.</b></p></div>
+          <div class="behind"><h4>If behind</h4><p>Review revenue per 1,000 sessions by country and by game. Feature the best earners; push US-focused content and videos.</p></div>
+        </div>
+      </div>
+    </article>
+
+    <!-- M6 -->
+    <article class="month" id="m6">
+      <div class="month-head"><div><span class="mn">MONTH 6</span><h3>Push to 1M</h3></div><span class="small muted">300k MAU on pace · 1M stretch</span></div>
+      <div class="month-body">
+        <ul class="checks">
+          <li>Open the developer portal to more studios<span class="owner both">Both</span></li>
+          <li>Double down on the top channels (search, video, sharing)<span class="owner both">Both</span></li>
+          <li>Partnerships with studios, YouTubers and creators<span class="owner po">Owner</span></li>
+          <li>Scale infrastructure to the 1M-user setup<span class="owner dev">Developer</span></li>
+          <li>Six-month review: hiring, funding, next targets<span class="owner both">Both</span></li>
+        </ul>
+        <div class="tbl"><table><thead><tr><th>Metric</th><th>On pace</th><th>Stretch</th></tr></thead><tbody>
+          <tr><td>MAU</td><td class="num">300k</td><td class="num"><b>1M</b></td></tr>
+          <tr><td>DAU</td><td class="num">40k</td><td class="num">150k</td></tr>
+          <tr><td>D1 / D7 return</td><td class="num">≥ 22% / ≥ 10%</td><td class="num">≥ 30% / ≥ 15%</td></tr>
+          <tr><td>Traffic from search</td><td class="num">35%</td><td class="num">45%</td></tr>
+          <tr><td>Named in AI answers (of 20)</td><td class="num">5</td><td class="num">10</td></tr>
+          <tr><td>Revenue / month <span class="chip est">Est.</span></td><td class="num">$1.1k–5.4k</td><td class="num">$3.6k–18k</td></tr>
+          <tr><td>Running costs / month <span class="chip est">Est.</span></td><td class="num">$100–300</td><td class="num">$200–500</td></tr>
+        </tbody></table></div>
+        <div class="pass">
+          <div class="ok"><h4>Pass mark</h4><p>Revenue ≥ costs (required) and MAU ≥ 300k.</p></div>
+          <div class="behind"><h4>If behind</h4><p>Keep the 1M goal. Re-plan months 7–9 around the channel with the best growth per hour of effort.</p></div>
+        </div>
+      </div>
+    </article>
+
+    <p class="small muted">How revenue targets were calculated: MAU × sessions per user per month (3 in month 3, rising to 6 in month 6) × $0.6–3 per 1,000 sessions (see <a href="#games">Games</a>). <span class="chip est">Estimate</span></p>
+  </div>
+</section>
+
+<section id="growth">
+  <div class="sec-head">
+    <div class="eyebrow">Growth plan</div>
+    <h2>Where the users come from</h2>
+  </div>
+  <div class="stack">
+    <div class="tbl" style="padding:1rem">
+      <div class="gantt" aria-label="Growth channels by month">
+        <span></span><span class="gh">M1</span><span class="gh">M2</span><span class="gh">M3</span><span class="gh">M4</span><span class="gh">M5</span><span class="gh">M6</span>
+        <span>SEO + AEO pages</span><span></span><span class="gb light" style="grid-column:span 2"></span><span class="gb" style="grid-column:span 3"></span>
+        <span>Off-site mentions</span><span></span><span></span><span></span><span class="gb teal" style="grid-column:span 3"></span>
+        <span>Friend rooms (chat, voice)</span><span></span><span></span><span></span><span class="gb" style="grid-column:span 3"></span>
+        <span>Short videos</span><span></span><span class="gb light"></span><span class="gb" style="grid-column:span 4"></span>
+        <span>Play with friends</span><span></span><span class="gb light"></span><span class="gb" style="grid-column:span 4"></span>
+        <span>PWA installs</span><span></span><span></span><span class="gb" style="grid-column:span 4"></span>
+        <span>Meta ads</span><span></span><span></span><span class="gb light"></span><span class="gb" style="grid-column:span 3"></span>
+        <span>Community</span><span></span><span></span><span></span><span class="gb teal" style="grid-column:span 3"></span>
+        <span>Developer portal</span><span></span><span></span><span></span><span></span><span class="gb teal" style="grid-column:span 2"></span>
+      </div>
+      <p class="small muted" style="margin-top:0.75rem">Light = preparing or testing · solid = running.</p>
+    </div>
+    <div class="grid3">
+      <div class="panel"><h3>SEO + AEO</h3><p class="small">Server-rendered, answer-first pages for every game, category, "games like X" and question page, so Google and AI assistants can both use them. AI may draft descriptions, but every page is reviewed and has real content. Details worked out together. <span class="chip open">Open</span></p></div>
+      <div class="panel"><h3>Short videos</h3><p class="small">1–2 clips a day: funny moments, hard levels, "can you beat this?", each linking to the game. The cheapest US traffic there is.</p></div>
+      <div class="panel"><h3>Meta ads</h3><p class="small">Tests first, then boost videos already proven to work and retarget past players. Run only once players come back (D1 ≥ 20%). Check feed paid-traffic rules first.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="scale">
+  <div class="sec-head">
+    <div class="eyebrow">Scaling path</div>
+    <h2>How we grow, stage by stage</h2>
+  </div>
+  <div class="steps">
+    <div class="step"><span class="lvl">Stage 0 · pre-launch</span><b>Build and beta</b><span class="small muted">Local machines + free tiers</span><span class="small">Cost <b class="num">₹0</b> · income <b class="num">₹0</b></span></div>
+    <div class="step"><span class="lvl">Stage 1 · 0–10k</span><b>Launch, find content that works</b><span class="small muted">One small cloud server + managed DB + Cloudflare</span><span class="small">Cost <b class="num">$20–40</b> · income <b class="num" style="color:var(--ok)">$0–90</b></span></div>
+    <div class="step"><span class="lvl">Stage 2 · 10k–100k</span><b>SEO + AEO, videos, AdSense, friend rooms</b><span class="small muted">More caching, alerts on, realtime service</span><span class="small">Cost <b class="num">$40–250</b> · income <b class="num" style="color:var(--ok)">$18–1.5k</b></span></div>
+    <div class="step"><span class="lvl">Stage 3 · 100k–1M</span><b>Dev portal, exclusives, ads at scale</b><span class="small muted">Second server, load balancer, bigger DB</span><span class="small">Cost <b class="num">$100–1k</b> · income <b class="num" style="color:var(--ok)">$240–18k</b></span></div>
+    <div class="step"><span class="lvl">Stage 4 · 1M+</span><b>Team, funding, own games</b><span class="small muted">Multiple regions; hot paths in Go if needed</span><span class="small">Cost <b class="num">$1k+</b> · income <b class="num" style="color:var(--ok)">$3.6k+</b></span></div>
+  </div>
+  <p class="small muted" style="margin-top:0.6rem">Per month. Income = MAU × 3–6 sessions per user × $0.6–3 per 1,000 sessions. Costs exclude Meta ad spend. <span class="chip est">Estimate</span></p>
+</section>
+
+<section id="roles">
+  <div class="sec-head">
+    <div class="eyebrow">Responsibilities</div>
+    <h2>Who does what</h2>
+    <p class="small muted">● owns · ○ contributes</p>
+  </div>
+  <div class="tbl">
+    <table class="matrix">
+      <thead><tr><th>Area</th><th>Developer</th><th>Project owner</th></tr></thead>
+      <tbody>
+        <tr><td>Product decisions (final say)</td><td class="c"><span class="dot half" aria-label="contributes"></span></td><td class="c"><span class="dot" aria-label="owns"></span></td></tr>
+        <tr><td>UI and design</td><td class="c"><span class="dot" aria-label="owns"></span></td><td class="c"><span class="dot half" aria-label="contributes"></span></td></tr>
+        <tr><td>Development, hosting, monitoring</td><td class="c"><span class="dot" aria-label="owns"></span></td><td class="c"></td></tr>
+        <tr><td>SEO pages (technical)</td><td class="c"><span class="dot" aria-label="owns"></span></td><td class="c"><span class="dot half" aria-label="contributes"></span></td></tr>
+        <tr><td>SEO strategy</td><td class="c"><span class="dot" aria-label="owns"></span></td><td class="c"><span class="dot" aria-label="owns"></span></td></tr>
+        <tr><td>Game feeds (sign-up, terms, payments)</td><td class="c"><span class="dot half" aria-label="contributes"></span></td><td class="c"><span class="dot" aria-label="owns"></span></td></tr>
+        <tr><td>Short videos and social media</td><td class="c"></td><td class="c"><span class="dot" aria-label="owns"></span></td></tr>
+        <tr><td>Meta ads</td><td class="c"></td><td class="c"><span class="dot" aria-label="owns"></span></td></tr>
+        <tr><td>Investors and funding</td><td class="c"></td><td class="c"><span class="dot" aria-label="owns"></span></td></tr>
+        <tr><td>Legal pages and compliance</td><td class="c"><span class="dot half" aria-label="contributes"></span></td><td class="c"><span class="dot" aria-label="owns"></span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="risks">
+  <div class="sec-head">
+    <div class="eyebrow">Risks</div>
+    <h2>What could go wrong</h2>
+  </div>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Risk</th><th>Impact</th><th>Mitigation</th></tr></thead>
+      <tbody>
+        <tr><td>SEO slow on a new domain</td><td><span class="chip bad">High</span></td><td>Social video and sharing carry months 3–5; SEO pages start in month 2</td></tr>
+        <tr><td>Ad revenue lower than planned</td><td><span class="chip bad">High</span></td><td>US-focused content; apply for our own ads early; feature the best earners</td></tr>
+        <tr><td>Feed rules on paid traffic / invalid traffic</td><td><span class="chip bad">High</span></td><td>Read every feed's terms before Meta ads; avoid low-quality placements; watch reports</td></tr>
+        <tr><td>Chat or voice misuse (bullying, adults contacting minors)</td><td><span class="chip bad">High</span></td><td>Invite-only rooms, 13+ sign-in, filters, report/block, fast review, no public rooms</td></tr>
+        <tr><td>Google algorithm updates</td><td><span class="chip open">Medium</span></td><td>Quality pages only; several traffic channels</td></tr>
+        <tr><td>AI crawlers blocked by accident (e.g. Cloudflare defaults)</td><td><span class="chip open">Medium</span></td><td>Check Cloudflare AI crawler settings and robots.txt at launch and monthly</td></tr>
+        <tr><td>AI search sends little traffic for now</td><td><span class="chip ok">Low</span></td><td>AEO on top of SEO (same pages), not instead of it; measure monthly</td></tr>
+        <tr><td>Feed outages or games removed</td><td><span class="chip open">Medium</span></td><td>Several feeds; nightly health check (GameDistribution once it confirms); broken games hidden</td></tr>
+        <tr><td>Meta ad account restrictions</td><td><span class="chip open">Medium</span></td><td>Follow policies; own creatives; no misleading ads</td></tr>
+        <tr><td>Part-time capacity</td><td><span class="chip open">Medium</span></td><td>Monthly scope with clear cuts; heavy automation</td></tr>
+        <tr><td>Privacy laws (GDPR, CCPA, COPPA)</td><td><span class="chip open">Medium</span></td><td>Consent, privacy policy, general audience, minimal data</td></tr>
+        <tr><td>Copyright or trademark claims</td><td><span class="chip open">Medium</span></td><td>Own name, UI and brand. Feeds include games using others' characters: block brand names at import, check top games by hand</td></tr>
+        <tr><td>Viral spike</td><td><span class="chip ok">Low</span></td><td>Edge caching, rate limits, scale-up plan</td></tr>
+        <tr><td>AdSense rejection</td><td><span class="chip open">Medium</span></td><td>Also keeps GameDistribution and GameSnacks locked. Launch on Playgama/GamePix; apply early with real content pages; fix and reapply</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="open">
+  <div class="sec-head">
+    <div class="eyebrow">Still to decide</div>
+    <h2>Open decisions</h2>
+  </div>
+  <div class="grid4">
+    <div class="panel"><span class="chip open">B11</span><h3>SEO + AEO details</h3><p class="small">Learn together, then decide page types, the 20 tracked AI questions and the content process</p></div>
+    <div class="panel"><span class="chip open">B13</span><h3>Name and domain</h3><p class="small">Before the month 3 launch</p></div>
+    <div class="panel"><span class="chip open">B14</span><h3>Investors</h3><p class="small">Decide as we go</p></div>
+  </div>
+</section>
+
+<section id="sources" class="sources">
+  <div class="sec-head">
+    <div class="eyebrow">Sources</div>
+    <h2>Where the facts come from</h2>
+  </div>
+  <ul class="clean small">
+    <li><a href="https://poki.com/blog/2025-at-poki-a-year-in-review">Poki: 2025 year in review</a></li>
+    <li><a href="https://poki.com/blog/poki-wins-dutch-game-awards-2025">Poki: Dutch Game Awards, 1B plays</a></li>
+    <li><a href="https://poki.com/blog/state-of-web-gaming-report-2026">Poki: State of Web Gaming 2026</a></li>
+    <li><a href="https://digitalmedianet.com/poki-announces-milestone-of-625-million-players-without-raising-external-funding/amp/">Press release: 625M players</a></li>
+    <li><a href="https://www.pocketgamer.biz/inside-pokis-vision-for-the-future-of-browser-gaming/">PocketGamer.biz: Poki's vision</a></li>
+    <li><a href="https://mobidictum.com/pokis-web-gaming-interview-michiel-van-amerongen/">Mobidictum interview</a></li>
+    <li><a href="https://www.similarweb.com/company/poki.com">Similarweb estimate</a> · <a href="https://prospeo.io/c/poki">Prospeo estimate</a> · <a href="https://www.semrush.com/website/poki.com/overview/">Semrush traffic</a></li>
+    <li><a href="https://developers.poki.com/guide/sdk-overview">Poki SDK overview</a> · <a href="https://developers.poki.com/guide/how-monetization-works">Monetization</a> · <a href="https://developers.poki.com/guide/requirements-quality">Requirements</a></li>
+    <li>AEO: <a href="https://www.searchenginejournal.com/answer-engine-optimization/">Search Engine Journal</a> · <a href="https://aisearch.similarweb.com/blog/ai-search-optimization-best-practices/">Similarweb</a> · <a href="https://surferseo.com/blog/answer-engine-optimization">Surfer</a> · <a href="https://www.helpnetsecurity.com/2026/07/02/cloudflare-ai-crawler-controls/">Cloudflare AI crawler changes</a> · <a href="https://llmrefs.com/keywords/free-online-games">LLMrefs</a></li>
+    <li>Feeds (read 2026-11-28): <a href="https://static.gamedistribution.com/terms/publisher.html">GameDistribution terms</a> · <a href="https://playgama.com/termsofuse">Playgama partner terms</a> · <a href="https://playgama.com/developers">Playgama developer share</a> · <a href="https://wiki.playgama.com/playgama/for-partners/import-the-game-catalog">Playgama catalog guide</a> · <a href="https://gamemonetize.com/faq">GameMonetize FAQ</a> · <a href="https://gamemonetize.com/termofuse.php">GameMonetize terms</a> · <a href="https://partners.gamepix.com/publishers">GamePix publishers</a> · <a href="https://feeds.gamepix.com/v2/json?sid=1&amp;pagination=12&amp;page=1">GamePix feed</a> · <a href="https://html5games.com/All-Games">Famobi catalog</a> · <a href="https://support.google.com/adsense/answer/13761532">GameSnacks partner agreement</a> · <a href="https://developers.google.com/gamesnacks/partner/api/get-started">GameSnacks Partner API</a> · <a href="https://business.gamezop.com/publishers">Gamezop publishers</a> · <a href="https://static.platform.gamezop.com/legal/terms-of-use/">Gamezop terms</a> · <a href="https://developer.y8.com/">Y8 developer portal</a> · <a href="https://docs.crazygames.com/faq/">CrazyGames FAQ</a> · <a href="https://developers.google.com/ad-placement/docs/signup">H5 Games Ads sign-up</a> · <a href="https://support.google.com/admanager/answer/7084151">Ad Manager needs AdSense</a> · <a href="https://marketjs.com/buyer-faq">MarketJS</a> · <a href="https://codecanyon.net/licenses/faq">Envato licences</a> · <a href="https://itch.io/games/code-mit/html5">itch.io MIT HTML5</a></li>
+  </ul>
+</section>
+
+</main>
+
+<footer><div class="wrap">Companion document: <code>technical-design.html</code>. Agent-readable version: <code>business-plan.md</code>.</div></footer>
+</body>
+</html>
