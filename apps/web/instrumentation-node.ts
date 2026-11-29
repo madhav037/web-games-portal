@@ -1,0 +1,10 @@
+import { readApiBaseUrl } from './lib/env';
+
+export function exitOnInvalidConfig(): void {
+  try {
+    readApiBaseUrl(process.env.API_BASE_URL);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(1);
+  }
+}
