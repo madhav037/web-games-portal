@@ -10,6 +10,8 @@
     "prepare": "husky",
     "dev:infra": "docker compose -f infra/compose/compose.yaml up -d --wait postgres redis",
     "dev:infra:down": "docker compose -f infra/compose/compose.yaml down",
+    "dev:full": "docker compose -f infra/compose/compose.yaml --profile full up -d --build --wait",
+    "dev:full:down": "docker compose -f infra/compose/compose.yaml --profile full down",
     "db:migrate": "pnpm --filter @wgp/db migrate:deploy",
     "feed-sync": "pnpm --filter @wgp/worker feed-sync",
     "lint": "eslint .",
