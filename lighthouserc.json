@@ -4,7 +4,6 @@
       "url": ["http://localhost:3000/", "http://localhost:3000/game/master-chess"],
       "numberOfRuns": 3,
       "settings": {
-        "blockedUrlPatterns": ["*playgama.com/export/*"],
         "chromeFlags": "--no-sandbox --host-resolver-rules=\"MAP playgama.com ~NOTFOUND\""
       }
     },
