@@ -8,6 +8,7 @@ out/
 coverage/
 playwright-report/
 test-results/
+.lighthouseci/
 *.tsbuildinfo
 packages/db/src/generated/
 .turbo/

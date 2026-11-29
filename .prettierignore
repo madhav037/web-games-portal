@@ -10,3 +10,4 @@ handoffs/
 packages/db/src/generated/
 packages/api-contract/openapi.json
 packages/api-contract/src/generated/
+.lighthouseci/

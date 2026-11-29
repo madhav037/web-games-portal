@@ -1,0 +1,49 @@
+# Local stack
+
+`compose.yaml` runs Postgres 18 and Redis by default. The `full` profile adds web, api and worker as containers built from `infra/docker/<app>.Dockerfile`, the same images CI builds. All config is passed as environment variables in `compose.yaml`; there are no `.env` files.
+
+| Command              | What runs                                               |
+| -------------------- | ------------------------------------------------------- |
+| `pnpm dev:infra`     | Postgres (port 5432) and Redis (port 6379) only         |
+| `pnpm dev:full`      | Postgres, Redis, api, worker and web (port 3000), built |
+| `pnpm dev:full:down` | Stops the `full` stack (add `-v` to also drop the data) |
+
+## Play a Game on the full stack
+
+Run from the repo root after `pnpm install`. Migrations and `feed-sync` run from your machine against the published Postgres and Redis ports; the apps never migrate on start.
+
+1. Start the stack and wait until every container is healthy:
+
+   ```sh
+   pnpm dev:full
+   ```
+
+2. Point your shell at the containers' Postgres and Redis.
+
+   PowerShell:
+
+   ```powershell
+   $env:DATABASE_URL = 'postgresql://wgp:wgp@localhost:5432/wgp'
+   $env:REDIS_URL = 'redis://localhost:6379'
+   ```
+
+   bash:
+
+   ```sh
+   export DATABASE_URL=postgresql://wgp:wgp@localhost:5432/wgp REDIS_URL=redis://localhost:6379
+   ```
+
+3. Apply the migrations, then queue a `feed-sync`. The worker container picks the job up from Redis and fills the Catalog with the 10 sample Games within a few seconds:
+
+   ```sh
+   pnpm db:migrate
+   pnpm feed-sync
+   ```
+
+4. Open <http://localhost:3000>, pick a Game, and play it in the iframe.
+
+5. From a phone on the same Wi-Fi, open `http://<this machine's LAN IP>:3000` (find the IP with `ipconfig` on Windows, `ip addr` on Linux). If it does not load, allow Docker Desktop through the Windows firewall for private networks.
+
+## How the containers talk
+
+The web container renders every page on the server and calls the api over the compose network at `http://api:3001` (`API_BASE_URL`). The browser only talks to web, so the api port is not published. The api's `WEB_ORIGIN` (`http://localhost:3000`) only sets the CORS origin for future browser calls; nothing in the walking skeleton calls the api from the browser, so opening the site from a phone's LAN address works without changing it.
