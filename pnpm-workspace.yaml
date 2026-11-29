@@ -3,6 +3,7 @@ packages:
   - packages/*
 allowBuilds:
   '@prisma/engines': false
+  '@scarf/scarf': false
   '@swc/core': false
   cpu-features: false
   msgpackr-extract: false

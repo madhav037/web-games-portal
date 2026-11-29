@@ -1,0 +1,194 @@
+import { applyMigrations, createPrismaClient, type PrismaClient } from '@wgp/db';
+import { PLAYGAMA, syncFeed } from '@wgp/worker/feed-sync';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { type StartedApi, startApi } from './start-api.js';
+
+const catalogCacheControl = 'public, max-age=60, s-maxage=300, stale-while-revalidate=86400';
+const extraGameCount = 120;
+const extraSlugsNewestFirst = Array.from(
+  { length: extraGameCount },
+  (_, index) => `extra-game-${extraGameCount - index}`,
+);
+
+interface ListedGame {
+  slug: string;
+  title: string;
+  embedUrl: string;
+  thumbnailUrl: string;
+  publishedAt: string;
+}
+
+interface GameList {
+  data: ListedGame[];
+  meta: { nextCursor: string | null };
+}
+
+function encodeCursor(value: unknown): string {
+  return Buffer.from(JSON.stringify(value)).toString('base64url');
+}
+
+describe('GET /v1/games lists the Catalog', () => {
+  let api: StartedApi;
+  let prisma: PrismaClient;
+
+  async function listGames(query = ''): Promise<GameList> {
+    const response = await fetch(`${api.baseUrl}/v1/games${query}`);
+    expect(response.status).toBe(200);
+    return (await response.json()) as GameList;
+  }
+
+  async function walkCatalog(limit: number): Promise<{ pages: GameList[]; slugs: string[] }> {
+    const pages: GameList[] = [];
+    let cursor: string | null = null;
+    do {
+      const query: string = `?limit=${limit}${cursor === null ? '' : `&cursor=${cursor}`}`;
+      const page = await listGames(query);
+      pages.push(page);
+      cursor = page.meta.nextCursor;
+    } while (cursor !== null && pages.length < 1_000);
+    return { pages, slugs: pages.flatMap((page) => page.data.map((game) => game.slug)) };
+  }
+
+  beforeAll(async () => {
+    api = await startApi();
+    const databaseUrl = api.postgres.getConnectionUri();
+    applyMigrations(databaseUrl);
+    prisma = createPrismaClient(databaseUrl);
+    await syncFeed(prisma, PLAYGAMA);
+    const feed = await prisma.feed.findUniqueOrThrow({ where: { name: PLAYGAMA } });
+    await prisma.game.createMany({
+      data: Array.from({ length: extraGameCount }, (_, index) => {
+        const number = index + 1;
+        return {
+          id: `00000000-0000-7000-8000-${String(number).padStart(12, '0')}`,
+          feedId: feed.id,
+          feedGameId: `extra-${number}`,
+          slug: `extra-game-${number}`,
+          title: `Extra Game ${number}`,
+          embedUrl: `https://playgama.com/export/game/extra-game-${number}`,
+          thumbnailUrl: `https://static.playgama.com/extra-game-${number}.png`,
+          publishedAt: new Date(Date.UTC(2026, 0, 1) + Math.floor(index / 3) * 60_000),
+        };
+      }),
+    });
+    await prisma.game.update({ where: { slug: 'mahjong-lines' }, data: { status: 'hidden' } });
+    await prisma.game.update({ where: { slug: 'tile-valley' }, data: { status: 'broken' } });
+  });
+
+  afterAll(async () => {
+    await prisma?.$disconnect();
+    await api?.stop();
+  });
+
+  it('wraps Games in { data, meta: { nextCursor } } with only public fields', async () => {
+    const response = await fetch(`${api.baseUrl}/v1/games?limit=100`);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe(catalogCacheControl);
+    const body = (await response.json()) as GameList;
+    expect(Object.keys(body)).toEqual(['data', 'meta']);
+    expect(body.meta).toEqual({ nextCursor: expect.any(String) });
+    expect(body.data.find((game) => game.slug === 'master-chess')).toEqual({
+      slug: 'master-chess',
+      title: 'Master Chess',
+      embedUrl: 'https://playgama.com/export/game/master-chess',
+      thumbnailUrl:
+        'https://static.playgama.com/p-img/pg/master-chess/big-preview/52cdd471a5044f1e94c36787ee523746?width=448',
+      publishedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/),
+    });
+    for (const game of body.data) {
+      expect(Object.keys(game).sort()).toEqual([
+        'embedUrl',
+        'publishedAt',
+        'slug',
+        'thumbnailUrl',
+        'title',
+      ]);
+    }
+  });
+
+  it('lists only active Games, leaving hidden and broken Games out', async () => {
+    const { slugs } = await walkCatalog(100);
+
+    expect(slugs).toHaveLength(extraGameCount + 8);
+    expect(slugs).not.toContain('mahjong-lines');
+    expect(slugs).not.toContain('tile-valley');
+  });
+
+  it('lists the newest Games first and breaks published_at ties by id', async () => {
+    const { slugs } = await walkCatalog(100);
+
+    expect(slugs.slice(0, 8).sort()).toEqual([
+      'backgammon',
+      'find-the-frog-hidden-objects',
+      'golf-orbit',
+      'master-chess',
+      'nuts-puzzle-sort-by-color',
+      'solitaire-the-collection',
+      'sudoku-online',
+      'word-finder',
+    ]);
+    expect(slugs.slice(8)).toEqual(extraSlugsNewestFirst);
+  });
+
+  it('walks the whole Catalog in cursor pages with no gaps or repeats', async () => {
+    const all = await walkCatalog(100);
+    const { pages, slugs } = await walkCatalog(7);
+
+    expect(pages).toHaveLength(Math.ceil((extraGameCount + 8) / 7));
+    expect(pages.slice(0, -1).every((page) => page.data.length === 7)).toBe(true);
+    expect(pages.at(-1)?.meta.nextCursor).toBeNull();
+    expect(new Set(slugs).size).toBe(slugs.length);
+    expect(slugs).toEqual(all.slugs);
+  });
+
+  it('returns 24 Games per page by default', async () => {
+    const body = await listGames();
+
+    expect(body.data).toHaveLength(24);
+    expect(body.meta.nextCursor).toEqual(expect.any(String));
+  });
+
+  it('returns up to 100 Games per page', async () => {
+    const body = await listGames('?limit=100');
+
+    expect(body.data).toHaveLength(100);
+  });
+
+  it.each(['0', '101', '-1', '2.5', 'abc'])(
+    'rejects limit=%s as VALIDATION_FAILED',
+    async (limit) => {
+      const response = await fetch(`${api.baseUrl}/v1/games?limit=${limit}`, {
+        headers: { 'x-request-id': 'bad-limit' },
+      });
+
+      expect(response.status).toBe(400);
+      expect(response.headers.get('cache-control')).toBe('no-store');
+      expect(await response.json()).toMatchObject({
+        error: {
+          code: 'VALIDATION_FAILED',
+          requestId: 'bad-limit',
+          details: [{ field: 'limit', message: expect.any(String) }],
+        },
+      });
+    },
+  );
+
+  it.each([
+    ['not base64url JSON', 'not-a-cursor'],
+    ['an object', encodeCursor({ publishedAt: '2026-01-01T00:00:00.000Z' })],
+    ['a bad date', encodeCursor(['yesterday', '00000000-0000-7000-8000-000000000001'])],
+    ['a bad id', encodeCursor(['2026-01-01T00:00:00.000Z', 'not-a-uuid'])],
+  ])('rejects a cursor that is %s as VALIDATION_FAILED', async (_case, cursor) => {
+    const response = await fetch(`${api.baseUrl}/v1/games?cursor=${cursor}`);
+
+    expect(response.status).toBe(400);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(await response.json()).toMatchObject({
+      error: {
+        code: 'VALIDATION_FAILED',
+        details: [{ field: 'cursor', message: expect.any(String) }],
+      },
+    });
+  });
+});
