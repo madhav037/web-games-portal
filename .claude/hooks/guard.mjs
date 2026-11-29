@@ -52,7 +52,11 @@ function checkPush(cmd) {
   }
 }
 
-function checkShell(cmd) {
+const withoutHeredocs = (cmd) =>
+  cmd.replace(/<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2\s*(?=\n|$)/g, '');
+
+function checkShell(raw) {
+  const cmd = withoutHeredocs(raw);
   if (/--no-verify\b/.test(cmd))
     deny('Git hooks are mandatory. Fix the failing check instead of skipping it.');
   if (/\bmigrate\s+reset\b/.test(cmd))

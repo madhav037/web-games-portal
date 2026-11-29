@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { extname, join, relative, resolve } from 'node:path';
+import { extname, isAbsolute, join, relative, resolve } from 'node:path';
 
 const input = JSON.parse(readFileSync(0, 'utf8'));
 const root = process.env.CLAUDE_PROJECT_DIR ?? input.cwd ?? process.cwd();
@@ -11,6 +11,7 @@ const file = resolve(root, raw);
 const rel = relative(root, file).split('\\').join('/');
 const skipped =
   rel.startsWith('..') ||
+  isAbsolute(rel) ||
   /(^|\/)(node_modules|dist|\.next|coverage|generated)\//.test(rel) ||
   /^(\.ocr|\.claude\/skills|\.claude\/commands|docs|handoffs)\//.test(rel);
 if (skipped || !existsSync(file) || !existsSync(join(root, 'node_modules', 'prettier')))
