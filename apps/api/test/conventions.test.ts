@@ -81,7 +81,7 @@ class ProbeController {
 
   @Get('boom')
   boom(): never {
-    throw new Error('connection to postgres://wgp:secret@db failed');
+    throw new Error('probe exploded in ProbeController internals');
   }
 }
 
@@ -218,7 +218,7 @@ describe('API request conventions', () => {
           level: 'error',
           requestId: 'boom-1',
           error: expect.objectContaining({
-            message: 'connection to postgres://wgp:secret@db failed',
+            message: 'probe exploded in ProbeController internals',
             stack: expect.stringContaining('ProbeController.boom'),
           }),
         }),
@@ -299,6 +299,19 @@ describe('API request conventions', () => {
       expect(lines).toEqual([
         expect.objectContaining({ message: 'game created', requestId: 'post-body' }),
       ]);
+    });
+
+    it('rejects an oversized body as VALIDATION_FAILED, keeping its 413 status', async () => {
+      const response = await fetch(`${api.baseUrl}/v1/probe/games`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-request-id': 'too-big' },
+        body: JSON.stringify({ title: 'x'.repeat(200_000) }),
+      });
+
+      expect(response.status).toBe(413);
+      expect(await response.json()).toEqual({
+        error: { code: 'VALIDATION_FAILED', message: 'Invalid request', requestId: 'too-big' },
+      });
     });
 
     it('rejects a malformed JSON body as VALIDATION_FAILED', async () => {

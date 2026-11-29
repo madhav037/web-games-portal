@@ -10,8 +10,12 @@ import type { ServerResponse } from 'node:http';
 import { AppError, errorStatus } from './errors.js';
 import { requestIdHeader } from './request-context.js';
 
-export function sendError(response: ServerResponse, error: AppError): void {
-  response.statusCode = errorStatus[error.code];
+export function sendError(
+  response: ServerResponse,
+  error: AppError,
+  status: number = errorStatus[error.code],
+): void {
+  response.statusCode = status;
   response.setHeader('Cache-Control', 'no-store');
   response.setHeader('Content-Type', 'application/json; charset=utf-8');
   response.end(
@@ -35,18 +39,16 @@ export class ErrorFilter implements ExceptionFilter {
   private readonly logger = new Logger('ErrorFilter');
 
   catch(exception: unknown, host: ArgumentsHost): void {
-    sendError(host.switchToHttp().getResponse<ServerResponse>(), this.toAppError(exception));
-  }
-
-  private toAppError(exception: unknown): AppError {
-    if (exception instanceof AppError) return exception;
+    const response = host.switchToHttp().getResponse<ServerResponse>();
+    if (exception instanceof AppError) return sendError(response, exception);
     if (exception instanceof HttpException) {
       const status = exception.getStatus();
-      if (status === HttpStatus.NOT_FOUND) return new AppError('NOT_FOUND', 'Not found');
-      if (status >= 400 && status < 500)
-        return new AppError('VALIDATION_FAILED', 'Invalid request');
+      if (status === HttpStatus.NOT_FOUND) return sendNotFound(undefined, response);
+      if (status >= 400 && status < 500) {
+        return sendError(response, new AppError('VALIDATION_FAILED', 'Invalid request'), status);
+      }
     }
     this.logger.error(exception);
-    return new AppError('INTERNAL_ERROR', 'Internal server error');
+    sendError(response, new AppError('INTERNAL_ERROR', 'Internal server error'));
   }
 }

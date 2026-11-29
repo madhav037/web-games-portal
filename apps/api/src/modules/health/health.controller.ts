@@ -16,11 +16,12 @@ export class HealthController {
   @Header('Cache-Control', 'no-store')
   async ready(): Promise<Readiness> {
     const readiness = await this.health.readiness();
-    if (Object.values(readiness).includes('down')) {
+    const down = Object.entries(readiness).filter(([, state]) => state === 'down');
+    if (down.length > 0) {
       throw new AppError(
         'SERVICE_UNAVAILABLE',
         'Not ready',
-        Object.entries(readiness).map(([field, message]) => ({ field, message })),
+        down.map(([field]) => ({ field, message: `${field} is unreachable` })),
       );
     }
     return readiness;

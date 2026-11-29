@@ -4,7 +4,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 
 export const requestIdHeader = 'x-request-id';
 
-const validRequestId = /^[A-Za-z0-9._:-]{1,128}$/;
+const requestIdPattern = /^[A-Za-z0-9._:-]{1,128}$/;
 
 const requestContext = new AsyncLocalStorage<{ requestId: string }>();
 
@@ -19,7 +19,7 @@ export function requestIdMiddleware(
 ): void {
   const incoming = request.headers[requestIdHeader];
   const requestId =
-    typeof incoming === 'string' && validRequestId.test(incoming) ? incoming : randomUUID();
+    typeof incoming === 'string' && requestIdPattern.test(incoming) ? incoming : randomUUID();
   response.setHeader(requestIdHeader, requestId);
   requestContext.run({ requestId }, next);
 }

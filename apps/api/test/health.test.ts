@@ -43,10 +43,7 @@ describe('health endpoints', () => {
         code: 'SERVICE_UNAVAILABLE',
         message: 'Not ready',
         requestId: 'ready-check',
-        details: [
-          { field: 'postgres', message: 'up' },
-          { field: 'redis', message: 'down' },
-        ],
+        details: [{ field: 'redis', message: 'redis is unreachable' }],
       },
     });
     expect(Date.now() - started).toBeLessThan(3_000);
@@ -62,8 +59,8 @@ describe('health endpoints', () => {
       error: {
         code: 'SERVICE_UNAVAILABLE',
         details: [
-          { field: 'postgres', message: 'down' },
-          { field: 'redis', message: 'down' },
+          { field: 'postgres', message: 'postgres is unreachable' },
+          { field: 'redis', message: 'redis is unreachable' },
         ],
       },
     });
