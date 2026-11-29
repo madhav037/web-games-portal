@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Build flow · Web Games Portal</title>
+    <link rel="stylesheet" href="assets/diagram.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Build flow: from an idea to code on <code>main</code></h1>
+      <p class="meta">
+        UML activity diagram with swimlanes · updated 2026-11-29 · source:
+        <code>CLAUDE.md</code> → Build flow
+      </p>
+
+      <p>
+        Every feature goes through the same loop. You make the decisions and the merge; Claude turns
+        the decisions into a spec, tickets, code and reviews; GitHub holds everything that has to
+        survive the session. Press <b>Play</b> to walk it step by step, or click any step below.
+      </p>
+
+      <figure class="diagram" data-animated>
+        <svg
+          viewBox="0 0 1110 400"
+          role="img"
+          aria-label="Activity diagram: you grill, Claude diagrams, specs, tickets and implements, GitHub holds the issues and PR, you test and merge or send it back for a fix."
+        >
+          <defs>
+            <marker
+              id="arrow"
+              viewBox="0 0 10 10"
+              refX="9"
+              refY="5"
+              markerWidth="7"
+              markerHeight="7"
+              orient="auto-start-reverse"
+            >
+              <path d="M0 0 L10 5 L0 10 z" fill="currentColor" />
+            </marker>
+          </defs>
+
+          <g class="lanes">
+            <rect class="lane" x="10" y="10" width="1090" height="130" fill="none" stroke="#d6d3cb" />
+            <rect class="lane" x="10" y="140" width="1090" height="120" fill="none" stroke="#d6d3cb" />
+            <rect class="lane" x="10" y="260" width="1090" height="130" fill="none" stroke="#d6d3cb" />
+            <line class="lane" x1="54" y1="10" x2="54" y2="390" stroke="#d6d3cb" />
+            <text class="name" x="32" y="75" text-anchor="middle" transform="rotate(-90 32 75)">You</text>
+            <text class="name" x="32" y="200" text-anchor="middle" transform="rotate(-90 32 200)">Claude</text>
+            <text class="name" x="32" y="325" text-anchor="middle" transform="rotate(-90 32 325)">GitHub</text>
+          </g>
+
+          <g data-step="1">
+            <circle class="solid" cx="90" cy="80" r="8" fill="#1d1d1f" />
+            <path class="flow" d="M98 80 H130" stroke="#1d1d1f" fill="none" marker-end="url(#arrow)" />
+            <rect class="box" x="130" y="58" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="190" y="77" text-anchor="middle">Grill</text>
+            <text class="sub" x="190" y="93" text-anchor="middle">/grill-with-docs</text>
+          </g>
+
+          <g data-step="2">
+            <path class="flow" d="M190 102 V200 H270" stroke="#1d1d1f" fill="none" marker-end="url(#arrow)" />
+            <text class="label" x="198" y="166">settled decisions</text>
+            <rect class="box" x="270" y="178" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="330" y="197" text-anchor="middle">Diagram</text>
+            <text class="sub" x="330" y="213" text-anchor="middle">if arch/API/flow</text>
+          </g>
+
+          <g data-step="3">
+            <path class="flow" d="M390 200 H410" stroke="#1d1d1f" fill="none" marker-end="url(#arrow)" />
+            <rect class="box" x="410" y="178" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="470" y="197" text-anchor="middle">Write spec</text>
+            <text class="sub" x="470" y="213" text-anchor="middle">/to-spec</text>
+            <path class="flow" d="M470 222 V290" stroke="#1d1d1f" fill="none" marker-end="url(#arrow)" />
+            <text class="label" x="478" y="262">publishes</text>
+            <rect class="object" x="410" y="290" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="470" y="317" text-anchor="middle">Spec issue</text>
+          </g>
+
+          <g data-step="4">
+            <path class="flow" d="M530 200 H550" stroke="#1d1d1f" fill="none" marker-end="url(#arrow)" />
+            <rect class="box" x="550" y="178" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="610" y="197" text-anchor="middle">Slice tickets</text>
+            <text class="sub" x="610" y="213" text-anchor="middle">/to-tickets</text>
+            <path class="flow" d="M610 222 V290" stroke="#1d1d1f" fill="none" marker-end="url(#arrow)" />
+            <rect class="object" x="550" y="290" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="610" y="317" text-anchor="middle">Ticket issues</text>
+          </g>
+
+          <g data-step="5">
+            <path class="flow" d="M670 200 H690" stroke="#1d1d1f" fill="none" marker-end="url(#arrow)" />
+            <rect class="box" x="690" y="178" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="750" y="197" text-anchor="middle">Implement</text>
+            <text class="sub" x="750" y="213" text-anchor="middle">tdd · review</text>
+            <path class="flow" d="M750 222 V290" stroke="#1d1d1f" fill="none" marker-end="url(#arrow)" />
+            <text class="label" x="758" y="262">opens</text>
+            <rect class="object" x="690" y="290" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="750" y="317" text-anchor="middle">Pull request</text>
+          </g>
+
+          <g data-step="6">
+            <path class="flow" d="M810 200 H830" stroke="#1d1d1f" fill="none" marker-end="url(#arrow)" />
+            <rect class="box" x="830" y="178" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="890" y="197" text-anchor="middle">PR review</text>
+            <text class="sub" x="890" y="213" text-anchor="middle">/ocr:review</text>
+            <path class="flow dashed" d="M890 222 V312 H810" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow)" />
+            <text class="label" x="898" y="270">posts findings</text>
+          </g>
+
+          <g data-step="7">
+            <path class="flow" d="M890 178 V102" stroke="#1d1d1f" fill="none" marker-end="url(#arrow)" />
+            <rect class="box" x="830" y="58" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="890" y="77" text-anchor="middle">You test</text>
+            <text class="sub" x="890" y="93" text-anchor="middle">PR checklist</text>
+          </g>
+
+          <g data-step="8">
+            <path class="flow" d="M950 80 H1008" stroke="#1d1d1f" fill="none" marker-end="url(#arrow)" />
+            <polygon class="box" points="1030,58 1052,80 1030,102 1008,80" fill="#fff" stroke="#1d1d1f" />
+          </g>
+
+          <g data-step="9">
+            <path class="flow dashed" d="M1030 58 V34 H750 V178" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow)" />
+            <text class="label" x="890" y="28" text-anchor="middle">[fails] back for a fix</text>
+          </g>
+
+          <g data-step="10">
+            <path class="flow" d="M1030 102 V290" stroke="#1d1d1f" fill="none" marker-end="url(#arrow)" />
+            <text class="label" x="1038" y="200">[passes]</text>
+            <rect class="object" x="970" y="290" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="1030" y="317" text-anchor="middle">Merged to main</text>
+          </g>
+
+          <g data-step="11">
+            <path class="flow" d="M1030 334 V354" stroke="#1d1d1f" fill="none" marker-end="url(#arrow)" />
+            <circle cx="1030" cy="366" r="11" fill="none" stroke="currentColor" stroke-width="1.5" />
+            <circle class="solid" cx="1030" cy="366" r="6" fill="#1d1d1f" />
+          </g>
+        </svg>
+        <figcaption>
+          Rounded boxes are actions, square boxes are things stored on GitHub, the diamond is your
+          test decision. Dashed arrows are feedback, not the main path.
+        </figcaption>
+        <ol class="steps">
+          <li>
+            <b>You start a grilling</b> with <code>/grill-with-docs &lt;feature&gt;</code>. Claude
+            asks numbered questions with a recommended answer each; new terms go to
+            <code>GLOSSARY.md</code>, hard-to-reverse choices become ADRs.
+          </li>
+          <li>
+            <b>Claude draws the diagram</b> when the decisions touch architecture, an API, data, or a
+            process. It lands in <code>docs/diagrams/</code> as a page like this one.
+          </li>
+          <li>
+            <b>You type <code>/to-spec</code></b>; Claude writes the spec (problem, user stories,
+            implementation and testing decisions) and publishes it as a GitHub issue.
+          </li>
+          <li>
+            <b>You type <code>/to-tickets</code></b>; Claude proposes thin end-to-end slices, you
+            approve them, and each becomes an issue with native "blocked by" links.
+          </li>
+          <li>
+            <b>You type <code>/implement #&lt;ticket&gt;</code></b>; Claude builds test-first on a
+            branch, runs the checks and the spec + standards review, then opens a pull request with
+            a "how to test" checklist.
+          </li>
+          <li>
+            <b>Multi-agent review</b> with <code>/ocr:review</code>; <code>/ocr:post</code> puts the
+            findings on the pull request so they sit next to the code.
+          </li>
+          <li><b>You test</b> the next day, following the checklist in the pull request.</li>
+          <li><b>Your call:</b> does it work as the ticket says?</li>
+          <li>
+            <b>If not</b>, it goes back to Claude: a fix on the same branch, or a new ticket for
+            anything bigger.
+          </li>
+          <li><b>If yes</b>, you squash-merge the pull request; the ticket closes itself.</li>
+          <li>
+            <b>Done.</b> At the end of the session, <code>/session-recap</code> explains what
+            happened and <code>/handoff</code> leaves notes for the next agent.
+          </li>
+        </ol>
+      </figure>
+    </main>
+    <script src="assets/player.js"></script>
+  </body>
+</html>

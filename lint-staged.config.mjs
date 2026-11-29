@@ -1,6 +1,6 @@
 import { relative } from 'node:path';
 
-const vendored = /^(\.claude\/(skills|commands)|\.ocr|docs|handoffs)\//;
+const vendored = /^(\.claude\/(skills|commands)|\.ocr|docs\/(?!diagrams\/assets)|handoffs)\//;
 const own = (files) =>
   files.filter((f) => !vendored.test(relative(process.cwd(), f).split('\\').join('/')));
 const quote = (files) => files.map((f) => `"${f}"`).join(' ');

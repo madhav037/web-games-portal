@@ -1,6 +1,7 @@
 pnpm-lock.yaml
 skills-lock.json
-docs/
+docs/**/*.md
+docs/**/*.html
 handoffs/
 .ocr/
 .claude/skills/

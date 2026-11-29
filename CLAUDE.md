@@ -22,14 +22,15 @@ Read the sections that touch your ticket before writing code. Each decision is m
 
 This is the only planning flow in this repo. Superpowers brainstorming/writing-plans and GSD stay unused here.
 
-| Step         | Skill                                                                                        | Started by                             |
-| ------------ | -------------------------------------------------------------------------------------------- | -------------------------------------- |
-| Decide       | `/grill-with-docs`: grilling plus GLOSSARY/ADR updates                                       | user types it                          |
-| Spec         | `/to-spec`: one GitHub issue per **feature**                                                 | user types it                          |
-| Tickets      | `/to-tickets`: vertical-slice issues with native "blocked by" links                          | user types it                          |
-| Build        | `/implement <issue>` for one ticket; `/implement-spec` for a whole spec with parallel agents | user types it                          |
-| Inside build | `mattpocock-skills:tdd` at the agreed seams, then `mattpocock-skills:code-review`            | automatic                              |
-| PR review    | `/ocr:review`, then `/ocr:post` to put findings on the PR                                    | user or Claude, before the user merges |
+| Step         | Skill                                                                                                   | Started by                             |
+| ------------ | ------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| Decide       | `/grill-with-docs`: grilling plus GLOSSARY/ADR updates                                                  | user types it                          |
+| Diagram      | `diagram`: animated UML page in `docs/diagrams/` when decisions touch architecture, API, data or a flow | Claude, right after the grilling       |
+| Spec         | `/to-spec`: one GitHub issue per **feature**                                                            | user types it                          |
+| Tickets      | `/to-tickets`: vertical-slice issues with native "blocked by" links                                     | user types it                          |
+| Build        | `/implement <issue>` for one ticket; `/implement-spec` for a whole spec with parallel agents            | user types it                          |
+| Inside build | `mattpocock-skills:tdd` at the agreed seams, then `mattpocock-skills:code-review`                       | automatic                              |
+| PR review    | `/ocr:review`, then `/ocr:post` to put findings on the PR                                               | user or Claude, before the user merges |
 
 When `/implement` names `tdd` or `code-review` by bare name, use the `mattpocock-skills:` versions. Tracker setup: `docs/agents/`.
 
@@ -48,7 +49,8 @@ When `/implement` names `tdd` or `code-review` by bare name, use the `mattpocock
 - **Auth, admin and pre-launch security passes:** Trail of Bits `static-analysis`, Semgrep only (ADR 0004).
 - **Before saying anything is done:** `superpowers:verification-before-completion`.
 - **PR bodies:** `mattpocock-skills:pr`.
-- **End of session:** `/handoff` (user types it). Save into `handoffs/YYYY-MM-DD_<topic>.md`, not the temp folder.
+- **Explaining a mechanism visually:** `diagram`. The build flow itself: `docs/diagrams/build-flow.html`.
+- **End of session:** `session-recap` for the user ("recap", saved to `recaps/`; the built-in `/recap` is a different one-liner), then `/handoff` for the next agent (user types it; save into `handoffs/YYYY-MM-DD_<topic>.md`, not the temp folder).
 
 ## Repo map
 
@@ -62,7 +64,8 @@ packages/jobs          JobQueue interface + versioned job payloads (api + worker
 packages/api-contract  openapi.json generated from api + generated web client (ADR 0001)
 packages/config        shared tsconfig / eslint / prettier
 infra/          Dockerfiles, compose, monitoring
-docs/  handoffs/  .claude/hooks/
+docs/diagrams/  visual UML pages (open locally; shared player in assets/)
+docs/  handoffs/  recaps/  .claude/hooks/  .claude/skills/
 ```
 
 The apps and packages are added by the first scaffold spec. Until then only root tooling exists.
@@ -79,6 +82,7 @@ The apps and packages are added by the first scaffold spec. Until then only root
 - **API shape (ADR 0003):** controllers return plain data; the global interceptor wraps it as `{ data, meta? }`. Errors are thrown with a code from the shared error-code list, and the filter renders `{ error: { code, message, requestId, details? } }`. Every request body is a validated DTO in camelCase. Lists use cursor pagination. `x-request-id` goes on every response and every log line.
 - **Public pages stay cacheable:** no personal data in server-rendered HTML. Signed-in parts load in the browser.
 - **Config:** each app has a validated env schema; code reads config only from that schema.
+- **Diagrams stay true:** a change to a flow, API, schema or architecture that has a page in `docs/diagrams/` updates that page in the same PR.
 - **Database:** change `schema.prisma`, run `prisma migrate dev`, and review the generated `migration.sql`. Migrations are append-only and backward-compatible (add now, remove in a later release).
 - **Jobs:** plain versioned JSON behind `JobQueue`, idempotent, each with a dead-letter queue.
 - **Tests:**

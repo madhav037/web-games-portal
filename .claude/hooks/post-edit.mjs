@@ -13,7 +13,7 @@ const skipped =
   rel.startsWith('..') ||
   isAbsolute(rel) ||
   /(^|\/)(node_modules|dist|\.next|coverage|generated)\//.test(rel) ||
-  /^(\.ocr|\.claude\/skills|\.claude\/commands|docs|handoffs)\//.test(rel);
+  /^(\.ocr|\.claude\/skills|\.claude\/commands|docs\/(?!diagrams\/assets)|handoffs)\//.test(rel);
 if (skipped || !existsSync(file) || !existsSync(join(root, 'node_modules', 'prettier')))
   process.exit(0);
 
