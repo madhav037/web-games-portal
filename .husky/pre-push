@@ -1,2 +1,2 @@
-pnpm -r --filter "...[origin/main]" --if-present typecheck
+pnpm -r --workspace-concurrency=1 --filter "...[origin/main]" --if-present typecheck
 pnpm -r --workspace-concurrency=1 --filter "...[origin/main]" --if-present test
