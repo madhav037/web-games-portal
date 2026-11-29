@@ -61,7 +61,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm openapi:generate
-      - run: git diff --exit-code -- packages/api-contract
+      - run: git add --intent-to-add packages/api-contract && git diff --exit-code -- packages/api-contract
 
   semgrep:
     runs-on: ubuntu-latest

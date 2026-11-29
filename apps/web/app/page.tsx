@@ -5,6 +5,7 @@ import { apiClient } from '../lib/api';
 export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
+  // shortcut: shows only the first page (24 Games), spec 4 brings rows and more Games per page
   const { data: games } = await apiClient().listGames();
   return (
     <main className="mx-auto max-w-3xl p-6">

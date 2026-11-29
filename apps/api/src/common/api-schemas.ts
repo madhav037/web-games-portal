@@ -1,8 +1,8 @@
 import { ApiProperty, ApiPropertyOptional, ApiSchema } from '@nestjs/swagger';
-import { type ErrorCode, errorStatus } from './errors.js';
+import { type ErrorCode, type ErrorDetail, errorStatus } from './errors.js';
 
 @ApiSchema({ name: 'ErrorDetail' })
-class ErrorDetailSchema {
+class ErrorDetailSchema implements ErrorDetail {
   @ApiProperty()
   field!: string;
 

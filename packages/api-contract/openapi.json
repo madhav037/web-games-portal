@@ -3,7 +3,7 @@
   "paths": {
     "/v1/games": {
       "get": {
-        "operationId": "listGames",
+        "operationId": "CatalogController_listGames",
         "parameters": [
           {
             "name": "cursor",

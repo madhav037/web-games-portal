@@ -18,7 +18,9 @@ export function GameList({ games }: { games: Game[] }) {
               height={252}
               className="h-auto w-full rounded"
             />
-            <span className="mt-1 block">{game.title}</span>
+            <span aria-hidden="true" className="mt-1 block">
+              {game.title}
+            </span>
           </Link>
         </li>
       ))}

@@ -11,7 +11,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["listGames"];
+        get: operations["CatalogController_listGames"];
         put?: never;
         post?: never;
         delete?: never;
@@ -66,7 +66,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    listGames: {
+    CatalogController_listGames: {
         parameters: {
             query?: {
                 /** @description `meta.nextCursor` from the previous page */

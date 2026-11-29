@@ -22,7 +22,7 @@ function respondWith(status: number, body: string, headers: Record<string, strin
 }
 
 describe('API client', () => {
-  it('lists Games with the query and returns data and meta without the envelope', async () => {
+  it('lists Games with the query and returns their data and meta', async () => {
     const { client, requests } = respondWith(
       200,
       JSON.stringify({ data: [game], meta: { nextCursor: 'next' } }),

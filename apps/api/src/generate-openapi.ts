@@ -16,7 +16,6 @@ const app = await createApp(
 const document = SwaggerModule.createDocument(
   app,
   new DocumentBuilder().setTitle('Web Games Portal API').setVersion('1').build(),
-  { operationIdFactory: (_controllerKey, methodKey) => methodKey },
 );
 await app.close();
 writeFileSync(
