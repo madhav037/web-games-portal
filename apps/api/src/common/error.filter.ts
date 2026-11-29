@@ -1,0 +1,54 @@
+import {
+  type ArgumentsHost,
+  Catch,
+  type ExceptionFilter,
+  HttpException,
+  HttpStatus,
+  Logger,
+} from '@nestjs/common';
+import type { ServerResponse } from 'node:http';
+import { AppError, errorStatus } from './errors.js';
+import { requestIdHeader } from './request-context.js';
+
+export function sendError(
+  response: ServerResponse,
+  error: AppError,
+  status: number = errorStatus[error.code],
+): void {
+  response.statusCode = status;
+  response.setHeader('Cache-Control', 'no-store');
+  response.setHeader('Content-Type', 'application/json; charset=utf-8');
+  response.end(
+    JSON.stringify({
+      error: {
+        code: error.code,
+        message: error.message,
+        requestId: response.getHeader(requestIdHeader),
+        details: error.details,
+      },
+    }),
+  );
+}
+
+export function sendNotFound(_request: unknown, response: ServerResponse): void {
+  sendError(response, new AppError('NOT_FOUND', 'Not found'));
+}
+
+@Catch()
+export class ErrorFilter implements ExceptionFilter {
+  private readonly logger = new Logger('ErrorFilter');
+
+  catch(exception: unknown, host: ArgumentsHost): void {
+    const response = host.switchToHttp().getResponse<ServerResponse>();
+    if (exception instanceof AppError) return sendError(response, exception);
+    if (exception instanceof HttpException) {
+      const status = exception.getStatus();
+      if (status === HttpStatus.NOT_FOUND) return sendNotFound(undefined, response);
+      if (status >= 400 && status < 500) {
+        return sendError(response, new AppError('VALIDATION_FAILED', 'Invalid request'), status);
+      }
+    }
+    this.logger.error(exception);
+    sendError(response, new AppError('INTERNAL_ERROR', 'Internal server error'));
+  }
+}
