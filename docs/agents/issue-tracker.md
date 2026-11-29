@@ -14,6 +14,11 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 
 Infer the repo from `git remote -v`; `gh` does this automatically when run inside a clone.
 
+## Milestones and the parking lot
+
+- Every spec and ticket for the current month goes under that month's milestone (e.g. `--milestone "Month 1"`). The month's scope is frozen (business-plan §8).
+- An idea that is not in the current month's scope becomes an issue labelled `parking-lot`, with no milestone. It is only pulled in at the monthly checkpoint.
+
 ## Pull requests as a triage surface
 
 **PRs as a request surface: no.** _(Set to `yes` if this repo treats external PRs as feature requests; `/triage` reads this flag.)_

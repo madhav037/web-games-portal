@@ -3,7 +3,7 @@
 > **Purpose of this file:** the single source of truth for the technical side: architecture, every technical decision with its reason, load estimates, caching, queues, failure handling, monitoring, security, a rough deployment sketch, costs and the scaling path.
 > **Audience:** the developer and AI agents building the project.
 > **Companion file:** `business-plan.md` (goals, product scope, monthly plan).
-> **Last updated:** 2026-11-29 (project setup: ADRs 0001–0004 in `docs/adr/`)
+> **Last updated:** 2026-11-29 (month 1 plan: Feed naming, Postgres 18, ADRs 0005–0006, service worker decided)
 
 ---
 
@@ -53,7 +53,7 @@ Monitoring: Sentry · Grafana Cloud (metrics, logs, alerts) · uptime checks · 
 | T1 | Website framework | **Next.js (App Router) + TypeScript** | Used by CrazyGames, CoolMath Games and GameDistribution [V]; server rendering for SEO | Nuxt (Miniclip), Rails (Y8), Vite single-page app (Playgama) | DECIDED |
 | T2 | Styling | **Tailwind CSS** | Widely used; large choice of ready-made components; the developer owns UI decisions | CSS Modules | DECIDED |
 | T3 | Backend language and framework | **TypeScript + NestJS**, built to allow a later move to Go (section 16) | One language with the frontend; structured, widely used in companies; enough for our load | Go (as Poki reportedly uses [E]) | DECIDED |
-| T4 | Database | **PostgreSQL** (managed) | Industry standard; portable between hosts | MySQL, MongoDB | DECIDED |
+| T4 | Database | **PostgreSQL 18** (managed); conventions in ADR 0006 | Industry standard; portable between hosts; 18 has built-in `uuidv7()` for primary keys | MySQL, MongoDB | DECIDED |
 | T5 | Database access | **Prisma** as the query client; **Prisma Migrate generates reviewed plain SQL files** in `packages/db/prisma/migrations` (ADR 0002) | Most widely used Node database library; SQL files stay usable from any language | Drizzle, TypeORM, raw SQL | DECIDED |
 | T6 | Cache, queue, counters | **Redis + BullMQ** | Standard Node job queue; Redis also covers cache, rate limits and counters | Kafka (only needed at ~100× our scale), RabbitMQ, Cloudflare Queues | DECIDED |
 | T7 | CDN, security, files | **Cloudflare** (CDN, WAF, DDoS, bot rules, R2) | Used by Poki, CrazyGames, CoolMath [V]; R2 has no download fees | AWS CloudFront + S3 | DECIDED |
@@ -188,7 +188,7 @@ The API creates a short code (`/c/AbC123`) linked to the game and an optional me
 `POST /v1/events` (batched, validated, rate-limited) → BullMQ `events` queue → the worker inserts batches every ~5 s or every 1,000 events into a partitioned `play_events` table, and updates Redis counters (plays today, minutes played) → every minute, counters are written to `game_stats_daily` → a nightly job creates rollups and deletes raw events older than the retention period.
 
 **7.7 Feed catalog sync (nightly)**
-The worker's scheduled job reads each feed's catalog API → adds or updates games (one copy per game, deduplicated by title and source) → copies thumbnails to R2 → queues a health check → clears the Cloudflare cache for changed pages.
+The worker's scheduled job reads each feed's catalog API → adds or updates games (one copy per game, deduplicated by title across feeds) → copies thumbnails to R2 → queues a health check → clears the Cloudflare cache for changed pages.
 
 Catalog endpoints found in the feeds research (2026-11-28; full terms in `business-plan.md` section 6):
 
@@ -197,7 +197,7 @@ Catalog endpoints found in the feeds research (2026-11-28; full terms in `busine
 | GameDistribution | `https://catalog.api.gamedistribution.com/api/v2.0/rss/All/?collection=all&categories=All&tags=All&subType=all&type=all&mobile=all&rewarded=all&amount=50&page=N&format=json` (public) | `amount` + `page`; empty array past the end (~440 pages × 50) | `Md5` (id), `Url`, `Width`/`Height`, `Mobile`, `Category`, `Tag` (incl. "Kids Friendly", "No Blood"), `Status`, `Asset` (thumbnails) |
 | GameMonetize | `https://gamemonetize.com/feed.php?format=0&num=100&page=N` (public JSON) | `num` + `page`; empty past the end (~376 pages × 100) | `id`, `url`, `category`, `tags`, `thumb`, `width`/`height` |
 | GamePix | `https://feeds.gamepix.com/v2/json?sid=<our id>&pagination=96&page=N` (public JSON Feed 1.1) | `next_url` / `last_page_url` | `id`, `namespace`, `category`, `orientation`, `quality_score`, `url`, images |
-| Playgama | JSON file exported from `widgets.playgama.com` (log in so URLs carry our partner ID) | Whole file (~3,085 games) | `id`, `slug`, `gameURL` (embed), `genres`, `tags`, `mobileReady`, `screenOrientation`, `inGamePurchases` |
+| Playgama | JSON file from the "Download all Games" button on `widgets.playgama.com`; works without logging in, but only a logged-in export carries our partner ID (`clid`) [V 2026-11-29]. A button, not a fixed URL: the nightly job's source (the Partner API `export-list`, which needs the `clid`, or another route) is decided in the import spec | Whole file (3,085 games on 2026-11-29) | `id`, `slug`, `title`, `description`, `howToPlayText`, `gameURL` (embed), `genres`, `tags`, `images` (preview + icon), `mobileReady`, `screenOrientation`, `inGamePurchases`, `supportedLanguages`. No content-rating field: the family-safe filter must work from genres and tags |
 | GameSnacks | GameSnacks Partner API `accounts.gamecenters.games.list` (needs AdSense, API key, allowlisting via interest form) | API paging | Game metadata for our game center |
 
 Rules from the feed contracts:
@@ -217,7 +217,7 @@ Feed order (business B6, work in progress): **Playgama** first, plus **GamePix**
 | Rendering | Home and category pages: static with background refresh (ISR, revalidate every 5–15 min). Game pages: ISR, refreshed when the game changes. Search: server-rendered, short cache. Personal parts: loaded in the browser. |
 | Data access | **Only through the generated API client** (from the OpenAPI contract). No database access from Next.js. |
 | Styling | Tailwind CSS; component choices owned by the developer. Our own brand tokens (colors, type, spacing) defined once. |
-| PWA | Web app manifest, service worker that caches the site shell, icons and recent pages; offline page; install prompt after a second visit. |
+| PWA | Web app manifest (`app/manifest.ts`) and a **hand-written** `public/sw.js` (no library, decided 2026-11-29) that caches the site shell, icons and recent pages; offline page; install prompt after a second visit. Serwist only if caching needs outgrow it. |
 | Images | Thumbnails pre-sized (e.g. 1× / 2×, WebP/AVIF) by the worker, stored in R2, served via Cloudflare. Next.js image optimization not used, to avoid server load and cost. |
 | SEO | Metadata per page, canonical URLs, `sitemap.xml` split into several files (games, categories), `robots.txt`, structured data (`VideoGame`, `BreadcrumbList`), Open Graph preview cards. `hreflang` added when languages are added. |
 | Game iframe | `sandbox="allow-scripts allow-same-origin allow-popups allow-forms"` (adjust per feed requirements), `allow="fullscreen; autoplay; gamepad"`, lazy-loaded, fullscreen button, orientation hint on phones. |
@@ -284,8 +284,8 @@ Feed order (business B6, work in progress): **Playgama** first, plus **GamePix**
 | `users` | id (uuid), email (unique, nullable), username, avatar_url, role, created_at, deleted_at | |
 | `auth_identities` | user_id, provider (`google` / `email`), provider_user_id | |
 | `sessions` | id, user_id, token_hash, expires_at, last_seen_at, user_agent | |
-| `games` | id, slug (unique), title, description, how_to_play, controls, thumbnail_key, orientation, is_multiplayer, status (`active` / `hidden` / `broken`), source_id, source_game_id, embed_url, published_at | One copy per game |
-| `game_sources` | id, name (feed), api_config, revenue_terms_note | |
+| `games` | id, slug (unique), title, description, how_to_play, controls, thumbnail_url, orientation, is_multiplayer, status (`active` / `hidden` / `broken`), feed_id, feed_game_id, embed_url, published_at | One copy per game. `thumbnail_url` links the feed's image in month 1 (shortcut); `thumbnail_key` (R2) is added in month 2 |
+| `feeds` | id, name, api_config, revenue_terms_note | One row per Feed (GLOSSARY) |
 | `categories`, `game_categories` | slug, name; many-to-many | |
 | `tags`, `game_tags` | | |
 | `favorites` | user_id, game_id, created_at | primary key (user_id, game_id) |
@@ -299,9 +299,11 @@ Feed order (business B6, work in progress): **Playgama** first, plus **GamePix**
 | `room_members` | room_id, user_id, role, joined_at, left_at | Phase 2 |
 | `chat_messages` | id, room_id, user_id, body, created_at, hidden | **Deleted after 30 days**; phase 2 |
 | `user_blocks` | user_id, blocked_user_id, created_at | Phase 2 |
-| `feed_sync_runs` | source_id, started_at, finished_at, added, updated, failed | |
+| `feed_sync_runs` | feed_id, started_at, finished_at, added, updated, failed | |
 
 Indexes: `games(slug)`, `games(status, published_at)`, a GIN full-text index on title + description, a trigram index on title, `game_stats_daily(date, plays)`.
+
+Conventions (ADR 0006): snake_case plural tables mapped from singular Prisma models; UUID v7 primary keys generated by Postgres; constraints live in the database; every table has `created_at` (`updated_at` where rows change); each API module owns its tables; soft delete only for `users`. Squawk lints every `migration.sql` in CI.
 
 ---
 
@@ -562,7 +564,6 @@ Income = MAU × sessions per user (3–6 a month) × $0.6–3 per 1,000 sessions
 |---|---|---|
 | T9 / T16 | Exact hosting provider and production deployment details | Before launch (month 3) |
 | — | Email provider for login links | Month 2 |
-| — | PWA service-worker library | Month 1 |
 | — | Consent management tool (must be Google-certified for EEA ads) | Month 2 |
 | — | TURN: self-hosted coturn vs managed TURN service | Month 4 |
 | — | Profanity / abuse filter library and age-confirmation flow for chat | Month 4 |

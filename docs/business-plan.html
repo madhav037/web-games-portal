@@ -159,7 +159,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
 
 <header class="top">
   <div class="wrap">
-    <div class="eyebrow">Business plan · Updated 28 Nov 2026 · Working name: TBD</div>
+    <div class="eyebrow">Business plan · Updated 29 Nov 2026 · Working name: TBD</div>
     <h1>Web Games Portal: Business Plan</h1>
     <p class="lede">A free, instant-play browser games site in the style of Poki, with our own name, UI and brand. How the market works, what we build, how we make money, and the month-by-month plan to 1 million users.</p>
     <div class="legend">
@@ -498,6 +498,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
       <li><b>Duplicates:</b> keep the copy from the feed that pays us most.</li>
       <li><b>Brand filter:</b> block known brand names at import; manually check the most-played games.</li>
     </ol>
+    <p class="small"><b>Change, 29 Nov 2026:</b> month 1 imports <b>Playgama only</b> (~3,000 games, above the 500 target); GamePix moves to month 2 once its terms are read. Playgama games embed and its catalog downloads without an account <span class="chip v">V</span>; the partner ID (<code>clid</code>) only attributes revenue and comes from partners@playgama.com.</p>
   </div>
 
   <div class="callout warn" style="margin-top:1rem">
@@ -571,15 +572,16 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
 
     <!-- M1 -->
     <article class="month" id="m1">
-      <div class="month-head"><div><span class="mn">MONTH 1</span><h3>Build the foundation</h3></div><span class="small muted">Internal only</span></div>
+      <div class="month-head"><div><span class="mn">MONTH 1</span><h3>Build the foundation</h3></div><span class="small muted">1–31 Dec 2026 · internal only</span></div>
       <div class="month-body">
+        <p class="small"><span class="chip ok">Decided</span> <b>Scope frozen</b> (29 Nov 2026). New ideas go into a GitHub issue labelled <code>parking-lot</code> and are only pulled in at the checkpoint on 31 Dec. Holidays leave about 3 effective weeks. Each developer spec is one issue under the "Month 1" milestone.</p>
         <ul class="checks">
           <li>Codebase, our own design system, local setup<span class="owner dev">Developer</span></li>
-          <li>Catalog import from Playgama (plus GamePix if its terms are acceptable)<span class="owner dev">Developer</span></li>
+          <li>Catalog import from Playgama (GamePix moved to month 2)<span class="owner dev">Developer</span></li>
           <li>Home, category, search and game pages on phone and PC<span class="owner dev">Developer</span></li>
           <li>Installable PWA shell, SEO page structure<span class="owner dev">Developer</span></li>
-          <li>Test deployment on free hosting<span class="owner dev">Developer</span></li>
-          <li>Feed sign-ups; read terms (especially paid-traffic rules)<span class="owner po">Owner</span></li>
+          <li>Test deployment through a Cloudflare quick tunnel<span class="owner dev">Developer</span></li>
+          <li>Feed sign-ups; read terms (especially paid-traffic rules); GamePix terms; request Playgama's partner ID<span class="owner po">Owner</span></li>
           <li>Social handles on a working name; short-video content plan<span class="owner po">Owner</span></li>
           <li>Competitor study: what Poki and CrazyGames rank for<span class="owner po">Owner</span></li>
         </ul>
@@ -588,9 +590,21 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
           <tr><td>Mobile page speed (Lighthouse)</td><td class="num">≥ 90</td></tr>
           <tr><td>Internal testers</td><td class="num">10</td></tr>
         </tbody></table></div>
+        <h4 style="margin-top:1rem">Developer specs, in build order</h4>
+        <div class="tbl"><table><thead><tr><th>#</th><th>Spec</th><th>What it delivers</th><th>Blocked by</th></tr></thead><tbody>
+          <tr><td class="num">1</td><td><b>Walking skeleton</b></td><td>The monorepo (web, api, worker, db, api-contract, jobs, config). Home lists games from Postgres through the generated client; clicking one plays it in the iframe. Envelope, error filter, request IDs, env schemas, structured logs. Worker <code>feed-sync</code> loads ~10 real Playgama games from a sample file; running it twice changes nothing. Compose for Postgres 18 + Redis, plus a full-container profile. CI: lint, typecheck, Vitest + Testcontainers, OpenAPI diff, Semgrep, Squawk, Playwright, Docker builds, Lighthouse CI.</td><td>—</td></tr>
+          <tr><td class="num">2</td><td><b>Brand and design system</b></td><td>Placeholder name in one config value; 2–3 visual directions to choose from; brand tokens; UI primitives (buttons, game cards, grids); phone-first layout shell.</td><td>— (parallel with 1)</td></tr>
+          <tr><td class="num">3</td><td><b>Playgama catalog import</b></td><td>Nightly job on Playgama's catalog (3,085 games; automated source decided in the spec, since the Partner API needs the <code>clid</code>); categories and tags mapped; brand and family-safe filters; thumbnails linked from Playgama (moved to R2 before beta); 500+ active games.</td><td>1</td></tr>
+          <tr><td class="num">4</td><td><b>Discovery pages</b></td><td>Home with new, featured and category rows; category and tag pages; typo-tolerant search. Trending waits for play events (month 2).</td><td>1, 2, 3</td></tr>
+          <tr><td class="num">5</td><td><b>Game page</b></td><td>Iframe play, fullscreen, orientation hint; description, how to play, controls; similar games.</td><td>1, 2, 3</td></tr>
+          <tr><td class="num">6</td><td><b>PWA + basic SEO</b></td><td>Manifest, icons, hand-written service worker, offline page, install prompt on the second visit; server-rendered pages with title, description, canonical, Open Graph; <code>robots.txt</code>.</td><td>4, 5</td></tr>
+          <tr><td class="num">7</td><td><b>Test deployment</b></td><td>Full container stack on the developer's machine through a Cloudflare quick tunnel; 10 testers check the pass mark.</td><td>6</td></tr>
+        </tbody></table></div>
+        <p class="small"><b>URLs:</b> <code>/game/&lt;slug&gt;</code> · <code>/category/&lt;slug&gt;</code> · <code>/tag/&lt;slug&gt;</code> · <code>/search?q=</code>. Slugs never change once set (<code>-2</code> on a clash); <code>/c/</code> and <code>/r/</code> are reserved for challenge links and rooms. Refined in B11 before launch.</p>
+        <p class="small muted"><b>Not in month 1</b> (already month 2): accounts, favorites, history, ratings, challenge links, 2-player section, trending and play events, analytics, sitemap and structured data, legal and consent, admin, broken-game checks, R2 thumbnails, GamePix, the real hosting decision.</p>
         <div class="pass">
           <div class="ok"><h4>Pass mark</h4><p>A friend can open the test link on a phone, find a game and start playing in under 10 seconds.</p></div>
-          <div class="behind"><h4>If behind</h4><p>Move accounts and ratings to month 2. Never cut speed or mobile quality.</p></div>
+          <div class="behind"><h4>If behind</h4><p>Cut the PWA install prompt first, then tag pages. Never cut speed or mobile quality.</p></div>
         </div>
       </div>
     </article>
@@ -605,6 +619,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
           <li>Analytics, error tracking, monitoring and alerts<span class="owner dev">Developer</span></li>
           <li>Privacy policy, terms, cookie consent, account deletion<span class="owner both">Both</span></li>
           <li>Admin panel; automatic broken-game check<span class="owner dev">Developer</span></li>
+          <li>Moved from month 1: GamePix import (if terms are acceptable), R2 thumbnails, trending rows, hosting chosen before the beta<span class="owner dev">Developer</span></li>
           <li>Private beta with friends and local communities<span class="owner po">Owner</span></li>
           <li>First 20–30 short videos ready for launch<span class="owner po">Owner</span></li>
         </ul>

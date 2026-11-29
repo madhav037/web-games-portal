@@ -43,6 +43,7 @@ When `/implement` names `tdd` or `code-review` by bare name, use the `mattpocock
 - **Choosing between UI variants or logic models:** `mattpocock-skills:prototype`.
 - **SEO and AEO pages:** the `claude-seo` skills.
 - **Library and API docs:** `context7`.
+- **Database (schema, migrations, queries):** `supabase-postgres-best-practices` and `prisma-cli` (Prisma 7). Where their examples differ from ADR 0005 or 0006 (IDs, `dotenv`, `tsx`), the ADRs win.
 - **Facts from outside the repo** (feed terms, vendor limits): `mattpocock-skills:research`.
 - **Hard bugs:** `mattpocock-skills:diagnosing-bugs`.
 - **Checking UI in a browser:** `browseros-neo`. Save repeatable check flows there.
@@ -83,7 +84,7 @@ The apps and packages are added by the first scaffold spec. Until then only root
 - **Public pages stay cacheable:** no personal data in server-rendered HTML. Signed-in parts load in the browser.
 - **Config:** each app has a validated env schema; code reads config only from that schema.
 - **Diagrams stay true:** a change to a flow, API, schema or architecture that has a page in `docs/diagrams/` updates that page in the same PR.
-- **Database:** change `schema.prisma`, run `prisma migrate dev`, and review the generated `migration.sql`. Migrations are append-only and backward-compatible (add now, remove in a later release).
+- **Database:** change `schema.prisma`, run `prisma migrate dev`, and review the generated `migration.sql`. Migrations are append-only and backward-compatible (add now, remove in a later release). Follow the conventions in ADR 0006; Squawk lints migrations in CI.
 - **Jobs:** plain versioned JSON behind `JobQueue`, idempotent, each with a dead-letter queue.
 - **Tests:**
   - Vitest everywhere. Test-first for api, worker and parser logic.

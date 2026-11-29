@@ -3,7 +3,7 @@
 > **Purpose of this file:** the single source of truth for the business side of the project: market understanding, what we build, how we make money, how we grow, and the month-by-month plan for the first 6 months.
 > **Audience:** humans (project owner and developer) and AI agents working on the project.
 > **Companion file:** `technical-design.md` (architecture and every technical decision).
-> **Last updated:** 2026-11-28 · **Project working name:** TBD (placeholder: "the portal")
+> **Last updated:** 2026-11-29 (month 1 plan locked) · **Project working name:** TBD (placeholder: "the portal")
 
 ---
 
@@ -327,6 +327,10 @@ H5 Games Ads (interstitial and rewarded ads inside our own HTML5 games) is **by 
 4. **Duplicates:** the same game often sits on several feeds. Keep the copy from the feed that pays us most.
 5. **Brand filter:** block titles using known brands at import, and manually check the most-played games (6.4).
 
+**Changes**
+
+- **2026-11-29:** month 1 imports **Playgama only**. Its ~3,000 games already exceed the 500 target, and GamePix's terms have not been read yet, so GamePix moves to month 2 once they are. Playgama's game pages can be embedded and its catalog JSON downloaded without an account [V]; the partner ID (`clid`) only attributes revenue to us and is requested from partners@playgama.com.
+
 ### 6.8 Still to check (needs accounts or replies)
 
 | Item | How | Owner |
@@ -391,18 +395,38 @@ Running costs stay very low because most traffic is served from Cloudflare's cac
 
 ### Month 1: Build the foundation
 
+**Dates:** 1–31 December 2026, checkpoint on 31 December. Holidays leave about 3 effective weeks, and the scope below is sized for that.
+
+**Scope is frozen** (`DECIDED` 2026-11-29). New ideas during the month go into a GitHub issue labelled `parking-lot` and are only pulled in at the monthly checkpoint, so the direction does not change mid-build. Every developer spec below is one GitHub issue under the "Month 1" milestone.
+
 **Deliverables**
 
 | # | Deliverable | Owner |
 |---|---|---|
 | 1 | Codebase, design system (our own brand and UI), local development setup | Developer |
-| 2 | Catalog import from Playgama, plus GamePix if its terms are acceptable (section 6.7) | Developer |
+| 2 | Catalog import from Playgama (section 6.7; GamePix moved to month 2) | Developer |
 | 3 | Home, category, search and game pages working on phone and PC | Developer |
 | 4 | PWA shell (installable), basic SEO page structure | Developer |
-| 5 | Test deployment on free hosting | Developer |
-| 6 | Sign up with game feeds; read their terms (especially paid-traffic rules) | Project owner |
+| 5 | Test deployment (Cloudflare quick tunnel from the developer's machine) | Developer |
+| 6 | Sign up with game feeds; read their terms (especially paid-traffic rules); GamePix terms; request Playgama's partner ID (`clid`) | Project owner |
 | 7 | Social media handles on a working name; content plan for short videos | Project owner |
 | 8 | Competitor study: what CrazyGames and Poki rank for, which games trend | Project owner |
+
+**Developer specs, in build order**
+
+| # | Spec | What it delivers | Blocked by |
+|---|---|---|---|
+| 1 | Walking skeleton | The monorepo (`web`, `api`, `worker`, `db`, `api-contract`, `jobs`, `config`). Home page lists games from Postgres through the generated client; clicking one plays it in the sandboxed iframe. Response envelope, error filter, `x-request-id`, env schema per app, structured logs. The worker's `feed-sync` job loads ~10 real Playgama games from a committed sample file through `JobQueue` (with a dead-letter queue); running it twice changes nothing. `docker compose` for local Postgres 18 + Redis, plus a `full` profile that runs every app as a container. CI: lint, typecheck, Vitest with Testcontainers, OpenAPI diff, Semgrep, Squawk, one Playwright test, Docker builds, Lighthouse CI. | — |
+| 2 | Brand and design system | A placeholder working name held in one config value (swapped when B13 is decided); 2–3 visual directions for the developer to choose from; brand tokens (colour, type, spacing); UI primitives (buttons, game cards, grids, headings); a phone-first layout shell (header, navigation, search box, footer). | — (runs in parallel with 1) |
+| 3 | Playgama catalog import | Nightly worker job reading Playgama's catalog (3,085 games; the download works without an account, and the spec decides the automated source, since Playgama's Partner API needs the `clid`); adds and updates games; maps Playgama genres and tags to our categories and tags; brand-name filter and family-safe filter at import; thumbnails linked from Playgama (shortcut, moved to R2 before the beta); 500+ active games. | 1 |
+| 4 | Discovery pages | Home page with **new**, **featured** (a hand-set flag) and **category** rows; category pages; tag pages; search with typo tolerance (Postgres full-text + trigram). No trending or popular rows yet: they need play counts, which arrive with the events pipeline in month 2. | 1, 2, 3 |
+| 5 | Game page | Iframe play, fullscreen button, orientation hint on phones; description, how to play and controls from the feed's data; a "similar games" row. | 1, 2, 3 |
+| 6 | PWA + basic SEO | Installable manifest, icons, a hand-written service worker that caches the site shell, an offline page, an install prompt on the second visit. Fully server-rendered pages with title, meta description, canonical URL and Open Graph card; clean URLs; `robots.txt`. | 4, 5 |
+| 7 | Test deployment | The full container stack on the developer's machine, shared through a Cloudflare quick tunnel (no account or domain needed; the URL changes each run). 10 internal testers check the pass mark. | 6 |
+
+**URL shape** (refined in B11 before launch; free to change until month 3 because nothing is public yet): `/game/<slug>`, `/category/<slug>`, `/tag/<slug>`, `/search?q=`. Slugs come from the title, never change once set, and get `-2` on a clash. `/c/…` is reserved for challenge links and `/r/…` for friend rooms. No language prefix for English.
+
+**Not in month 1** (already in month 2): accounts, favorites, history, ratings, challenge links, 2-player section, trending and play events, analytics, sitemap and structured data, legal pages and cookie consent, admin panel, broken-game reports and checks, thumbnails in R2, GamePix, and the real hosting decision (T9/T16, made before the month-2 beta).
 
 **Targets**
 
@@ -413,7 +437,7 @@ Running costs stay very low because most traffic is served from Cloudflare's cac
 | Internal testers | 10 |
 
 **Pass mark:** a friend can open the test link on a phone, find a game and start playing in under 10 seconds.
-**If behind:** move accounts and ratings to month 2. Never cut speed or mobile quality.
+**If behind:** cut the PWA install prompt first, then tag pages. Never cut speed or mobile quality.
 
 ---
 
@@ -428,6 +452,7 @@ Running costs stay very low because most traffic is served from Cloudflare's cac
 | 3 | Analytics, error tracking, monitoring and alerts | Developer |
 | 4 | Privacy policy, terms, cookie consent, account deletion | Developer + project owner |
 | 5 | Admin panel; automatic broken-game check | Developer |
+| 5b | Moved from month 1: GamePix import (if its terms are acceptable), thumbnails in R2, trending rows from play events, hosting chosen (T9/T16) before the beta | Developer |
 | 6 | Private beta with friends and local communities; collect feedback | Project owner |
 | 7 | First 20–30 short videos ready to post at launch | Project owner |
 
