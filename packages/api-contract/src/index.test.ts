@@ -55,6 +55,32 @@ describe('API client', () => {
     });
   });
 
+  it('gets one Game by slug and returns it unwrapped', async () => {
+    const { client, requests } = respondWith(200, JSON.stringify({ data: game }), {
+      'content-type': 'application/json',
+    });
+
+    const found = await client.getGame('a b/c');
+
+    expect(found).toEqual(game);
+    expect(requests[0]?.url).toBe('http://api.test/v1/games/a%20b%2Fc');
+  });
+
+  it('throws a GAME_NOT_FOUND ApiError when the Game does not exist', async () => {
+    const { client } = respondWith(
+      404,
+      JSON.stringify({
+        error: { code: 'GAME_NOT_FOUND', message: 'Game not found', requestId: 'req-3' },
+      }),
+      { 'content-type': 'application/json' },
+    );
+
+    const failure = await client.getGame('no-such-game').catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(ApiError);
+    expect(failure).toMatchObject({ status: 404, code: 'GAME_NOT_FOUND', requestId: 'req-3' });
+  });
+
   it('throws an INTERNAL_ERROR ApiError when the failure has no error envelope', async () => {
     const { client } = respondWith(502, 'Bad Gateway', { 'x-request-id': 'req-2' });
 

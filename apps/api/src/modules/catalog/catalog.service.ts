@@ -1,8 +1,17 @@
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { PrismaClient } from '@wgp/db';
+import { AppError } from '../../common/errors.js';
 import { Page } from '../../common/page.js';
 import { decodeGameCursor, encodeGameCursor } from './game-cursor.js';
 import type { GameDto, ListGamesQuery } from './game.dto.js';
+
+const gameFields = {
+  slug: true,
+  title: true,
+  embedUrl: true,
+  thumbnailUrl: true,
+  publishedAt: true,
+} as const;
 
 @Injectable()
 export class CatalogService implements OnModuleDestroy {
@@ -22,14 +31,7 @@ export class CatalogService implements OnModuleDestroy {
       },
       orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
       take: limit + 1,
-      select: {
-        id: true,
-        slug: true,
-        title: true,
-        embedUrl: true,
-        thumbnailUrl: true,
-        publishedAt: true,
-      },
+      select: { id: true, ...gameFields },
     });
     const games = rows.slice(0, limit);
     const last = games.at(-1);
@@ -43,6 +45,15 @@ export class CatalogService implements OnModuleDestroy {
       })),
       rows.length > limit && last ? encodeGameCursor(last) : null,
     );
+  }
+
+  async getGame(slug: string): Promise<GameDto> {
+    const game = await this.prisma.game.findFirst({
+      where: { slug, status: 'active' },
+      select: gameFields,
+    });
+    if (!game) throw new AppError('GAME_NOT_FOUND', 'Game not found');
+    return game;
   }
 
   async onModuleDestroy(): Promise<void> {

@@ -48,6 +48,13 @@ export function createApiClient(options: ClientOptions) {
       if (data === undefined) throw toApiError(error, response);
       return data;
     },
+    async getGame(slug: string): Promise<Game> {
+      const { data, error, response } = await client.GET('/v1/games/{slug}', {
+        params: { path: { slug } },
+      });
+      if (data === undefined) throw toApiError(error, response);
+      return data.data;
+    },
   };
 }
 

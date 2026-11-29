@@ -27,7 +27,7 @@ function encodeCursor(value: unknown): string {
   return Buffer.from(JSON.stringify(value)).toString('base64url');
 }
 
-describe('GET /v1/games lists the Catalog', () => {
+describe('the Catalog over HTTP', () => {
   let api: StartedApi;
   let prisma: PrismaClient;
 
@@ -193,6 +193,41 @@ describe('GET /v1/games lists the Catalog', () => {
         code: 'VALIDATION_FAILED',
         details: [{ field: 'cursor', message: expect.any(String) }],
       },
+    });
+  });
+
+  describe('GET /v1/games/:slug returns one Game', () => {
+    it('wraps the Game in { data } with the same shape as the list', async () => {
+      const { data: listed } = await listGames('?limit=100');
+      const response = await fetch(`${api.baseUrl}/v1/games/master-chess`);
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toBe(catalogCacheControl);
+      const body = (await response.json()) as { data: ListedGame };
+      expect(Object.keys(body)).toEqual(['data']);
+      expect(body.data).toEqual(listed.find((game) => game.slug === 'master-chess'));
+      expect(body.data).toMatchObject({
+        slug: 'master-chess',
+        title: 'Master Chess',
+        embedUrl: 'https://playgama.com/export/game/master-chess',
+      });
+    });
+
+    it.each([
+      ['unknown', 'no-such-game'],
+      ['hidden', 'mahjong-lines'],
+      ['broken', 'tile-valley'],
+    ])('returns 404 GAME_NOT_FOUND for a Game that is %s', async (_case, slug) => {
+      const response = await fetch(`${api.baseUrl}/v1/games/${slug}`, {
+        headers: { 'x-request-id': `game-${slug}` },
+      });
+
+      expect(response.status).toBe(404);
+      expect(response.headers.get('cache-control')).toBe('no-store');
+      expect(response.headers.get('x-request-id')).toBe(`game-${slug}`);
+      expect(await response.json()).toEqual({
+        error: { code: 'GAME_NOT_FOUND', message: 'Game not found', requestId: `game-${slug}` },
+      });
     });
   });
 });

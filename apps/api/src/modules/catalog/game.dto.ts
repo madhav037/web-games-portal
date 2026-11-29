@@ -21,6 +21,12 @@ export class GameDto {
   publishedAt!: Date;
 }
 
+@ApiSchema({ name: 'GameResponse' })
+export class GameResponse {
+  @ApiProperty()
+  data!: GameDto;
+}
+
 @ApiSchema({ name: 'GameList' })
 export class GameList {
   @ApiProperty({ type: [GameDto] })
