@@ -30,7 +30,7 @@ export function GameList({ games }: { games: Game[] }) {
               alt={game.title}
               width={448}
               height={252}
-              fetchPriority={index === 0 ? 'high' : undefined}
+              fetchPriority={index === 0 ? 'high' : 'low'}
               loading={index === 0 ? undefined : 'lazy'}
               decoding="async"
               className="h-auto w-full rounded"
