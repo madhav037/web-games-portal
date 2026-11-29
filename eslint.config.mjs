@@ -14,6 +14,7 @@ export default defineConfig(
       '**/coverage/**',
       '.ocr/**',
       '.claude/skills/**',
+      '.claude/worktrees/**',
       'packages/api-contract/src/generated/**',
     ],
   },

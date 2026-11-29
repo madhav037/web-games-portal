@@ -16,6 +16,7 @@ test-results/
 
 .claude/settings.local.json
 .scratch/
+.claude/worktrees/
 .ocr/cache/
 
 .DS_Store
