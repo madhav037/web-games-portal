@@ -2,9 +2,14 @@ packages:
   - apps/*
   - packages/*
 allowBuilds:
+  '@prisma/engines': false
   '@swc/core': false
   cpu-features: false
+  msgpackr-extract: false
+  prisma: false
   protobufjs: false
   ssh2: false
 blockExoticSubdeps: true
 trustPolicy: no-downgrade
+trustPolicyExclude:
+  - prisma@7.10.1

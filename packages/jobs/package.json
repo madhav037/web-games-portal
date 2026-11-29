@@ -1,0 +1,26 @@
+{
+  "name": "@wgp/jobs",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "bullmq": "^6.7.10",
+    "ioredis": "^6.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@wgp/config": "workspace:*"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "postinstall": "pnpm run build",
+    "typecheck": "pnpm run build",
+    "test": "node --test"
+  }
+}

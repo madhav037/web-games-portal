@@ -1,0 +1,36 @@
+{
+  "name": "@wgp/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@nestjs/common": "^12.6.3",
+    "@nestjs/core": "^12.6.3",
+    "@wgp/db": "workspace:*",
+    "@wgp/jobs": "workspace:*",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.15.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
+  },
+  "devDependencies": {
+    "@swc/core": "^1.16.22",
+    "@testcontainers/postgresql": "^12.2.2",
+    "@testcontainers/redis": "^12.2.2",
+    "@types/node": "^26.6.11",
+    "@wgp/config": "workspace:*",
+    "bullmq": "^6.7.10",
+    "unplugin-swc": "^2.0.0",
+    "vitest": "^5.1.2"
+  },
+  "exports": {
+    "./feed-sync": "./src/feed-sync/sync-feed.ts"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "feed-sync": "tsc -p tsconfig.build.json && node dist/queue-feed-sync.js",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  }
+}

@@ -1,0 +1,10 @@
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from './generated/client.js';
+
+export { applyMigrations } from './apply-migrations.js';
+export { GameStatus, Prisma, PrismaClient } from './generated/client.js';
+export type { Feed, Game } from './generated/client.js';
+
+export function createPrismaClient(databaseUrl: string): PrismaClient {
+  return new PrismaClient({ adapter: new PrismaPg(databaseUrl) });
+}

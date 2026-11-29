@@ -58,3 +58,12 @@ jobs:
       - run: >-
           semgrep scan --config p/default --error --metrics off
           --exclude-rule package_managers.pnpm.pnpm-missing-minimum-release-age.pnpm-minimum-release-age
+
+  squawk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+      - run: npx --yes squawk-cli@2.74.0 'packages/db/prisma/migrations/**/migration.sql'

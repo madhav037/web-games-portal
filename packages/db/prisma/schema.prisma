@@ -1,0 +1,46 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum GameStatus {
+  active
+  hidden
+  broken
+
+  @@map("game_status")
+}
+
+model Feed {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name      String   @unique
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  games     Game[]
+
+  @@map("feeds")
+}
+
+model Game {
+  id           String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  feedId       String     @map("feed_id") @db.Uuid
+  feed         Feed       @relation(fields: [feedId], references: [id], onDelete: Restrict)
+  feedGameId   String     @map("feed_game_id")
+  slug         String     @unique
+  title        String
+  embedUrl     String     @map("embed_url")
+  thumbnailUrl String     @map("thumbnail_url")
+  status       GameStatus @default(active)
+  publishedAt  DateTime   @map("published_at") @db.Timestamptz
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@unique([feedId, feedGameId])
+  @@index([status, publishedAt])
+  @@map("games")
+}

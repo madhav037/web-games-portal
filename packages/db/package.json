@@ -1,0 +1,30 @@
+{
+  "name": "@wgp/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
+    "@wgp/config": "workspace:*",
+    "prisma": "7.10.1"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "prisma generate && tsc -p tsconfig.json",
+    "postinstall": "pnpm run build",
+    "typecheck": "pnpm run build",
+    "test": "node --test",
+    "migrate:deploy": "prisma migrate deploy"
+  }
+}
