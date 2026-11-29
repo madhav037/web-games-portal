@@ -12,7 +12,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "pnpm -r --if-present typecheck",
-    "test": "pnpm -r --if-present test"
+    "test": "node --test \".claude/hooks/*.test.mjs\" && pnpm -r --if-present test"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.4",

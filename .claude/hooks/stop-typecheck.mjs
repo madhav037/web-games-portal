@@ -9,8 +9,9 @@ const git = (...a) =>
 
 let changed;
 try {
+  const base = git('merge-base', 'origin/main', 'HEAD')[0] ?? 'HEAD';
   changed = [
-    ...git('diff', '--name-only', 'HEAD'),
+    ...git('diff', '--name-only', base),
     ...git('ls-files', '--others', '--exclude-standard'),
   ];
 } catch {

@@ -49,6 +49,11 @@ if (isCode) {
     for (const r of ts.getLeadingCommentRanges(text, node.getFullStart()) ?? [])
       ranges.set(r.pos, r);
     for (const r of ts.getTrailingCommentRanges(text, node.getEnd()) ?? []) ranges.set(r.pos, r);
+    if (ts.isJsxExpression(node) && !node.expression) {
+      const inner = text.slice(node.getStart() + 1, node.getEnd() - 1);
+      const pos = node.getStart() + 1 + inner.search(/\S|$/);
+      ranges.set(pos, { pos, end: node.getEnd() - 1 });
+    }
     ts.forEachChild(node, visit);
   };
   visit(source);

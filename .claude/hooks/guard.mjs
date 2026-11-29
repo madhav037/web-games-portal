@@ -9,7 +9,7 @@ const args = input.tool_input ?? {};
 const git = (...a) => {
   try {
     return execFileSync('git', a, {
-      cwd: root,
+      cwd: input.cwd ?? root,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
     }).trim();

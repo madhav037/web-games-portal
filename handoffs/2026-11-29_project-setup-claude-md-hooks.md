@@ -20,10 +20,17 @@
    - Workspace: pnpm workspace, ESLint 10 flat config (typescript-eslint strict, no `any`, eslint-disable needs a reason), Prettier.
    - Git hooks: husky with pre-commit (lint-staged), commit-msg (commitlint), pre-push (typecheck + test on changed packages) and post-merge (install).
    - Line endings: `.gitattributes` forces LF.
-6. **Claude Code hooks** (`.claude/settings.json` + `.claude/hooks/*.mjs`), tested with 16 sample cases plus comment, format and type-check cases:
+6. **Claude Code hooks** (`.claude/settings.json` + `.claude/hooks/*.mjs`). They're covered by 22 tests in `.claude/hooks/hooks.test.mjs`, which `pnpm test` runs.
    - `guard` (PreToolUse on Bash, PowerShell and file tools): blocks pushing to main, force-push, `--no-verify`, `migrate reset`, `.env*` access except `.env.example`, edits to merged `migration.sql`, and `rm -r` outside the repo.
    - `post-edit` (PostToolUse): ESLint `--fix` + Prettier, then a TypeScript-parser comment check that allows only `shortcut:` and eslint-disable reasons.
-   - `stop-typecheck` (Stop): type-checks the touched workspace packages. It blocks once, then only warns if the check is still failing.
+   - `stop-typecheck` (Stop): type-checks the workspace packages changed since the merge-base with `origin/main`, so committed work is still checked. It blocks once, then only warns if the check is still failing.
+   - Fixed while testing:
+     - The guard was blocking words inside heredoc text, such as PR bodies; heredoc bodies are now skipped.
+     - post-edit was linting files on other drives (on Windows, a path on C: relative to E: is absolute); it now skips them.
+     - JSX `{/* */}` comments were slipping past; post-edit now catches them.
+     - lint-staged hit Windows' command-line limit; it moved to `lint-staged.config.mjs`, which filters out vendored paths.
+   - Git hooks verified: commitlint rejects a bad message, and pre-push fails on a package whose type-check fails.
+   - Not tested: `/implement-spec` worktrees. The guard reads the branch from the session's working folder, and the merged-migration check only resolves paths inside the main checkout.
 7. **Skills installed:**
    - Vercel `vercel-react-best-practices` + `vercel-composition-patterns`: copied into `.claude/skills`, locked in `skills-lock.json`.
    - Trail of Bits `static-analysis`: project scope, marketplace declared in settings.
@@ -44,7 +51,15 @@
   - Lighthouse CI
 - Vitest config (NestJS through SWC) and Testcontainers setup.
 
+## Global changes made on the user's machine
+
+- pnpm upgraded from 9.8 to **12.23** (`npm i -g`). Other projects now run pnpm 12 unless they pin a version.
+- **Open Code Review CLI** 2.5.1 installed globally (`ocr`).
+- The **Trail of Bits marketplace** was added to the user-level Claude settings; the plugin itself is enabled only for this project.
+
 ## Actions for the user
+
+- **Merge PR #1** (https://github.com/madhav037/web-games-portal/pull/1). CLAUDE.md and the hooks aren't on `main` until then, and the local checkout is on the `project-setup` branch.
 
 - **Install Node 26 LTS** (e.g. `winget install OpenJS.NodeJS` or nvm-windows). Node 22.17 shows engine warnings, and lint-staged 17 officially wants 22.22+.
 - **Restart Claude Code** if the new `/ocr:*` commands or skills don't show up.
