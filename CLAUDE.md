@@ -28,7 +28,8 @@ This is the only planning flow in this repo. Superpowers brainstorming/writing-p
 | Diagram      | `diagram`: animated UML page in `docs/diagrams/` when decisions touch architecture, API, data or a flow | Claude, right after the grilling       |
 | Spec         | `/to-spec`: one GitHub issue per **feature**                                                            | user types it                          |
 | Tickets      | `/to-tickets`: vertical-slice issues with native "blocked by" links                                     | user types it                          |
-| Build        | `/implement <issue>` for one ticket; `/implement-spec` for a whole spec with parallel agents            | user types it                          |
+| Preflight    | run brief: what needs the user, what Claude decides alone (`docs/agents/autonomous-run.md`)             | Claude, when the user types a Build    |
+| Build        | `/implement <issue>` for one ticket; `/implement-spec` for a whole spec with parallel agents            | unsupervised after the user's "go"     |
 | Inside build | `mattpocock-skills:tdd` at the agreed seams, then `mattpocock-skills:code-review`                       | automatic                              |
 | PR review    | `/ocr:review`, then `/ocr:post` to put findings on the PR                                               | user or Claude, before the user merges |
 
@@ -95,7 +96,7 @@ The apps and packages are added by the first scaffold spec. Until then only root
 
 ## Git and checks
 
-- **Branches and PRs:** one branch per ticket, `<issue#>-<slug>`, cut from `main`. One PR per ticket; the body says `Closes #<n>` and includes a "how to test" checklist.
+- **Branches and PRs:** one branch per ticket, `<issue#>-<slug>`, cut from `main`. One PR per ticket; the body says `Closes #<n>` and includes a "how to test" checklist. An `/implement-spec` run instead cuts ticket branches from one integration branch and opens one PR per spec (`docs/agents/autonomous-run.md`).
 - **Commits:** Conventional Commits (`feat(api): …`). PRs are squash-merged, and **the user merges after testing**.
 - **Git hooks (husky):**
   - pre-commit: lint-staged (ESLint `--fix` + Prettier)
@@ -117,6 +118,7 @@ The apps and packages are added by the first scaffold spec. Until then only root
   - a migration that drops or renames something
   - anything touching secrets
   - merging, force-pushing, or deleting branches or issues
+- **During an autonomous run** (after the user's "go"), `docs/agents/autonomous-run.md` replaces "Ask first": nothing is asked, those items are deferred to the end-of-run report, and new packages are installed and logged.
 
 ## Sessions
 
