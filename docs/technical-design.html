@@ -219,7 +219,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
         <tr><td class="num">T2</td><td>Styling</td><td><b>Tailwind CSS</b></td><td>Widely used; lots of ready-made components</td><td>CSS Modules</td><td><span class="chip ok">Decided</span></td></tr>
         <tr><td class="num">T3</td><td>Backend</td><td><b>TypeScript + NestJS</b>, Go-ready</td><td>One language; structured; enough for our load</td><td>Go (later, per service)</td><td><span class="chip ok">Decided</span></td></tr>
         <tr><td class="num">T4</td><td>Database</td><td><b>PostgreSQL</b> (managed)</td><td>Industry standard, portable</td><td>MySQL, MongoDB</td><td><span class="chip ok">Decided</span></td></tr>
-        <tr><td class="num">T5</td><td>DB access</td><td><b>Prisma</b> + plain SQL migration files</td><td>Most-used Node DB library; SQL usable from any language</td><td>Drizzle, TypeORM</td><td><span class="chip ok">Decided</span></td></tr>
+        <tr><td class="num">T5</td><td>DB access</td><td><b>Prisma</b> + Prisma Migrate SQL files in <code>packages/db</code> (ADR 0002)</td><td>Most-used Node DB library; SQL usable from any language</td><td>Drizzle, TypeORM</td><td><span class="chip ok">Decided</span></td></tr>
         <tr><td class="num">T6</td><td>Queue / cache</td><td><b>Redis + BullMQ</b></td><td>Standard; one system for cache, queue, counters</td><td>Kafka (~100× our scale), RabbitMQ</td><td><span class="chip ok">Decided</span></td></tr>
         <tr><td class="num">T7</td><td>CDN / security</td><td><b>Cloudflare</b> + R2</td><td>Used by Poki, CrazyGames, CoolMath; no download fees</td><td>CloudFront + S3</td><td><span class="chip ok">Decided</span></td></tr>
         <tr><td class="num">T8</td><td>Runtime</td><td><b>Docker servers behind Cloudflare</b></td><td>Standard, portable; Next.js on Workers needs an adapter and the recommended approach keeps changing</td><td>All on Cloudflare Workers</td><td><span class="chip ok">Decided</span></td></tr>
@@ -481,7 +481,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
         <ul class="clean small">
           <li>REST + JSON under <code>/v1</code>; <b>OpenAPI spec is the contract</b>, checked in CI</li>
           <li>Validation on every endpoint (DTOs)</li>
-          <li>One error format with <code>code</code>, <code>message</code>, <code>requestId</code></li>
+          <li>One envelope (ADR 0003): <code>{ data }</code>, lists add <code>meta.nextCursor</code>, errors <code>{ error: { code, message, requestId, details } }</code></li>
           <li>Cursor pagination; a <code>requestId</code> on every request</li>
           <li>Rate limits at Cloudflare + per user/IP in Redis</li>
           <li>CORS limited to our domains</li>
@@ -576,7 +576,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
     <div class="panel"><h3>Rules we follow</h3>
       <div class="rule"><span><b>OpenAPI contract</b> is the source of truth, so a Go service implements the same API.</span></div>
       <div class="rule"><span><b>Website talks only to the API</b>, so only the API is ever replaced.</span></div>
-      <div class="rule"><span><b>Plain SQL migrations</b>, so Go tools run the same files.</span></div>
+      <div class="rule"><span><b>Plain SQL migrations</b> (Prisma Migrate output), so Go tools run the same files.</span></div>
       <div class="rule"><span><b>Services hold no state</b>, configured through env vars.</span></div>
       <div class="rule"><span><b>Opaque sessions in Postgres</b>, which Go can validate.</span></div>
       <div class="rule"><span><b>Queue jobs as plain JSON</b> behind one <code>JobQueue</code> interface.</span></div>
@@ -683,9 +683,10 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
 │   ├── worker/         NestJS worker (queues + scheduled jobs)
 │   └── realtime/       Socket.IO: friend rooms, chat, voice signaling (phase 2)
 ├── packages/
-│   ├── api-contract/   OpenAPI spec + generated TypeScript client
-│   └── config/         shared lint / TS config
-├── db/migrations/      plain SQL migrations
+│   ├── api-contract/   openapi.json (from api, ADR 0001) + generated client
+│   ├── db/             schema.prisma + migrations (plain SQL, ADR 0002)
+│   ├── jobs/           JobQueue interface + job payload types
+│   └── config/         shared tsconfig / eslint / prettier
 ├── infra/              Dockerfiles, compose files, Grafana dashboards + alerts
 ├── docs/               business-plan + technical-design (.md + .html)
 └── .github/workflows/  CI/CD</pre>
@@ -775,7 +776,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
     <h2>Testing strategy</h2>
   </div>
   <div class="grid3">
-    <div class="panel"><h3>Unit</h3><p class="small">Vitest / Jest: business logic and helpers</p></div>
+    <div class="panel"><h3>Unit</h3><p class="small">Vitest (all packages): business logic and helpers, test-first for api/worker</p></div>
     <div class="panel"><h3>API integration</h3><p class="small">Real Postgres + Redis (Testcontainers); every endpoint checked against the OpenAPI contract</p></div>
     <div class="panel"><h3>End-to-end</h3><p class="small">Playwright: home → search → play, login, favorite, challenge link, PWA install</p></div>
     <div class="panel"><h3>Load test (pre-launch)</h3><p class="small">k6: API 200 req/s, events 500/s sustained, cached pages 2,000 req/s</p></div>

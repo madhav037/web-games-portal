@@ -1,0 +1,2 @@
+pnpm -r --filter "...[origin/main]" --if-present typecheck
+pnpm -r --filter "...[origin/main]" --if-present test

@@ -1,0 +1,7 @@
+pnpm-lock.yaml
+skills-lock.json
+docs/
+handoffs/
+.ocr/
+.claude/skills/
+.claude/commands/
