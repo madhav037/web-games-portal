@@ -16,7 +16,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "pnpm -r --if-present typecheck",
-    "test": "node --test \".claude/hooks/*.test.mjs\" && pnpm -r --if-present test"
+    "test": "node --test \".claude/hooks/*.test.mjs\" && pnpm -r --if-present test",
+    "openapi:generate": "pnpm --filter @wgp/api openapi && pnpm --filter @wgp/api-contract generate"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.4",

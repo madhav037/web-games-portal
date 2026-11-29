@@ -10,9 +10,11 @@ import { requestIdHeader, requestIdMiddleware } from './common/request-context.j
 export async function createApp(
   env: Env,
   imports: DynamicModule['imports'] = [],
+  { preview = false }: { preview?: boolean } = {},
 ): Promise<INestApplication> {
   const app = await NestFactory.create(AppModule.forEnv(env, imports), {
-    logger: new JsonLogger(),
+    logger: preview ? false : new JsonLogger(),
+    preview,
   });
   app.use(requestIdMiddleware);
   app.enableCors({ origin: [new URL(env.WEB_ORIGIN).origin], exposedHeaders: [requestIdHeader] });

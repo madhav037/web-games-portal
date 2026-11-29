@@ -1,7 +1,9 @@
 import { Controller, Get, Header } from '@nestjs/common';
+import { ApiExcludeController } from '@nestjs/swagger';
 import { AppError } from '../../common/errors.js';
 import { HealthService, type Readiness } from './health.service.js';
 
+@ApiExcludeController()
 @Controller()
 export class HealthController {
   constructor(private readonly health: HealthService) {}
