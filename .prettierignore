@@ -7,3 +7,4 @@ handoffs/
 .claude/skills/
 .claude/commands/
 .claude/worktrees/
+packages/db/src/generated/

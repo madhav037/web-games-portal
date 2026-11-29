@@ -17,6 +17,7 @@ export default defineConfig(
       '.claude/skills/**',
       '.claude/worktrees/**',
       'packages/api-contract/src/generated/**',
+      'packages/db/src/generated/**',
     ],
   },
   { linterOptions: { reportUnusedDisableDirectives: 'error' } },
