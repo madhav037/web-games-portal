@@ -374,7 +374,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
         <tr><td>GameDistribution</td><td><code>catalog.api.gamedistribution.com/api/v2.0/rss/All/?…&amp;amount=50&amp;page=N&amp;format=json</code> (public)</td><td>~440 pages × 50</td><td>Md5, Url, Width/Height, Mobile, Category, Tag ("Kids Friendly", "No Blood"), Status, Asset</td></tr>
         <tr><td>GameMonetize</td><td><code>gamemonetize.com/feed.php?format=0&amp;num=100&amp;page=N</code> (public)</td><td>~376 pages × 100</td><td>id, url, category, tags, thumb, width/height</td></tr>
         <tr><td>GamePix</td><td><code>feeds.gamepix.com/v2/json?sid=&lt;id&gt;&amp;pagination=96&amp;page=N</code> (public)</td><td>next_url / last_page_url</td><td>id, namespace, category, orientation, quality_score, url</td></tr>
-        <tr><td>Playgama</td><td>JSON export from <code>widgets.playgama.com</code> (log in for our partner ID)</td><td>One file, ~3,085 games</td><td>id, slug, gameURL, genres, tags, mobileReady, screenOrientation</td></tr>
+        <tr><td>Playgama</td><td>"Download all Games" on <code>widgets.playgama.com</code>; works without login, but only a logged-in export carries our partner ID <span class="chip v">V</span>. A button, not a fixed URL: the nightly source is decided in the import spec</td><td>One file, 3,085 games (29 Nov 2026)</td><td>id, slug, title, description, howToPlayText, gameURL, genres, tags, images, mobileReady, screenOrientation, inGamePurchases. No content-rating field</td></tr>
         <tr><td>GameSnacks</td><td>Partner API <code>accounts.gamecenters.games.list</code></td><td>API paging</td><td>Needs AdSense, API key, allowlisting</td></tr>
       </tbody>
     </table>

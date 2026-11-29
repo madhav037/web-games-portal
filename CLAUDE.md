@@ -43,7 +43,7 @@ When `/implement` names `tdd` or `code-review` by bare name, use the `mattpocock
 - **Choosing between UI variants or logic models:** `mattpocock-skills:prototype`.
 - **SEO and AEO pages:** the `claude-seo` skills.
 - **Library and API docs:** `context7`.
-- **Database (schema, migrations, queries):** `supabase-postgres-best-practices` and `prisma-cli` (Prisma 7).
+- **Database (schema, migrations, queries):** `supabase-postgres-best-practices` and `prisma-cli` (Prisma 7). Where their examples differ from ADR 0005 or 0006 (IDs, `dotenv`, `tsx`), the ADRs win.
 - **Facts from outside the repo** (feed terms, vendor limits): `mattpocock-skills:research`.
 - **Hard bugs:** `mattpocock-skills:diagnosing-bugs`.
 - **Checking UI in a browser:** `browseros-neo`. Save repeatable check flows there.
