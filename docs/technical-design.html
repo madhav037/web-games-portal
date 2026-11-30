@@ -147,7 +147,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
 
 <header class="top">
   <div class="wrap">
-    <div class="eyebrow">Technical design · Updated 29 Nov 2026</div>
+    <div class="eyebrow">Technical design · Updated 1 Dec 2026</div>
     <h1>Web Games Portal: Technical Design</h1>
     <p class="lede">Architecture and every technical decision, with the reason behind it: the stack real game portals use, built for 1 million monthly users, cheap to run, and ready to move to Go later.</p>
     <div class="legend">
@@ -366,6 +366,17 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
       <p class="small">Brand-name filter at import; when a game is on several feeds, keep the copy that pays us most. <span class="chip ok">Decided</span></p>
       <p class="small"><b>Feed order</b> (business B6, work in progress): Playgama first, plus GamePix if its terms are acceptable; GameDistribution and GameSnacks once AdSense is approved.</p></div>
   </div>
+  <div class="panel" style="margin-top:1rem">
+    <h3>Playgama Feed sync (spec 3) <span class="chip ok">Decided</span> <span class="small muted">1 Dec 2026</span></h3>
+    <ul class="small">
+      <li><b>Source:</b> the export endpoint, newest-first, deduped by id. <b>Gate:</b> nothing goes public (month 3) until Playgama confirms a nightly pull in writing, or the job moves to the Partner API. The download is one function.</li>
+      <li><b>Partner ID:</b> optional worker setting <code>PLAYGAMA_CLID</code>; the sync appends <code>?clid=</code> to every embed URL, and warns when it is missing. Required before the month-2 beta.</li>
+      <li><b>Fields:</b> title, description, how to play, orientation, phone/PC flags, in-game purchases, embed URL, thumbnail. The Feed owns them and every sync overwrites them; slugs never change. First run spreads published times in Playgama's newest-first order.</li>
+      <li><b>17 Categories</b> of our own from a versioned genre mapping (a Game can be in several; unmapped Games stay active). <b>Tags</b> from Playgama's tags minus brand, platform and boys/girls tags.</li>
+      <li><b>Hidden with a reason:</b> brand, not-family-safe, unsupported-host, removed-from-feed, manual. Filters are recomputed every run; manual is never touched; an allowlist and a hand list of lookalikes live in one filter file. 163 hidden, 2,928 active (1 Dec 2026).</li>
+      <li><b>Safety:</b> under 80% of the last good run's count changes nothing; invalid entries are skipped and counted; each run writes <code>feed_sync_runs</code>.</li>
+    </ul>
+  </div>
   <h3 style="margin-top:1.5rem">Feed catalog endpoints <span class="small muted">(found 2026-11-28)</span></h3>
   <div class="tbl">
     <table>
@@ -374,7 +385,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
         <tr><td>GameDistribution</td><td><code>catalog.api.gamedistribution.com/api/v2.0/rss/All/?…&amp;amount=50&amp;page=N&amp;format=json</code> (public)</td><td>~440 pages × 50</td><td>Md5, Url, Width/Height, Mobile, Category, Tag ("Kids Friendly", "No Blood"), Status, Asset</td></tr>
         <tr><td>GameMonetize</td><td><code>gamemonetize.com/feed.php?format=0&amp;num=100&amp;page=N</code> (public)</td><td>~376 pages × 100</td><td>id, url, category, tags, thumb, width/height</td></tr>
         <tr><td>GamePix</td><td><code>feeds.gamepix.com/v2/json?sid=&lt;id&gt;&amp;pagination=96&amp;page=N</code> (public)</td><td>next_url / last_page_url</td><td>id, namespace, category, orientation, quality_score, url</td></tr>
-        <tr><td>Playgama</td><td>"Download all Games" on <code>widgets.playgama.com</code>; works without login, but only a logged-in export carries our partner ID <span class="chip v">V</span>. A button, not a fixed URL: the nightly source is decided in the import spec</td><td>One file, 3,085 games (29 Nov 2026)</td><td>id, slug, title, description, howToPlayText, gameURL, genres, tags, images, mobileReady, screenOrientation, inGamePurchases. No content-rating field</td></tr>
+        <tr><td>Playgama</td><td><code>POST widgets.playgama.com/api/v1/partner/export/catalogue/games</code>, the request behind "Download all Games": no login <span class="chip v">V</span>, but undocumented, disallowed by <code>robots.txt</code>, and the terms (§6.1) bar automated copying without written permission. <b>Gated</b> (see the spec 3 box). Documented alternative: Partner API <code>export-list</code>, which needs our <code>clid</code></td><td>Offset pages, sorted by <code>created_at</code>, deduped by id; 3,091 games (1 Dec 2026)</td><td>id, slug, title, description, howToPlayText, gameURL (+ <code>?clid=</code>), genres (190), tags (393), images, mobileReady, screenOrientation, inGamePurchases, supportedLanguages. No content rating, age, date or popularity</td></tr>
         <tr><td>GameSnacks</td><td>Partner API <code>accounts.gamecenters.games.list</code></td><td>API paging</td><td>Needs AdSense, API key, allowlisting</td></tr>
       </tbody>
     </table>
@@ -509,14 +520,14 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
         <tr><td><code>users</code></td><td>id, email, username, avatar_url, role, deleted_at</td><td></td></tr>
         <tr><td><code>auth_identities</code></td><td>user_id, provider, provider_user_id</td><td>google / email</td></tr>
         <tr><td><code>sessions</code></td><td>user_id, token_hash, expires_at, last_seen_at</td><td>Readable from any language</td></tr>
-        <tr><td><code>games</code></td><td>slug, title, description, how_to_play, controls, thumbnail_url, orientation, is_multiplayer, status, feed_id, feed_game_id, embed_url</td><td>One copy per game; thumbnails linked from the feed in month 1, R2 key added in month 2</td></tr>
+        <tr><td><code>games</code></td><td>slug, title, description, how_to_play, controls, thumbnail_url, orientation, is_multiplayer, phone/PC flags, has_in_game_purchases, status, hidden_reason, feed_id, feed_game_id, embed_url</td><td>One copy per game; thumbnails linked from the feed in month 1, R2 key added in month 2</td></tr>
         <tr><td><code>feeds</code></td><td>name, api_config, revenue_terms_note</td><td>One row per feed</td></tr>
         <tr><td><code>categories</code> · <code>tags</code></td><td>slug, name (+ join tables)</td><td></td></tr>
         <tr><td><code>favorites</code> · <code>play_history</code> · <code>ratings</code></td><td>user_id, game_id, …</td><td></td></tr>
         <tr><td><code>challenges</code></td><td>code, game_id, creator_user_id, message, opens</td><td></td></tr>
         <tr><td><code>play_events</code></td><td>ts, game_id, session_key, user_id, type, duration_ms, country, device</td><td><b>Partitioned by day</b>, 30–90 days</td></tr>
         <tr><td><code>game_stats_daily</code></td><td>game_id, date, plays, minutes, unique_players, likes</td><td>Trending + admin</td></tr>
-        <tr><td><code>reports</code> · <code>feed_sync_runs</code></td><td>target (game / message / user), reason, status · sync stats</td><td>Ops</td></tr>
+        <tr><td><code>reports</code> · <code>feed_sync_runs</code></td><td>target (game / message / user), reason, status · status, added, updated, hidden, failed, uncategorised, warning</td><td>Ops; the 80% safety stop reads the last good run</td></tr>
         <tr><td><code>rooms</code> · <code>room_members</code></td><td>code, game_id, owner · user, role, joined/left</td><td>Phase 2</td></tr>
         <tr><td><code>chat_messages</code> · <code>user_blocks</code></td><td>room_id, user_id, body, hidden · blocked user</td><td><b>Deleted after 30 days</b>; phase 2</td></tr>
       </tbody>

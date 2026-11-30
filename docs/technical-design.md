@@ -3,7 +3,7 @@
 > **Purpose of this file:** the single source of truth for the technical side: architecture, every technical decision with its reason, load estimates, caching, queues, failure handling, monitoring, security, a rough deployment sketch, costs and the scaling path.
 > **Audience:** the developer and AI agents building the project.
 > **Companion file:** `business-plan.md` (goals, product scope, monthly plan).
-> **Last updated:** 2026-11-29 (month 1 plan: Feed naming, Postgres 18, ADRs 0005–0006, service worker decided)
+> **Last updated:** 2026-12-01 (spec 3: Playgama Feed sync decided)
 
 ---
 
@@ -197,7 +197,7 @@ Catalog endpoints found in the feeds research (2026-11-28; full terms in `busine
 | GameDistribution | `https://catalog.api.gamedistribution.com/api/v2.0/rss/All/?collection=all&categories=All&tags=All&subType=all&type=all&mobile=all&rewarded=all&amount=50&page=N&format=json` (public) | `amount` + `page`; empty array past the end (~440 pages × 50) | `Md5` (id), `Url`, `Width`/`Height`, `Mobile`, `Category`, `Tag` (incl. "Kids Friendly", "No Blood"), `Status`, `Asset` (thumbnails) |
 | GameMonetize | `https://gamemonetize.com/feed.php?format=0&num=100&page=N` (public JSON) | `num` + `page`; empty past the end (~376 pages × 100) | `id`, `url`, `category`, `tags`, `thumb`, `width`/`height` |
 | GamePix | `https://feeds.gamepix.com/v2/json?sid=<our id>&pagination=96&page=N` (public JSON Feed 1.1) | `next_url` / `last_page_url` | `id`, `namespace`, `category`, `orientation`, `quality_score`, `url`, images |
-| Playgama | JSON file from the "Download all Games" button on `widgets.playgama.com`; works without logging in, but only a logged-in export carries our partner ID (`clid`) [V 2026-11-29]. A button, not a fixed URL: the nightly job's source (the Partner API `export-list`, which needs the `clid`, or another route) is decided in the import spec | Whole file (3,085 games on 2026-11-29) | `id`, `slug`, `title`, `description`, `howToPlayText`, `gameURL` (embed), `genres`, `tags`, `images` (preview + icon), `mobileReady`, `screenOrientation`, `inGamePurchases`, `supportedLanguages`. No content-rating field: the family-safe filter must work from genres and tags |
+| Playgama | `POST https://widgets.playgama.com/api/v1/partner/export/catalogue/games` with `{"pagination":{"limit":N,"offset":M},"sort":{"type":"created_at"}}`: the request behind the "Download all Games" button. No login; returns `{games, totalCount}` [V 2026-12-01]. Undocumented, `robots.txt` disallows it, and the terms (user chapter §6.1) bar automated copying for commercial use without written permission, so **its use is gated (spec 3 decision, below)**. The documented alternative is the Partner API `GET https://playgama.com/api/v1/games/export-list?page=&pageSize=&clid=`, which needs our `clid` and documents no response fields | Offset pages; sort by `created_at` and dedupe by `id`, because the default ranking sort changes while paging. 3,091 games on 2026-12-01 | `id`, `slug`, `title`, `description`, `howToPlayText`, `gameURL` (embed; `clid` is appended as `?clid=<id>`), `playgamaGameUrl`, `genres` (190 values), `tags` (393 values), `images` (preview + icon), `videos`, `mobileReady`, `gender`, `inGamePurchases`, `supportedLanguages` (en-US in 3,088), `screenOrientation`. No content rating, age, date or popularity field: the Family-safe filter works from words in the title, slug, genres and tags |
 | GameSnacks | GameSnacks Partner API `accounts.gamecenters.games.list` (needs AdSense, API key, allowlisting via interest form) | API paging | Game metadata for our game center |
 
 Rules from the feed contracts:
@@ -205,6 +205,20 @@ Rules from the feed contracts:
 - GameDistribution's terms say no access "for monitoring availability, performance, or functionality" without written consent. **Open question for GameDistribution:** does that cover our health check? If yes, its games rely on player reports plus the feed's `Status` field.
 
 Decided with business B6 (work in progress): an import filter that blocks titles using known brands (feeds include such games), and, when the same game is on several feeds, keeping the copy from the feed that pays us most.
+
+**Playgama Feed sync (spec 3, `DECIDED` 2026-12-01).** Grilled on 2026-12-01; terms are in `GLOSSARY.md` (Category, Tag, Hidden, Family-safe, Feed sync).
+
+- **Source:** the export endpoint above, read newest-first in large pages and deduplicated by `id`. **Gate:** nothing built on it goes public (month 3) until Playgama confirms in writing that a nightly pull is allowed, or the job is switched to the Partner API. The download sits behind one function, so the switch touches one place. The project owner asks in the same email as the `clid` request.
+- **Partner ID:** an optional worker setting `PLAYGAMA_CLID`. When set, the sync appends `?clid=<id>` to every embed URL, so a changed ID reaches every Game on the next run; when missing, the run records a warning. Required before the month-2 beta.
+- **Fields:** title, description, how to play, orientation, phone and PC flags, in-game purchases, embed URL and thumbnail (the preview image). The Feed owns these columns and every sync overwrites them; our own text (month 4) gets separate columns. Slugs never change. Genres, videos and gender are not stored. Playgama has no controls field.
+- **Published time:** the time we first saw a Game. On the first run, the times are spread one millisecond apart in Playgama's newest-first order, so the "new" row starts with Playgama's newest Games.
+- **Categories:** our own fixed list of 17 (Puzzle, Arcade, Action, Simulation, Platformer & Obby, Adventure, Racing & Driving, Shooting, Idle & Clicker, 2 Player & Multiplayer, Strategy, Animals, Board & Card, Sports, Dress-up & Makeover, Word & Quiz, Cooking), filled from a versioned genre-to-Category mapping file in the worker. A Game can be in several. A Game no genre maps stays active without a Category (5 on 2026-12-01), and the run counts them.
+- **Tags:** Playgama's tags with a trailing `-games` removed. Brand and competitor tags (`roblox-games`, `crazy-games`, `unblocked`), platform and technology tags (`desktop-games`, `android-games`, `webgl-games` and similar) and boys/girls words are dropped. Which Tags get a page is decided in spec 4.
+- **Hidden reasons:** `brand`, `not-family-safe`, `unsupported-host` (the embed URL is not on playgama.com: 16 Games), `removed-from-feed` and `manual`. Filter reasons are recomputed on every run, so a Game whose reason no longer applies comes back. A `manual` Game is never touched by the sync. One filter file holds the word lists, a hand list of feed game IDs to hide (lookalike names such as "Grand Shift Auto"), and an allowlist of feed game IDs for false positives. On 2026-12-01 the filters hide 163 Games and leave 2,928 active.
+- **Filter words:** matched as whole words or phrases. Not Family-safe (title, slug, genres and tags): horror, scary, gore, blood, casino, gambling, slots, kiss, dating, drunk, beer. Zombie and gun alone are allowed. Brand (title and slug only): Sprunki, Skibidi, Minecraft, Roblox, Among Us, Mario, Sonic, Pokémon, Fortnite, FNAF and Five Nights, Poppy Playtime, Huggy, Squid Game, Plants vs Zombies, Geometry Dash, GTA, Grand Theft, Vice City, Labubu, Tetris, Pac-Man, Subway Surfers, Angry Birds, Flappy Bird, Minion, SpongeBob, Barbie, Hello Kitty, Peppa, Stumble Guys, Fall Guys, and brainrot words.
+- **Removals:** a Game missing from the download is hidden as `removed-from-feed`, and comes back if it returns. **Safety stop:** a download with under 80% of the previous successful run's Game count changes nothing and is recorded as failed.
+- **Bad entries:** each entry is validated with `class-validator`; an invalid one is skipped and counted as failed without stopping the run.
+- **Runs:** each run writes a `feed_sync_runs` row (added, updated, hidden, failed, uncategorised, status). Alerts on failed runs arrive with monitoring in month 2.
 
 Feed order (business B6, work in progress): **Playgama** first, plus **GamePix** if its terms are acceptable. **GameDistribution** and **GameSnacks** once AdSense is approved.
 
@@ -284,7 +298,7 @@ Feed order (business B6, work in progress): **Playgama** first, plus **GamePix**
 | `users` | id (uuid), email (unique, nullable), username, avatar_url, role, created_at, deleted_at | |
 | `auth_identities` | user_id, provider (`google` / `email`), provider_user_id | |
 | `sessions` | id, user_id, token_hash, expires_at, last_seen_at, user_agent | |
-| `games` | id, slug (unique), title, description, how_to_play, controls, thumbnail_url, orientation, is_multiplayer, status (`active` / `hidden` / `broken`), feed_id, feed_game_id, embed_url, published_at | One copy per game. `thumbnail_url` links the feed's image in month 1 (shortcut); `thumbnail_key` (R2) is added in month 2 |
+| `games` | id, slug (unique), title, description, how_to_play, controls, thumbnail_url, orientation, is_multiplayer, platform flags (phone, PC), has_in_game_purchases, status (`active` / `hidden` / `broken`), hidden_reason (`brand` / `not-family-safe` / `unsupported-host` / `removed-from-feed` / `manual`), feed_id, feed_game_id, embed_url, published_at | One copy per game. `thumbnail_url` links the feed's image in month 1 (shortcut); `thumbnail_key` (R2) is added in month 2 |
 | `feeds` | id, name, api_config, revenue_terms_note | One row per Feed (GLOSSARY) |
 | `categories`, `game_categories` | slug, name; many-to-many | |
 | `tags`, `game_tags` | | |
@@ -299,7 +313,7 @@ Feed order (business B6, work in progress): **Playgama** first, plus **GamePix**
 | `room_members` | room_id, user_id, role, joined_at, left_at | Phase 2 |
 | `chat_messages` | id, room_id, user_id, body, created_at, hidden | **Deleted after 30 days**; phase 2 |
 | `user_blocks` | user_id, blocked_user_id, created_at | Phase 2 |
-| `feed_sync_runs` | feed_id, started_at, finished_at, added, updated, failed | |
+| `feed_sync_runs` | feed_id, started_at, finished_at, status, added, updated, hidden, failed, uncategorised, warning | One row per Feed sync; the next run's 80% safety stop compares with the last successful row |
 
 Indexes: `games(slug)`, `games(status, published_at)`, a GIN full-text index on title + description, a trigram index on title, `game_stats_daily(date, plays)`.
 

@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Playgama Feed sync · Web Games Portal</title>
+    <link rel="stylesheet" href="assets/diagram.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Playgama Feed sync: from Playgama's catalog to active Games</h1>
+      <p class="meta">
+        UML activity and ER diagrams · updated 2026-12-01 · source:
+        <code>docs/technical-design.md</code> §7.7 "Playgama Feed sync (spec 3)" and §10
+      </p>
+
+      <p>
+        Spec 3 replaces the walking skeleton's ten-game sample file with Playgama's full catalog.
+        The first figure walks one nightly run: what the worker reads, where it can stop, and how
+        each Game ends up active or Hidden with a reason. The second shows the tables the run
+        writes. Press <b>Play</b> to walk the run step by step, or click any step below.
+      </p>
+
+      <h2>1. One nightly run</h2>
+      <figure class="diagram" data-animated>
+        <svg
+          viewBox="0 0 1190 410"
+          role="img"
+          aria-label="Activity diagram: the worker downloads Playgama's catalog newest-first; if it holds under 80% of the last good run it records a failed run and stops; otherwise it validates entries, applies the filter file, maps genres to Categories and cleans Tags, writes Games to Postgres and records the run."
+        >
+          <defs>
+            <marker id="arrow-pg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="currentColor" />
+            </marker>
+          </defs>
+
+          <g class="lanes">
+            <rect class="lane" x="10" y="10" width="1170" height="110" fill="none" stroke="#d6d3cb" />
+            <rect class="lane" x="10" y="120" width="1170" height="170" fill="none" stroke="#d6d3cb" />
+            <rect class="lane" x="10" y="290" width="1170" height="110" fill="none" stroke="#d6d3cb" />
+            <line class="lane" x1="54" y1="10" x2="54" y2="400" stroke="#d6d3cb" />
+            <text class="name" x="32" y="65" text-anchor="middle" transform="rotate(-90 32 65)">Playgama</text>
+            <text class="name" x="32" y="205" text-anchor="middle" transform="rotate(-90 32 205)">worker</text>
+            <text class="name" x="32" y="345" text-anchor="middle" transform="rotate(-90 32 345)">Postgres</text>
+          </g>
+
+          <g data-step="1">
+            <circle class="solid" cx="90" cy="172" r="8" fill="#1d1d1f" />
+            <path class="flow" d="M98 172 H120" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
+            <rect class="box" x="120" y="150" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="180" y="169" text-anchor="middle">Download</text>
+            <text class="sub" x="180" y="185" text-anchor="middle">newest-first</text>
+            <rect class="object" x="120" y="43" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="180" y="62" text-anchor="middle">Export endpoint</text>
+            <text class="sub" x="180" y="78" text-anchor="middle">3,091 Games</text>
+            <path class="flow dashed" d="M180 87 V150" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-pg)" />
+            <text class="label" x="188" y="124">pages, dedupe by id</text>
+          </g>
+
+          <g data-step="2">
+            <path class="flow" d="M240 172 H280" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
+            <polygon class="box" points="302,150 324,172 302,194 280,172" fill="#fff" stroke="#1d1d1f" />
+          </g>
+
+          <g data-step="3">
+            <path class="flow dashed" d="M302 194 V318" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-pg)" />
+            <text class="label" x="310" y="240">[under 80% of</text>
+            <text class="label" x="310" y="254">last good run]</text>
+            <rect class="object" x="242" y="318" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="302" y="337" text-anchor="middle">feed_sync_runs</text>
+            <text class="sub" x="302" y="353" text-anchor="middle">failed, no change</text>
+            <path class="flow" d="M362 340 H392" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
+            <circle cx="404" cy="340" r="11" fill="none" stroke="currentColor" stroke-width="1.5" />
+            <circle class="solid" cx="404" cy="340" r="6" fill="#1d1d1f" />
+          </g>
+
+          <g data-step="4">
+            <path class="flow" d="M324 172 H360" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
+            <text class="label" x="342" y="162" text-anchor="middle">[ok]</text>
+            <rect class="box" x="360" y="150" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="420" y="169" text-anchor="middle">Validate</text>
+            <text class="sub" x="420" y="185" text-anchor="middle">skip + count bad</text>
+          </g>
+
+          <g data-step="5">
+            <path class="flow" d="M480 172 H520" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
+            <rect class="box" x="520" y="150" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="580" y="169" text-anchor="middle">Apply filters</text>
+            <text class="sub" x="580" y="185" text-anchor="middle">active or Hidden</text>
+            <rect class="object" x="520" y="232" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="580" y="251" text-anchor="middle">Filter file</text>
+            <text class="sub" x="580" y="267" text-anchor="middle">words · ID lists</text>
+            <path class="flow dashed" d="M580 232 V194" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-pg)" />
+          </g>
+
+          <g data-step="6">
+            <path class="flow" d="M640 172 H680" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
+            <rect class="box" x="680" y="150" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="740" y="169" text-anchor="middle">Map Categories</text>
+            <text class="sub" x="740" y="185" text-anchor="middle">+ clean Tags</text>
+            <rect class="object" x="680" y="232" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="740" y="251" text-anchor="middle">Mapping file</text>
+            <text class="sub" x="740" y="267" text-anchor="middle">genre → Category</text>
+            <path class="flow dashed" d="M740 232 V194" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-pg)" />
+          </g>
+
+          <g data-step="7">
+            <path class="flow" d="M800 172 H840" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
+            <rect class="box" x="840" y="150" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="900" y="169" text-anchor="middle">Write Games</text>
+            <text class="sub" x="900" y="185" text-anchor="middle">upsert · hide gone</text>
+            <path class="flow" d="M900 194 V318" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
+            <text class="label" x="908" y="300">skips manual</text>
+            <rect class="object" x="840" y="318" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="900" y="337" text-anchor="middle">games</text>
+            <text class="sub" x="900" y="353" text-anchor="middle">+ Categories, Tags</text>
+          </g>
+
+          <g data-step="8">
+            <path class="flow" d="M960 172 H1000" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
+            <rect class="box" x="1000" y="150" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="1060" y="169" text-anchor="middle">Record run</text>
+            <text class="sub" x="1060" y="185" text-anchor="middle">counts</text>
+            <path class="flow" d="M1060 194 V318" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
+            <rect class="object" x="1000" y="318" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="1060" y="337" text-anchor="middle">feed_sync_runs</text>
+            <text class="sub" x="1060" y="353" text-anchor="middle">ok</text>
+            <path class="flow" d="M1120 340 H1150" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
+            <circle cx="1162" cy="340" r="11" fill="none" stroke="currentColor" stroke-width="1.5" />
+            <circle class="solid" cx="1162" cy="340" r="6" fill="#1d1d1f" />
+          </g>
+        </svg>
+        <figcaption>
+          Each band (swimlane) is where the work happens. Rounded boxes are actions, square boxes are
+          stored things (an endpoint, a file in the worker, a table), the diamond is a decision.
+          Dashed arrows are inputs read by an action, or the stop path.
+        </figcaption>
+        <ol class="steps">
+          <li>
+            <b>The nightly job downloads the catalog</b> from the export endpoint behind Playgama's
+            "Download all Games" button, newest-first in large pages, dropping any id seen twice.
+            Sorting by creation date keeps paging stable while Playgama re-ranks its games. This
+            source is gated: nothing built on it goes public until Playgama confirms in writing, or
+            the job moves to the Partner API.
+          </li>
+          <li>
+            <b>Is the download complete enough?</b> The worker compares the Game count with the last
+            successful run.
+          </li>
+          <li>
+            <b>If it holds under 80% of that count</b>, the download is treated as broken: the run
+            is recorded as failed and nothing in the Catalog changes, so a bad night can never hide
+            hundreds of Games.
+          </li>
+          <li>
+            <b>Otherwise each entry is validated.</b> An entry with missing or malformed fields is
+            skipped and counted as failed; the rest of the run carries on.
+          </li>
+          <li>
+            <b>The filter file decides active or Hidden.</b> Brand words (title and slug), Family-safe
+            words (title, slug, genres and Tags), embed URLs off playgama.com, and a hand list of
+            lookalike Games each give a Hidden reason. The allowlist overrides all of them. These
+            reasons are recomputed every night, so a Game whose reason no longer applies comes back.
+          </li>
+          <li>
+            <b>Genres become Categories and Tags are cleaned.</b> A versioned mapping file turns
+            Playgama's 190 genres into our 17 Categories (a Game can be in several). Tags lose a
+            trailing <code>-games</code>, and brand, platform and boys/girls Tags are dropped.
+          </li>
+          <li>
+            <b>Games are written to Postgres.</b> New Games get a fixed slug and a published time
+            (spread in Playgama's newest-first order on the very first run). Existing Games get the
+            Feed's fields overwritten, with <code>?clid=</code> on the embed URL when
+            <code>PLAYGAMA_CLID</code> is set. Games missing from the download are Hidden as
+            <code>removed-from-feed</code>. A Game a person hid (<code>manual</code>) is never touched.
+          </li>
+          <li>
+            <b>The run is recorded</b> in <code>feed_sync_runs</code> with added, updated, hidden,
+            failed and uncategorised counts, plus a warning when the partner ID is missing. The next
+            run's 80% check reads this row.
+          </li>
+        </ol>
+      </figure>
+
+      <h2>2. Tables the run writes</h2>
+      <figure class="diagram">
+        <svg
+          viewBox="0 0 1050 420"
+          role="img"
+          aria-label="ER diagram: one feed supplies zero or many games and has zero or many sync runs; games link to categories and tags through join tables."
+        >
+          <rect class="object" x="20" y="20" width="200" height="94" fill="#fff" stroke="#1d1d1f" />
+          <line class="lane" x1="20" y1="50" x2="220" y2="50" stroke="#d6d3cb" />
+          <text class="name" x="120" y="40" text-anchor="middle">feeds</text>
+          <text class="sub" x="32" y="70">PK id</text>
+          <text class="sub" x="32" y="92">name (unique)</text>
+
+          <rect class="object" x="20" y="200" width="200" height="214" fill="#fff" stroke="#1d1d1f" />
+          <line class="lane" x1="20" y1="230" x2="220" y2="230" stroke="#d6d3cb" />
+          <text class="name" x="120" y="220" text-anchor="middle">feed_sync_runs</text>
+          <text class="sub" x="32" y="250">+ PK id</text>
+          <text class="sub" x="32" y="272">+ FK feed_id</text>
+          <text class="sub" x="32" y="294">+ started · finished</text>
+          <text class="sub" x="32" y="316">+ status</text>
+          <text class="sub" x="32" y="338">+ added · updated</text>
+          <text class="sub" x="32" y="360">+ hidden · failed</text>
+          <text class="sub" x="32" y="382">+ uncategorised</text>
+          <text class="sub" x="32" y="404">+ warning</text>
+
+          <rect class="object" x="330" y="20" width="250" height="380" fill="#fff" stroke="#1d1d1f" />
+          <line class="lane" x1="330" y1="50" x2="580" y2="50" stroke="#d6d3cb" />
+          <text class="name" x="455" y="40" text-anchor="middle">games</text>
+          <text class="sub" x="342" y="70">PK id</text>
+          <text class="sub" x="342" y="92">FK feed_id · feed_game_id</text>
+          <text class="sub" x="342" y="114">slug (unique, fixed)</text>
+          <text class="sub" x="342" y="136">title</text>
+          <text class="sub" x="342" y="158">+ description</text>
+          <text class="sub" x="342" y="180">+ how_to_play</text>
+          <text class="sub" x="342" y="202">+ orientation</text>
+          <text class="sub" x="342" y="224">+ phone / PC flags</text>
+          <text class="sub" x="342" y="246">+ has_in_game_purchases</text>
+          <text class="sub" x="342" y="268">embed_url (+ ?clid=)</text>
+          <text class="sub" x="342" y="290">thumbnail_url</text>
+          <text class="sub" x="342" y="312">status (enum)</text>
+          <text class="sub" x="342" y="334">+ hidden_reason (enum)</text>
+          <text class="sub" x="342" y="356">published_at</text>
+          <text class="sub" x="342" y="378">unique (feed_id, feed_game_id)</text>
+
+          <rect class="object" x="640" y="40" width="150" height="94" fill="#fff" stroke="#1d1d1f" />
+          <line class="lane" x1="640" y1="70" x2="790" y2="70" stroke="#d6d3cb" />
+          <text class="name" x="715" y="60" text-anchor="middle">game_categories</text>
+          <text class="sub" x="652" y="90">+ PK FK game_id</text>
+          <text class="sub" x="652" y="112">+ PK FK category_id</text>
+
+          <rect class="object" x="870" y="40" width="160" height="116" fill="#fff" stroke="#1d1d1f" />
+          <line class="lane" x1="870" y1="70" x2="1030" y2="70" stroke="#d6d3cb" />
+          <text class="name" x="950" y="60" text-anchor="middle">categories</text>
+          <text class="sub" x="882" y="90">+ PK id</text>
+          <text class="sub" x="882" y="112">+ slug (unique)</text>
+          <text class="sub" x="882" y="134">+ name</text>
+
+          <rect class="object" x="640" y="230" width="150" height="94" fill="#fff" stroke="#1d1d1f" />
+          <line class="lane" x1="640" y1="260" x2="790" y2="260" stroke="#d6d3cb" />
+          <text class="name" x="715" y="250" text-anchor="middle">game_tags</text>
+          <text class="sub" x="652" y="280">+ PK FK game_id</text>
+          <text class="sub" x="652" y="302">+ PK FK tag_id</text>
+
+          <rect class="object" x="870" y="230" width="160" height="116" fill="#fff" stroke="#1d1d1f" />
+          <line class="lane" x1="870" y1="260" x2="1030" y2="260" stroke="#d6d3cb" />
+          <text class="name" x="950" y="250" text-anchor="middle">tags</text>
+          <text class="sub" x="882" y="280">+ PK id</text>
+          <text class="sub" x="882" y="302">+ slug (unique)</text>
+          <text class="sub" x="882" y="324">+ name</text>
+
+          <path class="flow" d="M220 66 H330" stroke="#1d1d1f" fill="none" />
+          <line class="flow" x1="232" y1="58" x2="232" y2="74" stroke="#1d1d1f" />
+          <line class="flow" x1="240" y1="58" x2="240" y2="74" stroke="#1d1d1f" />
+          <circle class="box" cx="302" cy="66" r="5" fill="#fff" stroke="#1d1d1f" />
+          <path class="flow" d="M330 56 L314 66 L330 76" stroke="#1d1d1f" fill="none" />
+          <text class="label" x="272" y="56" text-anchor="middle">supplies</text>
+
+          <path class="flow" d="M120 114 V200" stroke="#1d1d1f" fill="none" />
+          <line class="flow" x1="112" y1="126" x2="128" y2="126" stroke="#1d1d1f" />
+          <line class="flow" x1="112" y1="134" x2="128" y2="134" stroke="#1d1d1f" />
+          <circle class="box" cx="120" cy="172" r="5" fill="#fff" stroke="#1d1d1f" />
+          <path class="flow" d="M110 200 L120 184 L130 200" stroke="#1d1d1f" fill="none" />
+          <text class="label" x="130" y="160">has runs</text>
+
+          <path class="flow" d="M580 86 H640" stroke="#1d1d1f" fill="none" />
+          <line class="flow" x1="592" y1="78" x2="592" y2="94" stroke="#1d1d1f" />
+          <line class="flow" x1="600" y1="78" x2="600" y2="94" stroke="#1d1d1f" />
+          <circle class="box" cx="612" cy="86" r="5" fill="#fff" stroke="#1d1d1f" />
+          <path class="flow" d="M640 76 L624 86 L640 96" stroke="#1d1d1f" fill="none" />
+
+          <path class="flow" d="M790 86 H870" stroke="#1d1d1f" fill="none" />
+          <path class="flow" d="M790 76 L806 86 L790 96" stroke="#1d1d1f" fill="none" />
+          <circle class="box" cx="818" cy="86" r="5" fill="#fff" stroke="#1d1d1f" />
+          <line class="flow" x1="850" y1="78" x2="850" y2="94" stroke="#1d1d1f" />
+          <line class="flow" x1="858" y1="78" x2="858" y2="94" stroke="#1d1d1f" />
+          <text class="label" x="830" y="76" text-anchor="middle">in</text>
+
+          <path class="flow" d="M580 276 H640" stroke="#1d1d1f" fill="none" />
+          <line class="flow" x1="592" y1="268" x2="592" y2="284" stroke="#1d1d1f" />
+          <line class="flow" x1="600" y1="268" x2="600" y2="284" stroke="#1d1d1f" />
+          <circle class="box" cx="612" cy="276" r="5" fill="#fff" stroke="#1d1d1f" />
+          <path class="flow" d="M640 266 L624 276 L640 286" stroke="#1d1d1f" fill="none" />
+
+          <path class="flow" d="M790 276 H870" stroke="#1d1d1f" fill="none" />
+          <path class="flow" d="M790 266 L806 276 L790 286" stroke="#1d1d1f" fill="none" />
+          <circle class="box" cx="818" cy="276" r="5" fill="#fff" stroke="#1d1d1f" />
+          <line class="flow" x1="850" y1="268" x2="850" y2="284" stroke="#1d1d1f" />
+          <line class="flow" x1="858" y1="268" x2="858" y2="284" stroke="#1d1d1f" />
+          <text class="label" x="830" y="266" text-anchor="middle">has</text>
+        </svg>
+        <figcaption>
+          Crow's-foot notation: two bars mean exactly one, a circle with a three-pronged foot means
+          zero or many. Rows starting with <code>+</code> are new in spec 3; the rest exist since the
+          walking skeleton.
+        </figcaption>
+      </figure>
+      <ul>
+        <li>
+          A Game sits in zero or many Categories and carries zero or many Tags, through the two join
+          tables. A Game with no Category stays active and is counted as uncategorised.
+        </li>
+        <li>
+          <code>status</code> stays <code>active</code>, <code>hidden</code> or <code>broken</code>.
+          A hidden Game always has a <code>hidden_reason</code>: <code>brand</code>,
+          <code>not-family-safe</code>, <code>unsupported-host</code>,
+          <code>removed-from-feed</code> or <code>manual</code>. Games are never deleted.
+        </li>
+        <li>
+          Every column on <code>games</code> except the slug and published time belongs to the Feed
+          and is overwritten on each run. Our own text arrives in separate columns in month 4.
+        </li>
+        <li>
+          Category and Tag names are filled by the run itself; there is no admin screen until
+          month 2.
+        </li>
+      </ul>
+    </main>
+    <script src="assets/player.js"></script>
+  </body>
+</html>
