@@ -1,0 +1,375 @@
+[
+  {
+    "id": "118432",
+    "slug": "mahjong-lines",
+    "title": "Mahjong Lines",
+    "description": "Mahjong Lines is an engaging logic puzzle game in the mahjong connect genre, where you need to find and connect pairs of matching tiles using simple and intuitive rules.\n\nEnjoy classic mahjong gameplay in a comfortable format: all tiles are placed on a single level, and your goal is to clear the board by connecting identical tiles. A valid path between tiles can be drawn freely, but it must consist of no more than three straight lines (up to two turns).\n\nThe game is perfect for both short relaxing sessions and thoughtful, strategic play.\nMahjong Lines combines a calm atmosphere, clear rules, and gradual difficulty progression, making it enjoyable for both beginners and experienced players.\n\nGame features:\n\n🀄A large number of unique levels\n\n🀄Classic Mahjong tiles\n\n🀄Simple and easy-to-learn rules\n\n🀄Hints and shuffle options\n\n🀄Full-screen gameplay",
+    "howToPlayText": "The rules of Mahjong Lines are simple and intuitive:\n\n🀄Tap on two identical tiles.\n\n🀄Tiles can be removed if a path of no more than three straight lines can be built between them.\n\n🀄The connecting line may pass only through empty cells.\n\n🀄The connected pair disappears from the board.\n\n🀄To complete a level, you need to remove all tiles.\n\n🀄Use hints if you can’t find available moves and clear the board step by step, carefully planning each connection.",
+    "gameURL": "https://playgama.com/export/game/mahjong-lines",
+    "playgamaGameUrl": "https://playgama.com/game/mahjong-lines",
+    "genres": ["puzzle", "matching", "mahjong", "brain", "logic", "board", "easy"],
+    "tags": [
+      "casual-games",
+      "brain-training-games",
+      "connect-games",
+      "mind-games",
+      "tiles-games",
+      "mahjong-solitaire-online",
+      "mahjong-connect"
+    ],
+    "images": [
+      "https://static.playgama.com/p-img/pg/mahjong-lines/big_preview/96269817997541b48d15ed462ff66d47?width=448",
+      "https://static.playgama.com/p-img/pg/mahjong-lines/icon/c414c10941374924b807e56c0676f190?width=448"
+    ],
+    "videos": [
+      {
+        "playgama_id": "5d5dd6756d0b4cf9bd2b3ffdcfdcb6cc",
+        "external_url": "",
+        "type": "gameplay"
+      }
+    ],
+    "mobileReady": ["For Android", "For IOS", "For Desktop"],
+    "gender": ["Male", "Female"],
+    "inGamePurchases": "No",
+    "supportedLanguages": ["en-US", "ru-RU"],
+    "screenOrientation": {
+      "horizontal": false,
+      "vertical": true
+    },
+    "embed": "<iframe src='https://playgama.com/export/game/mahjong-lines' allow='fullscreen; accelerometer; camera; clipboard-read; clipboard-write; screen-wake-lock; speaker-selection; web-share; geolocation; gyroscope; microphone; xr-spatial-tracking; autoplay; encrypted-media; picture-in-picture; payment; publickey-credentials-get; publickey-credentials-create; storage-access; attribution-reporting; browsing-topics' frameborder='0' width='800' height='450'></iframe>"
+  },
+  {
+    "id": "117445",
+    "slug": "tile-valley",
+    "title": "Tile Valley",
+    "description": "Tile Valley is an engaging and fun tile-matching puzzle game inspired by Mahjong. It’s designed to challenge your brain while providing a relaxing experience. Dive into casual puzzles with no time or space constraints, and explore hundreds of challenging levels. Your goal is to find and collect 3 identical tiles. You win when all tiles are removed from the stack. You lose if you fill all 7 empty tile slots on your board.\n\nFeatures:\n- Variety of Styles: Discover different themes, including food, sweets and shapes.\n- Challenging Levels: Inspired by Mahjong, the game offers levels where you collect three matching tiles to win.\n- Helpful Hints: Use hints to overcome tricky levels.\n- Brain Training: Sharpen your mind while enjoying the game.\n\nGive it a try and immerse yourself in the world of Tile Valley!",
+    "howToPlayText": "- Tap or click on a tile to collect it\n- Collect 3 identical tiles to remove them from the board\n- Remove all tiles from the stack to win\n- Use hints and power-ups if you get stuck",
+    "gameURL": "https://playgama.com/export/game/tile-valley",
+    "playgamaGameUrl": "https://playgama.com/game/tile-valley",
+    "genres": ["puzzle", "cozy", "matching", "mahjong", "brain", "mini"],
+    "tags": [
+      "casual-games",
+      "relaxing-games",
+      "brain-training-games",
+      "tiles-games",
+      "mahjong-candy"
+    ],
+    "images": [
+      "https://static.playgama.com/p-img/pg/tile-valley/big-preview/dabea2e0c14043aeacf15adde56deb3a?width=448",
+      "https://static.playgama.com/p-img/pg/backfill/game-117445/icon/80ee9240fab549e25d48af7a64e32e5678938228d2613bc63cddd072b258ba4c?width=448"
+    ],
+    "videos": [
+      {
+        "playgama_id": "f15c8c80db7345a2bbe446abfe984632",
+        "external_url": "",
+        "type": "gameplay"
+      }
+    ],
+    "mobileReady": ["For Android", "For IOS", "For Desktop"],
+    "gender": ["Male", "Female"],
+    "inGamePurchases": "No",
+    "supportedLanguages": [
+      "en-US",
+      "de-DE",
+      "nl-NL",
+      "es-ES",
+      "fr-FR",
+      "it-IT",
+      "pl-PL",
+      "pt-PT",
+      "ru-RU",
+      "tr-TR",
+      "vi-VN"
+    ],
+    "screenOrientation": {
+      "horizontal": true,
+      "vertical": true
+    },
+    "embed": "<iframe src='https://playgama.com/export/game/tile-valley' allow='fullscreen; accelerometer; camera; clipboard-read; clipboard-write; screen-wake-lock; speaker-selection; web-share; geolocation; gyroscope; microphone; xr-spatial-tracking; autoplay; encrypted-media; picture-in-picture; payment; publickey-credentials-get; publickey-credentials-create; storage-access; attribution-reporting; browsing-topics' frameborder='0' width='800' height='450'></iframe>"
+  },
+  {
+    "id": "118123",
+    "slug": "nuts-puzzle-sort-by-color",
+    "title": "Nuts Puzzle: Sort By Color",
+    "description": "Nuts Puzzle: Sort by Color is a classic puzzle game where you sort various colored nuts onto screws until they are all the same color.\n\nAs you progress through the levels, the puzzles get trickier, requiring you to plan your moves carefully and think several steps ahead. With each successful sort, you'll feel a satisfying sense of accomplishment. Get ready to test your strategy and problem-solving skills as you work your way through increasingly complex and colorful challenges!\n[Core Gameplay & Story]\n\nQ: What is the game about? What do players need to do?\nA: It is a puzzle game where players sort color-coded nuts onto matching bolts.\n\nQ: What is the unique selling point of the game? What makes it engaging for players?\nA: The beautiful, vibrant visuals and a progression system where players not only sort nuts but also fix their garden by gradually \"\"repairing\"\" the flowers.\n\nQ: What are the engaging content elements (weapons, vehicles, locations, skills, references to famous franchises, etc.)?\nA: The beautiful, vibrant visuals and a progression system where players not only sort nuts but also fix their garden by gradually \"\"repairing\"\" the flowers.\n\n[Economy & Customization]\n\nQ: What are the currencies and what are they spent on (standard - gold, premium - crystals, etc.)?\nA: There are Coins, which can be spent on in-game power-ups, such as an extra bolt for sorting nuts. There is also a separate currency, Nuts, which can be spent on \"\"repairing\"\" the garden.\n\n[Retention & Engagement]\n\nQ: Are there daily rewards or anything similar that encourages players to return?\nA: There is a money piggy bank, and Coins are collected while the player is away from the game. Additionally, there is a Chest that can be opened upon reaching certain in-game levels, which can drop rewards like game bonuses and in-game currency.\n\nQ: Is it preferable to play with sound to better immerse in the atmosphere, or will playing without sound cause difficulties in completing levels?\nA: It is not necessary.",
+    "howToPlayText": "Organize the nuts\n\nTo play Nuts Puzzle: Sort by Color, start by tapping on the nut you want to move, then select the screw where you want to place it. You can only place a nut on another screw if it’s either empty or if the top nut on that screw matches the color of the nut you’re moving. This simple rule sets the stage for the puzzle-solving challenge, as you’ll need to strategically plan your moves to ensure each screw ends up with nuts of a single color.\nAs you progress, the game introduces more nuts and a wider range of colors, making the puzzles increasingly complex. New challenges, such as hard mode levels, add an extra layer of difficulty by hiding the color of nuts until you move a piece from above them. These added twists will test your strategic thinking and problem-solving skills as you work through each level, striving to complete the puzzle with fewer moves and greater efficiency.\n\nUse helpers\n\nIt’s at this point that you may need to use the undo, reset, and extra screw options, which are available on every level. However, you can only win extra screws from chests and from the winner's wheel. Clicking the screw icon adds an extra screw to free up more space. The undo button has a finite number of uses, but these are restored on each level. You can use the reset button to start the level over from scratch if you have no choice.",
+    "gameURL": "https://playgama.com/export/game/nuts-puzzle-sort-by-color",
+    "playgamaGameUrl": "https://playgama.com/game/nuts-puzzle-sort-by-color",
+    "genres": ["puzzle", "matching", "color"],
+    "tags": ["sorting-games", "1-player-games"],
+    "images": [
+      "https://static.playgama.com/p-img/pg/nuts-puzzle-sort-by-color/big_preview/faab3ed519024179b5a31afb72cdf675?width=448",
+      "https://static.playgama.com/p-img/pg/nuts-puzzle-sort-by-color/icon/e5ff5a52e7d94ef188546cedbac10676?width=448"
+    ],
+    "videos": [
+      {
+        "playgama_id": "8157a03153474f7bb4a7529f3d5c355e",
+        "external_url": "",
+        "type": "gameplay"
+      }
+    ],
+    "mobileReady": ["For Android", "For IOS", "For Desktop"],
+    "gender": ["Male", "Female"],
+    "inGamePurchases": "No",
+    "supportedLanguages": ["en-US", "ru-RU"],
+    "screenOrientation": {
+      "horizontal": false,
+      "vertical": true
+    },
+    "embed": "<iframe src='https://playgama.com/export/game/nuts-puzzle-sort-by-color' allow='fullscreen; accelerometer; camera; clipboard-read; clipboard-write; screen-wake-lock; speaker-selection; web-share; geolocation; gyroscope; microphone; xr-spatial-tracking; autoplay; encrypted-media; picture-in-picture; payment; publickey-credentials-get; publickey-credentials-create; storage-access; attribution-reporting; browsing-topics' frameborder='0' width='800' height='450'></iframe>"
+  },
+  {
+    "id": "86262",
+    "slug": "master-chess",
+    "title": "Master Chess",
+    "description": "Sharpen your tactics to defeat the king in this classic game. Compete online with either the AI or players from around the world. Aim for victory!",
+    "howToPlayText": "On desktop: click the piece you want to move and then click the square on the board where you want to positionate the piece.\n\nOn mobile: tap the piece you want to move and then tap the square on the board where you want to positionate the piece.",
+    "gameURL": "https://playgama.com/export/game/master-chess",
+    "playgamaGameUrl": "https://playgama.com/game/master-chess",
+    "genres": ["two-player", "multiplayer", "1v1", "chess", "board"],
+    "tags": [
+      "turnbased-games",
+      "rts-games",
+      "mind-games",
+      "desktop-games",
+      "1-player-games",
+      "borwser-games"
+    ],
+    "images": [
+      "https://static.playgama.com/p-img/pg/master-chess/big-preview/52cdd471a5044f1e94c36787ee523746?width=448",
+      "https://static.playgama.com/p-img/pg/backfill/game-86262/icon/f565a4e4737045152e0e5800694d608304b9e28d3f23ea052257e6699fd3a27c?width=448"
+    ],
+    "videos": [
+      {
+        "playgama_id": "066b3bab8a1c460cbc5d057dbbe37125",
+        "external_url": "",
+        "type": "gameplay"
+      }
+    ],
+    "mobileReady": ["For Android", "For IOS", "For Desktop"],
+    "gender": ["Male", "Female"],
+    "inGamePurchases": "No",
+    "supportedLanguages": ["en-US"],
+    "screenOrientation": {
+      "horizontal": true,
+      "vertical": true
+    },
+    "embed": "<iframe src='https://playgama.com/export/game/master-chess' allow='fullscreen; accelerometer; camera; clipboard-read; clipboard-write; screen-wake-lock; speaker-selection; web-share; geolocation; gyroscope; microphone; xr-spatial-tracking; autoplay; encrypted-media; picture-in-picture; payment; publickey-credentials-get; publickey-credentials-create; storage-access; attribution-reporting; browsing-topics' frameborder='0' width='800' height='450'></iframe>"
+  },
+  {
+    "id": "118618",
+    "slug": "word-finder",
+    "title": "Word Finder",
+    "description": "🐹Playing Word Finder 10 minutes a day sharpens your mind and prepares you for your daily life and challenges!🐹\n\nWould you like to relax, exercise your brain, and expand your vocabulary-all at the same time? With Word Finder, the brand NEW & incredibly addicting word game!\n\nWord Finder is a beautiful and immersive word search game with a shape-shifting twist. Once you start playing, you just won't be able to put it down!\n\nTake your daily medication and ease your mind while enjoying all the fun from Word Finder!\n\nFEATURES\n● A CLUE FOR EACH PUZZLE. Use it to find the related words in each puzzle\n● SHIFTING TILES. Each puzzle shifts as you find words. \n● LOTS OF LEVELS. Play over 6000 levels with more coming soon.\n● EARN POWER-UPS. Use the Spyglass, Light Bulb, or shuffle when you get stuck.\n● COLLECT BONUS POINTS. Earn rewards for finding extra words.",
+    "howToPlayText": "● Swipe over letters to connect them in the right order to create words.\n● Find all related words to clear the level.",
+    "gameURL": "https://playgama.com/export/game/word-finder",
+    "playgamaGameUrl": "https://playgama.com/game/word-finder",
+    "genres": ["words", "educational", "brain", "logic", "intelligence"],
+    "tags": [
+      "brain-training-games",
+      "addictive-games",
+      "mind-games",
+      "1-player-games",
+      "search-games"
+    ],
+    "images": [
+      "https://static.playgama.com/p-img/pg/word-finder/big_preview/781af1adb04747a5b1fafedc05eef869?width=448",
+      "https://static.playgama.com/p-img/pg/word-finder/icon/f9f24184faad4da2a268bed307505737?width=448"
+    ],
+    "videos": [],
+    "mobileReady": ["For Android", "For IOS", "For Desktop"],
+    "gender": ["Male", "Female"],
+    "inGamePurchases": "No",
+    "supportedLanguages": ["en-US"],
+    "screenOrientation": {
+      "horizontal": true,
+      "vertical": true
+    },
+    "embed": "<iframe src='https://playgama.com/export/game/word-finder' allow='fullscreen; accelerometer; camera; clipboard-read; clipboard-write; screen-wake-lock; speaker-selection; web-share; geolocation; gyroscope; microphone; xr-spatial-tracking; autoplay; encrypted-media; picture-in-picture; payment; publickey-credentials-get; publickey-credentials-create; storage-access; attribution-reporting; browsing-topics' frameborder='0' width='800' height='450'></iframe>"
+  },
+  {
+    "id": "123572",
+    "slug": "sudoku-online",
+    "title": "Sudoku Online",
+    "description": "Sudoku Puzzle is a free online Sudoku game. No registration, play instantly in your browser.\n\nThe classic mode offers four difficulty levels: Easy for beginners, Medium for steady practice, Hard for experienced players, and Expert for those who seek a real challenge. Additional game modes expand the standard rules: X-Sudoku adds diagonal constraints, Windoku introduces extra regions on the grid, Killer Sudoku requires groups of cells to meet a target sum, and Kropki adds ratio and difference markers between adjacent cells.\n\nEvery puzzle has exactly one solution, reachable through pure logic — no guessing required. If you get stuck, a step was missed somewhere, and it can always be traced back.\n\nSudoku Puzzle is also a competitive experience. Leaderboards track rankings by level, score, and wins. Personal profiles store game history and detailed statistics. The chat lets players connect, share strategies, and challenge each other.",
+    "howToPlayText": "The goal is to fill a 9×9 grid with digits from 1 to 9 so that each digit appears exactly once in every row, column, and 3×3 box. Some cells are pre-filled — these are your starting clues.\n\nBegin with cells that have the most filled neighbors: fewer options make it easier to identify the correct digit. As cells are filled in, the choices for adjacent ones narrow down — the puzzle unfolds as a chain of logical steps.\n\nUse the notes mode to write down multiple candidates in a cell and eliminate them as the grid fills up. This is especially useful at Hard and Expert levels.\n\nAdditional modes come with extra rules. In X-Sudoku, digits must also be unique along both main diagonals. In Windoku, extra highlighted regions apply the same uniqueness rule. In Killer Sudoku, groups of cells must add up to a given sum. In Kropki, markers between cells define relationships: a white dot means the two digits differ by 1, a black dot means one is exactly twice the other.\n\nTrain your mind!",
+    "gameURL": "https://playgama.com/export/game/sudoku-online",
+    "playgamaGameUrl": "https://playgama.com/game/sudoku-online",
+    "genres": ["puzzle", "sudoku"],
+    "tags": ["1-player-games", "2-player-puzzle"],
+    "images": [
+      "https://static.playgama.com/p-img/pg/preview/c9115ab8eaa246bb9059c21952319c4d?width=448",
+      "https://static.playgama.com/p-img/pg/icon/5da6d80614114d65b5dd81d61df948e4?width=448"
+    ],
+    "videos": [
+      {
+        "playgama_id": "6f01a12baf0b41cd8b3ce82c6b30c230",
+        "external_url": "",
+        "type": "gameplay"
+      }
+    ],
+    "mobileReady": ["For Android", "For IOS", "For Desktop"],
+    "gender": ["Male", "Female"],
+    "inGamePurchases": "No",
+    "supportedLanguages": [
+      "en-US",
+      "ar-EG",
+      "zh-CN",
+      "de-DE",
+      "es-ES",
+      "fr-FR",
+      "hi-IN",
+      "id-ID",
+      "it-IT",
+      "ja-JP",
+      "ko-KR",
+      "pl-PL",
+      "pt-PT",
+      "ru-RU",
+      "tr-TR",
+      "vi-VN"
+    ],
+    "screenOrientation": {
+      "horizontal": false,
+      "vertical": true
+    },
+    "embed": "<iframe src='https://playgama.com/export/game/sudoku-online' allow='fullscreen; accelerometer; camera; clipboard-read; clipboard-write; screen-wake-lock; speaker-selection; web-share; geolocation; gyroscope; microphone; xr-spatial-tracking; autoplay; encrypted-media; picture-in-picture; payment; publickey-credentials-get; publickey-credentials-create; storage-access; attribution-reporting; browsing-topics' frameborder='0' width='800' height='450'></iframe>"
+  },
+  {
+    "id": "99734",
+    "slug": "find-the-frog--hidden-objects",
+    "title": "Find the Frog - Hidden Objects",
+    "description": "Find the Frog - Hidden Objects\n\nExplore thematic worlds: from cozy farms and mysterious swamps to bustling cities, enchanted forests, sunny beaches, pirate islands, and beyond!\n\nEach world contains 3 levels with unique frogs to discover.\n\nCollect all the frogs to complete your album - they're so adorable you'll want to find every single one!\n\n✨ Game Features:\n\n✅ Relaxing gameplay - perfect for stress relief\n✅ Simple controls - suitable for all ages\n✅ Striking visuals - black-and-white backgrounds with colorful frogs\n✅ Frog collection - motivation to complete all levels\n✅ Varied difficulty - from beginner to expert challenges\n\nPerfect for evening relaxation.\n\n\"Find the Frog\" isn't just a game - it's a meditative journey into a hidden object world that will bring you hours of enjoyment.\n\n🐸 Find them all, Ribbit!",
+    "howToPlayText": "Search for hidden frogs across beautifully drawn black-and-white scenes! Simply tap them with your finger (on mobile) or click with your mouse (on PC) to reveal their vibrant colors. Find all frogs to complete each level, and finish entire worlds to add special location-themed frogs to your personal collection!\n\nStuck? Use our handy Magnifying Glass power-up! When those green tricksters hide too well, this helpful tool will reveal where they're lurking.\n\nGood luck and happy hunting - Ribbit!",
+    "gameURL": "https://playgama.com/export/game/find-the-frog--hidden-objects",
+    "playgamaGameUrl": "https://playgama.com/game/find-the-frog--hidden-objects",
+    "genres": ["puzzle", "animals", "hidden-object", "point-and-click", "mobile"],
+    "tags": [
+      "casual-games",
+      "seek-and-find-games",
+      "collecting-games",
+      "search-games",
+      "frog-games",
+      "construct-games-online"
+    ],
+    "images": [
+      "https://static.playgama.com/p-img/pg/find-the-frog--hidden-objects/big_preview/541792f4c5354ef88be0646eb9be4b1b?width=448",
+      "https://static.playgama.com/p-img/pg/find-the-frog--hidden-objects/icon/96bb7ca516e7433783929a40085e136a?width=448"
+    ],
+    "videos": [
+      {
+        "playgama_id": "61541049fc244131805e9e1abfcbb54c",
+        "external_url": "",
+        "type": "gameplay"
+      },
+      {
+        "playgama_id": "89d2963fef19428f8810766562fa7488",
+        "external_url": "",
+        "type": "gameplay"
+      }
+    ],
+    "mobileReady": ["For Android", "For IOS", "For Desktop"],
+    "gender": ["Male", "Female"],
+    "inGamePurchases": "No",
+    "supportedLanguages": ["en-US", "ru-RU"],
+    "screenOrientation": {
+      "horizontal": true,
+      "vertical": true
+    },
+    "embed": "<iframe src='https://playgama.com/export/game/find-the-frog--hidden-objects' allow='fullscreen; accelerometer; camera; clipboard-read; clipboard-write; screen-wake-lock; speaker-selection; web-share; geolocation; gyroscope; microphone; xr-spatial-tracking; autoplay; encrypted-media; picture-in-picture; payment; publickey-credentials-get; publickey-credentials-create; storage-access; attribution-reporting; browsing-topics' frameborder='0' width='800' height='450'></iframe>"
+  },
+  {
+    "id": "98051",
+    "slug": "backgammon-multiplayer",
+    "title": "Backgammon",
+    "description": "Discover the captivating game of Backgammon, where strategy and skill are key. Navigate your pieces to eliminate them before your rival does. Enjoy playing this timeless game online for free on your device, and strive to become a Backgammon champion!",
+    "howToPlayText": "Roll the dice and move your piece.\nThe winner is the one who removes all of his chips from the board before the opponent.\nBe careful! It's not just luck. In the long term, strategy plays a more important role.",
+    "gameURL": "https://playgama.com/export/game/backgammon-multiplayer",
+    "playgamaGameUrl": "https://playgama.com/game/backgammon-multiplayer",
+    "genres": ["backgammon", "classic", "board", "mobile"],
+    "tags": ["luck-games", "2-player-board", "2-player-dice"],
+    "images": [
+      "https://static.playgama.com/p-img/pg/backgammon-multiplayer/big-preview/763a51507ab541d6a86327001536b609?width=448",
+      "https://static.playgama.com/p-img/pg/backfill/game-98051/icon/bfcccc85758ed6ed656badde0a711b8cc345c2e938cc0bee50dc7199d0e5dfbb?width=448"
+    ],
+    "videos": [
+      {
+        "playgama_id": "9a2e4f40e9f241b49ccaa96210f1f8a7",
+        "external_url": "",
+        "type": "gameplay"
+      }
+    ],
+    "mobileReady": ["For Android", "For IOS", "For Desktop"],
+    "gender": ["Male", "Female"],
+    "inGamePurchases": "No",
+    "supportedLanguages": ["en-US"],
+    "screenOrientation": {
+      "horizontal": true,
+      "vertical": false
+    },
+    "embed": "<iframe src='https://playgama.com/export/game/backgammon-multiplayer' allow='fullscreen; accelerometer; camera; clipboard-read; clipboard-write; screen-wake-lock; speaker-selection; web-share; geolocation; gyroscope; microphone; xr-spatial-tracking; autoplay; encrypted-media; picture-in-picture; payment; publickey-credentials-get; publickey-credentials-create; storage-access; attribution-reporting; browsing-topics' frameborder='0' width='800' height='450'></iframe>"
+  },
+  {
+    "id": "125590",
+    "slug": "solitaire-the-collection",
+    "title": "Solitaire The Collection",
+    "description": "33 card game variants in one collection. Play familiar solitaires, discover new rules and pick the difficulty — from a calm deal to a real puzzle.\n\nModes include Klondike with draw one or three; Spider with one, two or four suits; FreeCell; Pyramid; Vegas; Yukon, Russian Solitaire and Alaska; Scorpion; Forty Thieves and Josephine; Tri Peaks; Golf; Eight Off; Double Klondike and Easthaven; Spiderette and Simple Simon; Memory on a normal or large board.\n\nTake daily challenges, journeys with quests, collect keys, postcards and achievements. Customize card faces, backs and backgrounds, enable dark mode and left-handed layout. Hints, undo and auto-collect help mid-game; progress saves automatically. Winning deals greet you with sounds and a card dance.",
+    "howToPlayText": "How to play\n\n- Pick a solitaire from the collection and a difficulty level.\n- Lay out cards by the rules of the mode: build sequences, pairs or tableaus as required.\n-In Klondike-style games, build foundations by suit from ace up; on the tableau, build down by alternating colors when the rules say so.\n-In Spider, assemble full same-suit sequences and remove them from the board.\n-In Pyramid, clear pairs that match the mode’s sum rule.\n-In Memory, flip cards and find matching pairs.\n\nUse hints, undo and auto-collect when stuck. Choose random or solvable deals where supported. Games save automatically so you can return later. Resize cards, drag with mouse or finger, or move with a single tap.",
+    "gameURL": "https://playgama.com/export/game/solitaire-the-collection",
+    "playgamaGameUrl": "https://playgama.com/game/solitaire-the-collection",
+    "genres": ["puzzle", "cards", "solitaire", "brain", "classic", "logic"],
+    "tags": [
+      "2d-games",
+      "relaxing-games",
+      "brain-training-games",
+      "memory-games",
+      "mind-games",
+      "1-player-games"
+    ],
+    "images": [
+      "https://static.playgama.com/p-img/pg/solitaire-the-collection/big_preview/c84b321790284d9196e415def1f52692?width=448",
+      "https://static.playgama.com/p-img/pg/solitaire-the-collection/icon/2c7b1176c3ca40019583c9ffe6d94c6e?width=448"
+    ],
+    "videos": [],
+    "mobileReady": ["For Android", "For IOS", "For Desktop"],
+    "gender": ["Male", "Female"],
+    "inGamePurchases": "No",
+    "supportedLanguages": ["en-US", "ru-RU"],
+    "screenOrientation": {
+      "horizontal": true,
+      "vertical": false
+    },
+    "embed": "<iframe src='https://playgama.com/export/game/solitaire-the-collection' allow='fullscreen; accelerometer; camera; clipboard-read; clipboard-write; screen-wake-lock; speaker-selection; web-share; geolocation; gyroscope; microphone; xr-spatial-tracking; autoplay; encrypted-media; picture-in-picture; payment; publickey-credentials-get; publickey-credentials-create; storage-access; attribution-reporting; browsing-topics' frameborder='0' width='800' height='450'></iframe>"
+  },
+  {
+    "id": "117406",
+    "slug": "golf-orbit",
+    "title": "Golf Orbit",
+    "description": "Golf Orbit is an exciting golf simulator game within sports category where you aim to launch golf balls to incredible heights, even reaching Mars. Have fun in one-shot golf battles, complete challenging levels, and master the art of the perfect shot. Compete to become the golf king in this entertaining and unique golfing adventure.\n\nCore: A vibrant and highly accessible casual sports title centered on the fundamentals of golf.\nLoop: Player skill is directly rewarded with in-game currency for successful long-range shots, facilitating a clear progression path through continuous gear upgrades.\nStart: The game features highly intuitive controls and is immediately engaging, supported by a robust system of mini-quests to drive early-game retention.\nPlaygama Fact: The game is fully integrated with Playgama SDK: instant login and cross-device saves between PC and mobile. HTML5. Stable performance regardless of internet quality.\nVisual: Features a polished Stylized / Cartoon art direction, providing an appealing and universally pleasant visual experience.\nKey Feature: Offers an enjoyable blend of satisfying gameplay challenge coupled with eye-catching, high-quality graphics.\n\nControls:\nDesktop: Right-click on buttons and move the cursor.\nMobile: Tap buttons with your finger, drag your finger across the screen.\n\nKey Features:\n• Hit Accurately! : Try to hit the green indicator for a stronger shot and to make the ball fly further!\n• Hit the Green Zones! : Did you hit the green zone? Great! Now take another shot!\n• Obstacles on the Field! : Hit harder to make the ball fly higher! There can be various obstacles on the field, like trees, rocks, or even someone's house...\n\nCore Gameplay & Story\nQ: What is the goal of the game?\nA: Go play golf! Hit the ball as far as possible and try to get it into the holes.\n\nQ: How do you win / what counts as losing?\nA: Get the ball into the holes or the green zones, then take another shot. Aim more accurately to avoid missing, or you'll have to start over!\n\nQ: What grabs attention in the first few minutes?\nA: Try to hit the green section on the indicator when you take a shot. This way, you can hit harder, and your ball will fly further!\n\nEconomy & Customization\nQ: What can you buy/improve?\nA: Upgrade your abilities: ball flight speed, shot power, and more. Get better and hit the target directly!\n\nRetention & Engagement\nQ: Are there daily rewards / a wheel of fortune / achievements / tasks?\nA: Spin the wheel of fortune to earn more rewards. Test your luck!\n\nQ: Is sound necessary?\nA: Play however you feel comfortable! You can choose to turn off the sound.\n\nQ: Is there onboarding in the game? What is it like?\nA: From the first moments of the game, you'll immediately understand how to play! Improve your skills shot by shot!",
+    "howToPlayText": "The key to Golf Orbit is to aim and hit the golf ball as far as possible. This one-button game has relatively easy gameplay, but getting that perfect shot can be challenging. Tap and hold your left mouse button to set the power and release to hit the ball. As the ball soars, it bounces off various objects, gaining extra distance but, if you hit a perfect shot, the ball can destroy the obstacles it faces, including trees and buildings.\n\nAs in regular golf, if your ball ends in water or in sand bunkers\n\nYour distance will be recorded with each shot, keeping you accountable for your progress. The goal is to achieve the longest distance possible with each swing.\n\nCollect coins during the flight to upgrade your equipment and improve your shots. The goal is to achieve the longest distance possible with each swing. Points can be accumulated in various ways. The longer the distance you shoot, the more points you get. You can also unlock points with a surprise spin.\n\nIf you score a birdie (hole in 2 shots) or an eagle (hole in one), you'll amass way more points and will be able to improve the features of your future shots.\n\nThere are three elements to a perfect shot: strength, speed, and bounce. You can give each one of these a boost with reward points.",
+    "gameURL": "https://playgama.com/export/game/golf-orbit",
+    "playgamaGameUrl": "https://playgama.com/game/golf-orbit",
+    "genres": ["sports", "boys", "ball", "physics", "easy", "golf"],
+    "tags": ["casual-games", "addictive-games", "one-button-games", "amazing-games"],
+    "images": [
+      "https://static.playgama.com/p-img/pg/golf-orbit/big-preview/e7f203e28b0745d880d1c0a995e9b213?width=448",
+      "https://static.playgama.com/p-img/pg/backfill/game-117406/icon/74f1da783d9e4cd8917a6d359a1f33f4769f6268f9b9fe752835fe229380c500?width=448"
+    ],
+    "videos": [
+      {
+        "playgama_id": "6c572b73e1d9434eb82165297cc7c430",
+        "external_url": "",
+        "type": "gameplay"
+      }
+    ],
+    "mobileReady": ["For Android", "For IOS", "For Desktop"],
+    "gender": ["Male"],
+    "inGamePurchases": "No",
+    "supportedLanguages": ["en-US", "de-DE", "es-ES", "fr-FR", "it-IT", "pt-PT"],
+    "screenOrientation": {
+      "horizontal": true,
+      "vertical": false
+    },
+    "embed": "<iframe src='https://playgama.com/export/game/golf-orbit' allow='fullscreen; accelerometer; camera; clipboard-read; clipboard-write; screen-wake-lock; speaker-selection; web-share; geolocation; gyroscope; microphone; xr-spatial-tracking; autoplay; encrypted-media; picture-in-picture; payment; publickey-credentials-get; publickey-credentials-create; storage-access; attribution-reporting; browsing-topics' frameborder='0' width='800' height='450'></iframe>"
+  }
+]

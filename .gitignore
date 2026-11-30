@@ -3,11 +3,14 @@ node_modules/
 dist/
 build/
 .next/
+next-env.d.ts
 out/
 coverage/
 playwright-report/
 test-results/
+.lighthouseci/
 *.tsbuildinfo
+packages/db/src/generated/
 .turbo/
 
 .env
@@ -16,6 +19,7 @@ test-results/
 
 .claude/settings.local.json
 .scratch/
+.claude/worktrees/
 .ocr/cache/
 
 .DS_Store

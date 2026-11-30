@@ -8,7 +8,10 @@ import { fileURLToPath } from 'node:url';
 
 const hooks = dirname(fileURLToPath(import.meta.url));
 const root = join(hooks, '..', '..');
-const env = { ...process.env, CLAUDE_PROJECT_DIR: root };
+const env = {
+  ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_'))),
+  CLAUDE_PROJECT_DIR: root,
+};
 const run = (name, payload) =>
   spawnSync(process.execPath, [join(hooks, name)], {
     input: JSON.stringify(payload),
@@ -21,7 +24,7 @@ const verdict = (tool, toolInput, cwd = root) =>
     : 'allow';
 
 const mainRepo = mkdtempSync(join(tmpdir(), 'guard-main-'));
-execFileSync('git', ['init', '-q', '-b', 'main', mainRepo]);
+execFileSync('git', ['init', '-q', '-b', 'main', mainRepo], { env });
 
 const cases = [
   ['deny', 'Bash', { command: 'git commit --no-verify -m x' }],

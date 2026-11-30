@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+: "${DATABASE_URL:?set DATABASE_URL to an empty Postgres 18 database}"
+: "${REDIS_URL:?set REDIS_URL to a Redis server}"
+logs="${STACK_LOG_DIR:-stack-logs}"
+mkdir -p "$logs"
+
+wait_until() {
+  local what=$1
+  shift
+  for _ in $(seq 1 120); do
+    if "$@"; then return 0; fi
+    sleep 1
+  done
+  echo "Timed out waiting for $what; logs are in $logs/" >&2
+  return 1
+}
+
+catalog_filled() {
+  local listed
+  listed=$(curl -sf http://localhost:3001/v1/games | grep -o '"slug"' | wc -l) || return 1
+  [ "$listed" -ge "$sample_games" ]
+}
+
+web_up() {
+  curl -sf -o /dev/null http://localhost:3000/
+}
+
+sample_games=$(node -p "require('./apps/worker/src/feed-sync/playgama-sample.json').length")
+
+pnpm db:migrate
+pnpm --filter @wgp/api build
+pnpm --filter @wgp/web build
+pnpm feed-sync
+
+PORT=3001 WEB_ORIGIN=http://localhost:3000 node apps/api/dist/main.js >"$logs/api.log" 2>&1 &
+node apps/worker/dist/main.js >"$logs/worker.log" 2>&1 &
+cp -r apps/web/.next/static apps/web/.next/standalone/apps/web/.next/
+API_BASE_URL=http://localhost:3001 HOSTNAME=0.0.0.0 PORT=3000 node apps/web/.next/standalone/apps/web/server.js >"$logs/web.log" 2>&1 &
+
+wait_until "feed-sync to fill the Catalog with $sample_games Games" catalog_filled
+wait_until "web on port 3000" web_up
+echo "Stack is up: web http://localhost:3000, api http://localhost:3001, $sample_games Games in the Catalog"

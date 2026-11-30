@@ -8,24 +8,28 @@
   },
   "scripts": {
     "prepare": "husky",
+    "dev:infra": "docker compose -f infra/compose/compose.yaml up -d --wait postgres redis",
+    "dev:infra:down": "docker compose -f infra/compose/compose.yaml down",
+    "dev:full": "docker compose -f infra/compose/compose.yaml --profile full up -d --build --wait",
+    "dev:full:down": "docker compose -f infra/compose/compose.yaml --profile full down",
+    "db:migrate": "pnpm --filter @wgp/db migrate:deploy",
+    "feed-sync": "pnpm --filter @wgp/worker feed-sync",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "pnpm -r --if-present typecheck",
-    "test": "node --test \".claude/hooks/*.test.mjs\" && pnpm -r --if-present test"
+    "test": "node --test \".claude/hooks/*.test.mjs\" && pnpm -r --if-present test",
+    "e2e": "pnpm --filter @wgp/web e2e",
+    "openapi:generate": "pnpm --filter @wgp/api openapi && pnpm --filter @wgp/api-contract generate"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.4",
     "@commitlint/config-conventional": "^21.2.4",
-    "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
-    "@eslint/js": "^10.0.1",
+    "@wgp/config": "workspace:*",
     "eslint": "^10.16.0",
-    "eslint-config-prettier": "^10.1.9",
-    "globals": "^17.14.0",
     "husky": "^9.1.7",
     "lint-staged": "^17.6.3",
     "prettier": "^3.10.1",
-    "typescript": "~6.0.3",
-    "typescript-eslint": "^8.74.0"
+    "typescript": "~6.0.3"
   }
 }

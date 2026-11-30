@@ -1,0 +1,92 @@
+import { describe, expect, it } from 'vitest';
+import { ApiError, createApiClient } from './index.js';
+
+const game = {
+  slug: 'master-chess',
+  title: 'Master Chess',
+  embedUrl: 'https://playgama.com/export/game/master-chess',
+  thumbnailUrl: 'https://static.playgama.com/master-chess.png',
+  publishedAt: '2026-11-29T10:00:00.000Z',
+};
+
+function respondWith(status: number, body: string, headers: Record<string, string> = {}) {
+  const requests: Request[] = [];
+  const client = createApiClient({
+    baseUrl: 'http://api.test',
+    fetch: async (request) => {
+      requests.push(request);
+      return new Response(body, { status, headers });
+    },
+  });
+  return { client, requests };
+}
+
+describe('API client', () => {
+  it('lists Games with the query and returns their data and meta', async () => {
+    const { client, requests } = respondWith(
+      200,
+      JSON.stringify({ data: [game], meta: { nextCursor: 'next' } }),
+      { 'content-type': 'application/json' },
+    );
+
+    const page = await client.listGames({ cursor: 'abc', limit: 5 });
+
+    expect(page).toEqual({ data: [game], meta: { nextCursor: 'next' } });
+    expect(requests[0]?.url).toBe('http://api.test/v1/games?cursor=abc&limit=5');
+  });
+
+  it('throws an ApiError carrying the code, requestId and status from the error envelope', async () => {
+    const { client } = respondWith(
+      400,
+      JSON.stringify({
+        error: { code: 'VALIDATION_FAILED', message: 'Invalid request', requestId: 'req-1' },
+      }),
+      { 'content-type': 'application/json' },
+    );
+
+    const failure = await client.listGames({ limit: 500 }).catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(ApiError);
+    expect(failure).toMatchObject({
+      status: 400,
+      code: 'VALIDATION_FAILED',
+      requestId: 'req-1',
+      message: 'Invalid request',
+    });
+  });
+
+  it('gets one Game by slug and returns it unwrapped', async () => {
+    const { client, requests } = respondWith(200, JSON.stringify({ data: game }), {
+      'content-type': 'application/json',
+    });
+
+    const found = await client.getGame('a b/c');
+
+    expect(found).toEqual(game);
+    expect(requests[0]?.url).toBe('http://api.test/v1/games/a%20b%2Fc');
+  });
+
+  it('throws a GAME_NOT_FOUND ApiError when the Game does not exist', async () => {
+    const { client } = respondWith(
+      404,
+      JSON.stringify({
+        error: { code: 'GAME_NOT_FOUND', message: 'Game not found', requestId: 'req-3' },
+      }),
+      { 'content-type': 'application/json' },
+    );
+
+    const failure = await client.getGame('no-such-game').catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(ApiError);
+    expect(failure).toMatchObject({ status: 404, code: 'GAME_NOT_FOUND', requestId: 'req-3' });
+  });
+
+  it('throws an INTERNAL_ERROR ApiError when the failure has no error envelope', async () => {
+    const { client } = respondWith(502, 'Bad Gateway', { 'x-request-id': 'req-2' });
+
+    const failure = await client.listGames().catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(ApiError);
+    expect(failure).toMatchObject({ status: 502, code: 'INTERNAL_ERROR', requestId: 'req-2' });
+  });
+});
