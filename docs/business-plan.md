@@ -3,7 +3,7 @@
 > **Purpose of this file:** the single source of truth for the business side of the project: market understanding, what we build, how we make money, how we grow, and the month-by-month plan for the first 6 months.
 > **Audience:** humans (project owner and developer) and AI agents working on the project.
 > **Companion file:** `technical-design.md` (architecture and every technical decision).
-> **Last updated:** 2026-11-29 (month 1 plan locked) · **Project working name:** TBD (placeholder: "the portal")
+> **Last updated:** 2026-12-01 (spec 3 Playgama import decided) · **Project working name:** TBD (placeholder: "the portal")
 
 ---
 
@@ -330,6 +330,7 @@ H5 Games Ads (interstitial and rewarded ads inside our own HTML5 games) is **by 
 **Changes**
 
 - **2026-11-29:** month 1 imports **Playgama only**. Its ~3,000 games already exceed the 500 target, and GamePix's terms have not been read yet, so GamePix moves to month 2 once they are. Playgama's game pages can be embedded and its catalog JSON downloaded without an account [V]; the partner ID (`clid`) only attributes revenue to us and is requested from partners@playgama.com.
+- **2026-12-01:** spec 3 (Playgama import) decided; details in technical design 7.7. The nightly job reads the export endpoint behind Playgama's "Download all Games" button. That endpoint is undocumented, and Playgama's terms (§6.1) bar automated copying for commercial use without written permission, so **nothing built on it goes public until Playgama confirms in writing**, or the job moves to the Partner API, which needs the `clid`. The project owner asks for both in one email to partners@playgama.com. The brand filter also hides about 42 "brainrot" games and clear lookalike names ("Grand Shift Auto"), and a Family-safe word filter hides horror, gore, gambling, dating and alcohol games. Of 3,091 games on 2026-12-01, 163 are hidden and 2,928 stay active [V].
 
 ### 6.8 Still to check (needs accounts or replies)
 
