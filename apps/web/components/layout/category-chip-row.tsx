@@ -8,7 +8,7 @@ export async function CategoryChipRow() {
   const { data: categories } = await apiClient().listCategories();
   return (
     <nav aria-label="Categories" className="hidden md:block">
-      <ul className="flex gap-2 overflow-x-auto px-[4vw] pt-1 pb-4">
+      <ul className="page-container flex gap-2 overflow-x-auto pt-1.5 pb-4">
         {categories.map(({ slug, name }) => (
           <li key={slug} className="shrink-0">
             <Chip href={`/category/${slug}`} {...categoryLooks[slug]}>

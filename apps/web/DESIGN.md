@@ -312,7 +312,7 @@ The display ramp (20 to 72 px) applies to headings. Text sizes snap to Tailwind 
 
 **Spacing.** Tailwind's default 4 px scale [8.2]. Layouts use 4, 8, 12, 16, 24, 32, 48 and 64 px (`1`, `2`, `3`, `4`, `6`, `8`, `12`, `16`). Tile gaps are 8 to 14 px. Section gaps are 32 to 48 px on phone and 48 to 64 px on desktop.
 
-**Containers [mockup].** The phone gutter is 16 px (12 to 14 px inside bands and mosaics). The desktop gutter is `max(4vw, 16px)`, and content is capped at 1240 px and centred. Bands on desktop sit inside the container with `xl` corners. On phone the New this week band runs full width, with `xl` corners at the top and on its attached "See all new games" footer.
+**Containers [mockup].** The phone gutter is 16 px (12 to 14 px inside bands and mosaics). The desktop gutter is `max(4vw, 16px)`, and content is capped at 1240 px and centred. The `page-container` utility in `globals.css` applies both, plus the 16 px phone gutter; the header, the Category chip row and page content all use it. Bands on desktop sit inside the container with `xl` corners. On phone the New this week band runs full width, with `xl` corners at the top and on its attached "See all new games" footer.
 
 **Breakpoint [mockup].** The mockups switch layout at 760 px. Use Tailwind's default `md` (768 px) instead of adding a custom breakpoint. Below `md` is the phone layout; from `md` up is the desktop layout.
 
