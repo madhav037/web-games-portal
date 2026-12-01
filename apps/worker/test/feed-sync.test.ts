@@ -38,6 +38,7 @@ describe('feed-sync job', () => {
   let feedSyncQueue: Queue;
   let feedSyncEvents: QueueEvents;
   let catalog: unknown[];
+  let downloadError: Error | undefined;
 
   beforeAll(async () => {
     [postgres, redis] = await Promise.all([
@@ -48,7 +49,12 @@ describe('feed-sync job', () => {
     const connection = { url: redis.getConnectionUrl() };
     applyMigrations(databaseUrl);
     worker = await createWorker(loadEnv({ DATABASE_URL: databaseUrl, REDIS_URL: connection.url }), {
-      Playgama: async () => catalog,
+      Playgama: async () => {
+        if (downloadError) {
+          throw downloadError;
+        }
+        return catalog;
+      },
     });
     jobQueue = new BullMqJobQueue(connection.url, () => undefined);
     prisma = createPrismaClient(databaseUrl);
@@ -69,6 +75,7 @@ describe('feed-sync job', () => {
   beforeEach(async () => {
     await prisma.$executeRaw`TRUNCATE feed_sync_runs, games, feeds`;
     catalog = playgamaSample;
+    downloadError = undefined;
   });
 
   async function syncFeed(feedName: string): Promise<void> {
@@ -517,6 +524,43 @@ describe('feed-sync job', () => {
       });
       expect(await prisma.game.count()).toBe(0);
     } finally {
+      await deadLetters.close();
+    }
+  }, 20_000);
+
+  it('records a failed run for every attempt whose download fails, then dead-letters the job', async () => {
+    const deadLetters = new Queue('feed-sync-dlq', {
+      connection: { url: redis.getConnectionUrl() },
+    });
+    try {
+      await syncFeed('Playgama');
+      const before = await prisma.game.findMany({ orderBy: { id: 'asc' } });
+      downloadError = new Error('Playgama export answered HTTP 503 at offset 0');
+      const attemptsStart = new Date();
+
+      await jobQueue.add('feed-sync', { version: 1, feedName: 'Playgama' });
+
+      await vi.waitFor(
+        async () =>
+          expect((await deadLetters.getWaiting()).map((job) => job.data)).toContainEqual({
+            payload: { version: 1, feedName: 'Playgama' },
+            lastError: 'Playgama export answered HTTP 503 at offset 0',
+            attempts: 3,
+          }),
+        { timeout: 15_000, interval: 250 },
+      );
+      expect(await prisma.game.findMany({ orderBy: { id: 'asc' } })).toEqual(before);
+      const failedRuns = await prisma.feedSyncRun.findMany({ where: { status: 'failed' } });
+      expect(failedRuns).toEqual([
+        expect.objectContaining({ entries: 0, added: 0, updated: 0, failed: 0 }),
+        expect.objectContaining({ entries: 0, added: 0, updated: 0, failed: 0 }),
+        expect.objectContaining({ entries: 0, added: 0, updated: 0, failed: 0 }),
+      ]);
+      for (const run of failedRuns) {
+        expect(run.startedAt.getTime()).toBeGreaterThanOrEqual(attemptsStart.getTime());
+      }
+    } finally {
+      await deadLetters.drain();
       await deadLetters.close();
     }
   }, 20_000);

@@ -21,7 +21,7 @@ export class FeedSyncJob implements OnApplicationBootstrap {
       if (!source) {
         throw new Error(`No source for Feed "${feedName}"`);
       }
-      await syncFeed(this.prisma, feedName, await source());
+      await syncFeed(this.prisma, feedName, source);
     });
     await this.jobQueue.schedule('feed-sync', { version: 1, feedName: PLAYGAMA }, nightlyAt3Utc);
   }

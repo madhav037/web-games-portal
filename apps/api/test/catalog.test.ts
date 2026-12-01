@@ -55,7 +55,7 @@ describe('the Catalog over HTTP', () => {
     const databaseUrl = api.postgres.getConnectionUri();
     applyMigrations(databaseUrl);
     prisma = createPrismaClient(databaseUrl);
-    await syncFeed(prisma, PLAYGAMA, playgamaSample);
+    await syncFeed(prisma, PLAYGAMA, async () => playgamaSample);
     const feed = await prisma.feed.findUniqueOrThrow({ where: { name: PLAYGAMA } });
     await prisma.game.createMany({
       data: Array.from({ length: extraGameCount }, (_, index) => {
