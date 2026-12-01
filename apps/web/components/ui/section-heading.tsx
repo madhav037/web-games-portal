@@ -18,7 +18,7 @@ export function SectionHeading({
       {seeAllHref && (
         <Link
           href={seeAllHref}
-          className="inline-flex min-h-11 items-center rounded-full px-2.5 text-sm font-extrabold text-soft"
+          className="inline-flex min-h-11 items-center rounded-full px-2.5 text-sm font-bold text-soft"
         >
           See all
         </Link>

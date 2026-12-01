@@ -27,7 +27,7 @@ export function GameTile({
   return (
     <Link
       href={`/game/${game.slug}`}
-      className="motion-lift motion-press motion-press-soft block rounded-md"
+      className="motion-lift motion-press motion-press-tile block rounded-md"
     >
       <img
         src={game.thumbnailUrl}
