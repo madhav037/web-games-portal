@@ -7,14 +7,12 @@ import './globals.css';
 const fredoka = Fredoka({
   weight: ['600', '700'],
   subsets: ['latin'],
-  display: 'swap',
   variable: '--font-fredoka',
 });
 
 const nunito = Nunito({
   weight: ['600', '700', '800'],
   subsets: ['latin'],
-  display: 'swap',
   variable: '--font-nunito',
 });
 

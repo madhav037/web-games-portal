@@ -10,7 +10,7 @@ export default async function HomePage() {
   const { data: games } = await apiClient().listGames();
   return (
     <main className="mx-auto max-w-3xl p-6">
-      <h1 className="text-display-xl font-bold">{siteName}</h1>
+      <h1 className="text-display-xl">{siteName}</h1>
       <GameList games={games} />
     </main>
   );

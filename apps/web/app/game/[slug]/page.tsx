@@ -16,7 +16,7 @@ export default async function GamePage({ params }: { params: Promise<{ slug: str
     });
   return (
     <main className="mx-auto max-w-3xl p-6">
-      <h1 className="text-display-xl font-bold">{game.title}</h1>
+      <h1 className="text-display-xl">{game.title}</h1>
       <GameFrame game={game} />
     </main>
   );
