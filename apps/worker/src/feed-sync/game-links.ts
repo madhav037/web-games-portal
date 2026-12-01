@@ -1,7 +1,7 @@
 import type { PrismaClient } from '@wgp/db';
 import { categories } from './categories.js';
 
-type IdsByGame = ReadonlyMap<string, readonly string[]>;
+type ValuesByGame = ReadonlyMap<string, readonly string[]>;
 
 const linksPerInsert = 5_000;
 
@@ -11,7 +11,7 @@ function chunked<T>(rows: readonly T[]): T[][] {
   );
 }
 
-function resolved(slugsByGame: IdsByGame, idsBySlug: ReadonlyMap<string, string>): IdsByGame {
+function resolved(slugsByGame: ValuesByGame, idsBySlug: ReadonlyMap<string, string>): ValuesByGame {
   return new Map(
     [...slugsByGame].map(([gameId, slugs]) => [
       gameId,
@@ -20,7 +20,7 @@ function resolved(slugsByGame: IdsByGame, idsBySlug: ReadonlyMap<string, string>
   );
 }
 
-function changedGames(wanted: IdsByGame, current: readonly [string, string][]): string[] {
+function changedGames(wanted: ValuesByGame, current: readonly [string, string][]): string[] {
   const currentIds = new Map<string, Set<string>>();
   for (const [gameId, id] of current) {
     currentIds.set(gameId, (currentIds.get(gameId) ?? new Set()).add(id));
@@ -36,7 +36,7 @@ function changedGames(wanted: IdsByGame, current: readonly [string, string][]): 
 export async function replaceCategoryLinks(
   prisma: PrismaClient,
   feedId: string,
-  slugsByGame: IdsByGame,
+  slugsByGame: ValuesByGame,
 ): Promise<string[]> {
   await prisma.category.createMany({
     data: categories.map(({ slug, name }) => ({ slug, name })),
@@ -66,7 +66,7 @@ export async function replaceCategoryLinks(
 export async function replaceTagLinks(
   prisma: PrismaClient,
   feedId: string,
-  slugsByGame: IdsByGame,
+  slugsByGame: ValuesByGame,
 ): Promise<string[]> {
   const slugs = [...new Set([...slugsByGame.values()].flat())];
   await prisma.tag.createMany({
