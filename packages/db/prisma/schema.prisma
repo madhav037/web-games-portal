@@ -16,6 +16,14 @@ enum GameStatus {
   @@map("game_status")
 }
 
+enum GameOrientation {
+  landscape
+  portrait
+  both
+
+  @@map("game_orientation")
+}
+
 model Feed {
   id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
   name      String   @unique
@@ -27,18 +35,24 @@ model Feed {
 }
 
 model Game {
-  id           String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  feedId       String     @map("feed_id") @db.Uuid
-  feed         Feed       @relation(fields: [feedId], references: [id], onDelete: Restrict)
-  feedGameId   String     @map("feed_game_id")
-  slug         String     @unique
-  title        String
-  embedUrl     String     @map("embed_url")
-  thumbnailUrl String     @map("thumbnail_url")
-  status       GameStatus @default(active)
-  publishedAt  DateTime   @map("published_at") @db.Timestamptz
-  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt    DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  id                 String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  feedId             String           @map("feed_id") @db.Uuid
+  feed               Feed             @relation(fields: [feedId], references: [id], onDelete: Restrict)
+  feedGameId         String           @map("feed_game_id")
+  slug               String           @unique
+  title              String
+  description        String?
+  howToPlay          String?          @map("how_to_play")
+  orientation        GameOrientation?
+  playsOnPhone       Boolean          @default(false) @map("plays_on_phone")
+  playsOnPc          Boolean          @default(false) @map("plays_on_pc")
+  hasInGamePurchases Boolean          @default(false) @map("has_in_game_purchases")
+  embedUrl           String           @map("embed_url")
+  thumbnailUrl       String           @map("thumbnail_url")
+  status             GameStatus       @default(active)
+  publishedAt        DateTime         @map("published_at") @db.Timestamptz
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
   @@unique([feedId, feedGameId])
   @@index([status, publishedAt])

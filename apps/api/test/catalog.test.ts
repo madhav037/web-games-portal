@@ -1,5 +1,6 @@
 import { applyMigrations, createPrismaClient, type PrismaClient } from '@wgp/db';
 import { PLAYGAMA, syncFeed } from '@wgp/worker/feed-sync';
+import playgamaSample from '@wgp/worker/playgama-sample' with { type: 'json' };
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type StartedApi, startApi } from './start-api.js';
 
@@ -54,7 +55,7 @@ describe('the Catalog over HTTP', () => {
     const databaseUrl = api.postgres.getConnectionUri();
     applyMigrations(databaseUrl);
     prisma = createPrismaClient(databaseUrl);
-    await syncFeed(prisma, PLAYGAMA);
+    await syncFeed(prisma, PLAYGAMA, playgamaSample);
     const feed = await prisma.feed.findUniqueOrThrow({ where: { name: PLAYGAMA } });
     await prisma.game.createMany({
       data: Array.from({ length: extraGameCount }, (_, index) => {

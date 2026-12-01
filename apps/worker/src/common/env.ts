@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { Expose, plainToInstance } from 'class-transformer';
-import { IsUrl, validateSync } from 'class-validator';
+import { IsOptional, IsUrl, validateSync } from 'class-validator';
 
 export class Env {
   @Expose()
@@ -10,6 +10,11 @@ export class Env {
   @Expose()
   @IsUrl({ protocols: ['redis', 'rediss'], require_protocol: true, require_tld: false })
   REDIS_URL!: string;
+
+  @Expose()
+  @IsOptional()
+  @IsUrl({ protocols: ['http', 'https'], require_protocol: true, require_tld: false })
+  PLAYGAMA_EXPORT_URL?: string;
 }
 
 export function loadEnv(source: Record<string, string | undefined>): Env {

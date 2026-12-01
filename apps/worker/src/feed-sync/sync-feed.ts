@@ -1,36 +1,27 @@
-import type { PrismaClient } from '@wgp/db';
-import playgamaSample from './playgama-sample.json' with { type: 'json' };
-
-interface FeedGame {
-  id: string;
-  title: string;
-  gameURL: string;
-  images: string[];
-}
+import type { GameOrientation, PrismaClient } from '@wgp/db';
+import type { PlaygamaEntry } from './playgama-source.js';
 
 export const PLAYGAMA = 'Playgama';
 
-// shortcut: the Playgama Feed reads a committed sample file, spec 3 swaps it for the live catalog
-const feedSources: Record<string, readonly FeedGame[]> = { [PLAYGAMA]: playgamaSample };
-
-export async function syncFeed(prisma: PrismaClient, feedName: string): Promise<void> {
-  const source = feedSources[feedName];
-  if (!source) {
-    throw new Error(`No source for Feed "${feedName}"`);
-  }
+export async function syncFeed(
+  prisma: PrismaClient,
+  feedName: string,
+  entries: readonly PlaygamaEntry[],
+): Promise<void> {
   await prisma.feed.createMany({ data: [{ name: feedName }], skipDuplicates: true });
   const feed = await prisma.feed.findUniqueOrThrow({ where: { name: feedName } });
+  const firstRun = (await prisma.game.count({ where: { feedId: feed.id } })) === 0;
+  const seenAt = Date.now();
 
-  for (const entry of source) {
-    const fields = { title: entry.title, embedUrl: entry.gameURL, thumbnailUrl: entry.images[0] };
+  for (const [index, entry] of entries.entries()) {
+    const fields = feedOwnedFields(entry);
     const existing = await prisma.game.findUnique({
       where: { feedId_feedGameId: { feedId: feed.id, feedGameId: entry.id } },
     });
     if (existing) {
-      const changed =
-        existing.title !== fields.title ||
-        existing.embedUrl !== fields.embedUrl ||
-        existing.thumbnailUrl !== fields.thumbnailUrl;
+      const changed = (Object.keys(fields) as (keyof typeof fields)[]).some(
+        (key) => existing[key] !== fields[key],
+      );
       if (changed) {
         await prisma.game.update({ where: { id: existing.id }, data: fields });
       }
@@ -42,10 +33,35 @@ export async function syncFeed(prisma: PrismaClient, feedName: string): Promise<
         feedId: feed.id,
         feedGameId: entry.id,
         slug: await freeSlug(prisma, slugify(entry.title)),
-        publishedAt: new Date(),
+        publishedAt: new Date(firstRun ? seenAt - index : seenAt),
       },
     });
   }
+}
+
+function feedOwnedFields(entry: PlaygamaEntry) {
+  const mobileReady = entry.mobileReady ?? [];
+  return {
+    title: entry.title,
+    description: entry.description ?? null,
+    howToPlay: entry.howToPlayText ?? null,
+    orientation: orientationOf(entry.screenOrientation),
+    playsOnPhone: mobileReady.includes('For Android') || mobileReady.includes('For IOS'),
+    playsOnPc: mobileReady.includes('For Desktop'),
+    hasInGamePurchases: entry.inGamePurchases === 'Yes',
+    embedUrl: entry.gameURL,
+    thumbnailUrl: entry.images[0],
+  };
+}
+
+function orientationOf(screen: PlaygamaEntry['screenOrientation']): GameOrientation | null {
+  if (screen?.horizontal && screen.vertical) {
+    return 'both';
+  }
+  if (screen?.horizontal) {
+    return 'landscape';
+  }
+  return screen?.vertical ? 'portrait' : null;
 }
 
 async function freeSlug(prisma: PrismaClient, base: string): Promise<string> {

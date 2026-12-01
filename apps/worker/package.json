@@ -24,7 +24,8 @@
     "vitest": "^5.1.2"
   },
   "exports": {
-    "./feed-sync": "./src/feed-sync/sync-feed.ts"
+    "./feed-sync": "./src/feed-sync/sync-feed.ts",
+    "./playgama-sample": "./test/fixtures/playgama-sample.json"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",

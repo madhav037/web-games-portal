@@ -1,7 +1,8 @@
 import { Inject, Injectable, type OnApplicationBootstrap } from '@nestjs/common';
 import { PrismaClient } from '@wgp/db';
 import type { JobQueue } from '@wgp/jobs';
-import { JOB_QUEUE } from '../common/tokens.js';
+import { CATALOG_SOURCES, JOB_QUEUE } from '../common/tokens.js';
+import type { CatalogSource } from './playgama-source.js';
 import { PLAYGAMA, syncFeed } from './sync-feed.js';
 
 const nightlyAt3Utc = '0 3 * * *';
@@ -11,10 +12,17 @@ export class FeedSyncJob implements OnApplicationBootstrap {
   constructor(
     @Inject(JOB_QUEUE) private readonly jobQueue: JobQueue,
     @Inject(PrismaClient) private readonly prisma: PrismaClient,
+    @Inject(CATALOG_SOURCES) private readonly catalogSources: Record<string, CatalogSource>,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
-    this.jobQueue.process('feed-sync', (payload) => syncFeed(this.prisma, payload.feedName));
+    this.jobQueue.process('feed-sync', async ({ feedName }) => {
+      const source = this.catalogSources[feedName];
+      if (!source) {
+        throw new Error(`No source for Feed "${feedName}"`);
+      }
+      await syncFeed(this.prisma, feedName, await source());
+    });
     await this.jobQueue.schedule('feed-sync', { version: 1, feedName: PLAYGAMA }, nightlyAt3Utc);
   }
 }
