@@ -3,7 +3,7 @@
 > **Purpose of this file:** the single source of truth for the technical side: architecture, every technical decision with its reason, load estimates, caching, queues, failure handling, monitoring, security, a rough deployment sketch, costs and the scaling path.
 > **Audience:** the developer and AI agents building the project.
 > **Companion file:** `business-plan.md` (goals, product scope, monthly plan).
-> **Last updated:** 2026-12-01 (spec 3: Playgama Feed sync decided)
+> **Last updated:** 2026-12-01 (spec 3: Playgama Feed sync decided; spec 2: brand and design system decided, section 8.2)
 
 ---
 
@@ -69,6 +69,7 @@ Monitoring: Sentry · Grafana Cloud (metrics, logs, alerts) · uptime checks · 
 | T17 | Real-time (friend rooms, text chat, presence) | **Socket.IO** in a separate `realtime` service, with the **Redis adapter** so it works across several servers | Widely used; handles rooms, reconnection, fallbacks; Redis already in the stack | Plain WebSockets (more work), hosted chat SaaS (lock-in, cost) | DECIDED (phase 2) |
 | T18 | Voice in friend rooms | **WebRTC peer-to-peer** (up to 4 people), signaling through `realtime`, **STUN + TURN** (self-hosted coturn or a managed TURN service) | Browser standard; audio goes player-to-player, so it's cheap | Media server (SFU, e.g. open-source LiveKit) later if rooms > 4 | DECIDED (phase 2) |
 | T19 | SEO + AEO technical setup | Full server-rendered text, structured data, Bing Webmaster Tools + IndexNow, **AI search crawlers explicitly allowed** (robots.txt + Cloudflare AI crawler settings), AI referral tracking | AI answers are drawn from search indexes; crawlers mostly don't run JavaScript | — | DECIDED |
+| T20 | Icons | **`lucide-react`**, imported one icon at a time through a single `Icon` component (ADR 0008) | Consistent stroke icons that cover every Category; only the icons used reach the bundle | Hand-drawn SVGs, Heroicons, Phosphor | DECIDED |
 
 ---
 
@@ -230,7 +231,7 @@ Feed order (business B6, work in progress): **Playgama** first, plus **GamePix**
 |---|---|
 | Rendering | Home and category pages: static with background refresh (ISR, revalidate every 5–15 min). Game pages: ISR, refreshed when the game changes. Search: server-rendered, short cache. Personal parts: loaded in the browser. |
 | Data access | **Only through the generated API client** (from the OpenAPI contract). No database access from Next.js. |
-| Styling | Tailwind CSS; component choices owned by the developer. Our own brand tokens (colors, type, spacing) defined once. |
+| Styling | Tailwind CSS; component choices owned by the developer. Our own brand tokens (colors, type, spacing) defined once. The brand and design system are in section 8.2 and `apps/web/DESIGN.md`. |
 | PWA | Web app manifest (`app/manifest.ts`) and a **hand-written** `public/sw.js` (no library, decided 2026-11-29) that caches the site shell, icons and recent pages; offline page; install prompt after a second visit. Serwist only if caching needs outgrow it. |
 | Images | Thumbnails pre-sized (e.g. 1× / 2×, WebP/AVIF) by the worker, stored in R2, served via Cloudflare. Next.js image optimization not used, to avoid server load and cost. |
 | SEO | Metadata per page, canonical URLs, `sitemap.xml` split into several files (games, categories), `robots.txt`, structured data (`VideoGame`, `BreadcrumbList`), Open Graph preview cards. `hreflang` added when languages are added. |
@@ -253,6 +254,109 @@ Feed order (business B6, work in progress): **Playgama** first, plus **GamePix**
 | `llms.txt` | Optional, cheap to add (a plain-text guide to the site's main pages). Not confirmed as used by major AI engines [E]; Poki, CrazyGames and CoolMath don't have one [V]. |
 | Freshness | `lastmod` in sitemaps; "updated" dates on list pages; monthly refresh of question pages with new data |
 | Measurement | GA4 channel group for AI referrals (chatgpt.com, perplexity.ai, gemini.google.com, copilot.microsoft.com); Bing Webmaster AI performance reports where available; monthly manual check of 20 tracked questions |
+
+### 8.2 Brand and design system (spec 2, `DECIDED` 2026-12-01)
+
+Grilled from 2026-11-30 to 2026-12-01 with mockups on a Design canvas. The chosen direction is **"1f · Arcade pop"**, built from the engagement research in `docs/research/engagement-psychology.md`. The canvas was exported to `docs/design/canvas/` and then deleted from claude.ai. `apps/web/DESIGN.md` is the full design system; this section holds the decisions.
+
+**Look.** Large flat fields of saturated colour. The game art is the loudest thing on the page, and depth comes from overlap and soft lift shadows. Each screen has one big element against many small ones. The working name "Playnest" sits in one config value (business B13). The theme is light and dark, following the system setting, with no toggle in month 1.
+
+**Type.** All fonts load through `next/font`, which self-hosts them at build time. The minimum text size is 13 px.
+
+| Role | Font | Use |
+|---|---|---|
+| Display | **Fredoka** 600 / 700 | Headings, tile labels, buttons, wordmark |
+| Text | **Nunito** 600 / 700 / 800 | Body text, chips, small labels |
+| Sound words | **Bangers** | The loading word ("VROOM!") and the P1 / VS / P2 marks, nowhere else |
+
+Display sizes are 20, 26, 32, 44 and 72 px. Big headings scale between the phone and desktop sizes with `clamp()`.
+
+**Colour tokens.** Text on the brand colours is `on-brand` ink, except on cobalt, which takes white. Every pair below passes WCAG AA, checked 2026-12-01.
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `ground` | #FFFCF7 | #14111B | Page background |
+| `panel` | #FFFFFF | #221D2B | Cards, inputs, sheets |
+| `ink` | #17131F | #F6F1FF | Text, outlines |
+| `soft` | #4A4458 | #CFC7DD | Secondary text (9.1:1 / 11.4:1) |
+| `skeleton` | #ECE6DC | #2C2637 | Loading placeholders |
+| `bar` | #17131F | #2B2537 | Phone tab bar, "Show more" button |
+| `tomato` | #FF4F2B | same | Today's pick band, Racing (ink text 5.6:1) |
+| `cobalt` | #2B50E8 | same | New this week band (white text 6.2:1) |
+| `sun` | #FFC21A | same | Play disc, "Play this with me", active tab, New badge |
+| `focus` | #2B50E8 | same | The focus ring is two-tone: 3 px cobalt outside a 2 px white ring, so it shows on every surface |
+| `on-brand` | #17131F | same | Text and outlines on tomato, sun and the Category colours; it stays dark in dark mode |
+| `safe` | #12A37A | same | Ticks in the trust line (an icon, 3:1 minimum) |
+
+**The 17 Category colours.** Each colour carries ink text at 5.5:1 or more. Each Category also has an icon and a loading sound word. All three are defined once, in the web app's Category registry, keyed by the Category slug that the API returns.
+
+| Category | Colour | Category | Colour | Category | Colour |
+|---|---|---|---|---|---|
+| Action | #FF4D6D | Animals | #8FD14F | Puzzle | #3D9BFF |
+| Racing & Driving | #FF4F2B | Sports | #2FCB6E | Word & Quiz | #7FA8FF |
+| Cooking | #FF8A1F | Adventure | #3CCB9A | Strategy | #9C9CFF |
+| Idle & Clicker | #FFB020 | Simulation | #2EC4B6 | Board & Card | #C39BFF |
+| 2 Player & Multiplayer | #FFC21A | Platformer & Obby | #3BC6E0 | Shooting | #E88CF5 |
+| Arcade | #D4E83A | | | Dress-up & Makeover | #FF7AC8 |
+
+**Spacing, radius, lines and shadows.**
+- **Spacing:** Tailwind's default 4 px scale. Layouts use 4, 8, 12, 16, 24, 32, 48 and 64 px.
+- **Radius:**
+  - `sm` 10 px: badges and tile labels
+  - `md` 16 px: tiles and thumbnails
+  - `lg` 24 px: cards, the game frame and Category blocks
+  - `xl` 32 px: colour bands
+  - `pill`: buttons and chips
+- **Lines:** ink outlines are 2.5 px on outlined buttons and cards, and 3 px on the hero art and the 2-player panel.
+- **Shadows:** a soft lift shadow on raised tiles. A hard offset ink shadow appears only on the yellow call-to-action buttons (the Play disc and "Play this with me"), never on every element.
+
+**Motion.** Every animation stops when the device asks for reduced motion.
+- tiles lift and tilt on hover
+- buttons press down on tap
+- the game frame bounces when a game starts, and the sound word pops in
+- the Today's pick art drifts slowly
+- the What next sheet slides up
+
+**Navigation.**
+- **Phone:** the wordmark and a search icon at the top, and a floating bottom tab bar (Home, Browse, Search, Recent).
+- **Desktop:** a top bar (wordmark, search field, trust line) and a row of Category chips under it.
+- **Game page:** hides the tab bar and uses a slim top bar (back, title, fullscreen, share).
+
+**Icons.** `lucide-react` (T20, ADR 0008), always through the one `Icon` component.
+
+**Home page, in order:**
+1. **Today's pick:** a tomato band with the art tilted and overlapping the band's edge, and a yellow Play disc. It is the same for everyone, so the page stays cacheable.
+2. **Keep playing:** recent Games stored on this device, with a Clear button and skeleton tiles while it loads. It renders in the browser.
+3. **Mood chips:** "With a friend", "Brain teasers", "Chill" and similar, each mapped to Categories and Tags.
+4. **New this week:** a cobalt band dated "Added in the last 7 days", in a mixed grid with one 2×2 tile, every tile titled.
+5. **Two players, one screen:** a split P1-vs-P2 panel of hand-picked two-human Games. No Feed field tells real 2-player Games from games against the computer, so this list is curated.
+6. **More rows:** one more themed grid, then the Category colour blocks.
+7. **The end:** a "Show more games" button, then the family-safe footer.
+
+**Game page:**
+- **Start:** one tap on a tile opens the page and starts the game loading.
+- **Loading moment:** the Category colour, the sound word and the game's name, with no fake percentage.
+  - **Landscape games on phones:** a "Turn your phone sideways" hint with a Play fullscreen button.
+  - **After 10 seconds:** three other picks appear while the game keeps loading.
+- **Below the frame:**
+  - the title and Category chip
+  - a "Play this with me" link
+  - a Play next rail on phones, which becomes a side column on desktop
+  - How to play
+  - Report a problem
+- **What next sheet:** shown when the player leaves fullscreen, once per game per visit. It has no countdown and equal "Back to the game" and "Home" buttons. It is the only dialog for now.
+
+**Reuse.**
+- Tokens live once, in `apps/web/app/globals.css` (`@theme`).
+- Primitives live in `components/ui/`.
+- One game-tile component serves every grid, rail and sheet.
+- One Category registry holds the colour, icon and sound word for each Category.
+- No markup, style or logic is copied. A second use is extracted, in the frontend and the backend alike (CLAUDE.md).
+
+**Waiting on data or later months:**
+- The "2-min games" chip is dropped, because no Feed field gives session length.
+- Video previews come in month 2, once the sync stores Playgama's `videos` field.
+- Device-local favourites, real play counts and likes come in month 2.
 
 ---
 
