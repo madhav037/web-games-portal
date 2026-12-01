@@ -72,10 +72,56 @@ model Game {
   publishedAt        DateTime         @map("published_at") @db.Timestamptz
   createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz
   updatedAt          DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  categories         GameCategory[]
+  tags               GameTag[]
 
   @@unique([feedId, feedGameId])
   @@index([status, publishedAt])
   @@map("games")
+}
+
+model Category {
+  id        String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  slug      String         @unique
+  name      String
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  games     GameCategory[]
+
+  @@map("categories")
+}
+
+model GameCategory {
+  gameId     String   @map("game_id") @db.Uuid
+  game       Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  categoryId String   @map("category_id") @db.Uuid
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@id([gameId, categoryId])
+  @@index([categoryId])
+  @@map("game_categories")
+}
+
+model Tag {
+  id        String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  slug      String    @unique
+  name      String
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  games     GameTag[]
+
+  @@map("tags")
+}
+
+model GameTag {
+  gameId    String   @map("game_id") @db.Uuid
+  game      Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  tagId     String   @map("tag_id") @db.Uuid
+  tag       Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@id([gameId, tagId])
+  @@index([tagId])
+  @@map("game_tags")
 }
 
 model FeedSyncRun {
