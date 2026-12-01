@@ -66,7 +66,7 @@ describe('feed-sync job', () => {
   });
 
   beforeEach(async () => {
-    await prisma.$executeRaw`TRUNCATE feed_sync_runs, games, feeds`;
+    await prisma.$executeRaw`TRUNCATE game_categories, game_tags, categories, tags, feed_sync_runs, games, feeds`;
     catalog = playgamaSample;
     downloadError = undefined;
   });
@@ -271,12 +271,25 @@ describe('feed-sync job', () => {
 
   it('leaves the Catalog unchanged when the Feed is synced again', async () => {
     await syncFeed('Playgama');
-    const before = await prisma.game.findMany({ orderBy: { id: 'asc' } });
+    const catalogNow = () =>
+      Promise.all([
+        prisma.game.findMany({ orderBy: { id: 'asc' } }),
+        prisma.gameCategory.findMany({ orderBy: [{ gameId: 'asc' }, { categoryId: 'asc' }] }),
+        prisma.gameTag.findMany({ orderBy: [{ gameId: 'asc' }, { tagId: 'asc' }] }),
+        prisma.category.findMany({ orderBy: { id: 'asc' } }),
+        prisma.tag.findMany({ orderBy: { id: 'asc' } }),
+      ]);
+    const before = await catalogNow();
 
     await syncFeed('Playgama');
 
-    expect(before).toHaveLength(10);
-    expect(await prisma.game.findMany({ orderBy: { id: 'asc' } })).toEqual(before);
+    expect(before[0]).toHaveLength(10);
+    expect(before[1].length).toBeGreaterThan(10);
+    expect(before[2].length).toBeGreaterThan(10);
+    expect(await catalogNow()).toEqual(before);
+    expect(
+      await prisma.feedSyncRun.findFirstOrThrow({ orderBy: { startedAt: 'desc' } }),
+    ).toMatchObject({ status: 'ok', added: 0, updated: 0 });
   });
 
   it('gives a Game the next free slug when another Game already has its title slug', async () => {
@@ -738,6 +751,144 @@ describe('feed-sync job', () => {
         warning: null,
       });
     });
+  });
+
+  async function categoriesOf(feedGameId: string): Promise<string[]> {
+    const links = await prisma.gameCategory.findMany({
+      where: { game: { feedGameId } },
+      select: { category: { select: { slug: true } } },
+    });
+    return links.map((link) => link.category.slug).sort();
+  }
+
+  it('creates the 17 Categories and puts a Game in every Category its genres map to', async () => {
+    catalog = [playgamaEntry('1', { genres: ['puzzle', 'mahjong', 'car', 'two-player', 'easy'] })];
+
+    await syncFeed('Playgama');
+
+    expect(await categoriesOf('1')).toEqual([
+      '2-player-multiplayer',
+      'board-card',
+      'puzzle',
+      'racing-driving',
+    ]);
+    const categories = await prisma.category.findMany({
+      orderBy: { slug: 'asc' },
+      select: { slug: true, name: true },
+    });
+    expect(categories).toHaveLength(17);
+    expect(categories).toEqual(
+      expect.arrayContaining([
+        { slug: 'dress-up-makeover', name: 'Dress-up & Makeover' },
+        { slug: 'platformer-obby', name: 'Platformer & Obby' },
+        { slug: 'word-quiz', name: 'Word & Quiz' },
+      ]),
+    );
+  });
+
+  it('keeps a Game no genre maps active and counts it as uncategorised', async () => {
+    catalog = [
+      playgamaEntry('1', { genres: ['puzzle'] }),
+      playgamaEntry('2', { genres: ['3d', 'funny'] }),
+      playgamaEntry('3', { genres: [] }),
+    ];
+
+    await syncFeed('Playgama');
+
+    expect(await statuses()).toEqual([
+      ['1', 'active', null],
+      ['2', 'active', null],
+      ['3', 'active', null],
+    ]);
+    expect(await categoriesOf('2')).toEqual([]);
+    expect(await prisma.feedSyncRun.findFirstOrThrow()).toMatchObject({ uncategorised: 2 });
+  });
+
+  async function tagsOf(feedGameId: string): Promise<string[]> {
+    const links = await prisma.gameTag.findMany({
+      where: { game: { feedGameId } },
+      select: { tag: { select: { slug: true } } },
+    });
+    return links.map((link) => link.tag.slug).sort();
+  }
+
+  it('makes Tags from Playgama tags without the trailing -games, named with spaces', async () => {
+    catalog = [
+      playgamaEntry('1', { tags: ['mahjong-solitaire-online', 'casual-games', 'mind-games'] }),
+      playgamaEntry('2', { tags: ['casual-games', 'games-for-teens'] }),
+    ];
+
+    await syncFeed('Playgama');
+
+    expect(await tagsOf('1')).toEqual(['casual', 'mahjong-solitaire-online', 'mind']);
+    expect(await tagsOf('2')).toEqual(['casual', 'games-for-teens']);
+    expect(
+      await prisma.tag.findMany({ orderBy: { slug: 'asc' }, select: { slug: true, name: true } }),
+    ).toEqual([
+      { slug: 'casual', name: 'casual' },
+      { slug: 'games-for-teens', name: 'games for teens' },
+      { slug: 'mahjong-solitaire-online', name: 'mahjong solitaire online' },
+      { slug: 'mind', name: 'mind' },
+    ]);
+  });
+
+  it('drops brand, competitor, platform, technology and boys/girls Tags', async () => {
+    catalog = [
+      playgamaEntry('1', {
+        tags: [
+          'puzzle-games',
+          'roblox-games',
+          'roblox-tycoon',
+          'minecraft-adventure',
+          'italian-brainrot',
+          'crazy-games',
+          'unblocked',
+          'kizi-games',
+          'desktop-games',
+          'android-games',
+          'iphone-games',
+          'webgl-games',
+          'unity-games-online',
+          'godot-games-online',
+          '2d-games',
+          '1-player-games',
+          'ai-games',
+          'borwser-games',
+          'boys-games',
+          'girls-games',
+        ],
+      }),
+    ];
+
+    await syncFeed('Playgama');
+
+    expect(await tagsOf('1')).toEqual(['puzzle']);
+    expect(await prisma.tag.count()).toBe(1);
+  });
+
+  it("replaces a Game's Category and Tag links when its genres or tags change", async () => {
+    catalog = [
+      playgamaEntry('1', { genres: ['puzzle', 'cards'], tags: ['casual-games', 'tiles-games'] }),
+      playgamaEntry('2', { genres: ['racing'], tags: ['speed-games'] }),
+      playgamaEntry('3', { genres: ['cooking'], tags: ['cake-games'] }),
+    ];
+    await syncFeed('Playgama');
+
+    catalog = [
+      playgamaEntry('1', { genres: ['puzzle', 'sports'], tags: ['casual-games', 'golf-games'] }),
+      playgamaEntry('2', { genres: [], tags: [] }),
+      playgamaEntry('3', { genres: ['cooking'], tags: ['cake-games'] }),
+    ];
+    await syncFeed('Playgama');
+
+    expect(await categoriesOf('1')).toEqual(['puzzle', 'sports']);
+    expect(await tagsOf('1')).toEqual(['casual', 'golf']);
+    expect(await categoriesOf('2')).toEqual([]);
+    expect(await tagsOf('2')).toEqual([]);
+    expect(await categoriesOf('3')).toEqual(['cooking']);
+    expect(
+      await prisma.feedSyncRun.findFirstOrThrow({ orderBy: { startedAt: 'desc' } }),
+    ).toMatchObject({ added: 0, updated: 2, uncategorised: 1 });
   });
 
   it('schedules a Playgama feed-sync every night at 03:00 UTC', async () => {

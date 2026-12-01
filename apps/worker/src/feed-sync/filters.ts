@@ -62,6 +62,41 @@ export const notFamilySafeWords = [
   'beer',
 ];
 
+export const deniedTags = new Set([
+  'roblox-games',
+  'crazy-games',
+  'unblocked',
+  'kizi-games',
+  'nickelodeon-games',
+  'slither-io',
+  'slitherio-games',
+  '67-obby',
+  'desktop-games',
+  'android-games',
+  'iphone-games',
+  'webgl-games',
+  'unity-games-online',
+  'godot-games-online',
+  'construct-games-online',
+  'cocos-games-online',
+  'defold-games-online',
+  'gamemaker-games-online',
+  'gdevelop-games-online',
+  'scratch-games',
+  'gam-supported-games',
+  'games-for-pc',
+  'touchscreen-games',
+  'controller-compatible-games',
+  'controller-games',
+  'fullscreen-games',
+  '2d-games',
+  '1-player-games',
+  'ai-games',
+  'borwser-games',
+  'boys-games',
+  'girls-games',
+]);
+
 export const hiddenAsBrandIds = new Set(['112101', '109413']);
 
 export const allowlistIds = new Set(['108567']);
@@ -101,4 +136,14 @@ export function filterReason(entry: PlaygamaEntry): HiddenReason | null {
     return 'notFamilySafe';
   }
   return onPlaygama(entry.gameURL) ? null : 'unsupportedHost';
+}
+
+const kebabCase = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+export function tagSlugs(tags: readonly string[]): string[] {
+  const slugs = tags
+    .filter((tag) => !deniedTags.has(tag) && !mentions([tag], brandPhrases))
+    .map((tag) => tag.replace(/-games$/, ''))
+    .filter((slug) => kebabCase.test(slug));
+  return [...new Set(slugs)];
 }

@@ -1,5 +1,7 @@
 import type { Game, GameOrientation, GameStatus, HiddenReason, PrismaClient } from '@wgp/db';
-import { filterReason } from './filters.js';
+import { categorySlugs } from './categories.js';
+import { filterReason, tagSlugs } from './filters.js';
+import { replaceCategoryLinks, replaceTagLinks } from './game-links.js';
 import { type CatalogSource, type PlaygamaEntry, validPlaygamaEntry } from './playgama-source.js';
 
 export const PLAYGAMA = 'Playgama';
@@ -55,14 +57,16 @@ async function syncDownload(
   }
   const firstRun = !lastOkRun;
   const seenAt = startedAt.getTime();
-  let added = 0;
-  let updated = 0;
+  const games = new Map(
+    (await prisma.game.findMany({ where: { feedId } })).map((game) => [game.feedGameId, game]),
+  );
+  const addedIds = new Set<string>();
+  const updatedIds = new Set<string>();
+  const synced: [string, PlaygamaEntry][] = [];
 
   for (const [index, entry] of entries.entries()) {
     const fields = feedOwnedFields(entry, playgamaClid);
-    const existing = await prisma.game.findUnique({
-      where: { feedId_feedGameId: { feedId, feedGameId: entry.id } },
-    });
+    const existing = games.get(entry.id);
     if (existing) {
       const data = { ...fields, ...(keepsStatus(existing) ? {} : filteredStatus(entry)) };
       const changed = (Object.keys(data) as (keyof typeof data)[]).some(
@@ -70,11 +74,12 @@ async function syncDownload(
       );
       if (changed) {
         await prisma.game.update({ where: { id: existing.id }, data });
-        updated++;
+        updatedIds.add(existing.id);
       }
+      synced.push([existing.id, entry]);
       continue;
     }
-    await prisma.game.create({
+    const created = await prisma.game.create({
       data: {
         ...fields,
         ...filteredStatus(entry),
@@ -84,7 +89,27 @@ async function syncDownload(
         publishedAt: new Date(firstRun ? seenAt - index : seenAt),
       },
     });
-    added++;
+    games.set(entry.id, created);
+    addedIds.add(created.id);
+    synced.push([created.id, entry]);
+  }
+
+  const byGame = (labels: (entry: PlaygamaEntry) => string[]) =>
+    new Map(synced.map(([gameId, entry]) => [gameId, labels(entry)]));
+  const relinked = [
+    ...(await replaceCategoryLinks(
+      prisma,
+      feedId,
+      byGame((entry) => categorySlugs(entry.genres ?? [])),
+    )),
+    ...(await replaceTagLinks(
+      prisma,
+      feedId,
+      byGame((entry) => tagSlugs(entry.tags ?? [])),
+    )),
+  ];
+  for (const gameId of relinked) {
+    updatedIds.add(gameId);
   }
 
   const removed = await prisma.game.updateMany({
@@ -98,14 +123,22 @@ async function syncDownload(
     },
     data: { status: 'hidden', hiddenReason: 'removedFromFeed' },
   });
-  updated += removed.count;
 
   const hidden = await prisma.game.count({
     where: { feedId, status: 'hidden', hiddenReason: { not: 'manual' } },
   });
+  const uncategorised = await prisma.game.count({ where: { feedId, categories: { none: {} } } });
 
   await prisma.feedSyncRun.create({
-    data: { ...run, finishedAt: new Date(), status: 'ok', added, updated, hidden },
+    data: {
+      ...run,
+      finishedAt: new Date(),
+      status: 'ok',
+      added: addedIds.size,
+      updated: [...updatedIds].filter((id) => !addedIds.has(id)).length + removed.count,
+      hidden,
+      uncategorised,
+    },
   });
 }
 
