@@ -1,8 +1,9 @@
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
-import { PrismaClient } from '@wgp/db';
+import { type CategorySlug, categorySlugList, PrismaClient } from '@wgp/db';
 import { AppError } from '../../common/errors.js';
 import { Page } from '../../common/page.js';
 import { decodeGameCursor, encodeGameCursor } from './game-cursor.js';
+import type { CategoryDto } from './category.dto.js';
 import type { GameDto, ListGamesQuery } from './game.dto.js';
 
 const gameFields = {
@@ -12,6 +13,9 @@ const gameFields = {
   thumbnailUrl: true,
   publishedAt: true,
 } as const;
+
+const isCategorySlug = (slug: string): slug is CategorySlug =>
+  (categorySlugList as readonly string[]).includes(slug);
 
 @Injectable()
 export class CatalogService implements OnModuleDestroy {
@@ -54,6 +58,17 @@ export class CatalogService implements OnModuleDestroy {
     });
     if (!game) throw new AppError('GAME_NOT_FOUND', 'Game not found');
     return game;
+  }
+
+  async listCategories(): Promise<Page<CategoryDto>> {
+    const rows = await this.prisma.category.findMany({
+      select: { slug: true, name: true },
+      orderBy: { name: 'asc' },
+    });
+    return new Page(
+      rows.filter((row): row is CategoryDto => isCategorySlug(row.slug)),
+      null,
+    );
   }
 
   async onModuleDestroy(): Promise<void> {

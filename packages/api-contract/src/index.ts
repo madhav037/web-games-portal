@@ -4,6 +4,8 @@ import type { components, paths } from './generated/schema.js';
 type Schemas = components['schemas'];
 
 export type Game = Schemas['Game'];
+export type Category = Schemas['Category'];
+export type CategorySlug = Schemas['CategorySlug'];
 export type ErrorCode = Schemas['ErrorCode'];
 export type ListGamesQuery = NonNullable<paths['/v1/games']['get']['parameters']['query']>;
 
@@ -45,6 +47,11 @@ export function createApiClient(options: ClientOptions) {
   return {
     async listGames(query: ListGamesQuery = {}): Promise<Schemas['GameList']> {
       const { data, error, response } = await client.GET('/v1/games', { params: { query } });
+      if (data === undefined) throw toApiError(error, response);
+      return data;
+    },
+    async listCategories(): Promise<Schemas['CategoryList']> {
+      const { data, error, response } = await client.GET('/v1/categories');
       if (data === undefined) throw toApiError(error, response);
       return data;
     },

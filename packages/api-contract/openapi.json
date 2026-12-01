@@ -112,6 +112,37 @@
           "Catalog"
         ]
       }
+    },
+    "/v1/categories": {
+      "get": {
+        "operationId": "CatalogController_listCategories",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Every Category, sorted by name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Catalog"
+        ]
+      }
     }
   },
   "info": {
@@ -259,6 +290,65 @@
         },
         "required": [
           "data"
+        ]
+      },
+      "CategorySlug": {
+        "type": "string",
+        "enum": [
+          "puzzle",
+          "arcade",
+          "action",
+          "simulation",
+          "platformer-obby",
+          "adventure",
+          "racing-driving",
+          "shooting",
+          "idle-clicker",
+          "2-player-multiplayer",
+          "strategy",
+          "animals",
+          "board-card",
+          "sports",
+          "dress-up-makeover",
+          "word-quiz",
+          "cooking"
+        ]
+      },
+      "Category": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CategorySlug"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name"
+        ]
+      },
+      "CategoryList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Category"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ]
       }
     }
