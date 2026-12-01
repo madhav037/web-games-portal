@@ -97,7 +97,7 @@
   }
 
   body {
-    @apply bg-ground font-sans text-ink;
+    @apply bg-ground font-sans font-semibold text-ink;
   }
 
   h1,
