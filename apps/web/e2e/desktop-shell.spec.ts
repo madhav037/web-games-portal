@@ -29,6 +29,7 @@ test.describe('on desktop', () => {
     await page.goto('/');
     const chips = page.getByRole('navigation', { name: 'Categories' }).getByRole('link');
 
+    await expect(chips).toHaveCount(17);
     for (const chip of await chips.all()) {
       expect((await chip.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     }

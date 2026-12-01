@@ -63,6 +63,20 @@ describe('listing Categories for the chip row', () => {
     expect(await listCategoriesOrNone()).toEqual(categories);
   });
 
+  it('leaves out Categories this build has no look for', async () => {
+    answerWith(
+      Response.json({
+        data: [
+          { slug: 'puzzle', name: 'Puzzle' },
+          { slug: 'horror', name: 'Horror' },
+        ],
+        meta: { nextCursor: null },
+      }),
+    );
+
+    expect(await listCategoriesOrNone()).toEqual([{ slug: 'puzzle', name: 'Puzzle' }]);
+  });
+
   it('returns no Categories and logs the failure when the API is down', async () => {
     const logError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     answerWith(new Response('upstream down', { status: 503 }));
