@@ -330,7 +330,7 @@ The display ramp (20 to 72 px) applies to headings. Text sizes snap to Tailwind 
 
 ### Token block for `globals.css`
 
-This snippet maps every token in this file to its Tailwind 4 name. The `next/font` variable names on the right of `@theme inline` are placeholders for whatever `layout.tsx` declares.
+This is the token part of `apps/web/app/globals.css` as shipped; keep the two in step. The sound-word tokens (`--text-sound` and `--font-sound` for Bangers) are not shipped yet: spec #22 defers Bangers to spec 5, which adds them here and in `globals.css`. The utilities below the tokens in `globals.css` (`focus-ring`, `motion-lift`, `motion-press`, `motion-press-tile`, `page-container`, `display-title` for the `display-sm` title line, and `sun-surface` for the sun fill with `on-brand` text) build only on these tokens.
 
 ```css
 @import 'tailwindcss';
@@ -359,27 +359,44 @@ This snippet maps every token in this file to its Tailwind 4 name. The `next/fon
   --radius-xl: 32px;
 
   --border-width-line: 2.5px;
+  --border-width-heavy: 3px;
 
   --text-display-sm: 1.25rem;
+  --text-display-sm--line-height: 1.1;
   --text-display-md: 1.625rem;
+  --text-display-md--line-height: 1;
   --text-display-lg: clamp(1.625rem, 1.2rem + 1.2vw, 2rem);
+  --text-display-lg--line-height: 1;
+  --text-display-lg--letter-spacing: -0.02em;
   --text-display-xl: clamp(2rem, 1.4rem + 1.8vw, 2.75rem);
+  --text-display-xl--line-height: 1;
+  --text-display-xl--letter-spacing: -0.02em;
   --text-display-2xl: clamp(2.75rem, 1.6rem + 4.6vw, 4.5rem);
-  --text-sound: clamp(4.25rem, 2.5rem + 6vw, 7.5rem);
+  --text-display-2xl--line-height: 0.95;
+  --text-display-2xl--letter-spacing: -0.02em;
 
   --shadow-lift: 0 14px 26px -12px rgb(23 19 31 / 0.55);
-  --shadow-press: 0 6px 0 -1px #17131f;
+  --shadow-press: 0 6px 0 -1px var(--color-on-brand);
   --shadow-float: 0 12px 28px -10px rgb(0 0 0 / 0.6);
 
   --ease-spring: cubic-bezier(0.3, 1.6, 0.5, 1);
   --ease-tilt: cubic-bezier(0.2, 0.9, 0.25, 1.25);
   --ease-sheet: cubic-bezier(0.2, 0.9, 0.25, 1);
+
+  --container-page: 1240px;
+
+  --animate-skeleton: skeleton-pulse 1.1s ease-in-out infinite alternate;
+
+  @keyframes skeleton-pulse {
+    from {
+      opacity: 0.5;
+    }
+  }
 }
 
 @theme inline {
   --font-display: var(--font-fredoka), system-ui, sans-serif;
   --font-sans: var(--font-nunito), system-ui, sans-serif;
-  --font-sound: var(--font-bangers), system-ui, sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -403,11 +420,11 @@ Depth is a hybrid. Most of it comes from **overlap**: art tilted across band edg
 
 ### Shadow Vocabulary
 
-| Name  | `@theme` name    | Value                                                                                              | When                                                                                                                                                                                     | Source                          |
-| ----- | ---------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| Lift  | `--shadow-lift`  | `0 14px 26px -12px rgb(23 19 31 / 0.55)`; dark `rgb(0 0 0 / 0.9)`                                  | Raised tiles in the mosaic and rails, the hero art, Category block thumbnails, desktop Play next cards. The desktop mockup used a slightly larger `0 16px 30px -14px`, which is optional | [8.2] soft lift, value [mockup] |
-| Press | `--shadow-press` | `0 6px 0 -1px #17131F` (the Play disc uses `0 8px 0 -2px` on phone and `0 10px 0 -2px` on desktop) | **Only** the two sun call-to-action buttons: the Play disc and "Play this with me"                                                                                                       | [8.2]                           |
-| Float | `--shadow-float` | `0 12px 28px -10px rgb(0 0 0 / 0.6)`                                                               | The floating phone tab bar. The What next sheet uses `0 -12px 30px -12px rgb(0 0 0 / 0.5)` (phone) or `0 24px 50px -18px rgb(0 0 0 / 0.6)` (desktop)                                     | [mockup]                        |
+| Name  | `@theme` name    | Value                                                                                                                                             | When                                                                                                                                                                                     | Source                          |
+| ----- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| Lift  | `--shadow-lift`  | `0 14px 26px -12px rgb(23 19 31 / 0.55)`; dark `rgb(0 0 0 / 0.9)`                                                                                 | Raised tiles in the mosaic and rails, the hero art, Category block thumbnails, desktop Play next cards. The desktop mockup used a slightly larger `0 16px 30px -14px`, which is optional | [8.2] soft lift, value [mockup] |
+| Press | `--shadow-press` | `0 6px 0 -1px var(--color-on-brand)`, which is #17131F in both themes (the Play disc uses `0 8px 0 -2px` on phone and `0 10px 0 -2px` on desktop) | **Only** the two sun call-to-action buttons: the Play disc and "Play this with me"                                                                                                       | [8.2]                           |
+| Float | `--shadow-float` | `0 12px 28px -10px rgb(0 0 0 / 0.6)`                                                                                                              | The floating phone tab bar. The What next sheet uses `0 -12px 30px -12px rgb(0 0 0 / 0.5)` (phone) or `0 24px 50px -18px rgb(0 0 0 / 0.6)` (desktop)                                     | [mockup]                        |
 
 ### Named Rules
 
@@ -427,7 +444,7 @@ The shapes are soft and generous: rounded rectangles everywhere, pills for anyth
 | Extra large | `--radius-xl`           | 32 px | Colour bands, the What next sheet                                       |
 | Pill        | Tailwind `rounded-full` | full  | Buttons, chips, the search field, the Play disc, icon buttons           |
 
-**Lines [8.2].** Ink outlines are 2.5 px (the `--border-width-line` token, used as `border-line`) on outlined buttons, the search field, the How to play card and the footer rule, and 3 px on the hero art, the 2-player panel, sun buttons and the VS mark. Use `border-ink` for outlines on ground and panel, and the fixed `on-brand` ink for outlines on sun and on the hero art.
+**Lines [8.2].** Ink outlines are 2.5 px (the `--border-width-line` token, used as `border-line`) on outlined buttons, the search field, the How to play card and the footer rule, and 3 px (the `--border-width-heavy` token, used as `border-heavy`) on the hero art, the 2-player panel, sun buttons and the VS mark. Use `border-ink` for outlines on ground and panel, and the fixed `on-brand` ink for outlines on sun and on the hero art.
 
 **The slant [mockup].** The Today's pick band has a slanted top edge, made with `clip-path: polygon(0 14px, 100% 0, 100% 100%, 0 100%)` on phone and `26px` on desktop. The 2-player panel splits on a diagonal (44 px offset on phone, 60 px on desktop). The slant is a property of the Band primitive and of the 2-player panel only.
 
@@ -451,7 +468,7 @@ The inventory is the contract that stops anything being built twice. Primitives 
 | **SectionHeading** | An `h2` in display 700 at the section size, with an optional `soft` subline and an optional trailing `text` Button (Clear, See all)                                                                                                                                                                                                                                                                                                                                                                                                                                                       | —                                          | —                                                                                                                                                                                                                                        |
 | **Skeleton**       | Tile-shaped placeholders that match GameTile sizes, plus a 12 to 14 px label bar. Skeleton fill, with a pulse from 0.5 to 1 opacity over 1.1 s                                                                                                                                                                                                                                                                                                                                                                                                                                            | Same radius as the tile                    | `aria-hidden`; the region carries `aria-busy`                                                                                                                                                                                            |
 | **GameGrid**       | A plain responsive grid of `square` / `under` GameTiles: two columns on phone, three from `sm`, four from `md` and six from `lg`, with a 12 px gap. Its loading form fills the same grid with Skeleton tiles                                                                                                                                                                                                                                                                                                                                                                              | None                                       | The first tile's art loads with high priority; the rest are lazy                                                                                                                                                                         |
-| **EmptyState**     | A friendly message when a list has nothing to show: a display-face title and one `soft` line on a panel card                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | `rounded-lg`                               | —                                                                                                                                                                                                                                        |
+| **EmptyState**     | A friendly message when a list has nothing to show: a display-face title and one `soft` line on a panel card; an optional `action` slot holds Buttons below them (the site not-found and error pages)                                                                                                                                                                                                                                                                                                                                                                                     | `rounded-lg`                               | —                                                                                                                                                                                                                                        |
 | **Sheet**          | `role="dialog"` with a scrim (stage at 50 %) and a 44 px close button. Phone: a bottom sheet with `xl` top corners and a grab handle (44 × 5 px, skeleton), sliding up over 320 ms with `--ease-sheet`. Desktop: a centred card up to 620 px wide with `xl` corners that pops in over 300 ms                                                                                                                                                                                                                                                                                              | `rounded-xl`                               | Focus moves in and is trapped; Escape and the scrim close it; focus returns to the trigger                                                                                                                                               |
 | **Icon**           | Wraps `lucide-react` (T20, ADR 0008). `name`, `size` (16 to 24 px), stroke 2.5 by default (2.75 on the back arrow). `aria-hidden` unless it is given a label                                                                                                                                                                                                                                                                                                                                                                                                                              | —                                          | —                                                                                                                                                                                                                                        |
 

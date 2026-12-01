@@ -59,19 +59,10 @@ export const iconNames = Object.keys(glyphs);
 type IconProps = {
   name: IconName;
   size?: 16 | 18 | 20 | 22 | 24;
-  label?: string;
   className?: string;
 };
 
-export function Icon({ name, size = 24, label, className }: IconProps) {
+export function Icon({ name, size = 24, className }: IconProps) {
   const Glyph = glyphs[name];
-  return (
-    <Glyph
-      size={size}
-      strokeWidth={name === 'back' ? 2.75 : 2.5}
-      aria-label={label}
-      role={label ? 'img' : undefined}
-      className={className}
-    />
-  );
+  return <Glyph size={size} strokeWidth={name === 'back' ? 2.75 : 2.5} className={className} />;
 }

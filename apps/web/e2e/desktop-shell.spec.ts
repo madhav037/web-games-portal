@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
+import type { Category } from '@wgp/api-contract';
 import { blockGameHosts } from './block-game-hosts';
-
-const apiBaseUrl = 'http://localhost:3001';
+import { apiBaseUrl, trustPromises } from './site';
 
 test.beforeEach(blockGameHosts);
 
@@ -13,9 +13,7 @@ test.describe('on desktop', () => {
     request,
   }) => {
     const response = await request.get(`${apiBaseUrl}/v1/categories`);
-    const { data: categories } = (await response.json()) as {
-      data: { slug: string; name: string }[];
-    };
+    const { data: categories } = (await response.json()) as { data: Category[] };
     expect(categories).toHaveLength(17);
 
     await page.goto('/');
@@ -41,7 +39,7 @@ test.describe('on desktop', () => {
     const header = page.getByRole('banner');
 
     await expect(header.getByRole('link', { name: 'Playnest' })).toHaveAttribute('href', '/');
-    for (const promise of ['Free', 'No sign-up', 'Family-safe games']) {
+    for (const promise of trustPromises) {
       await expect(header.getByText(promise, { exact: true })).toBeVisible();
     }
   });

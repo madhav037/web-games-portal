@@ -24,6 +24,7 @@
   --radius-xl: 32px;
 
   --border-width-line: 2.5px;
+  --border-width-heavy: 3px;
 
   --text-display-sm: 1.25rem;
   --text-display-sm--line-height: 1.1;
@@ -108,6 +109,15 @@
   @variant md {
     padding-inline: max(4vw, --spacing(4));
   }
+}
+
+@utility display-title {
+  @apply font-display text-display-sm font-bold;
+}
+
+@utility sun-surface {
+  background-color: var(--color-sun);
+  color: var(--color-on-brand);
 }
 
 @utility motion-press-tile {

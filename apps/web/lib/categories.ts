@@ -1,7 +1,8 @@
-import type { CategorySlug } from '@wgp/api-contract';
+import type { Category, CategorySlug } from '@wgp/api-contract';
 import type { IconName } from '../components/ui/icon';
+import { apiClient } from './api';
 
-type CategoryLook = { colour: string; icon: IconName };
+export type CategoryLook = { colour: string; icon: IconName };
 
 export const categoryLooks: Record<CategorySlug, CategoryLook> = {
   action: { colour: '#ff4d6d', icon: 'action' },
@@ -22,3 +23,12 @@ export const categoryLooks: Record<CategorySlug, CategoryLook> = {
   shooting: { colour: '#e88cf5', icon: 'shooting' },
   'dress-up-makeover': { colour: '#ff7ac8', icon: 'dressup' },
 };
+
+export async function listCategoriesOrNone(): Promise<Category[]> {
+  try {
+    return (await apiClient().listCategories()).data;
+  } catch (error) {
+    console.error('Categories unavailable, hiding the chip row', error);
+    return [];
+  }
+}

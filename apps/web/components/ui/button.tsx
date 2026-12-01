@@ -3,7 +3,7 @@ import type { ComponentProps } from 'react';
 
 const variants = {
   ink: 'bg-bar px-7 font-display text-white',
-  sun: 'border-3 border-on-brand bg-sun px-7 font-display text-on-brand shadow-press focus-visible:ring-2 focus-visible:ring-white',
+  sun: 'border-heavy border-on-brand sun-surface px-7 font-display shadow-press focus-visible:ring-2 focus-visible:ring-white',
   outline: 'border-line border-ink bg-panel px-5 font-display text-ink',
   text: 'min-h-11 px-2.5 text-sm text-soft',
   icon: 'size-11',
@@ -11,7 +11,7 @@ const variants = {
 
 const iconTones = {
   clear: 'text-ink',
-  sun: 'bg-sun text-on-brand',
+  sun: 'sun-surface',
 };
 
 const sizes = {

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { iconNames } from '../components/ui/icon';
-import { categoryLooks } from './categories';
+import { categoryLooks, listCategoriesOrNone } from './categories';
 
 const stylesheet = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
 const onBrand = /--color-on-brand:\s*(#[0-9a-f]{6});/i.exec(stylesheet)?.[1];
@@ -42,4 +42,32 @@ describe('the Category registry', () => {
       expect(iconNames).toContain(icon);
     },
   );
+});
+
+describe('listing Categories for the chip row', () => {
+  const answerWith = (response: Response) => {
+    vi.stubEnv('API_BASE_URL', 'http://api.test');
+    vi.stubGlobal('fetch', async () => response);
+  };
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('returns the Categories the API lists', async () => {
+    const categories = [{ slug: 'puzzle', name: 'Puzzle' }];
+    answerWith(Response.json({ data: categories, meta: { nextCursor: null } }));
+
+    expect(await listCategoriesOrNone()).toEqual(categories);
+  });
+
+  it('returns no Categories and logs the failure when the API is down', async () => {
+    const logError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    answerWith(new Response('upstream down', { status: 503 }));
+
+    expect(await listCategoriesOrNone()).toEqual([]);
+    expect(logError).toHaveBeenCalledOnce();
+  });
 });

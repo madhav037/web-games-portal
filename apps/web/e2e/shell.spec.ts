@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { trustPromises } from './site';
 
 test.describe('on a phone', () => {
   test.skip(({ isMobile }) => !isMobile, 'phone layout only');
@@ -18,7 +19,7 @@ test.describe('on a phone', () => {
     await page.goto('/');
     const header = page.getByRole('banner');
 
-    for (const promise of ['Free', 'No sign-up', 'Family-safe games']) {
+    for (const promise of trustPromises) {
       await expect(header.getByText(promise, { exact: true })).toBeVisible();
     }
   });
