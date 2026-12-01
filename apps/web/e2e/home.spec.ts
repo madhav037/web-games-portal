@@ -1,10 +1,9 @@
 import { expect, type Page, test } from '@playwright/test';
+import { blockGameHosts } from './block-game-hosts';
 
 const canHover = (page: Page) => page.evaluate(() => matchMedia('(hover: hover)').matches);
 
-test.beforeEach(async ({ page }) => {
-  await page.route(/^https:\/\/([a-z0-9-]+\.)?playgama\.com\//, (route) => route.abort());
-});
+test.beforeEach(blockGameHosts);
 
 test('the home page shows Games as titled tiles that open their Game page', async ({ page }) => {
   await page.goto('/');

@@ -30,14 +30,16 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={`${fredoka.variable} ${nunito.variable}`}>
-      <body className="pb-26 md:pb-0">
-        <SiteHeader />
+      <body>
         <HiddenOnGamePage>
+          <SiteHeader />
           <CategoryChipRow />
         </HiddenOnGamePage>
         {children}
         <SiteFooter />
-        <TabBar />
+        <HiddenOnGamePage>
+          <TabBar />
+        </HiddenOnGamePage>
       </body>
     </html>
   );
