@@ -1,7 +1,7 @@
 import type { HiddenReason } from '@wgp/db';
 import type { PlaygamaEntry } from './playgama-source.js';
 
-export const brandWords = [
+const brandWords = [
   'sprunki',
   'skibidi',
   'minecraft',
@@ -48,7 +48,7 @@ export const brandWords = [
   'six seven',
 ];
 
-export const notFamilySafeWords = [
+const notFamilySafeWords = [
   'horror',
   'scary',
   'gore',
@@ -62,7 +62,7 @@ export const notFamilySafeWords = [
   'beer',
 ];
 
-export const deniedTags = new Set([
+const deniedTags = new Set([
   'roblox-games',
   'crazy-games',
   'unblocked',
@@ -95,13 +95,19 @@ export const deniedTags = new Set([
   'borwser-games',
 ]);
 
-export const boysGirlsWords = ['boy', 'boys', 'girl', 'girls'];
+const boysGirlsWords = ['boy', 'boys', 'girl', 'girls'];
 
-export const hiddenAsBrandIds = new Set(['112101', '109413']);
+const hiddenAsBrandIds = new Set(['112101', '109413']);
 
-export const allowlistIds = new Set(['108567']);
+const allowlistIds = new Set(['108567']);
 
-function words(text: string): string {
+export const filterReasons = [
+  'brand',
+  'notFamilySafe',
+  'unsupportedHost',
+] as const satisfies readonly HiddenReason[];
+
+function normalisedPadded(text: string): string {
   const plain = text
     .normalize('NFKD')
     .replace(/\p{M}/gu, '')
@@ -111,12 +117,12 @@ function words(text: string): string {
   return ` ${plain} `;
 }
 
-const brandPhrases = brandWords.map(words);
-const notFamilySafePhrases = notFamilySafeWords.map(words);
-const deniedTagPhrases = [...brandPhrases, ...boysGirlsWords.map(words)];
+const brandPhrases = brandWords.map(normalisedPadded);
+const notFamilySafePhrases = notFamilySafeWords.map(normalisedPadded);
+const deniedTagPhrases = [...brandPhrases, ...boysGirlsWords.map(normalisedPadded)];
 
 function mentions(texts: readonly string[], phrases: readonly string[]): boolean {
-  const haystack = texts.map(words).join('');
+  const haystack = texts.map(normalisedPadded).join('');
   return phrases.some((phrase) => haystack.includes(phrase));
 }
 
@@ -125,7 +131,7 @@ function onPlaygama(url: string): boolean {
   return hostname === 'playgama.com' || hostname.endsWith('.playgama.com');
 }
 
-export function filterReason(entry: PlaygamaEntry): HiddenReason | null {
+export function filterReason(entry: PlaygamaEntry): (typeof filterReasons)[number] | null {
   if (allowlistIds.has(entry.id)) {
     return null;
   }

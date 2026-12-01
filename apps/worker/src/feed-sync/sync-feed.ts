@@ -1,6 +1,13 @@
-import type { Game, GameOrientation, GameStatus, HiddenReason, PrismaClient } from '@wgp/db';
+import type {
+  Game,
+  GameOrientation,
+  GameStatus,
+  HiddenReason,
+  Prisma,
+  PrismaClient,
+} from '@wgp/db';
 import { categorySlugs } from './categories.js';
-import { filterReason, tagSlugs } from './filters.js';
+import { filterReason, filterReasons, tagSlugs } from './filters.js';
 import { replaceCategoryLinks, replaceTagLinks } from './game-links.js';
 import {
   type CatalogSource,
@@ -10,6 +17,8 @@ import {
 } from './playgama-source.js';
 
 export const PLAYGAMA = 'Playgama';
+
+const safetyStopPercent = 80;
 
 const missingClidWarning =
   'PLAYGAMA_CLID is not set, so embed URLs carry no Playgama partner ID and plays are not credited to us';
@@ -26,9 +35,7 @@ export async function syncFeed(
   try {
     await syncDownload(prisma, feed.id, startedAt, await source(), playgamaClid);
   } catch (error) {
-    await prisma.feedSyncRun.create({
-      data: { feedId: feed.id, startedAt, finishedAt: new Date(), status: 'failed' },
-    });
+    await recordFailedRun(prisma, { feedId: feed.id, startedAt });
     throw error;
   }
 }
@@ -43,7 +50,7 @@ async function syncDownload(
   const entries = download
     .map(validPlaygamaEntry)
     .filter((entry): entry is PlaygamaEntry => entry !== undefined);
-  const run = {
+  const runFields = {
     feedId,
     startedAt,
     entries: entries.length,
@@ -54,10 +61,8 @@ async function syncDownload(
     where: { feedId, status: 'ok' },
     orderBy: { startedAt: 'desc' },
   });
-  if (lastOkRun && entries.length * 5 < lastOkRun.entries * 4) {
-    await prisma.feedSyncRun.create({
-      data: { ...run, finishedAt: new Date(), status: 'failed' },
-    });
+  if (lastOkRun && entries.length * 100 < lastOkRun.entries * safetyStopPercent) {
+    await recordFailedRun(prisma, runFields);
     return;
   }
   const firstRun = !lastOkRun;
@@ -99,18 +104,18 @@ async function syncDownload(
     synced.push([created.id, entry]);
   }
 
-  const byGame = (labels: (entry: PlaygamaEntry) => string[]) =>
+  const labelsByGame = (labels: (entry: PlaygamaEntry) => string[]) =>
     new Map(synced.map(([gameId, entry]) => [gameId, labels(entry)]));
   const relinked = [
     ...(await replaceCategoryLinks(
       prisma,
       feedId,
-      byGame((entry) => categorySlugs(entry.genres ?? [])),
+      labelsByGame((entry) => categorySlugs(entry.genres ?? [])),
     )),
     ...(await replaceTagLinks(
       prisma,
       feedId,
-      byGame((entry) => tagSlugs(entry.tags ?? [])),
+      labelsByGame((entry) => tagSlugs(entry.tags ?? [])),
     )),
   ];
   for (const gameId of relinked) {
@@ -121,10 +126,7 @@ async function syncDownload(
     where: {
       feedId,
       feedGameId: { notIn: download.flatMap((raw) => feedEntryId(raw) ?? []) },
-      OR: [
-        { status: 'active' },
-        { hiddenReason: { in: ['brand', 'notFamilySafe', 'unsupportedHost'] } },
-      ],
+      OR: [{ status: 'active' }, { hiddenReason: { in: [...filterReasons] } }],
     },
     data: { status: 'hidden', hiddenReason: 'removedFromFeed' },
   });
@@ -136,7 +138,7 @@ async function syncDownload(
 
   await prisma.feedSyncRun.create({
     data: {
-      ...run,
+      ...runFields,
       finishedAt: new Date(),
       status: 'ok',
       added: addedIds.size,
@@ -145,6 +147,13 @@ async function syncDownload(
       uncategorised,
     },
   });
+}
+
+function recordFailedRun(
+  prisma: PrismaClient,
+  data: Omit<Prisma.FeedSyncRunUncheckedCreateInput, 'finishedAt' | 'status'>,
+): Promise<unknown> {
+  return prisma.feedSyncRun.create({ data: { ...data, finishedAt: new Date(), status: 'failed' } });
 }
 
 function keepsStatus(game: Game): boolean {
