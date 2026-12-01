@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test';
+import { blockGameHosts } from './block-game-hosts';
 
 const apiBaseUrl = 'http://localhost:3001';
+
+test.beforeEach(blockGameHosts);
 
 test.describe('on desktop', () => {
   test.skip(({ isMobile }) => isMobile, 'desktop layout only');
@@ -44,7 +47,6 @@ test.describe('on desktop', () => {
   });
 
   test('the Game page hides the Category chip row', async ({ page }) => {
-    await page.route(/^https:\/\/([a-z0-9-]+\.)?playgama\.com\//, (route) => route.abort());
     await page.goto('/game/master-chess');
 
     await expect(page.getByRole('navigation', { name: 'Categories' })).toHaveCount(0);
