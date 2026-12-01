@@ -1,7 +1,7 @@
 import type { INestApplicationContext } from '@nestjs/common';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redis';
-import { applyMigrations, createPrismaClient, type PrismaClient } from '@wgp/db';
+import { applyMigrations, createPrismaClient, type Prisma, type PrismaClient } from '@wgp/db';
 import { BullMqJobQueue } from '@wgp/jobs';
 import { Job, Queue, QueueEvents } from 'bullmq';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -303,7 +303,12 @@ describe('feed-sync job', () => {
     await syncFeed('Playgama');
     const hidden = await prisma.game.update({
       where: { slug: 'mahjong-lines' },
-      data: { status: 'hidden', slug: 'mahjong-lines-classic', title: 'Old Title' },
+      data: {
+        status: 'hidden',
+        hiddenReason: 'manual',
+        slug: 'mahjong-lines-classic',
+        title: 'Old Title',
+      },
     });
 
     await syncFeed('Playgama');
@@ -314,6 +319,177 @@ describe('feed-sync job', () => {
       title: 'Mahjong Lines',
       publishedAt: hidden.publishedAt,
     });
+  });
+
+  async function statuses(): Promise<[string, string, string | null][]> {
+    const games = await prisma.game.findMany({ orderBy: { feedGameId: 'asc' } });
+    return games.map((game) => [game.feedGameId, game.status, game.hiddenReason]);
+  }
+
+  it('never changes a manual or broken Game, whether filtered, clean or gone from the download', async () => {
+    const entries = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((id) => playgamaEntry(id));
+    catalog = [...entries, playgamaEntry('x'), playgamaEntry('y')];
+    await syncFeed('Playgama');
+    const set = (feedGameId: string, data: Prisma.GameUpdateManyMutationInput) =>
+      prisma.game.updateMany({ where: { feedGameId }, data });
+    await set('a', { status: 'hidden', hiddenReason: 'manual' });
+    await set('b', { status: 'hidden', hiddenReason: 'manual' });
+    await set('x', { status: 'hidden', hiddenReason: 'manual' });
+    await set('c', { status: 'broken' });
+    await set('y', { status: 'broken' });
+
+    catalog = [
+      playgamaEntry('a'),
+      playgamaEntry('b', { title: 'Skibidi Mansion' }),
+      ...entries.slice(2),
+    ];
+    await syncFeed('Playgama');
+    await syncFeed('Playgama');
+
+    expect((await statuses()).filter(([id]) => ['a', 'b', 'c', 'x', 'y'].includes(id))).toEqual([
+      ['a', 'hidden', 'manual'],
+      ['b', 'hidden', 'manual'],
+      ['c', 'broken', null],
+      ['x', 'hidden', 'manual'],
+      ['y', 'broken', null],
+    ]);
+  });
+
+  it('hides brand, not Family-safe and off-host Games with their reason and keeps the rest active', async () => {
+    catalog = [
+      playgamaEntry('a', { title: 'Sprunki Adventure 3' }),
+      playgamaEntry('b', { slug: 'italian-brainrot-merge' }),
+      playgamaEntry('c', { title: 'Pokémon Catcher' }),
+      playgamaEntry('d', { title: 'Haunted House', genres: ['horror'] }),
+      playgamaEntry('e', { tags: ['dating-games'] }),
+      playgamaEntry('f', { title: 'Lucky Casino Night' }),
+      playgamaEntry('g', { slug: 'drunk-wrestlers' }),
+      playgamaEntry('h', { gameURL: 'https://html5.gamedistribution.com/abc/' }),
+      playgamaEntry('i', { gameURL: 'https://notplaygama.com/export/game/game-i' }),
+      playgamaEntry('j', { gameURL: 'https://cdn.playgama.com/export/game/game-j' }),
+      playgamaEntry('k', {
+        title: 'Supersonic Bloodhound Kissing Booth',
+        tags: ['marionette-games'],
+      }),
+    ];
+
+    await syncFeed('Playgama');
+
+    expect(await statuses()).toEqual([
+      ['a', 'hidden', 'brand'],
+      ['b', 'hidden', 'brand'],
+      ['c', 'hidden', 'brand'],
+      ['d', 'hidden', 'notFamilySafe'],
+      ['e', 'hidden', 'notFamilySafe'],
+      ['f', 'hidden', 'notFamilySafe'],
+      ['g', 'hidden', 'notFamilySafe'],
+      ['h', 'hidden', 'unsupportedHost'],
+      ['i', 'hidden', 'unsupportedHost'],
+      ['j', 'active', null],
+      ['k', 'active', null],
+    ]);
+  });
+
+  it('gives brand before not-family-safe before unsupported-host, and keeps zombie and gun Games', async () => {
+    const offHost = 'https://html5.gamedistribution.com/abc/';
+    catalog = [
+      playgamaEntry('a', { title: 'Skibidi Horror Casino', gameURL: offHost }),
+      playgamaEntry('b', { title: 'Scary Night', gameURL: offHost }),
+      playgamaEntry('c', { title: 'Zombie Gun Squad', tags: ['zombie-games', 'gun-games'] }),
+    ];
+
+    await syncFeed('Playgama');
+
+    expect(await statuses()).toEqual([
+      ['a', 'hidden', 'brand'],
+      ['b', 'hidden', 'notFamilySafe'],
+      ['c', 'active', null],
+    ]);
+  });
+
+  it('hides the hand-listed lookalikes as brand and keeps allowlisted Games active', async () => {
+    catalog = [
+      playgamaEntry('109413', { title: 'Steve parkour in mine' }),
+      playgamaEntry('112101', { title: 'Grand Shift Auto' }),
+      playgamaEntry('108567', {
+        title: 'Mystery of the Old House: Hidden Objects',
+        tags: ['horror-for-kids'],
+      }),
+    ];
+
+    await syncFeed('Playgama');
+
+    expect(await statuses()).toEqual([
+      ['108567', 'active', null],
+      ['109413', 'hidden', 'brand'],
+      ['112101', 'hidden', 'brand'],
+    ]);
+  });
+
+  it('hides a Game missing from the download as removed-from-feed and recomputes it when it returns', async () => {
+    const kept = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((id) => playgamaEntry(id));
+    const returning = [playgamaEntry('i'), playgamaEntry('j', { title: 'Casino Royale' })];
+    const active = kept.map((entry): [string, string, null] => [entry.id, 'active', null]);
+    catalog = [...kept, ...returning];
+    await syncFeed('Playgama');
+
+    catalog = kept;
+    await syncFeed('Playgama');
+    expect(await statuses()).toEqual([
+      ...active,
+      ['i', 'hidden', 'removedFromFeed'],
+      ['j', 'hidden', 'removedFromFeed'],
+    ]);
+
+    catalog = [...kept, ...returning];
+    await syncFeed('Playgama');
+    expect(await statuses()).toEqual([
+      ...active,
+      ['i', 'active', null],
+      ['j', 'hidden', 'notFamilySafe'],
+    ]);
+  });
+
+  it('counts the Hidden Games of the Feed after the run, removed ones included and manual ones not', async () => {
+    const entries = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'].map((id) =>
+      playgamaEntry(id, id === 'b' ? { title: 'Barbie Dreamhouse' } : {}),
+    );
+    catalog = entries;
+    await syncFeed('Playgama');
+    await prisma.game.updateMany({
+      where: { feedGameId: 'c' },
+      data: { status: 'hidden', hiddenReason: 'manual' },
+    });
+
+    catalog = entries.slice(0, 9);
+    await syncFeed('Playgama');
+
+    expect(
+      (await prisma.feedSyncRun.findMany({ orderBy: { startedAt: 'asc' } })).map((run) => [
+        run.hidden,
+        run.updated,
+      ]),
+    ).toEqual([
+      [1, 0],
+      [2, 1],
+    ]);
+  });
+
+  it('brings a Game back on the next run once its filter reason no longer applies', async () => {
+    catalog = [playgamaEntry('1', { title: 'Blood Moon Racer' }), playgamaEntry('2')];
+    await syncFeed('Playgama');
+    await prisma.game.updateMany({
+      where: { feedGameId: '2' },
+      data: { status: 'hidden', hiddenReason: 'brand' },
+    });
+
+    catalog = [playgamaEntry('1', { title: 'Moon Racer' }), playgamaEntry('2')];
+    await syncFeed('Playgama');
+
+    expect(await statuses()).toEqual([
+      ['1', 'active', null],
+      ['2', 'active', null],
+    ]);
   });
 
   it('records each run with its status, times and the Games it added and updated', async () => {

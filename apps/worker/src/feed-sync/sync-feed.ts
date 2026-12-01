@@ -1,4 +1,5 @@
-import type { GameOrientation, PrismaClient } from '@wgp/db';
+import type { Game, GameOrientation, GameStatus, HiddenReason, PrismaClient } from '@wgp/db';
+import { filterReason } from './filters.js';
 import { type CatalogSource, type PlaygamaEntry, validPlaygamaEntry } from './playgama-source.js';
 
 export const PLAYGAMA = 'Playgama';
@@ -57,11 +58,12 @@ async function syncDownload(
       where: { feedId_feedGameId: { feedId, feedGameId: entry.id } },
     });
     if (existing) {
-      const changed = (Object.keys(fields) as (keyof typeof fields)[]).some(
-        (key) => existing[key] !== fields[key],
+      const data = { ...fields, ...(keepsStatus(existing) ? {} : filteredStatus(entry)) };
+      const changed = (Object.keys(data) as (keyof typeof data)[]).some(
+        (key) => existing[key] !== data[key],
       );
       if (changed) {
-        await prisma.game.update({ where: { id: existing.id }, data: fields });
+        await prisma.game.update({ where: { id: existing.id }, data });
         updated++;
       }
       continue;
@@ -69,6 +71,7 @@ async function syncDownload(
     await prisma.game.create({
       data: {
         ...fields,
+        ...filteredStatus(entry),
         feedId,
         feedGameId: entry.id,
         slug: await freeSlug(prisma, slugify(entry.title)),
@@ -78,9 +81,38 @@ async function syncDownload(
     added++;
   }
 
-  await prisma.feedSyncRun.create({
-    data: { ...run, finishedAt: new Date(), status: 'ok', added, updated },
+  const removed = await prisma.game.updateMany({
+    where: {
+      feedId,
+      feedGameId: { notIn: entries.map((entry) => entry.id) },
+      OR: [
+        { status: 'active' },
+        { hiddenReason: { in: ['brand', 'notFamilySafe', 'unsupportedHost'] } },
+      ],
+    },
+    data: { status: 'hidden', hiddenReason: 'removedFromFeed' },
   });
+  updated += removed.count;
+
+  const hidden = await prisma.game.count({
+    where: { feedId, status: 'hidden', hiddenReason: { not: 'manual' } },
+  });
+
+  await prisma.feedSyncRun.create({
+    data: { ...run, finishedAt: new Date(), status: 'ok', added, updated, hidden },
+  });
+}
+
+function keepsStatus(game: Game): boolean {
+  return game.status === 'broken' || game.hiddenReason === 'manual';
+}
+
+function filteredStatus(entry: PlaygamaEntry): {
+  status: GameStatus;
+  hiddenReason: HiddenReason | null;
+} {
+  const hiddenReason = filterReason(entry);
+  return { status: hiddenReason ? 'hidden' : 'active', hiddenReason };
 }
 
 function feedOwnedFields(entry: PlaygamaEntry) {

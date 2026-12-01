@@ -72,7 +72,10 @@ describe('the Catalog over HTTP', () => {
         };
       }),
     });
-    await prisma.game.update({ where: { slug: 'mahjong-lines' }, data: { status: 'hidden' } });
+    await prisma.game.update({
+      where: { slug: 'mahjong-lines' },
+      data: { status: 'hidden', hiddenReason: 'manual' },
+    });
     await prisma.game.update({ where: { slug: 'tile-valley' }, data: { status: 'broken' } });
   });
 
