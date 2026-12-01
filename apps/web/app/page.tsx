@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { EmptyState } from '../components/ui/empty-state';
 import { GameGrid, GameGridSkeleton } from '../components/ui/game-grid';
 import { SectionHeading } from '../components/ui/section-heading';
@@ -12,23 +12,38 @@ export default function HomePage() {
   return (
     <main className="page-container py-6">
       <h1 className="sr-only">{siteName}</h1>
-      <section aria-labelledby="all-games" className="flex flex-col gap-4">
-        <SectionHeading id="all-games">All games</SectionHeading>
-        <Suspense fallback={<GameGridSkeleton />}>
-          <AllGames />
-        </Suspense>
-      </section>
+      <Suspense
+        fallback={
+          <AllGamesSection busy>
+            <GameGridSkeleton />
+          </AllGamesSection>
+        }
+      >
+        <AllGames />
+      </Suspense>
     </main>
+  );
+}
+
+function AllGamesSection({ busy, children }: { busy?: boolean; children: ReactNode }) {
+  return (
+    <section aria-labelledby="all-games" aria-busy={busy} className="flex flex-col gap-4">
+      <SectionHeading id="all-games">All games</SectionHeading>
+      {children}
+    </section>
   );
 }
 
 async function AllGames() {
   // shortcut: shows only the first page (24 Games), spec 4 brings rows and more Games per page
   const { data: games } = await apiClient().listGames();
-  if (games.length === 0) {
-    return (
-      <EmptyState title="No games yet">New games are on their way. Check back soon.</EmptyState>
-    );
-  }
-  return <GameGrid games={games} />;
+  return (
+    <AllGamesSection>
+      {games.length === 0 ? (
+        <EmptyState title="No games yet">New games are on their way. Check back soon.</EmptyState>
+      ) : (
+        <GameGrid games={games} />
+      )}
+    </AllGamesSection>
+  );
 }

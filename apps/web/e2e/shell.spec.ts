@@ -56,7 +56,10 @@ test.describe('on a phone', () => {
     const footer = await page.getByRole('contentinfo').boundingBox();
     const tabBar = await page.getByRole('navigation', { name: 'Main' }).boundingBox();
 
-    expect(footer && tabBar && footer.y + footer.height <= tabBar.y).toBe(true);
+    const footerBottom = footer ? footer.y + footer.height : Number.NaN;
+    expect(footerBottom, 'footer bottom edge vs tab bar top edge').toBeLessThanOrEqual(
+      tabBar?.y ?? Number.NaN,
+    );
   });
 });
 

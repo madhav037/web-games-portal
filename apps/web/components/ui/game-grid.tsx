@@ -24,7 +24,7 @@ export function GameGrid({ games }: { games: Game[] }) {
 
 export function GameGridSkeleton() {
   return (
-    <div aria-busy="true" className={gridClassName}>
+    <div className={gridClassName}>
       <span className="sr-only">Loading games</span>
       {Array.from({ length: skeletonTileCount }, (_, index) => (
         <TileSkeleton key={index} />

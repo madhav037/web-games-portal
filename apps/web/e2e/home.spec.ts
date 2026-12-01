@@ -9,6 +9,7 @@ test('the home page shows Games as titled tiles that open their Game page', asyn
   await page.goto('/');
 
   await expect(page.getByRole('heading', { level: 2, name: 'All games' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'All games' })).not.toHaveAttribute('aria-busy');
   const tile = page.getByRole('link', { name: 'Master Chess' });
   await expect(tile).toHaveText('Master Chess');
   await expect(tile.locator('img')).toHaveAttribute('alt', '');
