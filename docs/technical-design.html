@@ -374,7 +374,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
       <li><b>Fields:</b> title, description, how to play, orientation, phone/PC flags, in-game purchases, embed URL, thumbnail. The Feed owns them and every sync overwrites them; slugs never change. First run spreads published times in Playgama's newest-first order.</li>
       <li><b>17 Categories</b> of our own from a versioned genre mapping (a Game can be in several; unmapped Games stay active). <b>Tags</b> from Playgama's tags minus brand, platform and boys/girls tags.</li>
       <li><b>Hidden with a reason:</b> brand, not-family-safe, unsupported-host, removed-from-feed, manual. Filters are recomputed every run; manual is never touched; an allowlist and a hand list of lookalikes live in one filter file. 163 hidden, 2,928 active (1 Dec 2026).</li>
-      <li><b>Safety:</b> under 80% of the last good run's count changes nothing; invalid entries are skipped and counted; each run writes <code>feed_sync_runs</code>.</li>
+      <li><b>Safety:</b> valid entries under 80% of the last good run's <code>entries</code> change nothing; invalid entries are skipped and counted; each run writes <code>feed_sync_runs</code>.</li>
     </ul>
   </div>
   <h3 style="margin-top:1.5rem">Feed catalog endpoints <span class="small muted">(found 2026-11-28)</span></h3>
@@ -527,7 +527,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
         <tr><td><code>challenges</code></td><td>code, game_id, creator_user_id, message, opens</td><td></td></tr>
         <tr><td><code>play_events</code></td><td>ts, game_id, session_key, user_id, type, duration_ms, country, device</td><td><b>Partitioned by day</b>, 30–90 days</td></tr>
         <tr><td><code>game_stats_daily</code></td><td>game_id, date, plays, minutes, unique_players, likes</td><td>Trending + admin</td></tr>
-        <tr><td><code>reports</code> · <code>feed_sync_runs</code></td><td>target (game / message / user), reason, status · status, added, updated, hidden, failed, uncategorised, warning</td><td>Ops; the 80% safety stop reads the last good run</td></tr>
+        <tr><td><code>reports</code> · <code>feed_sync_runs</code></td><td>target (game / message / user), reason, status · status, entries, added, updated, hidden, failed, uncategorised, warning</td><td>Ops; the 80% safety stop reads the last good run</td></tr>
         <tr><td><code>rooms</code> · <code>room_members</code></td><td>code, game_id, owner · user, role, joined/left</td><td>Phase 2</td></tr>
         <tr><td><code>chat_messages</code> · <code>user_blocks</code></td><td>room_id, user_id, body, hidden · blocked user</td><td><b>Deleted after 30 days</b>; phase 2</td></tr>
       </tbody>

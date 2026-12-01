@@ -216,9 +216,9 @@ Decided with business B6 (work in progress): an import filter that blocks titles
 - **Tags:** Playgama's tags with a trailing `-games` removed. Brand and competitor tags (`roblox-games`, `crazy-games`, `unblocked`), platform and technology tags (`desktop-games`, `android-games`, `webgl-games` and similar) and boys/girls words are dropped. Which Tags get a page is decided in spec 4.
 - **Hidden reasons:** `brand`, `not-family-safe`, `unsupported-host` (the embed URL is not on playgama.com: 16 Games), `removed-from-feed` and `manual`. Filter reasons are recomputed on every run, so a Game whose reason no longer applies comes back. A `manual` Game is never touched by the sync. One filter file holds the word lists, a hand list of feed game IDs to hide (lookalike names such as "Grand Shift Auto"), and an allowlist of feed game IDs for false positives. On 2026-12-01 the filters hide 163 Games and leave 2,928 active.
 - **Filter words:** matched as whole words or phrases. Not Family-safe (title, slug, genres and tags): horror, scary, gore, blood, casino, gambling, slots, kiss, dating, drunk, beer. Zombie and gun alone are allowed. Brand (title and slug only): Sprunki, Skibidi, Minecraft, Roblox, Among Us, Mario, Sonic, Pokémon, Fortnite, FNAF and Five Nights, Poppy Playtime, Huggy, Squid Game, Plants vs Zombies, Geometry Dash, GTA, Grand Theft, Vice City, Labubu, Tetris, Pac-Man, Subway Surfers, Angry Birds, Flappy Bird, Minion, SpongeBob, Barbie, Hello Kitty, Peppa, Stumble Guys, Fall Guys, and brainrot words.
-- **Removals:** a Game missing from the download is hidden as `removed-from-feed`, and comes back if it returns. **Safety stop:** a download with under 80% of the previous successful run's Game count changes nothing and is recorded as failed.
+- **Removals:** a Game missing from the download is hidden as `removed-from-feed`, and comes back if it returns. **Safety stop:** a download whose valid entries are under 80% of the previous successful run's (its `entries` count) changes nothing and is recorded as failed. The first run, with no earlier successful run, always proceeds.
 - **Bad entries:** each entry is validated with `class-validator`; an invalid one is skipped and counted as failed without stopping the run.
-- **Runs:** each run writes a `feed_sync_runs` row (added, updated, hidden, failed, uncategorised, status). Alerts on failed runs arrive with monitoring in month 2.
+- **Runs:** each run writes a `feed_sync_runs` row (entries, added, updated, hidden, failed, uncategorised, status). Alerts on failed runs arrive with monitoring in month 2.
 
 Feed order (business B6, work in progress): **Playgama** first, plus **GamePix** if its terms are acceptable. **GameDistribution** and **GameSnacks** once AdSense is approved.
 
@@ -313,7 +313,7 @@ Feed order (business B6, work in progress): **Playgama** first, plus **GamePix**
 | `room_members` | room_id, user_id, role, joined_at, left_at | Phase 2 |
 | `chat_messages` | id, room_id, user_id, body, created_at, hidden | **Deleted after 30 days**; phase 2 |
 | `user_blocks` | user_id, blocked_user_id, created_at | Phase 2 |
-| `feed_sync_runs` | feed_id, started_at, finished_at, status, added, updated, hidden, failed, uncategorised, warning | One row per Feed sync; the next run's 80% safety stop compares with the last successful row |
+| `feed_sync_runs` | feed_id, started_at, finished_at, status (`ok` / `failed`), entries (valid entries downloaded), added, updated, hidden, failed, uncategorised, warning | One row per Feed sync; the next run's 80% safety stop compares its valid entries with the last successful row's `entries` |
 
 Indexes: `games(slug)`, `games(status, published_at)`, a GIN full-text index on title + description, a trigram index on title, `game_stats_daily(date, plays)`.
 

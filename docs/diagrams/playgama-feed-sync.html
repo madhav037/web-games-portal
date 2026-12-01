@@ -26,7 +26,7 @@
         <svg
           viewBox="0 0 1190 410"
           role="img"
-          aria-label="Activity diagram: the worker downloads Playgama's catalog newest-first; if it holds under 80% of the last good run it records a failed run and stops; otherwise it validates entries, applies the filter file, maps genres to Categories and cleans Tags, writes Games to Postgres and records the run."
+          aria-label="Activity diagram: the worker downloads Playgama's catalog newest-first and validates each entry; if the valid entries are under 80% of the last good run's it records a failed run and stops; otherwise it applies the filter file, maps genres to Categories and cleans Tags, writes Games to Postgres and records the run."
         >
           <defs>
             <marker id="arrow-pg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -58,32 +58,32 @@
           </g>
 
           <g data-step="2">
-            <path class="flow" d="M240 172 H280" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
-            <polygon class="box" points="302,150 324,172 302,194 280,172" fill="#fff" stroke="#1d1d1f" />
+            <path class="flow" d="M240 172 H270" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
+            <rect class="box" x="270" y="150" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="330" y="169" text-anchor="middle">Validate</text>
+            <text class="sub" x="330" y="185" text-anchor="middle">skip + count bad</text>
           </g>
 
           <g data-step="3">
-            <path class="flow dashed" d="M302 194 V318" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-pg)" />
-            <text class="label" x="310" y="240">[under 80% of</text>
-            <text class="label" x="310" y="254">last good run]</text>
-            <rect class="object" x="242" y="318" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
-            <text class="name" x="302" y="337" text-anchor="middle">feed_sync_runs</text>
-            <text class="sub" x="302" y="353" text-anchor="middle">failed, no change</text>
-            <path class="flow" d="M362 340 H392" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
-            <circle cx="404" cy="340" r="11" fill="none" stroke="currentColor" stroke-width="1.5" />
-            <circle class="solid" cx="404" cy="340" r="6" fill="#1d1d1f" />
+            <path class="flow" d="M390 172 H420" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
+            <polygon class="box" points="442,150 464,172 442,194 420,172" fill="#fff" stroke="#1d1d1f" />
           </g>
 
           <g data-step="4">
-            <path class="flow" d="M324 172 H360" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
-            <text class="label" x="342" y="162" text-anchor="middle">[ok]</text>
-            <rect class="box" x="360" y="150" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
-            <text class="name" x="420" y="169" text-anchor="middle">Validate</text>
-            <text class="sub" x="420" y="185" text-anchor="middle">skip + count bad</text>
+            <path class="flow dashed" d="M442 194 V318" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-pg)" />
+            <text class="label" x="434" y="240" text-anchor="end">[valid entries under</text>
+            <text class="label" x="434" y="254" text-anchor="end">80% of last good run]</text>
+            <rect class="object" x="382" y="318" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="442" y="337" text-anchor="middle">feed_sync_runs</text>
+            <text class="sub" x="442" y="353" text-anchor="middle">failed, no change</text>
+            <path class="flow" d="M502 340 H532" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
+            <circle cx="544" cy="340" r="11" fill="none" stroke="currentColor" stroke-width="1.5" />
+            <circle class="solid" cx="544" cy="340" r="6" fill="#1d1d1f" />
           </g>
 
           <g data-step="5">
-            <path class="flow" d="M480 172 H520" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
+            <path class="flow" d="M464 172 H520" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
+            <text class="label" x="492" y="162" text-anchor="middle">[ok]</text>
             <rect class="box" x="520" y="150" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
             <text class="name" x="580" y="169" text-anchor="middle">Apply filters</text>
             <text class="sub" x="580" y="185" text-anchor="middle">active or Hidden</text>
@@ -144,17 +144,18 @@
             the job moves to the Partner API.
           </li>
           <li>
-            <b>Is the download complete enough?</b> The worker compares the Game count with the last
-            successful run.
+            <b>Each entry is validated.</b> An entry with missing or malformed fields is skipped and
+            counted as failed; the rest of the run carries on.
+          </li>
+          <li>
+            <b>Is the download complete enough?</b> The worker compares the number of valid entries
+            with the <code>entries</code> count of the Feed's last successful run. The first run has
+            no earlier count, so it always proceeds.
           </li>
           <li>
             <b>If it holds under 80% of that count</b>, the download is treated as broken: the run
             is recorded as failed and nothing in the Catalog changes, so a bad night can never hide
             hundreds of Games.
-          </li>
-          <li>
-            <b>Otherwise each entry is validated.</b> An entry with missing or malformed fields is
-            skipped and counted as failed; the rest of the run carries on.
           </li>
           <li>
             <b>The filter file decides active or Hidden.</b> Brand words (title and slug), Family-safe
@@ -175,8 +176,8 @@
             <code>removed-from-feed</code>. A Game a person hid (<code>manual</code>) is never touched.
           </li>
           <li>
-            <b>The run is recorded</b> in <code>feed_sync_runs</code> with added, updated, hidden,
-            failed and uncategorised counts, plus a warning when the partner ID is missing. The next
+            <b>The run is recorded</b> in <code>feed_sync_runs</code> with its valid entries and the
+            added, updated, hidden, failed and uncategorised counts, plus a warning when the partner ID is missing. The next
             run's 80% check reads this row.
           </li>
         </ol>
@@ -201,7 +202,7 @@
           <text class="sub" x="32" y="250">+ PK id</text>
           <text class="sub" x="32" y="272">+ FK feed_id</text>
           <text class="sub" x="32" y="294">+ started · finished</text>
-          <text class="sub" x="32" y="316">+ status</text>
+          <text class="sub" x="32" y="316">+ status · entries</text>
           <text class="sub" x="32" y="338">+ added · updated</text>
           <text class="sub" x="32" y="360">+ hidden · failed</text>
           <text class="sub" x="32" y="382">+ uncategorised</text>
