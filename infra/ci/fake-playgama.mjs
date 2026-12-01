@@ -14,4 +14,4 @@ createServer((request, response) => {
       JSON.stringify({ games: games.slice(offset, offset + limit), totalCount: games.length }),
     );
   });
-}).listen(Number(port), '127.0.0.1');
+}).listen(Number(port));
