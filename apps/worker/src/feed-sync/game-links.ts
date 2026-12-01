@@ -1,7 +1,9 @@
-import type { PrismaClient } from '@wgp/db';
+import type { Prisma, PrismaClient } from '@wgp/db';
 import { categories } from './categories.js';
 
 type ValuesByGame = ReadonlyMap<string, readonly string[]>;
+
+type Link = [gameId: string, id: string];
 
 const linksPerInsert = 5_000;
 
@@ -20,7 +22,7 @@ function resolved(slugsByGame: ValuesByGame, idsBySlug: ReadonlyMap<string, stri
   );
 }
 
-function changedGames(wanted: ValuesByGame, current: readonly [string, string][]): string[] {
+function changedGames(wanted: ValuesByGame, current: readonly Link[]): string[] {
   const currentIds = new Map<string, Set<string>>();
   for (const [gameId, id] of current) {
     currentIds.set(gameId, (currentIds.get(gameId) ?? new Set()).add(id));
@@ -31,6 +33,29 @@ function changedGames(wanted: ValuesByGame, current: readonly [string, string][]
       return ids.length !== have.size || ids.some((id) => !have.has(id));
     })
     .map(([gameId]) => gameId);
+}
+
+interface LinkTable {
+  current: readonly Link[];
+  remove: (gameIds: string[]) => Prisma.PrismaPromise<unknown>;
+  insert: (links: Link[]) => Prisma.PrismaPromise<unknown>;
+}
+
+async function replaceLinks(
+  prisma: PrismaClient,
+  slugsByGame: ValuesByGame,
+  idsBySlug: ReadonlyMap<string, string>,
+  table: LinkTable,
+): Promise<string[]> {
+  const wanted = resolved(slugsByGame, idsBySlug);
+  const changed = changedGames(wanted, table.current);
+  if (changed.length > 0) {
+    const links = changed.flatMap((gameId) =>
+      (wanted.get(gameId) ?? []).map((id): Link => [gameId, id]),
+    );
+    await prisma.$transaction([table.remove(changed), ...chunked(links).map(table.insert)]);
+  }
+  return changed;
 }
 
 export async function replaceCategoryLinks(
@@ -46,22 +71,15 @@ export async function replaceCategoryLinks(
   const idsBySlug = new Map(
     (await prisma.category.findMany()).map((category) => [category.slug, category.id]),
   );
-  const wanted = resolved(slugsByGame, idsBySlug);
   const current = await prisma.gameCategory.findMany({ where: { game: { feedId } } });
-  const changed = changedGames(
-    wanted,
-    current.map((link) => [link.gameId, link.categoryId]),
-  );
-  if (changed.length > 0) {
-    const links = changed.flatMap((gameId) =>
-      (wanted.get(gameId) ?? []).map((categoryId) => ({ gameId, categoryId })),
-    );
-    await prisma.$transaction([
-      prisma.gameCategory.deleteMany({ where: { gameId: { in: changed } } }),
-      ...chunked(links).map((data) => prisma.gameCategory.createMany({ data })),
-    ]);
-  }
-  return changed;
+  return replaceLinks(prisma, slugsByGame, idsBySlug, {
+    current: current.map((link) => [link.gameId, link.categoryId]),
+    remove: (gameIds) => prisma.gameCategory.deleteMany({ where: { gameId: { in: gameIds } } }),
+    insert: (links) =>
+      prisma.gameCategory.createMany({
+        data: links.map(([gameId, categoryId]) => ({ gameId, categoryId })),
+      }),
+  });
 }
 
 export async function replaceTagLinks(
@@ -80,20 +98,11 @@ export async function replaceTagLinks(
       tag.id,
     ]),
   );
-  const wanted = resolved(slugsByGame, idsBySlug);
   const current = await prisma.gameTag.findMany({ where: { game: { feedId } } });
-  const changed = changedGames(
-    wanted,
-    current.map((link) => [link.gameId, link.tagId]),
-  );
-  if (changed.length > 0) {
-    const links = changed.flatMap((gameId) =>
-      (wanted.get(gameId) ?? []).map((tagId) => ({ gameId, tagId })),
-    );
-    await prisma.$transaction([
-      prisma.gameTag.deleteMany({ where: { gameId: { in: changed } } }),
-      ...chunked(links).map((data) => prisma.gameTag.createMany({ data })),
-    ]);
-  }
-  return changed;
+  return replaceLinks(prisma, slugsByGame, idsBySlug, {
+    current: current.map((link) => [link.gameId, link.tagId]),
+    remove: (gameIds) => prisma.gameTag.deleteMany({ where: { gameId: { in: gameIds } } }),
+    insert: (links) =>
+      prisma.gameTag.createMany({ data: links.map(([gameId, tagId]) => ({ gameId, tagId })) }),
+  });
 }
