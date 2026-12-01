@@ -62,6 +62,7 @@ services:
     environment:
       DATABASE_URL: postgresql://wgp:wgp@postgres:5432/wgp
       REDIS_URL: redis://redis:6379
+      PLAYGAMA_CLID: ${PLAYGAMA_CLID:-}
     depends_on:
       postgres:
         condition: service_healthy
