@@ -81,6 +81,33 @@ describe('Playgama catalog source', () => {
     );
   });
 
+  it('passes entries without a usable id through for the sync to skip and de-dupes the rest', async () => {
+    const page = [
+      null,
+      'not an entry',
+      { title: 'No id' },
+      { title: 'No id either' },
+      { id: { nested: true }, title: 'Object id' },
+      { id: 7, title: 'Number id' },
+      { id: '7', title: 'Same id as a string' },
+      { id: '8', title: 'Game 8' },
+      { id: '8', title: 'Game 8 again' },
+    ];
+    const url = await fakePlaygama((_, response) => sendPage(response, page, page.length));
+
+    const downloaded = await playgamaCatalogSource(url)();
+
+    expect(downloaded).toEqual([
+      null,
+      'not an entry',
+      { title: 'No id' },
+      { title: 'No id either' },
+      { id: { nested: true }, title: 'Object id' },
+      { id: 7, title: 'Number id' },
+      { id: '8', title: 'Game 8' },
+    ]);
+  });
+
   it('fails the download when Playgama answers with an error', async () => {
     const url = await fakePlaygama(({ pagination }, response) => {
       if (pagination.offset === 0) {

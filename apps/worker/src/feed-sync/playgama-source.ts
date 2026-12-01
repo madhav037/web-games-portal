@@ -85,6 +85,13 @@ export function validPlaygamaEntry(raw: unknown): PlaygamaEntry | undefined {
   return validateSync(entry).length === 0 ? entry : undefined;
 }
 
+export function feedEntryId(raw: unknown): string | undefined {
+  if (typeof raw !== 'object' || raw === null || !('id' in raw)) {
+    return undefined;
+  }
+  return typeof raw.id === 'string' || typeof raw.id === 'number' ? String(raw.id) : undefined;
+}
+
 export type CatalogSource = () => Promise<readonly unknown[]>;
 
 export const PLAYGAMA_EXPORT_URL =
@@ -94,7 +101,8 @@ const pageSize = 1000;
 
 export function playgamaCatalogSource(url = PLAYGAMA_EXPORT_URL): CatalogSource {
   return async () => {
-    const entries = new Map<string, PlaygamaEntry>();
+    const entries: unknown[] = [];
+    const seenIds = new Set<string>();
     let offset = 0;
     let totalCount = Infinity;
     while (offset < totalCount) {
@@ -110,21 +118,34 @@ export function playgamaCatalogSource(url = PLAYGAMA_EXPORT_URL): CatalogSource 
       if (!response.ok) {
         throw new Error(`Playgama export answered HTTP ${response.status} at offset ${offset}`);
       }
-      const page = (await response.json()) as { games: PlaygamaEntry[]; totalCount: number };
-      if (!Array.isArray(page.games) || !Number.isInteger(page.totalCount)) {
+      const page: unknown = await response.json();
+      if (
+        typeof page !== 'object' ||
+        page === null ||
+        !('games' in page) ||
+        !Array.isArray(page.games) ||
+        !('totalCount' in page) ||
+        typeof page.totalCount !== 'number' ||
+        !Number.isInteger(page.totalCount)
+      ) {
         throw new Error(`Playgama export sent an unexpected page at offset ${offset}`);
       }
       if (page.games.length === 0) {
         break;
       }
-      for (const entry of page.games) {
-        if (!entries.has(entry.id)) {
-          entries.set(entry.id, entry);
+      for (const entry of page.games as unknown[]) {
+        const id = feedEntryId(entry);
+        if (id !== undefined && seenIds.has(id)) {
+          continue;
         }
+        if (id !== undefined) {
+          seenIds.add(id);
+        }
+        entries.push(entry);
       }
       offset += page.games.length;
       totalCount = page.totalCount;
     }
-    return [...entries.values()];
+    return entries;
   };
 }
