@@ -2,7 +2,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from './generated/client.js';
 
 export { applyMigrations } from './apply-migrations.js';
-export { type CategorySlug, categories, categorySlugList } from './categories.js';
+export { type CategorySlug, categories, categorySlugList, isCategorySlug } from './categories.js';
 export { GameStatus, Prisma, PrismaClient } from './generated/client.js';
 export type { Feed, Game, GameOrientation, HiddenReason } from './generated/client.js';
 

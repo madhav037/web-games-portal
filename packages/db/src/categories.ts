@@ -21,3 +21,7 @@ export const categories = [
 export type CategorySlug = (typeof categories)[number]['slug'];
 
 export const categorySlugList: readonly CategorySlug[] = categories.map(({ slug }) => slug);
+
+export function isCategorySlug(slug: string): slug is CategorySlug {
+  return (categorySlugList as readonly string[]).includes(slug);
+}

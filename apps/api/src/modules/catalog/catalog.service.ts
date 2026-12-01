@@ -1,5 +1,5 @@
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
-import { type CategorySlug, categorySlugList, PrismaClient } from '@wgp/db';
+import { isCategorySlug, PrismaClient } from '@wgp/db';
 import { AppError } from '../../common/errors.js';
 import { Page } from '../../common/page.js';
 import { decodeGameCursor, encodeGameCursor } from './game-cursor.js';
@@ -13,9 +13,6 @@ const gameFields = {
   thumbnailUrl: true,
   publishedAt: true,
 } as const;
-
-const isCategorySlug = (slug: string): slug is CategorySlug =>
-  (categorySlugList as readonly string[]).includes(slug);
 
 @Injectable()
 export class CatalogService implements OnModuleDestroy {
