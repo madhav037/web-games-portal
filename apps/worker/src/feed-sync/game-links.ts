@@ -38,10 +38,11 @@ export async function replaceCategoryLinks(
   feedId: string,
   slugsByGame: ValuesByGame,
 ): Promise<string[]> {
-  await prisma.category.createMany({
-    data: categories.map(({ slug, name }) => ({ slug, name })),
-    skipDuplicates: true,
-  });
+  await prisma.$transaction(
+    categories.map(({ slug, name }) =>
+      prisma.category.upsert({ where: { slug }, create: { slug, name }, update: { name } }),
+    ),
+  );
   const idsBySlug = new Map(
     (await prisma.category.findMany()).map((category) => [category.slug, category.id]),
   );

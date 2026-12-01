@@ -145,7 +145,8 @@
           </li>
           <li>
             <b>Each entry is validated.</b> An entry with missing or malformed fields is skipped and
-            counted as failed; the rest of the run carries on.
+            counted as failed; the rest of the run carries on. A Game whose entry is downloaded but
+            invalid keeps its row as it was and is not treated as removed.
           </li>
           <li>
             <b>Is the download complete enough?</b> The worker compares the number of valid entries
@@ -318,7 +319,8 @@
         </li>
         <li>
           Category and Tag names are filled by the run itself; there is no admin screen until
-          month 2.
+          month 2. Category names follow the mapping file, so a renamed Category is renamed on the
+          next run.
         </li>
       </ul>
     </main>

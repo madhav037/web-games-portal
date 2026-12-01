@@ -803,6 +803,17 @@ describe('feed-sync job', () => {
     );
   });
 
+  it('gives each Category the name in the mapping file again on the next run', async () => {
+    await syncFeed('Playgama');
+    await prisma.category.update({ where: { slug: 'word-quiz' }, data: { name: 'Words' } });
+
+    await syncFeed('Playgama');
+
+    expect(await prisma.category.findUniqueOrThrow({ where: { slug: 'word-quiz' } })).toMatchObject(
+      { name: 'Word & Quiz' },
+    );
+  });
+
   it('keeps a Game no genre maps active and counts it as uncategorised', async () => {
     catalog = [
       playgamaEntry('1', { genres: ['puzzle'] }),
