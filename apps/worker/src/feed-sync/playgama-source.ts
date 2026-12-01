@@ -1,17 +1,91 @@
-export interface PlaygamaEntry {
-  id: string;
-  slug: string;
-  title: string;
-  description?: string;
-  howToPlayText?: string;
-  gameURL: string;
-  images: string[];
-  mobileReady?: string[];
-  inGamePurchases?: string;
-  screenOrientation?: { horizontal: boolean; vertical: boolean };
+import 'reflect-metadata';
+import { Type, plainToInstance } from 'class-transformer';
+import {
+  ArrayNotEmpty,
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUrl,
+  ValidateNested,
+  validateSync,
+} from 'class-validator';
+
+const httpsUrl = { protocols: ['https'], require_protocol: true };
+
+class ScreenOrientation {
+  @IsBoolean()
+  horizontal!: boolean;
+
+  @IsBoolean()
+  vertical!: boolean;
 }
 
-export type CatalogSource = () => Promise<PlaygamaEntry[]>;
+export class PlaygamaEntry {
+  @IsString()
+  @IsNotEmpty()
+  id!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  slug!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  title!: string;
+
+  @IsOptional()
+  @IsString()
+  description?: string;
+
+  @IsOptional()
+  @IsString()
+  howToPlayText?: string;
+
+  @IsUrl(httpsUrl)
+  gameURL!: string;
+
+  @IsArray()
+  @ArrayNotEmpty()
+  @IsUrl(httpsUrl, { each: true })
+  images!: string[];
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  genres?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  tags?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  mobileReady?: string[];
+
+  @IsOptional()
+  @IsIn(['Yes', 'No'])
+  inGamePurchases?: string;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ScreenOrientation)
+  screenOrientation?: ScreenOrientation;
+}
+
+export function validPlaygamaEntry(raw: unknown): PlaygamaEntry | undefined {
+  if (typeof raw !== 'object' || raw === null) {
+    return undefined;
+  }
+  const entry = plainToInstance(PlaygamaEntry, raw);
+  return validateSync(entry).length === 0 ? entry : undefined;
+}
+
+export type CatalogSource = () => Promise<readonly unknown[]>;
 
 export const PLAYGAMA_EXPORT_URL =
   'https://widgets.playgama.com/api/v1/partner/export/catalogue/games';

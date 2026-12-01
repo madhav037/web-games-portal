@@ -24,12 +24,20 @@ enum GameOrientation {
   @@map("game_orientation")
 }
 
+enum FeedSyncRunStatus {
+  ok
+  failed
+
+  @@map("feed_sync_run_status")
+}
+
 model Feed {
-  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  name      String   @unique
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  id        String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name      String        @unique
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
   games     Game[]
+  syncRuns  FeedSyncRun[]
 
   @@map("feeds")
 }
@@ -57,4 +65,24 @@ model Game {
   @@unique([feedId, feedGameId])
   @@index([status, publishedAt])
   @@map("games")
+}
+
+model FeedSyncRun {
+  id            String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  feedId        String            @map("feed_id") @db.Uuid
+  feed          Feed              @relation(fields: [feedId], references: [id], onDelete: Restrict)
+  startedAt     DateTime          @map("started_at") @db.Timestamptz
+  finishedAt    DateTime          @map("finished_at") @db.Timestamptz
+  status        FeedSyncRunStatus
+  entries       Int               @default(0)
+  added         Int               @default(0)
+  updated       Int               @default(0)
+  hidden        Int               @default(0)
+  failed        Int               @default(0)
+  uncategorised Int               @default(0)
+  warning       String?
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([feedId, status, startedAt])
+  @@map("feed_sync_runs")
 }

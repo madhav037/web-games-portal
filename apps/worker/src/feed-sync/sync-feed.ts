@@ -1,17 +1,39 @@
 import type { GameOrientation, PrismaClient } from '@wgp/db';
-import type { PlaygamaEntry } from './playgama-source.js';
+import { type PlaygamaEntry, validPlaygamaEntry } from './playgama-source.js';
 
 export const PLAYGAMA = 'Playgama';
 
 export async function syncFeed(
   prisma: PrismaClient,
   feedName: string,
-  entries: readonly PlaygamaEntry[],
+  download: readonly unknown[],
 ): Promise<void> {
   await prisma.feed.createMany({ data: [{ name: feedName }], skipDuplicates: true });
   const feed = await prisma.feed.findUniqueOrThrow({ where: { name: feedName } });
-  const firstRun = (await prisma.game.count({ where: { feedId: feed.id } })) === 0;
-  const seenAt = Date.now();
+  const startedAt = new Date();
+  const entries = download
+    .map(validPlaygamaEntry)
+    .filter((entry): entry is PlaygamaEntry => entry !== undefined);
+  const run = {
+    feedId: feed.id,
+    startedAt,
+    entries: entries.length,
+    failed: download.length - entries.length,
+  };
+  const lastOkRun = await prisma.feedSyncRun.findFirst({
+    where: { feedId: feed.id, status: 'ok' },
+    orderBy: { startedAt: 'desc' },
+  });
+  if (lastOkRun && entries.length * 5 < lastOkRun.entries * 4) {
+    await prisma.feedSyncRun.create({
+      data: { ...run, finishedAt: new Date(), status: 'failed' },
+    });
+    return;
+  }
+  const firstRun = !lastOkRun;
+  const seenAt = startedAt.getTime();
+  let added = 0;
+  let updated = 0;
 
   for (const [index, entry] of entries.entries()) {
     const fields = feedOwnedFields(entry);
@@ -24,6 +46,7 @@ export async function syncFeed(
       );
       if (changed) {
         await prisma.game.update({ where: { id: existing.id }, data: fields });
+        updated++;
       }
       continue;
     }
@@ -36,7 +59,12 @@ export async function syncFeed(
         publishedAt: new Date(firstRun ? seenAt - index : seenAt),
       },
     });
+    added++;
   }
+
+  await prisma.feedSyncRun.create({
+    data: { ...run, finishedAt: new Date(), status: 'ok', added, updated },
+  });
 }
 
 function feedOwnedFields(entry: PlaygamaEntry) {

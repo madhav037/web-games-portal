@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
-import { playgamaCatalogSource } from '../src/feed-sync/playgama-source.js';
+import { type PlaygamaEntry, playgamaCatalogSource } from '../src/feed-sync/playgama-source.js';
 
 interface ExportRequest {
   pagination: { limit: number; offset: number };
@@ -76,7 +76,9 @@ describe('Playgama catalog source', () => {
     const downloaded = await playgamaCatalogSource(url)();
 
     expect(downloaded).toHaveLength(1999);
-    expect(downloaded.map((entry) => entry.id)).toEqual(idsFrom(3000, 1999).map(String));
+    expect(downloaded.map((entry) => (entry as PlaygamaEntry).id)).toEqual(
+      idsFrom(3000, 1999).map(String),
+    );
   });
 
   it('fails the download when Playgama answers with an error', async () => {

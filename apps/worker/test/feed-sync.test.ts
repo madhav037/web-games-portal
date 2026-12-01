@@ -37,7 +37,7 @@ describe('feed-sync job', () => {
   let prisma: PrismaClient;
   let feedSyncQueue: Queue;
   let feedSyncEvents: QueueEvents;
-  let catalog: PlaygamaEntry[];
+  let catalog: unknown[];
 
   beforeAll(async () => {
     [postgres, redis] = await Promise.all([
@@ -67,7 +67,7 @@ describe('feed-sync job', () => {
   });
 
   beforeEach(async () => {
-    await prisma.$executeRaw`TRUNCATE games, feeds`;
+    await prisma.$executeRaw`TRUNCATE feed_sync_runs, games, feeds`;
     catalog = playgamaSample;
   });
 
@@ -306,6 +306,179 @@ describe('feed-sync job', () => {
       slug: 'mahjong-lines-classic',
       title: 'Mahjong Lines',
       publishedAt: hidden.publishedAt,
+    });
+  });
+
+  it('records each run with its status, times and the Games it added and updated', async () => {
+    const firstStart = new Date();
+    await syncFeed('Playgama');
+
+    catalog = [
+      playgamaEntry('200000'),
+      ...playgamaSample.map((entry) =>
+        entry.id === '118432' ? { ...entry, title: 'Mahjong Lines Deluxe' } : entry,
+      ),
+    ];
+    await syncFeed('Playgama');
+
+    const runs = await prisma.feedSyncRun.findMany({
+      orderBy: { startedAt: 'asc' },
+      include: { feed: true },
+    });
+    expect(runs).toEqual([
+      expect.objectContaining({
+        status: 'ok',
+        entries: 10,
+        added: 10,
+        updated: 0,
+        hidden: 0,
+        failed: 0,
+        uncategorised: 0,
+        warning: null,
+      }),
+      expect.objectContaining({ status: 'ok', entries: 11, added: 1, updated: 1, failed: 0 }),
+    ]);
+    expect(runs.map((run) => run.feed.name)).toEqual(['Playgama', 'Playgama']);
+    for (const run of runs) {
+      expect(run.startedAt.getTime()).toBeGreaterThanOrEqual(firstStart.getTime());
+      expect(run.finishedAt.getTime()).toBeGreaterThanOrEqual(run.startedAt.getTime());
+    }
+    expect(runs[1]?.startedAt.getTime()).toBeGreaterThanOrEqual(runs[0]?.finishedAt.getTime() ?? 0);
+  });
+
+  it('skips entries with missing or malformed fields, counts them as failed and syncs the rest', async () => {
+    const withoutId = { ...playgamaEntry('3'), id: undefined };
+    catalog = [
+      playgamaEntry('1'),
+      withoutId,
+      playgamaEntry('4', { slug: '' }),
+      playgamaEntry('5', { title: '' }),
+      playgamaEntry('6', { gameURL: 'http://playgama.com/export/game/game-6' }),
+      playgamaEntry('7', { gameURL: 'not a url' }),
+      playgamaEntry('8', { images: [] }),
+      { ...playgamaEntry('9'), images: undefined },
+      { ...playgamaEntry('10'), description: 42 },
+      { ...playgamaEntry('11'), howToPlayText: ['rules'] },
+      { ...playgamaEntry('12'), genres: 'puzzle' },
+      { ...playgamaEntry('13'), tags: [7] },
+      { ...playgamaEntry('14'), mobileReady: 'For Desktop' },
+      { ...playgamaEntry('15'), screenOrientation: { horizontal: 'yes', vertical: false } },
+      { ...playgamaEntry('16'), inGamePurchases: 'Maybe' },
+      'not an entry',
+      null,
+      {
+        ...playgamaEntry('2'),
+        description: null,
+        genres: ['puzzle'],
+        tags: ['mahjong-games'],
+        videos: [],
+        gender: ['Male'],
+      },
+    ];
+
+    await syncFeed('Playgama');
+
+    expect(
+      (await prisma.game.findMany({ orderBy: { feedGameId: 'asc' } })).map(
+        (game) => game.feedGameId,
+      ),
+    ).toEqual(['1', '2']);
+    expect(await prisma.feedSyncRun.findMany()).toEqual([
+      expect.objectContaining({ status: 'ok', entries: 2, added: 2, failed: 16 }),
+    ]);
+  });
+
+  it('changes nothing and records a failed run when under 80% of the last ok run is valid', async () => {
+    await syncFeed('Playgama');
+    const before = await prisma.game.findMany({ orderBy: { id: 'asc' } });
+
+    catalog = [
+      ...playgamaSample
+        .slice(0, 6)
+        .map((entry, index) => (index === 0 ? { ...entry, title: 'Renamed' } : entry)),
+      playgamaEntry('200000'),
+      playgamaEntry('200001', { title: '' }),
+      playgamaEntry('200002', { images: [] }),
+      playgamaEntry('200003', { gameURL: 'ftp://playgama.com/game' }),
+    ];
+    await syncFeed('Playgama');
+
+    expect(await prisma.game.findMany({ orderBy: { id: 'asc' } })).toEqual(before);
+    expect(await prisma.feedSyncRun.findMany({ orderBy: { startedAt: 'asc' } })).toEqual([
+      expect.objectContaining({ status: 'ok', entries: 10 }),
+      expect.objectContaining({ status: 'failed', entries: 7, added: 0, updated: 0, failed: 3 }),
+    ]);
+  });
+
+  it('proceeds when at least 80% of the last ok run is valid, ignoring failed runs', async () => {
+    await syncFeed('Playgama');
+    catalog = playgamaSample.slice(0, 7);
+    await syncFeed('Playgama');
+
+    catalog = [{ ...playgamaSample[0], title: 'Renamed' }, ...playgamaSample.slice(1, 8)];
+    await syncFeed('Playgama');
+    expect(
+      await prisma.game.findFirstOrThrow({ where: { feedGameId: playgamaSample[0]?.id } }),
+    ).toMatchObject({ title: 'Renamed' });
+
+    catalog = playgamaSample.slice(0, 7);
+    await syncFeed('Playgama');
+
+    expect(
+      (await prisma.feedSyncRun.findMany({ orderBy: { startedAt: 'asc' } })).map((run) => [
+        run.status,
+        run.entries,
+      ]),
+    ).toEqual([
+      ['ok', 10],
+      ['failed', 7],
+      ['ok', 8],
+      ['ok', 7],
+    ]);
+  });
+
+  it('treats a Feed with Games but no earlier ok run as a first run', async () => {
+    const feed = await prisma.feed.create({ data: { name: 'Playgama' } });
+    for (const feedGameId of ['1', '2', '3', '4', '5']) {
+      await prisma.game.create({
+        data: {
+          feedId: feed.id,
+          feedGameId,
+          slug: `walking-skeleton-${feedGameId}`,
+          title: 'Walking Skeleton Game',
+          embedUrl: 'https://playgama.com/export/game/walking-skeleton',
+          thumbnailUrl: 'https://static.playgama.com/walking-skeleton.png',
+          publishedAt: new Date(0),
+        },
+      });
+    }
+    await prisma.feedSyncRun.create({
+      data: {
+        feedId: feed.id,
+        startedAt: new Date(),
+        finishedAt: new Date(),
+        status: 'failed',
+        entries: 1000,
+      },
+    });
+    catalog = [playgamaEntry('300'), playgamaEntry('200'), playgamaEntry('100')];
+
+    await syncFeed('Playgama');
+
+    const added = await prisma.game.findMany({
+      where: { feedGameId: { in: ['100', '200', '300'] } },
+      orderBy: { publishedAt: 'desc' },
+    });
+    expect(added.map((game) => game.feedGameId)).toEqual(['300', '200', '100']);
+    expect(added.map((game) => game.publishedAt.getTime())).toEqual([
+      added[0]?.publishedAt.getTime(),
+      (added[0]?.publishedAt.getTime() ?? 0) - 1,
+      (added[0]?.publishedAt.getTime() ?? 0) - 2,
+    ]);
+    expect(await prisma.feedSyncRun.findFirst({ orderBy: { startedAt: 'desc' } })).toMatchObject({
+      status: 'ok',
+      entries: 3,
+      added: 3,
     });
   });
 
