@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Clean and modern, phone</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:inherit}
+.p2{--bg:#F5F6F8;--surface:#FFFFFF;--ink:#0E1220;--muted:#596070;--line:#E3E6EC;--accent:#FF6B35;--onaccent:#1A0A02;--link:#C2410C;--tint:#FFF1EA;--shadow:0 1px 2px rgba(16,24,40,.06),0 8px 24px rgba(16,24,40,.07);--shadow2:0 2px 4px rgba(16,24,40,.08),0 18px 40px rgba(16,24,40,.14);--bar:rgba(255,255,255,.86)}
+.p2.dark{--bg:#0C0E13;--surface:#171A22;--ink:#F3F4F7;--muted:#A3AAB8;--line:#272C37;--accent:#FF7A47;--onaccent:#1A0A02;--link:#FF915F;--tint:#2A1A12;--shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35);--shadow2:0 2px 4px rgba(0,0,0,.5),0 18px 40px rgba(0,0,0,.5);--bar:rgba(23,26,34,.88)}
+.p2 .card{transition:transform .25s ease,box-shadow .25s ease}
+.p2 .card img{transition:transform .35s ease}
+.p2 .card:hover{transform:translateY(-4px);box-shadow:var(--shadow2)}
+.p2 .card:hover img{transform:scale(1.04)}
+.p2 .btn{transition:transform .12s ease,filter .12s ease}
+.p2 .btn:active,.p2 .card:active{transform:scale(.97)}
+.p2 .row{scrollbar-width:none}
+.p2 .row::-webkit-scrollbar{display:none}
+.p2 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@keyframes p2in{0%{opacity:0;transform:translateY(10px) scale(.96)}100%{opacity:1;transform:none}}
+.p2 .rise{animation:p2in .35s cubic-bezier(.2,.8,.2,1)}
+@media (prefers-reduced-motion: reduce){.p2 .card,.p2 .card img,.p2 .btn,.p2 .rise{transition:none;animation:none}.p2 .card:hover,.p2 .card:hover img{transform:none}}
+</style>
+</helmet>
+<div class="p2 {{themeClass}}" style="width: 390px; height: 844px; position: relative; overflow: hidden; background: var(--bg); color: var(--ink); font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif">
+
+<sc-if value="{{ onHome }}" hint-placeholder-val="{{ true }}">
+<div style="position: absolute; inset: 0; overflow-y: auto; padding-bottom: 96px">
+  <header style="display: flex; align-items: center; gap: 10px; padding: 18px 20px 12px">
+    <sc-if value="{{ wordmark }}" hint-placeholder-val="{{ true }}">
+      <span style="display: inline-flex; align-items: baseline; gap: 2px; font-weight: 800; font-size: 25px; letter-spacing: -0.8px">playnest<span style="width: 8px; height: 8px; border-radius: 50%; background: var(--accent)"></span></span>
+      <span style="flex: 1"></span>
+    </sc-if>
+    <sc-if value="{{ searchBox }}" hint-placeholder-val="{{ false }}">
+      <span style="display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--ink); color: var(--bg); font-weight: 800; font-size: 20px">p</span>
+      <label style="flex: 1; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); color: var(--muted)">
+        <dc-import name="Icon" glyph="search" size="18" hint-size="18px,18px"></dc-import>
+        <input placeholder="Search games" aria-label="Search games" style="border: 0; outline: 0; background: transparent; font: inherit; font-size: 15px; color: var(--ink); width: 100%">
+      </label>
+    </sc-if>
+    <sc-if value="{{ searchIcon }}" hint-placeholder-val="{{ true }}">
+      <button class="btn" aria-label="Search" style="width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 14px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow); cursor: pointer">
+        <dc-import name="Icon" glyph="search" size="20" hint-size="20px,20px"></dc-import>
+      </button>
+    </sc-if>
+  </header>
+
+  <sc-if value="{{ chips }}" hint-placeholder-val="{{ true }}">
+    <nav aria-label="Categories" class="row" style="display: flex; gap: 8px; overflow-x: auto; padding: 0 20px 14px">
+      <a href="#" aria-current="page" class="btn" style="flex: none; display: inline-flex; align-items: center; height: 38px; padding: 0 16px; border-radius: 999px; background: var(--ink); color: var(--bg); font-weight: 700; font-size: 14px; text-decoration: none">For you</a>
+      <sc-for list="{{ allCats }}" as="c" hint-placeholder-count="5">
+        <a href="#" class="btn" style="flex: none; display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 14px 0 11px; border-radius: 999px; background: var(--surface); box-shadow: var(--shadow); font-weight: 600; font-size: 14px; text-decoration: none; white-space: nowrap">
+          <span style="display: inline-flex; color: {{c.hue}}"><dc-import name="Icon" glyph="{{c.g}}" size="17" hint-size="17px,17px"></dc-import></span>{{c.n}}
+        </a>
+      </sc-for>
+    </nav>
+  </sc-if>
+
+  <section style="padding: 0 20px">
+    <button class="card" onClick="{{feat.pick}}" style="position: relative; display: block; width: 100%; padding: 0; border: 0; border-radius: 24px; overflow: hidden; box-shadow: var(--shadow); background: #000; cursor: pointer; text-align: left; font: inherit">
+      <img src="{{feat.img}}" alt="" style="display: block; width: 100%; aspect-ratio: 4 / 3.4; object-fit: cover">
+      <span style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0) 40%, rgba(0,0,0,.78) 100%)"></span>
+      <span style="position: absolute; left: 18px; right: 18px; bottom: 18px; display: flex; align-items: flex-end; gap: 12px; color: #FFFFFF">
+        <span style="flex: 1; min-width: 0">
+          <span style="display: block; font-size: 12px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: #FFD2BF">Featured today</span>
+          <span style="display: block; margin-top: 4px; font-weight: 800; font-size: 28px; line-height: 1.05; letter-spacing: -0.6px">{{feat.t}}</span>
+          <span style="display: block; margin-top: 4px; font-size: 13px; color: #E4E7EC">{{feat.c}}</span>
+        </span>
+        <span style="flex: none; display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 18px 0 14px; border-radius: 999px; background: var(--accent); color: var(--onaccent); font-weight: 800; font-size: 15px">
+          <dc-import name="Icon" glyph="play" size="15" hint-size="15px,15px"></dc-import>Play
+        </span>
+      </span>
+    </button>
+  </section>
+
+  <div style="display: flex; align-items: baseline; justify-content: space-between; padding: 28px 20px 12px">
+    <h2 style="margin: 0; font-weight: 800; font-size: 20px; letter-spacing: -0.4px">New this week</h2>
+    <a href="#" style="font-weight: 700; font-size: 14px; color: var(--link); text-decoration: none">See all</a>
+  </div>
+  <div class="row" style="display: flex; gap: 14px; overflow-x: auto; padding: 0 20px 12px">
+    <sc-for list="{{ newGames }}" as="g" hint-placeholder-count="3">
+      <button class="card" onClick="{{g.pick}}" style="flex: none; width: 168px; padding: 0; text-align: left; background: transparent; color: var(--ink); border: 0; border-radius: 18px; font: inherit; cursor: pointer">
+        <span style="position: relative; display: block; border-radius: 18px; overflow: hidden; box-shadow: var(--shadow)">
+          <img src="{{g.img}}" alt="" style="display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover">
+          <span style="position: absolute; top: 8px; left: 8px; background: var(--surface); color: var(--ink); font-weight: 800; font-size: 11px; padding: 3px 8px; border-radius: 999px">New</span>
+        </span>
+        <span style="display: block; padding: 8px 2px 0; font-weight: 700; font-size: 14px; line-height: 1.3">{{g.t}}</span>
+        <span style="display: block; padding: 2px 2px 0; font-size: 12px; color: var(--muted)">{{g.c}}</span>
+      </button>
+    </sc-for>
+  </div>
+
+  <div style="display: flex; align-items: baseline; justify-content: space-between; padding: 22px 20px 12px">
+    <h2 style="margin: 0; font-weight: 800; font-size: 20px; letter-spacing: -0.4px">Browse</h2>
+    <a href="#" style="font-weight: 700; font-size: 14px; color: var(--link); text-decoration: none">All categories</a>
+  </div>
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 0 20px">
+    <sc-for list="{{ tiles }}" as="c" hint-placeholder-count="4">
+      <a href="#" class="card" style="display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 12px; border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); text-decoration: none; font-weight: 700; font-size: 15px; line-height: 1.2">
+        <span style="flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; background: {{c.soft}}; color: {{c.hue}}">
+          <dc-import name="Icon" glyph="{{c.g}}" size="21" hint-size="21px,21px"></dc-import>
+        </span>{{c.n}}
+      </a>
+    </sc-for>
+  </div>
+
+  <div style="display: flex; align-items: baseline; justify-content: space-between; padding: 28px 20px 12px">
+    <h2 style="margin: 0; font-weight: 800; font-size: 20px; letter-spacing: -0.4px">Puzzles to unwind</h2>
+    <a href="#" style="font-weight: 700; font-size: 14px; color: var(--link); text-decoration: none">See all</a>
+  </div>
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 112px; grid-auto-flow: dense; gap: 10px; padding: 0 20px">
+    <sc-for list="{{ bento }}" as="g" hint-placeholder-count="4">
+      <button class="card" onClick="{{g.pick}}" style="grid-column: {{g.col}}; grid-row: {{g.row}}; position: relative; padding: 0; border: 0; border-radius: 18px; overflow: hidden; box-shadow: var(--shadow); background: var(--surface); cursor: pointer; font: inherit; text-align: left">
+        <img src="{{g.img}}" alt="" style="display: block; width: 100%; height: 100%; object-fit: cover">
+        <span style="position: absolute; inset: auto 0 0 0; padding: 22px 10px 9px; background: linear-gradient(180deg, rgba(0,0,0,0), rgba(0,0,0,.72)); color: #FFFFFF; font-weight: 700; font-size: 13px; line-height: 1.2">{{g.t}}</span>
+      </button>
+    </sc-for>
+  </div>
+
+  <div style="display: flex; align-items: baseline; justify-content: space-between; padding: 28px 20px 8px">
+    <h2 style="margin: 0; font-weight: 800; font-size: 20px; letter-spacing: -0.4px">Play with a friend</h2>
+    <a href="#" style="font-weight: 700; font-size: 14px; color: var(--link); text-decoration: none">2 Player</a>
+  </div>
+  <div style="margin: 0 20px; border-radius: 20px; background: var(--surface); box-shadow: var(--shadow); overflow: hidden">
+    <sc-for list="{{ friendGames }}" as="g" hint-placeholder-count="3">
+      <div style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-top: 1px solid var(--line)">
+        <img src="{{g.img}}" alt="" style="flex: none; width: 64px; height: 48px; border-radius: 10px; object-fit: cover">
+        <span style="flex: 1; min-width: 0">
+          <span style="display: block; font-weight: 700; font-size: 15px">{{g.t}}</span>
+          <span style="display: block; font-size: 12px; color: var(--muted)">{{g.c}}</span>
+        </span>
+        <button class="btn" onClick="{{g.pick}}" style="flex: none; height: 34px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--tint); color: var(--link); font: inherit; font-weight: 800; font-size: 13px; cursor: pointer">Play</button>
+      </div>
+    </sc-for>
+  </div>
+
+  <footer style="display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 28px 20px 8px; color: var(--muted); font-size: 13px">
+    <span style="font-weight: 800; color: var(--ink)">playnest</span>
+    <a href="#" style="text-decoration: none">About</a><a href="#" style="text-decoration: none">Privacy</a><a href="#" style="text-decoration: none">Terms</a><a href="#" style="text-decoration: none">Contact</a>
+  </footer>
+</div>
+
+<sc-if value="{{ tabs }}" hint-placeholder-val="{{ true }}">
+  <nav aria-label="Main" style="position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-around; padding: 8px 8px 20px; background: var(--bar); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-top: 1px solid var(--line)">
+    <a href="#" aria-current="page" style="display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 64px; padding: 4px; text-decoration: none; font-size: 11px; font-weight: 700; color: var(--link)">
+      <dc-import name="Icon" glyph="home" size="23" hint-size="23px,23px"></dc-import>Home
+    </a>
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 64px; padding: 4px; text-decoration: none; font-size: 11px; font-weight: 600; color: var(--muted)">
+      <dc-import name="Icon" glyph="grid" size="23" hint-size="23px,23px"></dc-import>Categories
+    </a>
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 64px; padding: 4px; text-decoration: none; font-size: 11px; font-weight: 600; color: var(--muted)">
+      <dc-import name="Icon" glyph="search" size="23" hint-size="23px,23px"></dc-import>Search
+    </a>
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 64px; padding: 4px; text-decoration: none; font-size: 11px; font-weight: 600; color: var(--muted)">
+      <dc-import name="Icon" glyph="user" size="23" hint-size="23px,23px"></dc-import>You
+    </a>
+  </nav>
+</sc-if>
+</sc-if>
+
+<sc-if value="{{ onGame }}" hint-placeholder-val="{{ false }}">
+<div class="rise" style="position: absolute; inset: 0; overflow-y: auto; padding-bottom: 28px">
+  <div style="display: flex; align-items: center; gap: 6px; padding: 12px 14px">
+    <button class="btn" onClick="{{goHome}}" aria-label="Back" style="width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 14px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow); cursor: pointer">
+      <dc-import name="Icon" glyph="back" size="20" hint-size="20px,20px"></dc-import>
+    </button>
+    <span style="flex: 1; min-width: 0; padding-left: 6px; font-weight: 700; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{game.t}}</span>
+    <button class="btn" aria-label="Fullscreen" style="width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 14px; background: transparent; color: var(--ink); cursor: pointer">
+      <dc-import name="Icon" glyph="fullscreen" size="20" hint-size="20px,20px"></dc-import>
+    </button>
+    <button class="btn" aria-label="Share" style="width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 14px; background: transparent; color: var(--ink); cursor: pointer">
+      <dc-import name="Icon" glyph="share" size="20" hint-size="20px,20px"></dc-import>
+    </button>
+  </div>
+
+  <div style="position: relative; margin: 0 14px; border-radius: 22px; overflow: hidden; aspect-ratio: 16 / 10; background: #0B0D12; box-shadow: var(--shadow)">
+    <sc-if value="{{ notPlaying }}" hint-placeholder-val="{{ true }}">
+      <img src="{{game.img}}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover">
+    </sc-if>
+    <sc-if value="{{ playing }}" hint-placeholder-val="{{ false }}">
+      <div class="rise" style="position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; text-align: center; color: #F3F4F7">
+        <div>
+          <div style="font-weight: 800; font-size: 20px">{{game.t}} is playing</div>
+          <div style="font-size: 13px; margin-top: 6px; color: #A3AAB8">The Playgama game frame loads here</div>
+        </div>
+      </div>
+    </sc-if>
+  </div>
+
+  <div style="padding: 18px 20px 0">
+    <h1 style="margin: 0; font-weight: 800; font-size: 27px; line-height: 1.1; letter-spacing: -0.6px">{{game.t}}</h1>
+    <p style="margin: 6px 0 0; font-size: 14px; color: var(--muted)">{{game.c}} · {{game.o}} · Free</p>
+    <button class="btn" onClick="{{startPlay}}" style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 54px; margin-top: 16px; border: 0; border-radius: 16px; background: var(--accent); color: var(--onaccent); font: inherit; font-weight: 800; font-size: 17px; cursor: pointer">
+      <dc-import name="Icon" glyph="play" size="17" hint-size="17px,17px"></dc-import>{{playLabel}}
+    </button>
+    <div style="display: flex; gap: 10px; margin-top: 10px">
+      <a href="#" class="btn" style="flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 46px; border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); text-decoration: none; font-weight: 700; font-size: 14px">
+        <dc-import name="Icon" glyph="friends" size="18" hint-size="18px,18px"></dc-import>Challenge a friend
+      </a>
+    </div>
+
+    <div role="tablist" style="display: flex; gap: 4px; margin-top: 22px; padding: 4px; border-radius: 14px; background: var(--line)">
+      <button role="tab" aria-selected="{{aboutOn}}" onClick="{{showAbout}}" style="flex: 1; height: 38px; border: 0; border-radius: 11px; background: {{aboutBg}}; color: var(--ink); font: inherit; font-weight: 700; font-size: 14px; cursor: pointer">About</button>
+      <button role="tab" aria-selected="{{howOn}}" onClick="{{showHow}}" style="flex: 1; height: 38px; border: 0; border-radius: 11px; background: {{howBg}}; color: var(--ink); font: inherit; font-weight: 700; font-size: 14px; cursor: pointer">How to play</button>
+    </div>
+    <p style="margin: 14px 0 0; font-size: 15px; line-height: 1.6; color: var(--muted)">{{tabText}}</p>
+  </div>
+
+  <h2 style="margin: 0; padding: 26px 20px 8px; font-weight: 800; font-size: 20px; letter-spacing: -0.4px">More like this</h2>
+  <div style="margin: 0 20px; border-radius: 20px; background: var(--surface); box-shadow: var(--shadow); overflow: hidden">
+    <sc-for list="{{ similar }}" as="g" hint-placeholder-count="4">
+      <button onClick="{{g.pick}}" style="display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border: 0; border-top: 1px solid var(--line); background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer">
+        <img src="{{g.img}}" alt="" style="flex: none; width: 64px; height: 48px; border-radius: 10px; object-fit: cover">
+        <span style="flex: 1; min-width: 0">
+          <span style="display: block; font-weight: 700; font-size: 15px">{{g.t}}</span>
+          <span style="display: block; font-size: 12px; color: var(--muted)">{{g.c}}</span>
+        </span>
+      </button>
+    </sc-for>
+  </div>
+</div>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light","section":"Look"},"nav":{"editor":"enum","options":["A","B","C"],"default":"C","section":"Phone navigation"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  games() {
+    const B = '/_blob/';
+    return [
+      { id: 'moto', t: 'Moto X3M', c: 'Racing & Driving', o: 'Landscape', img: B + '48dffd16451942956f46b827a2c9cd85', d: 'An awesome bike game with challenging levels. Choose a bike, put your helmet on, pass the obstacles and beat the clock on tons of off-road circuits.' },
+      { id: 'fruit', t: 'Fruit Merge: Juicy Drop', c: 'Puzzle', o: 'Portrait', img: B + '957a6fe2cbbd3bf5b1adade5ba6ba0e2', d: 'Merge two small fruits into a bigger one, and keep going until you grow a giant fruit.' },
+      { id: 'basket', t: 'Basketball Stars', c: 'Sports', o: 'Landscape', img: B + 'f0cd2959e1403dbb3e3290e972e8bf58', d: 'A 2-player basketball game. Choose your team and enter a challenging tournament.' },
+      { id: 'soccer', t: 'Soccer Random', c: 'Sports', o: 'Landscape', img: B + '690a9e58a0b3f2fa47ca355f1d682eb9', d: 'A funny physics soccer game where every match is unpredictable from the first kick.' },
+      { id: 'mahjong', t: 'Mahjong Lines', c: 'Board & Card', o: 'Portrait', img: B + '691286e0c410b1022d9ed1b3ff0dd7c3', d: 'Connect pairs of matching tiles with a path of no more than three straight lines.' },
+      { id: 'chess', t: 'Chess Online', c: 'Board & Card', o: 'Both', img: B + '93c9a5318440763158b7121563091292', d: 'Classic chess against the computer, for beginners and experts alike.' },
+      { id: 'tbworld', t: 'TB World', c: 'Dress-up & Makeover', o: 'Portrait', img: B + '38952b3929c00b28f4a284f7d3359328', d: 'Create one-of-a-kind looks and cozy interiors.' },
+      { id: 'hedgies', t: 'Hedgies', c: 'Simulation', o: 'Landscape', img: B + '4ff6d2687904e45f37fb61cdf861bea9', d: 'Help a hedgehog turn an abandoned plot of land into a bustling farm.' },
+      { id: 'frog', t: 'Find the Frog', c: 'Puzzle', o: 'Both', img: B + '91739e962a86a791f606673343ed8699', d: 'A hidden-object hunt: spot the frog hiding in every scene.' },
+      { id: 'arcade', t: 'My Arcade Center', c: 'Idle & Clicker', o: 'Portrait', img: B + '067ae3d25502e034db97dcbf9513410b', d: 'Build, expand and run your own arcade, from one small room to a games empire.' },
+      { id: 'diamant', t: 'Diamant: Match 3 Sky Story', c: 'Puzzle', o: 'Portrait', img: B + 'e8b7be3295aa788f5a3bfdb1e06bb148', d: 'A match-3 adventure where you build your own soaring city in the sky.' },
+      { id: 'cake', t: 'Piece of Cake: Merge & Bake', c: 'Puzzle', o: 'Portrait', img: B + '35496db3efdaa87ab1399354f09b7246', d: 'Merge puzzles meet café management in a mansion full of family secrets.' },
+      { id: 'cat', t: 'Cat Life Simulator', c: 'Animals', o: 'Landscape', img: B + '734925d828a877fc14f424c83f9d6de0', d: 'Play as a mischievous cat causing mayhem in Grandma’s house.' },
+      { id: 'color', t: 'Coloring Book: Color by Number', c: 'Puzzle', o: 'Portrait', img: B + '0662d6d5b3e7f5f0f8481614cd74ac52', d: 'Relax and bring colourful pixel art to life, one number at a time.' },
+      { id: 'words', t: 'Word Finder', c: 'Word & Quiz', o: 'Portrait', img: B + 'acf3cf733f9920439692e10f18961463', d: 'Find the hidden words. Ten minutes a day keeps your mind sharp.' },
+      { id: 'blocks', t: 'Kick Lucky Blocks', c: 'Platformer & Obby', o: 'Landscape', img: B + 'fc1de9ddc8be5f85e5d6a390708eafb7', d: 'Kick lucky blocks across growing arenas, upgrade and hunt for rewards.' }
+    ];
+  }
+  renderVals() {
+    const st = this.state || {};
+    const dark = (this.props.theme ?? 'light') === 'dark';
+    const nav = this.props.nav ?? 'C';
+    const screen = st.screen ?? 'home';
+    const items = this.games().map((g) => ({ ...g, pick: () => this.setState({ screen: 'game', gid: g.id, playing: false, tab: 'about' }) }));
+    const by = {};
+    items.forEach((g) => { by[g.id] = g; });
+    const list = (ids) => ids.map((id) => by[id]);
+    const game = by[st.gid ?? 'moto'];
+    const hues = ['#7C5CFF', '#F2690D', '#12A15E', '#0B8BD6', '#E5484D', '#D6409F', '#C98500', '#2E7CF6'];
+    const names = [['Puzzle', 'puzzle'], ['Arcade', 'arcade'], ['Action', 'action'], ['Simulation', 'simulation'], ['Platformer & Obby', 'platformer'], ['Adventure', 'adventure'], ['Racing & Driving', 'racing'], ['Shooting', 'shooting'], ['Idle & Clicker', 'idle'], ['2 Player', 'friends'], ['Strategy', 'strategy'], ['Animals', 'animals'], ['Board & Card', 'board'], ['Sports', 'sports'], ['Dress-up', 'dressup'], ['Word & Quiz', 'word'], ['Cooking', 'cooking']];
+    const soft = (hex) => hex + (dark ? '2E' : '1F');
+    const allCats = names.map(([n, g], i) => ({ n, g, hue: hues[i % hues.length], soft: soft(hues[i % hues.length]) }));
+    const tiles = ['Puzzle', 'Racing & Driving', 'Sports', 'Dress-up', 'Cooking', 'Animals', '2 Player', 'Board & Card'].map((n, i) => ({ ...allCats.find((c) => c.n === n), hue: hues[i], soft: soft(hues[i]) }));
+    const shapes = { diamant: ['span 2', 'span 2'], cake: ['span 1', 'span 2'] };
+    const bento = list(['diamant', 'cake', 'fruit', 'frog', 'color', 'words']).map((g) => ({ ...g, col: (shapes[g.id] || ['span 1'])[0], row: (shapes[g.id] || ['span 1', 'span 1'])[1] }));
+    const similar = items.filter((g) => g.id !== game.id).sort((a, b) => (b.c === game.c) - (a.c === game.c)).slice(0, 5);
+    const tab = st.tab ?? 'about';
+    const active = dark ? '#171A22' : '#FFFFFF';
+    return {
+      themeClass: dark ? 'dark' : '',
+      onHome: screen === 'home',
+      onGame: screen === 'game',
+      wordmark: nav !== 'B',
+      searchBox: nav === 'B',
+      searchIcon: nav !== 'B',
+      chips: nav !== 'A',
+      tabs: nav !== 'B',
+      allCats,
+      tiles,
+      feat: by.moto,
+      newGames: list(['fruit', 'soccer', 'cake', 'blocks', 'cat', 'arcade']),
+      bento,
+      friendGames: list(['basket', 'chess', 'soccer']),
+      game,
+      similar,
+      playing: !!st.playing,
+      notPlaying: !st.playing,
+      playLabel: st.playing ? 'Playing' : 'Play now',
+      startPlay: () => this.setState({ playing: true }),
+      goHome: () => this.setState({ screen: 'home', playing: false }),
+      aboutOn: tab === 'about' ? 'true' : 'false',
+      howOn: tab === 'how' ? 'true' : 'false',
+      aboutBg: tab === 'about' ? active : 'transparent',
+      howBg: tab === 'how' ? active : 'transparent',
+      showAbout: () => this.setState({ tab: 'about' }),
+      showHow: () => this.setState({ tab: 'how' }),
+      tabText: tab === 'about' ? game.d : '[How to play: Playgama\'s own how-to-play text for this game appears here.]'
+    };
+  }
+}
+</script>
+</body>
+</html>

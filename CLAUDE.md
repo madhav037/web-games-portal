@@ -75,6 +75,11 @@ The apps and packages are added by the first scaffold spec. Until then only root
 ## Coding standards
 
 - **Ponytail first:** reuse what exists, add nothing speculative, and delete instead of adding when you can.
+- **No duplicate code, frontend or backend:**
+  - Before writing a component, helper, DTO, query or style, search for one that exists and use it.
+  - When code is needed a second time, extract it instead of copying it: to `components/ui/`, `lib/`, `common/`, or a shared package when two apps use it.
+  - Design values come only from the tokens in `apps/web/app/globals.css`; never hard-code a colour, radius or font in a component.
+  - The web design system is in `apps/web/DESIGN.md`.
 - **No comments in code.** The only exceptions are `// shortcut: <limit>, <when to upgrade>` and `// eslint-disable-next-line <rule> -- <reason>`. Names carry the meaning; the PR or an ADR carries the why. The PostToolUse hook enforces this.
 - **TypeScript:** `strict` on, no `any` (use `unknown` and narrow it). Named exports, except where Next.js requires a default export. File names in kebab-case; components and classes in PascalCase.
 - **Reuse layers:**
