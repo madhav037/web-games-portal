@@ -26,7 +26,7 @@
         <svg
           viewBox="0 0 1190 410"
           role="img"
-          aria-label="Activity diagram: the worker downloads Playgama's catalog newest-first and validates each entry; if the valid entries are under 80% of the last good run's it records a failed run and stops; otherwise it applies the filter file, maps genres to Categories and cleans Tags, writes Games to Postgres and records the run."
+          aria-label="Activity diagram: the worker downloads Playgama's catalog newest-first and validates each entry; if there are no valid entries, or under 80% of the last good run's, it records a failed run and stops; otherwise it applies the filter file, maps genres to Categories and cleans Tags, writes Games to Postgres and records the run."
         >
           <defs>
             <marker id="arrow-pg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -71,7 +71,7 @@
 
           <g data-step="4">
             <path class="flow dashed" d="M442 194 V318" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-pg)" />
-            <text class="label" x="434" y="240" text-anchor="end">[valid entries under</text>
+            <text class="label" x="434" y="240" text-anchor="end">[no valid entries, or under</text>
             <text class="label" x="434" y="254" text-anchor="end">80% of last good run]</text>
             <rect class="object" x="382" y="318" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
             <text class="name" x="442" y="337" text-anchor="middle">feed_sync_runs</text>
@@ -141,7 +141,9 @@
             "Download all Games" button, newest-first in large pages, dropping any id seen twice.
             Sorting by creation date keeps paging stable while Playgama re-ranks its games. This
             source is gated: nothing built on it goes public until Playgama confirms in writing, or
-            the job moves to the Partner API.
+            the job moves to the Partner API. If the pages stop before Playgama's
+            <code>totalCount</code>, the download fails and the run is recorded as failed, so a
+            partial catalog never reaches the next steps.
           </li>
           <li>
             <b>Each entry is validated.</b> An entry with missing or malformed fields is skipped and
@@ -151,12 +153,12 @@
           <li>
             <b>Is the download complete enough?</b> The worker compares the number of valid entries
             with the <code>entries</code> count of the Feed's last successful run. The first run has
-            no earlier count, so it always proceeds.
+            no earlier count, so it proceeds, unless it has no valid entries at all.
           </li>
           <li>
-            <b>If it holds under 80% of that count</b>, the download is treated as broken: the run
-            is recorded as failed and nothing in the Catalog changes, so a bad night can never hide
-            hundreds of Games.
+            <b>If it holds no valid entries, or under 80% of that count</b>, the download is treated
+            as broken: the run is recorded as failed and nothing in the Catalog changes, so a bad
+            night can never hide hundreds of Games or empty the Catalog.
           </li>
           <li>
             <b>The filter file decides active or Hidden.</b> Brand words (title and slug), Family-safe
@@ -181,7 +183,8 @@
           <li>
             <b>The run is recorded</b> in <code>feed_sync_runs</code> with its valid entries and the
             added, updated, hidden, failed and uncategorised counts, plus a warning when the partner ID is missing. The next
-            run's 80% check reads this row.
+            run's 80% check reads this row. A failed run (download error, write error or safety
+            stop) also writes one JSON log line with its cause and counts.
           </li>
         </ol>
       </figure>
@@ -236,12 +239,13 @@
           <text class="sub" x="652" y="90">+ PK FK game_id</text>
           <text class="sub" x="652" y="112">+ PK FK category_id</text>
 
-          <rect class="object" x="870" y="40" width="160" height="116" fill="#fff" stroke="#1d1d1f" />
+          <rect class="object" x="870" y="40" width="160" height="138" fill="#fff" stroke="#1d1d1f" />
           <line class="lane" x1="870" y1="70" x2="1030" y2="70" stroke="#d6d3cb" />
           <text class="name" x="950" y="60" text-anchor="middle">categories</text>
           <text class="sub" x="882" y="90">+ PK id</text>
           <text class="sub" x="882" y="112">+ slug (unique)</text>
           <text class="sub" x="882" y="134">+ name</text>
+          <text class="sub" x="882" y="156">+ updated_at</text>
 
           <rect class="object" x="640" y="230" width="150" height="94" fill="#fff" stroke="#1d1d1f" />
           <line class="lane" x1="640" y1="260" x2="790" y2="260" stroke="#d6d3cb" />

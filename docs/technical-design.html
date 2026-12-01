@@ -373,9 +373,9 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
       <li><b>Source:</b> the export endpoint, newest-first, deduped by id. <b>Gate:</b> nothing goes public (month 3) until Playgama confirms a nightly pull in writing, or the job moves to the Partner API. The download is one function.</li>
       <li><b>Partner ID:</b> optional worker setting <code>PLAYGAMA_CLID</code>; the sync appends <code>?clid=</code> to every embed URL, and warns when it is missing. Required before the month-2 beta.</li>
       <li><b>Fields:</b> title, description, how to play, orientation, phone/PC flags, in-game purchases, embed URL, thumbnail. The Feed owns them and every sync overwrites them; slugs never change. First run spreads published times in Playgama's newest-first order.</li>
-      <li><b>17 Categories</b> of our own from a versioned genre mapping (a Game can be in several; unmapped Games stay active). <b>Tags</b> from Playgama's tags minus brand, platform and boys/girls tags.</li>
+      <li><b>17 Categories</b> of our own from a versioned genre mapping (a Game can be in several; unmapped Games stay active; names follow the mapping file). <b>Tags</b> from Playgama's tags minus brand, platform and boys/girls tags.</li>
       <li><b>Hidden with a reason:</b> brand, not-family-safe, unsupported-host, removed-from-feed, manual. Filters are recomputed every run; manual is never touched; an allowlist and a hand list of lookalikes live in one filter file. 163 hidden, 2,928 active (1 Dec 2026).</li>
-      <li><b>Safety:</b> valid entries under 80% of the last good run's <code>entries</code> change nothing; invalid entries are skipped and counted; each run writes <code>feed_sync_runs</code>.</li>
+      <li><b>Safety:</b> valid entries under 80% of the last good run's <code>entries</code>, or none at all (even on the first run), change nothing; a download whose pages stop before <code>totalCount</code> fails; invalid entries are skipped and counted; each run writes <code>feed_sync_runs</code>, and a failed run logs its cause and counts as one JSON line.</li>
     </ul>
   </div>
   <h3 style="margin-top:1.5rem">Feed catalog endpoints <span class="small muted">(found 2026-11-28)</span></h3>
@@ -537,7 +537,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
         <tr><td><code>sessions</code></td><td>user_id, token_hash, expires_at, last_seen_at</td><td>Readable from any language</td></tr>
         <tr><td><code>games</code></td><td>slug, title, description, how_to_play, controls, thumbnail_url, orientation, is_multiplayer, phone/PC flags, has_in_game_purchases, status, hidden_reason, feed_id, feed_game_id, embed_url</td><td>One copy per game; thumbnails linked from the feed in month 1, R2 key added in month 2</td></tr>
         <tr><td><code>feeds</code></td><td>name, api_config, revenue_terms_note</td><td>One row per feed</td></tr>
-        <tr><td><code>categories</code> · <code>tags</code></td><td>slug, name (+ join tables)</td><td></td></tr>
+        <tr><td><code>categories</code> · <code>tags</code></td><td>slug, name (+ updated_at on categories; join tables)</td><td>The sync renames a Category when the mapping file does</td></tr>
         <tr><td><code>favorites</code> · <code>play_history</code> · <code>ratings</code></td><td>user_id, game_id, …</td><td></td></tr>
         <tr><td><code>challenges</code></td><td>code, game_id, creator_user_id, message, opens</td><td></td></tr>
         <tr><td><code>play_events</code></td><td>ts, game_id, session_key, user_id, type, duration_ms, country, device</td><td><b>Partitioned by day</b>, 30–90 days</td></tr>
