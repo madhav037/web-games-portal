@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Comic, inked, phone</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&amp;family=Bangers&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:inherit}
+.p8{--paper:#FFFFFF;--panel:#FFFFFF;--text:#161616;--soft:#3B3B3B;--gutter:#161616;--line:#161616;--cap:#FFE14D;--red:#FF5A3C;--blue:#5AB8FF;--dots:#5AB8FF;--cyanreg:#00B7F0;--magreg:#FF3D8B}
+.p8.dark{--paper:#17151C;--panel:#24202C;--text:#F7F2E6;--soft:#D9D2C2;--gutter:#F3EAD3;--line:#F3EAD3;--dots:#4D7CB8;--cyanreg:#1D7FA8;--magreg:#B23A6B}
+.p8 ::selection{background:#FFE14D;color:#161616}
+.p8 input{caret-color:#FF5A3C}
+.p8 .scroll{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.p8 .row{scrollbar-width:none}
+.p8 .row::-webkit-scrollbar{display:none}
+.p8 .ink{position:absolute;inset:0;border:3px solid var(--line);border-radius:3px;pointer-events:none;filter:url(#p8wobble)}
+.p8 .lift{transition:transform .28s cubic-bezier(.2,.8,.2,1)}
+.p8 .lift:hover{transform:translateY(-3px)}
+.p8 .lift:active{transform:translateY(1px) scale(.98)}
+.p8 .boom{transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
+.p8 .boom:hover{transform:rotate(-6deg) scale(1.07)}
+.p8 .boom:active{transform:scale(.9)}
+.p8 :focus-visible{outline:3px solid #FF5A3C;outline-offset:3px}
+@keyframes p8sfx{0%{transform:scale(.3) rotate(-14deg);opacity:0}55%{transform:scale(1.18) rotate(4deg);opacity:1}100%{transform:scale(1) rotate(-3deg)}}
+.p8 .sfx{animation:p8sfx .55s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes p8shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}
+.p8 .shake{animation:p8shake .18s linear 4}
+@media (prefers-reduced-motion: reduce){.p8 .lift,.p8 .boom,.p8 .sfx,.p8 .shake{transition:none;animation:none}.p8 .lift:hover,.p8 .boom:hover{transform:none}}
+</style>
+</helmet>
+<div class="p8 {{themeClass}}" style="width: 390px; height: 844px; position: relative; overflow: hidden; background: var(--paper); color: var(--text); font-family: 'Nunito', system-ui, sans-serif">
+<svg width="0" height="0" style="position: absolute" aria-hidden="true">
+  <filter id="p8wobble"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="5"></feTurbulence><feDisplacementMap in="SourceGraphic" scale="2.4"></feDisplacementMap></filter>
+</svg>
+
+<sc-if value="{{ onHome }}" hint-placeholder-val="{{ true }}">
+<div class="scroll" style="position: absolute; inset: 0; overflow-y: auto; padding-bottom: {{padBottom}}">
+
+  <header style="position: relative; display: flex; align-items: center; gap: 10px; padding: 12px 16px 6px">
+    <span aria-hidden="true" style="position: absolute; inset: 0 0 0 40%; background-image: radial-gradient(var(--dots) 1.6px, transparent 1.9px); background-size: 8px 8px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 70%); mask-image: linear-gradient(90deg, transparent, #000 70%); opacity: .55"></span>
+    <svg viewBox="0 0 190 46" width="{{markW}}" height="46" role="img" aria-label="Playnest" style="position: relative; flex: none; overflow: visible">
+      <text x="3" y="36" font-family="'Baloo 2', system-ui" font-weight="800" font-size="40" fill="var(--cyanreg)" style="mix-blend-mode: multiply">{{markText}}</text>
+      <text x="6.5" y="34" font-family="'Baloo 2', system-ui" font-weight="800" font-size="40" fill="var(--magreg)" style="mix-blend-mode: multiply">{{markText}}</text>
+      <text x="4.5" y="35" font-family="'Baloo 2', system-ui" font-weight="800" font-size="40" fill="var(--text)" filter="url(#p8wobble)">{{markText}}</text>
+    </svg>
+    <sc-if value="{{ searchBox }}" hint-placeholder-val="{{ false }}">
+      <label style="position: relative; flex: 1; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border-radius: 22px; background: var(--panel); border: 2.5px solid var(--line); color: var(--soft)">
+        <dc-import name="Icon" glyph="search" size="18" stroke="2.5" hint-size="18px,18px"></dc-import>
+        <input placeholder="Find a game" aria-label="Search games" style="border: 0; outline: 0; background: transparent; font: inherit; font-size: 16px; font-weight: 700; color: var(--text); width: 100%">
+      </label>
+    </sc-if>
+  </header>
+
+  <sc-if value="{{ chips }}" hint-placeholder-val="{{ false }}">
+    <nav aria-label="Categories" class="row" style="display: flex; gap: 12px; overflow-x: auto; padding: 10px 18px 16px">
+      <sc-for list="{{ allCats }}" as="c" hint-placeholder-count="5">
+        <a href="#" class="lift" style="flex: none; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 13px 0 9px; border-radius: 10px; background: {{c.bg}}; color: #161616; box-shadow: 0 0 0 3px #FFFFFF, 0 0 0 5px var(--line); font-family: 'Baloo 2', system-ui; font-weight: 800; font-size: 15px; text-decoration: none; white-space: nowrap">
+          <dc-import name="Icon" glyph="{{c.g}}" size="17" stroke="2.5" hint-size="17px,17px"></dc-import>{{c.n}}
+        </a>
+      </sc-for>
+    </nav>
+  </sc-if>
+
+  <section style="position: relative; margin: 8px 14px 0; transform: rotate(-0.6deg)">
+    <button class="lift" onClick="{{feat.pick}}" style="position: relative; display: block; width: 100%; padding: 0; border: 0; background: var(--gutter); cursor: pointer; font: inherit; text-align: left; border-radius: 3px">
+      <img src="{{feat.img}}" alt="" style="display: block; width: 100%; aspect-ratio: 4 / 3.3; object-fit: cover; border-radius: 3px">
+      <span class="ink"></span>
+      <span style="position: absolute; top: 10px; left: 10px; max-width: 62%; padding: 6px 10px 5px; background: var(--cap); color: #161616; border: 2.5px solid #161616">
+        <span style="display: block; font-family: 'Baloo 2', system-ui; font-weight: 800; font-size: 25px; line-height: 0.95">{{feat.t}}</span>
+        <span style="display: block; margin-top: 3px; font-weight: 700; font-size: 13px">Today's pick · {{feat.c}}</span>
+      </span>
+    </button>
+    <button class="boom" onClick="{{feat.pick}}" aria-label="Play {{feat.t}}" style="position: absolute; right: -6px; bottom: -18px; width: 112px; height: 112px; padding: 0; border: 0; background: transparent; cursor: pointer">
+      <svg viewBox="-6 -4 112 108" width="112" height="112" aria-hidden="true">
+        <polygon points="53.2,-2.4 61.0,16.0 74.2,5.0 69.2,28.9 93.7,21.9 79.5,39.9 104.1,45.5 86.2,57.3 90.8,63.2 79.4,71.4 83.1,83.6 66.2,78.7 58.9,90.6 49.7,85.6 38.3,99.9 34.8,83.8 21.3,82.7 24.5,65.5 2.1,69.5 22.0,54.4 7.2,41.5 15.3,35.8 7.9,22.8 29.6,29.9 25.3,4.3 44.2,18.8" fill="#FF5A3C" stroke="#161616" stroke-width="3.2" stroke-linejoin="round" filter="url(#p8wobble)"></polygon>
+        <text x="51" y="60" text-anchor="middle" font-family="Bangers, system-ui" font-size="30" letter-spacing="1" fill="#161616" transform="rotate(-8 51 52)">PLAY!</text>
+      </svg>
+    </button>
+  </section>
+
+  <h2 style="margin: 34px 16px 10px; font-family: 'Baloo 2', system-ui; font-weight: 800; font-size: 24px; line-height: 1">New this week</h2>
+  <div style="display: grid; grid-template-columns: 1.15fr 1fr; gap: 7px 9px; margin: 0 14px; padding: 7px; background: var(--gutter); border-radius: 3px">
+    <sc-for list="{{ tier }}" as="g" hint-placeholder-count="3">
+      <button class="lift" onClick="{{g.pick}}" style="grid-column: {{g.span}}; position: relative; padding: 0; border: 0; border-radius: 2px; overflow: hidden; background: var(--panel); cursor: pointer; font: inherit; text-align: left">
+        <img src="{{g.img}}" alt="" style="display: block; width: 100%; aspect-ratio: {{g.ratio}}; object-fit: cover">
+        <span style="position: absolute; left: 0; bottom: 0; max-width: 88%; padding: 4px 8px 3px; background: #FFFFFF; color: #161616; border-top: 2.5px solid #161616; border-right: 2.5px solid #161616; font-family: 'Baloo 2', system-ui; font-weight: 800; font-size: 14px; line-height: 1.1">{{g.t}}</span>
+      </button>
+    </sc-for>
+  </div>
+
+  <div style="display: flex; align-items: baseline; justify-content: space-between; margin: 30px 16px 10px">
+    <h2 style="margin: 0; font-family: 'Baloo 2', system-ui; font-weight: 800; font-size: 24px; line-height: 1">Keep playing</h2>
+    <span style="font-weight: 700; font-size: 13px; color: var(--soft)">On this device</span>
+  </div>
+  <div class="row" style="display: flex; gap: 12px; overflow-x: auto; padding: 0 16px 6px">
+    <sc-for list="{{ recent }}" as="g" hint-placeholder-count="3">
+      <button class="lift" onClick="{{g.pick}}" style="flex: none; display: flex; align-items: center; gap: 9px; width: 196px; padding: 6px 10px 6px 6px; border: 2.5px solid var(--line); border-radius: 30px; background: var(--panel); color: var(--text); font: inherit; text-align: left; cursor: pointer">
+        <img src="{{g.img}}" alt="" style="flex: none; width: 44px; height: 44px; border-radius: 50%; object-fit: cover; border: 2px solid var(--line)">
+        <span style="min-width: 0; font-weight: 800; font-size: 14px; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{g.t}}</span>
+      </button>
+    </sc-for>
+  </div>
+
+  <h2 style="margin: 30px 16px 14px; font-family: 'Baloo 2', system-ui; font-weight: 800; font-size: 24px; line-height: 1">Peel a sticker</h2>
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 14px; padding: 0 20px">
+    <sc-for list="{{ stickers }}" as="c" hint-placeholder-count="6">
+      <a href="#" class="boom" style="position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; aspect-ratio: 1 / 1; border-radius: 16px; background: {{c.bg}}; color: #161616; box-shadow: 0 0 0 4px #FFFFFF, 0 0 0 6.5px var(--line); transform: rotate({{c.rot}}); text-decoration: none; font-family: 'Baloo 2', system-ui; font-weight: 800; font-size: 14px; line-height: 1.05; text-align: center">
+        <dc-import name="Icon" glyph="{{c.g}}" size="30" stroke="2.25" hint-size="30px,30px"></dc-import>{{c.n}}
+        <sc-if value="{{ c.hasSfx }}" hint-placeholder-val="{{ false }}">
+          <span aria-hidden="true" style="position: absolute; top: -14px; right: -12px; padding: 1px 6px; background: #FFFFFF; border: 2px solid #161616; transform: rotate(9deg); font-family: Bangers, system-ui; font-weight: 400; font-size: 15px; letter-spacing: 1px">{{c.sfx}}</span>
+        </sc-if>
+      </a>
+    </sc-for>
+  </div>
+  <a href="#" style="display: block; margin: 16px 20px 0; font-weight: 800; font-size: 14px; text-align: right">All 17 categories</a>
+
+  <section style="margin: 28px 14px 0">
+    <div style="position: relative; display: grid; grid-template-columns: 1fr 1fr; height: 92px; border-radius: 3px; overflow: hidden">
+      <div style="background: #FF5A3C; clip-path: polygon(0 0, 100% 0, 82% 100%, 0 100%); display: flex; align-items: center; padding-left: 16px; font-family: Bangers, system-ui; font-size: 34px; letter-spacing: 1px; color: #161616">P1</div>
+      <div style="margin-left: -18%; background: #5AB8FF; clip-path: polygon(18% 0, 100% 0, 100% 100%, 0 100%); display: flex; align-items: center; justify-content: flex-end; padding-right: 16px; font-family: Bangers, system-ui; font-size: 34px; letter-spacing: 1px; color: #161616">P2</div>
+      <span class="ink"></span>
+      <span style="position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-6deg); padding: 2px 12px; background: #FFE14D; border: 3px solid #161616; font-family: Bangers, system-ui; font-size: 30px; letter-spacing: 1px; color: #161616">VS</span>
+    </div>
+    <h2 style="margin: 12px 2px 4px; font-family: 'Baloo 2', system-ui; font-weight: 800; font-size: 24px; line-height: 1">Two players, one screen</h2>
+    <p style="margin: 0 2px 12px; font-weight: 600; font-size: 14px; color: var(--soft)">Hand a friend the other side of the phone.</p>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+      <sc-for list="{{ friendGames }}" as="g" hint-placeholder-count="2">
+        <button class="lift" onClick="{{g.pick}}" style="position: relative; padding: 0; border: 0; border-radius: 3px; overflow: hidden; background: var(--panel); cursor: pointer; font: inherit; text-align: left">
+          <img src="{{g.img}}" alt="" style="display: block; width: 100%; aspect-ratio: 16 / 11; object-fit: cover">
+          <span class="ink"></span>
+          <span style="display: block; padding: 7px 9px 8px; font-family: 'Baloo 2', system-ui; font-weight: 800; font-size: 15px; line-height: 1.1; color: var(--text)">{{g.t}}</span>
+        </button>
+      </sc-for>
+    </div>
+  </section>
+
+  <h2 style="margin: 32px 16px 10px; font-family: 'Baloo 2', system-ui; font-weight: 800; font-size: 24px; line-height: 1">Brain busters</h2>
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 104px; grid-auto-flow: dense; gap: 6px 9px; margin: 0 14px; padding: 7px; background: var(--gutter); border-radius: 3px">
+    <sc-for list="{{ page }}" as="g" hint-placeholder-count="5">
+      <button onClick="{{g.pick}}" class="lift" style="grid-column: {{g.col}}; grid-row: {{g.row}}; position: relative; padding: 0; border: 0; border-radius: 2px; overflow: hidden; background: var(--panel); cursor: pointer; font: inherit; text-align: left">
+        <img src="{{g.img}}" alt="" style="display: block; width: 100%; height: 100%; object-fit: cover">
+        <span style="position: absolute; left: 0; bottom: 0; max-width: 92%; padding: 3px 7px 2px; background: #FFFFFF; color: #161616; border-top: 2px solid #161616; border-right: 2px solid #161616; font-family: 'Baloo 2', system-ui; font-weight: 800; font-size: 12px; line-height: 1.1">{{g.t}}</span>
+      </button>
+    </sc-for>
+  </div>
+
+  <footer style="margin: 34px 14px 0; padding: 14px 14px 12px; border: 2.5px solid var(--line); border-radius: 3px; background: var(--panel)">
+    <p style="margin: 0; font-family: 'Baloo 2', system-ui; font-weight: 800; font-size: 17px; line-height: 1.15">Every game here is family-safe.</p>
+    <p style="margin: 4px 0 10px; font-weight: 600; font-size: 13px; color: var(--soft)">We hide anything with horror, gambling or someone else's characters.</p>
+    <span style="display: flex; flex-wrap: wrap; gap: 6px 16px; font-weight: 700; font-size: 13px">
+      <a href="#">About</a><a href="#">Privacy</a><a href="#">Terms</a><a href="#">Contact</a>
+    </span>
+  </footer>
+</div>
+
+<sc-if value="{{ tabs }}" hint-placeholder-val="{{ true }}">
+  <nav aria-label="Main" style="position: absolute; left: 10px; right: 10px; bottom: 10px; display: grid; grid-template-columns: 1.15fr 1fr 1fr 1fr; gap: 5px 7px; padding: 5px; background: var(--gutter); border-radius: 4px">
+    <a href="#" aria-current="page" style="display: flex; flex-direction: column; align-items: center; gap: 0; padding: 6px 4px 3px; border-radius: 2px; background: #FFE14D; color: #161616; text-decoration: none; font-family: 'Baloo 2', system-ui; font-weight: 800; font-size: 13px">
+      <dc-import name="Icon" glyph="home" size="22" stroke="2.5" hint-size="22px,22px"></dc-import>Home
+    </a>
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 0; padding: 6px 4px 3px; border-radius: 2px; background: var(--panel); color: var(--text); text-decoration: none; font-family: 'Baloo 2', system-ui; font-weight: 800; font-size: 13px">
+      <dc-import name="Icon" glyph="grid" size="22" stroke="2.5" hint-size="22px,22px"></dc-import>Browse
+    </a>
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 0; padding: 6px 4px 3px; border-radius: 2px; background: var(--panel); color: var(--text); text-decoration: none; font-family: 'Baloo 2', system-ui; font-weight: 800; font-size: 13px">
+      <dc-import name="Icon" glyph="search" size="22" stroke="2.5" hint-size="22px,22px"></dc-import>Search
+    </a>
+    <a href="#" style="display: flex; flex-direction: column; align-items: center; gap: 0; padding: 6px 4px 3px; border-radius: 2px; background: var(--panel); color: var(--text); text-decoration: none; font-family: 'Baloo 2', system-ui; font-weight: 800; font-size: 13px">
+      <dc-import name="Icon" glyph="clock" size="22" stroke="2.5" hint-size="22px,22px"></dc-import>Recent
+    </a>
+  </nav>
+</sc-if>
+</sc-if>
+
+<sc-if value="{{ onGame }}" hint-placeholder-val="{{ false }}">
+<div class="scroll" style="position: absolute; inset: 0; overflow-y: auto; padding-bottom: 28px">
+  <div style="display: flex; align-items: center; gap: 6px; padding: 10px 12px">
+    <button class="lift" onClick="{{goHome}}" aria-label="Back" style="flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: #FFE14D; color: #161616; border: 2.5px solid #161616; cursor: pointer">
+      <dc-import name="Icon" glyph="back" size="21" stroke="2.5" hint-size="21px,21px"></dc-import>
+    </button>
+    <span style="flex: 1"></span>
+    <button class="lift" aria-label="Fullscreen" style="flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: var(--panel); color: var(--text); border: 2.5px solid var(--line); cursor: pointer">
+      <dc-import name="Icon" glyph="fullscreen" size="19" stroke="2.5" hint-size="19px,19px"></dc-import>
+    </button>
+    <button class="lift" aria-label="Share" style="flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: var(--panel); color: var(--text); border: 2.5px solid var(--line); cursor: pointer">
+      <dc-import name="Icon" glyph="share" size="19" stroke="2.5" hint-size="19px,19px"></dc-import>
+    </button>
+  </div>
+
+  <div class="{{stageShake}}" style="position: relative; margin: 0 12px; aspect-ratio: 16 / 10.5; border-radius: 3px; overflow: hidden; background: #161616">
+    <sc-if value="{{ isIdle }}" hint-placeholder-val="{{ true }}">
+      <img src="{{game.img}}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover">
+      <button class="boom" onClick="{{startPlay}}" aria-label="Play {{game.t}}" style="position: absolute; left: 50%; top: 50%; width: 132px; height: 132px; margin: -66px 0 0 -66px; padding: 0; border: 0; background: transparent; cursor: pointer">
+        <svg viewBox="-6 -4 112 108" width="132" height="132" aria-hidden="true">
+          <polygon points="49.9,0.1 56.1,23.3 76.2,8.5 74.0,26.2 93.7,30.8 82.3,44.2 92.5,57.2 74.9,61.4 82.6,79.8 65.9,75.3 64.1,90.3 47.6,84.6 39.2,97.0 33.9,71.5 12.9,83.0 24.4,60.9 -4.7,60.8 22.9,46.3 7.7,30.3 24.1,29.9 23.7,11.1 38.2,17.8" fill="#FFE14D" stroke="#161616" stroke-width="3.2" stroke-linejoin="round" filter="url(#p8wobble)"></polygon>
+          <text x="46" y="58" text-anchor="middle" font-family="Bangers, system-ui" font-size="30" letter-spacing="1" fill="#161616" transform="rotate(-7 46 50)">PLAY!</text>
+        </svg>
+      </button>
+      <sc-if value="{{ game.sideways }}" hint-placeholder-val="{{ true }}">
+        <span style="position: absolute; left: 8px; bottom: 8px; padding: 3px 9px; background: #FFFFFF; color: #161616; border: 2px solid #161616; border-radius: 12px; font-weight: 800; font-size: 12px">Best played sideways</span>
+      </sc-if>
+    </sc-if>
+    <sc-if value="{{ isLoading }}" hint-placeholder-val="{{ false }}">
+      <div style="position: absolute; inset: 0; display: grid; place-items: center; background-color: #FFE14D; background-image: radial-gradient(rgba(22,22,22,.22) 2px, transparent 2.4px); background-size: 10px 10px">
+        <div style="text-align: center">
+          <svg class="sfx" viewBox="0 0 300 90" width="280" height="84" aria-hidden="true" style="overflow: visible">
+            <text x="150" y="70" text-anchor="middle" font-family="Bangers, system-ui" font-size="74" letter-spacing="3" fill="#00B7F0" style="mix-blend-mode: multiply">{{game.sfx}}</text>
+            <text x="154" y="67" text-anchor="middle" font-family="Bangers, system-ui" font-size="74" letter-spacing="3" fill="#FF3D8B" style="mix-blend-mode: multiply">{{game.sfx}}</text>
+            <text x="152" y="68" text-anchor="middle" font-family="Bangers, system-ui" font-size="74" letter-spacing="3" fill="#FFFFFF" stroke="#161616" stroke-width="3" paint-order="stroke">{{game.sfx}}</text>
+          </svg>
+          <div style="margin-top: 2px; font-family: 'Baloo 2', system-ui; font-weight: 800; font-size: 16px; color: #161616">Warming up {{game.t}}…</div>
+        </div>
+      </div>
+    </sc-if>
+    <sc-if value="{{ isPlaying }}" hint-placeholder-val="{{ false }}">
+      <div style="position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; text-align: center; color: #F7F2E6">
+        <div style="font-weight: 700; font-size: 14px">The Playgama game frame loads here</div>
+      </div>
+    </sc-if>
+    <span class="ink"></span>
+  </div>
+
+  <div style="padding: 18px 16px 0">
+    <h1 style="display: inline-block; margin: 0; padding: 6px 12px 4px; background: var(--cap); color: #161616; border: 2.5px solid #161616; font-family: 'Baloo 2', system-ui; font-weight: 800; font-size: 28px; line-height: 1">{{game.t}}</h1>
+    <div style="display: flex; flex-wrap: wrap; gap: 14px; margin-top: 16px; padding-left: 4px">
+      <span style="display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border-radius: 9px; background: {{game.bg}}; color: #161616; box-shadow: 0 0 0 3px #FFFFFF, 0 0 0 5px var(--line); font-family: 'Baloo 2', system-ui; font-weight: 800; font-size: 14px">{{game.c}}</span>
+      <span style="display: inline-flex; align-items: center; font-weight: 700; font-size: 14px; color: var(--soft)">{{game.how}}</span>
+    </div>
+    <a href="#" class="lift" style="position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; height: 52px; margin-top: 20px; border-radius: 26px; background: #FF5A3C; color: #161616; border: 2.5px solid #161616; text-decoration: none; font-family: 'Baloo 2', system-ui; font-weight: 800; font-size: 19px">
+      <dc-import name="Icon" glyph="share" size="19" stroke="2.5" hint-size="19px,19px"></dc-import>Send this game to a friend
+    </a>
+    <p style="position: relative; margin: 20px 0 0; padding: 12px 14px; border: 2.5px solid var(--line); border-radius: 3px; background: var(--panel); font-weight: 600; font-size: 15px; line-height: 1.55">{{game.d}}</p>
+  </div>
+
+  <h2 style="margin: 28px 16px 10px; font-family: 'Baloo 2', system-ui; font-weight: 800; font-size: 24px; line-height: 1">Next issue</h2>
+  <div class="row" style="display: flex; gap: 12px; overflow-x: auto; padding: 4px 16px 8px">
+    <sc-for list="{{ similar }}" as="g" hint-placeholder-count="3">
+      <button class="lift" onClick="{{g.pick}}" style="flex: none; position: relative; width: 128px; padding: 0; border: 0; border-radius: 3px; overflow: hidden; background: var(--panel); cursor: pointer; font: inherit; text-align: left">
+        <img src="{{g.img}}" alt="" style="display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover">
+        <span class="ink"></span>
+        <span style="position: absolute; left: 0; right: 0; bottom: 0; padding: 5px 8px 4px; background: #FFFFFF; color: #161616; border-top: 2.5px solid #161616; font-family: 'Baloo 2', system-ui; font-weight: 800; font-size: 13px; line-height: 1.1">{{g.t}}</span>
+      </button>
+    </sc-for>
+  </div>
+</div>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light","section":"Look"},"nav":{"editor":"enum","options":["A","B","C"],"default":"A","section":"Phone navigation"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  games() {
+    const B = '/_blob/';
+    return [
+      { id: 'moto', t: 'Moto X3M', c: 'Racing & Driving', o: 'Landscape', img: B + '48dffd16451942956f46b827a2c9cd85', d: 'An awesome bike game with challenging levels. Choose a bike, put your helmet on, pass the obstacles and beat the clock on tons of off-road circuits.' },
+      { id: 'fruit', t: 'Fruit Merge: Juicy Drop', c: 'Puzzle', o: 'Portrait', img: B + '957a6fe2cbbd3bf5b1adade5ba6ba0e2', d: 'Merge two small fruits into a bigger one, and keep going until you grow a giant fruit.' },
+      { id: 'basket', t: 'Basketball Stars', c: 'Sports', o: 'Landscape', img: B + 'f0cd2959e1403dbb3e3290e972e8bf58', d: 'A 2-player basketball game. Choose your team and enter a challenging tournament.' },
+      { id: 'soccer', t: 'Soccer Random', c: 'Sports', o: 'Landscape', img: B + '690a9e58a0b3f2fa47ca355f1d682eb9', d: 'A funny physics soccer game where every match is unpredictable from the first kick.' },
+      { id: 'mahjong', t: 'Mahjong Lines', c: 'Board & Card', o: 'Portrait', img: B + '691286e0c410b1022d9ed1b3ff0dd7c3', d: 'Connect pairs of matching tiles with a path of no more than three straight lines.' },
+      { id: 'tbworld', t: 'TB World', c: 'Dress-up', o: 'Portrait', img: B + '38952b3929c00b28f4a284f7d3359328', d: 'Create one-of-a-kind looks and cozy interiors.' },
+      { id: 'hedgies', t: 'Hedgies', c: 'Simulation', o: 'Landscape', img: B + '4ff6d2687904e45f37fb61cdf861bea9', d: 'Help a hedgehog turn an abandoned plot of land into a bustling farm.' },
+      { id: 'frog', t: 'Find the Frog', c: 'Puzzle', o: 'Both', img: B + '91739e962a86a791f606673343ed8699', d: 'A hidden-object hunt: spot the frog hiding in every scene.' },
+      { id: 'arcade', t: 'My Arcade Center', c: 'Idle & Clicker', o: 'Portrait', img: B + '067ae3d25502e034db97dcbf9513410b', d: 'Build, expand and run your own arcade, from one small room to a games empire.' },
+      { id: 'diamant', t: 'Diamant: Match 3 Sky Story', c: 'Puzzle', o: 'Portrait', img: B + 'e8b7be3295aa788f5a3bfdb1e06bb148', d: 'A match-3 adventure where you build your own soaring city in the sky.' },
+      { id: 'cake', t: 'Piece of Cake: Merge & Bake', c: 'Puzzle', o: 'Portrait', img: B + '35496db3efdaa87ab1399354f09b7246', d: 'Merge puzzles meet café management in a mansion full of family secrets.' },
+      { id: 'cat', t: 'Cat Life Simulator', c: 'Animals', o: 'Landscape', img: B + '734925d828a877fc14f424c83f9d6de0', d: 'Play as a mischievous cat causing mayhem in Grandma’s house.' },
+      { id: 'color', t: 'Coloring Book: Color by Number', c: 'Puzzle', o: 'Portrait', img: B + '0662d6d5b3e7f5f0f8481614cd74ac52', d: 'Relax and bring colourful pixel art to life, one number at a time.' },
+      { id: 'words', t: 'Word Finder', c: 'Word & Quiz', o: 'Portrait', img: B + 'acf3cf733f9920439692e10f18961463', d: 'Find the hidden words. Ten minutes a day keeps your mind sharp.' },
+      { id: 'blocks', t: 'Kick Lucky Blocks', c: 'Obby', o: 'Landscape', img: B + 'fc1de9ddc8be5f85e5d6a390708eafb7', d: 'Kick lucky blocks across growing arenas, upgrade and hunt for rewards.' }
+    ];
+  }
+  renderVals() {
+    const st = this.state || {};
+    const theme = this.props.theme ?? 'light';
+    const nav = this.props.nav ?? 'A';
+    const screen = st.screen ?? 'home';
+    const cats = {
+      'Puzzle': { g: 'puzzle', bg: '#5AB8FF', sfx: 'CLICK!' },
+      'Racing & Driving': { g: 'racing', bg: '#FF5A3C', sfx: 'VROOM!' },
+      'Sports': { g: 'sports', bg: '#3DCB72', sfx: 'SWISH!' },
+      'Dress-up': { g: 'dressup', bg: '#FF8CC6', sfx: 'TA-DA!' },
+      'Cooking': { g: 'cooking', bg: '#FFA43A', sfx: 'SIZZLE!' },
+      'Animals': { g: 'animals', bg: '#A8DB4B', sfx: 'MEOW!' },
+      '2 Player': { g: 'friends', bg: '#FFE14D', sfx: 'VS!' },
+      'Board & Card': { g: 'board', bg: '#B79BFF', sfx: 'TAP!' },
+      'Simulation': { g: 'simulation', bg: '#9FD6C9', sfx: 'BUILD!' },
+      'Idle & Clicker': { g: 'idle', bg: '#FFCF8A', sfx: 'CLICK!' },
+      'Word & Quiz': { g: 'word', bg: '#C9B6FF', sfx: 'A-HA!' },
+      'Obby': { g: 'platformer', bg: '#FFB199', sfx: 'BOING!' },
+      'Arcade': { g: 'arcade', bg: '#FFE14D', sfx: 'BLIP!' },
+      'Action': { g: 'action', bg: '#FF7A5C', sfx: 'ZAP!' },
+      'Adventure': { g: 'adventure', bg: '#7FD4A8', sfx: 'GO!' },
+      'Strategy': { g: 'strategy', bg: '#9DC4FF', sfx: 'HMM…' },
+      'Shooting': { g: 'shooting', bg: '#FFB86B', sfx: 'PEW!' }
+    };
+    const how = { Landscape: 'Best played sideways', Portrait: 'Best played upright', Both: 'Plays any way up' };
+    const open = (id) => this.setState({ screen: 'game', gid: id, phase: 'idle' });
+    const items = this.games().map((g) => {
+      const cat = cats[g.c] || cats['Arcade'];
+      return { ...g, bg: cat.bg, sfx: cat.sfx, how: how[g.o], sideways: g.o === 'Landscape', pick: () => open(g.id) };
+    });
+    const by = {};
+    items.forEach((g) => { by[g.id] = g; });
+    const list = (ids) => ids.map((id) => by[id]);
+    const game = by[st.gid ?? 'moto'];
+    const order = ['Puzzle', 'Racing & Driving', 'Sports', 'Dress-up', 'Cooking', 'Animals', '2 Player', 'Board & Card', 'Word & Quiz'];
+    const shortName = { 'Racing & Driving': 'Racing' };
+    const tilts = { 'Racing & Driving': '-4deg', 'Cooking': '3deg' };
+    const stickers = order.map((n) => ({ n: shortName[n] || n, g: cats[n].g, bg: cats[n].bg, rot: tilts[n] || '0deg', hasSfx: n === 'Racing & Driving', sfx: cats[n].sfx }));
+    const allCats = Object.keys(cats).map((n) => ({ n: shortName[n] || n, g: cats[n].g, bg: cats[n].bg }));
+    const tier = list(['fruit', 'soccer', 'cake']).map((g, i) => ({ ...g, span: i === 0 ? 'span 2' : 'auto', ratio: i === 0 ? '16 / 7.5' : '1 / 1' }));
+    const shapes = { diamant: ['span 2', 'span 2'], color: ['span 1', 'span 2'], words: ['span 2', 'span 1'] };
+    const page = list(['diamant', 'frog', 'color', 'mahjong', 'words', 'arcade']).map((g) => ({ ...g, col: (shapes[g.id] || ['span 1'])[0], row: (shapes[g.id] || ['span 1', 'span 1'])[1] }));
+    const similar = items.filter((g) => g.id !== game.id).sort((a, b) => (b.c === game.c) - (a.c === game.c)).slice(0, 6);
+    const phase = st.phase ?? 'idle';
+    const tabs = nav !== 'B';
+    return {
+      themeClass: theme === 'dark' ? 'dark' : '',
+      onHome: screen === 'home',
+      onGame: screen === 'game',
+      markText: nav === 'B' ? 'p!' : 'playnest',
+      markW: nav === 'B' ? '56' : '190',
+      searchBox: nav === 'B',
+      chips: nav !== 'A',
+      tabs,
+      padBottom: tabs ? '100px' : '24px',
+      allCats,
+      stickers,
+      feat: by.moto,
+      tier,
+      recent: list(['mahjong', 'hedgies', 'blocks']),
+      friendGames: list(['basket', 'soccer']),
+      page,
+      game,
+      similar,
+      isIdle: phase === 'idle',
+      isLoading: phase === 'loading',
+      isPlaying: phase === 'playing',
+      stageShake: phase === 'loading' ? 'shake' : '',
+      startPlay: () => {
+        this.setState({ phase: 'loading' });
+        setTimeout(() => this.setState({ phase: 'playing' }), 1500);
+      },
+      goHome: () => this.setState({ screen: 'home', phase: 'idle' })
+    };
+  }
+}
+</script>
+</body>
+</html>

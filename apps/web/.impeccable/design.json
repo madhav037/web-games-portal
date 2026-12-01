@@ -1,0 +1,320 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-01T03:38:06.773Z",
+  "title": "Design System: Playnest",
+  "extensions": {
+    "colorMeta": {
+      "ground": {
+        "role": "neutral",
+        "displayName": "Warm Paper"
+      },
+      "ground-dark": {
+        "role": "neutral",
+        "displayName": "Night Plum"
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "Panel White"
+      },
+      "panel-dark": {
+        "role": "neutral",
+        "displayName": "Panel Plum"
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Arcade Ink"
+      },
+      "ink-dark": {
+        "role": "neutral",
+        "displayName": "Moon Ink"
+      },
+      "soft": {
+        "role": "neutral",
+        "displayName": "Soft Slate"
+      },
+      "soft-dark": {
+        "role": "neutral",
+        "displayName": "Soft Lilac Grey"
+      },
+      "skeleton": {
+        "role": "neutral",
+        "displayName": "Biscuit"
+      },
+      "skeleton-dark": {
+        "role": "neutral",
+        "displayName": "Dusk"
+      },
+      "bar": {
+        "role": "neutral",
+        "displayName": "Bar Ink"
+      },
+      "bar-dark": {
+        "role": "neutral",
+        "displayName": "Bar Plum"
+      },
+      "tomato": {
+        "role": "primary",
+        "displayName": "Tomato"
+      },
+      "cobalt": {
+        "role": "secondary",
+        "displayName": "Cobalt"
+      },
+      "sun": {
+        "role": "tertiary",
+        "displayName": "Sun"
+      },
+      "focus": {
+        "role": "neutral",
+        "displayName": "Focus Blue"
+      },
+      "focus-dark": {
+        "role": "neutral",
+        "displayName": "Focus Periwinkle"
+      },
+      "safe": {
+        "role": "neutral",
+        "displayName": "Safe Green"
+      },
+      "on-brand": {
+        "role": "neutral",
+        "displayName": "Fixed Ink"
+      },
+      "stage": {
+        "role": "neutral",
+        "displayName": "Stage Black"
+      }
+    },
+    "typographyMeta": {
+      "display-2xl": {
+        "displayName": "Hero",
+        "purpose": "Today's pick game title, 44 px on phone to 72 px on desktop."
+      },
+      "display-xl": {
+        "displayName": "Band and game title",
+        "purpose": "New this week title and the game page title."
+      },
+      "display-lg": {
+        "displayName": "Section heading",
+        "purpose": "Home and game page section headings."
+      },
+      "display-md": {
+        "displayName": "Small heading",
+        "purpose": "Headings fixed at 26 px, such as the What next sheet title."
+      },
+      "display-sm": {
+        "displayName": "Card heading",
+        "purpose": "How to play, Category block names, the footer promise."
+      },
+      "label": {
+        "displayName": "Tile label",
+        "purpose": "Display-face labels on tiles and buttons, 13 px minimum."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Nunito body text, up to 64ch."
+      },
+      "text-small": {
+        "displayName": "Small text",
+        "purpose": "Chips, sublines, trust line, tab labels, badges."
+      },
+      "sound": {
+        "displayName": "Sound word",
+        "purpose": "Bangers loading word and the P1 / VS / P2 marks only."
+      }
+    },
+    "shadows": [
+      {
+        "name": "shadow-lift",
+        "value": "0 14px 26px -12px rgb(23 19 31 / 0.55)",
+        "purpose": "Soft lift under raised game tiles and the hero art. Dark theme uses rgb(0 0 0 / 0.9)."
+      },
+      {
+        "name": "shadow-press",
+        "value": "0 6px 0 -1px #17131F",
+        "purpose": "Hard ink shadow, only on the Play disc and Play this with me."
+      },
+      {
+        "name": "shadow-float",
+        "value": "0 12px 28px -10px rgb(0 0 0 / 0.6)",
+        "purpose": "The floating phone tab bar."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-spring",
+        "value": "cubic-bezier(0.3, 1.6, 0.5, 1)",
+        "purpose": "Button press (200 ms), frame bounce (500 ms), sound-word pop (550 ms)."
+      },
+      {
+        "name": "ease-tilt",
+        "value": "cubic-bezier(0.2, 0.9, 0.25, 1.25)",
+        "purpose": "Tile hover lift and tilt (300 ms)."
+      },
+      {
+        "name": "ease-sheet",
+        "value": "cubic-bezier(0.2, 0.9, 0.25, 1)",
+        "purpose": "What next sheet slide-up (320 ms)."
+      },
+      {
+        "name": "drift",
+        "value": "14s ease-in-out infinite alternate",
+        "purpose": "Today's pick art drifts from scale 1.03 to 1.12."
+      },
+      {
+        "name": "skeleton-pulse",
+        "value": "1.1s ease-in-out infinite",
+        "purpose": "Skeleton opacity from 0.5 to 1."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "prefers-reduced-motion: reduce",
+        "purpose": "Every animation and transition stops."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "md",
+        "value": "768px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Ink Button",
+      "kind": "button",
+      "refersTo": "button-ink",
+      "description": "Show more games, Play now, Play fullscreen.",
+      "html": "<button class=\"ds-btn-ink\">Show more games</button>",
+      "css": ".ds-btn-ink{display:inline-flex;align-items:center;gap:10px;min-height:56px;padding:0 28px;border-radius:9999px;font-family:Fredoka,system-ui,sans-serif;font-weight:700;font-size:20px;cursor:pointer;transition:transform .2s cubic-bezier(.3,1.6,.5,1);border:0;background:var(--color-bar, #17131F);color:#FFFFFF}.ds-btn-ink:hover{transform:translateY(-2px)}.ds-btn-ink:active{transform:scale(.93)}.ds-btn-ink:focus-visible{outline:3px solid var(--color-focus, #2B50E8);outline-offset:3px}@media (prefers-reduced-motion: reduce){.ds-btn-ink{transition:none}}"
+    },
+    {
+      "name": "Sun Call-to-action Button",
+      "kind": "button",
+      "refersTo": "button-sun",
+      "description": "Play this with me. With the Play disc, the only element carrying the hard ink shadow.",
+      "html": "<button class=\"ds-btn-sun\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/><path d=\"M16 3.13a4 4 0 0 1 0 7.75\"/></svg>Play this with me</button>",
+      "css": ".ds-btn-sun{display:inline-flex;align-items:center;gap:10px;min-height:56px;padding:0 28px;border-radius:9999px;font-family:Fredoka,system-ui,sans-serif;font-weight:700;font-size:20px;cursor:pointer;transition:transform .2s cubic-bezier(.3,1.6,.5,1);border:3px solid var(--color-on-brand, #17131F);background:var(--color-sun, #FFC21A);color:var(--color-on-brand, #17131F);box-shadow:0 6px 0 -1px #17131F}.ds-btn-sun:hover{transform:translateY(-2px)}.ds-btn-sun:active{transform:scale(.93)}.ds-btn-sun:focus-visible{outline:3px solid var(--color-focus, #2B50E8);outline-offset:3px}@media (prefers-reduced-motion: reduce){.ds-btn-sun{transition:none}}"
+    },
+    {
+      "name": "Play Disc",
+      "kind": "button",
+      "refersTo": "button-sun-disc",
+      "description": "The round sun Play button that overlaps the Today's pick art.",
+      "html": "<button class=\"ds-disc\" aria-label=\"Play Moto X3M now\"><span><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"currentColor\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M7 4.5 19 12 7 19.5Z\"/></svg>Play</span></button>",
+      "css": ".ds-disc{width:86px;height:86px;display:grid;place-items:center;padding:0;border:3px solid var(--color-on-brand, #17131F);border-radius:50%;background:var(--color-sun, #FFC21A);color:var(--color-on-brand, #17131F);box-shadow:0 8px 0 -2px #17131F;transform:rotate(4deg);cursor:pointer;transition:transform .2s cubic-bezier(.3,1.6,.5,1)}.ds-disc span{display:flex;flex-direction:column;align-items:center;font-family:Fredoka,system-ui,sans-serif;font-weight:700;font-size:20px;line-height:1}.ds-disc:active{transform:rotate(4deg) scale(.92)}.ds-disc:focus-visible{outline:3px solid var(--color-focus, #2B50E8);outline-offset:3px}@media (prefers-reduced-motion: reduce){.ds-disc{transition:none}}"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Back to the game, Home, All 17 categories.",
+      "html": "<button class=\"ds-btn-outline\">Back to the game</button>",
+      "css": ".ds-btn-outline{min-height:48px;padding:0 20px;border:2.5px solid var(--color-ink, #17131F);border-radius:9999px;background:var(--color-panel, #FFFFFF);color:var(--color-ink, #17131F);font-family:Nunito,system-ui,sans-serif;font-weight:800;font-size:16px;cursor:pointer;transition:transform .2s cubic-bezier(.3,1.6,.5,1)}.ds-btn-outline:active{transform:scale(.93)}.ds-btn-outline:focus-visible{outline:3px solid var(--color-focus, #2B50E8);outline-offset:3px}@media (prefers-reduced-motion: reduce){.ds-btn-outline{transition:none}}"
+    },
+    {
+      "name": "Category Chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Mood and Category chips; the colour comes from the Category registry.",
+      "html": "<a href=\"#\" class=\"ds-chip\" style=\"--cat:#C39BFF\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><circle cx=\"8\" cy=\"8\" r=\"1\"/><circle cx=\"16\" cy=\"16\" r=\"1\"/></svg>Board &amp; Card</a>",
+      "css": ".ds-chip{display:inline-flex;align-items:center;gap:7px;height:44px;padding:0 16px 0 12px;border-radius:9999px;background:var(--cat);color:var(--color-on-brand, #17131F);text-decoration:none;font-family:Nunito,system-ui,sans-serif;font-weight:800;font-size:16px;white-space:nowrap;transition:transform .2s cubic-bezier(.3,1.6,.5,1)}.ds-chip:active{transform:scale(.92)}.ds-chip:focus-visible{outline:3px solid var(--color-focus, #2B50E8);outline-offset:3px}@media (prefers-reduced-motion: reduce){.ds-chip{transition:none}}"
+    },
+    {
+      "name": "Game Tile (mosaic, label over)",
+      "kind": "card",
+      "refersTo": "game-tile",
+      "description": "One tile component for every grid, rail and sheet; shown at mosaic size with the label over the art. The art here is a flat Category colour standing in for a real thumbnail.",
+      "html": "<a href=\"#\" class=\"ds-tile\"><span class=\"ds-tile-new\">New</span><span class=\"ds-tile-label\">Word Finder</span></a>",
+      "css": ".ds-tile{position:relative;display:block;width:120px;height:112px;border-radius:16px;overflow:hidden;background:#7FA8FF;box-shadow:0 14px 26px -12px rgb(23 19 31 / .55);transition:transform .3s cubic-bezier(.2,.9,.25,1.25)}.ds-tile:hover{transform:translateY(-4px) rotate(-1.2deg)}.ds-tile:active{transform:scale(.96)}.ds-tile-new{position:absolute;right:7px;top:7px;padding:1px 8px;border-radius:10px;background:var(--color-sun, #FFC21A);color:var(--color-on-brand, #17131F);font-family:Nunito,system-ui,sans-serif;font-weight:800;font-size:13px}.ds-tile-label{position:absolute;left:6px;bottom:6px;max-width:calc(100% - 12px);padding:3px 8px 2px;border-radius:10px;background:#FFFFFF;color:var(--color-on-brand, #17131F);font-family:Fredoka,system-ui,sans-serif;font-weight:600;font-size:13px;line-height:1.1}.ds-tile:focus-visible{outline:3px solid var(--color-focus, #2B50E8);outline-offset:3px}@media (prefers-reduced-motion: reduce){.ds-tile{transition:none}}"
+    },
+    {
+      "name": "Search Field",
+      "kind": "input",
+      "refersTo": "search-field",
+      "description": "Desktop top bar search.",
+      "html": "<label class=\"ds-search\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/></svg><input placeholder=\"Find a game\" aria-label=\"Search games\"></label>",
+      "css": ".ds-search{display:flex;align-items:center;gap:10px;height:50px;padding:0 18px;border-radius:9999px;background:var(--color-panel, #FFFFFF);border:2.5px solid var(--color-ink, #17131F);color:var(--color-soft, #4A4458)}.ds-search input{border:0;outline:0;background:transparent;font-family:Nunito,system-ui,sans-serif;font-size:16px;font-weight:700;color:var(--color-ink, #17131F);width:100%}.ds-search:focus-within{outline:3px solid var(--color-focus, #2B50E8);outline-offset:3px}.ds-search input:focus-visible{outline:3px solid var(--color-focus, #2B50E8);outline-offset:3px}@media (prefers-reduced-motion: reduce){.ds-search input{transition:none}}"
+    },
+    {
+      "name": "Phone Tab Bar",
+      "kind": "nav",
+      "refersTo": "tab-bar",
+      "description": "Floating bottom navigation on phones; the active tab is sun.",
+      "html": "<nav class=\"ds-tabs\" aria-label=\"Main\"><a href=\"#\" aria-current=\"page\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/></svg>Home</a><a href=\"#\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/></svg>Search</a></nav>",
+      "css": ".ds-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;width:200px;padding:6px;border-radius:24px;background:var(--color-bar, #17131F);box-shadow:0 12px 28px -10px rgb(0 0 0 / .6)}.ds-tabs a{display:flex;flex-direction:column;align-items:center;gap:1px;min-height:44px;padding:6px 2px 4px;border-radius:16px;color:#FFFFFF;text-decoration:none;font-family:Nunito,system-ui,sans-serif;font-weight:800;font-size:13px}.ds-tabs a[aria-current=\"page\"]{background:var(--color-sun, #FFC21A);color:var(--color-on-brand, #17131F)}.ds-tabs a:focus-visible{outline:3px solid var(--color-focus, #2B50E8);outline-offset:3px}@media (prefers-reduced-motion: reduce){.ds-tabs a{transition:none}}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Arcade pop",
+    "overview": "The page is a games arcade seen in daylight. It uses large, flat fields of saturated colour, and the real game art is always the loudest thing on screen. Depth comes from overlap rather than from decoration: the Today's pick art tilts and breaks out over the edge of its band, a game thumbnail pokes out of each Category block, and raised tiles sit on a soft lift shadow. Each screen has one big element set against many small ones: a hero, a 2×2 tile, or the 2-player panel.\n\nThe density is phone-first. Tiles are packed with small gaps, and every tile shows its title. Each home section has its own shape (band, rail, mosaic, split panel, colour blocks), so the page never repeats \"heading plus a row of tiles\". The energy comes from colour, scale and real game art. It never comes from mascots, stickers or baby-ish styling. The site is for everyone and is not directed at children.\n\nThe page is finite and honest. It has a clear end, real dates, real counts only, and a visible way out of every screen.",
+    "keyCharacteristics": [
+      "Saturated flat colour bands, with one slanted edge on the hero band.",
+      "Game art at full strength, tilted and overlapping, on a soft lift shadow.",
+      "A rounded display face (Fredoka) for headings, labels and buttons. A comic sound-word face (Bangers) appears only on the loading moment and on the P1 / VS / P2 marks.",
+      "One sun-yellow call to action per screen, and it is the only element with a hard ink shadow.",
+      "Light and dark themes follow the system setting, with no toggle in month 1."
+    ],
+    "rules": [
+      {
+        "name": "The Ink Does Not Flip On Brand Rule",
+        "body": "`ink` turns light (#F6F1FF) in dark mode, but tomato, cobalt, sun and the Category colours do not change. Text on those colours must therefore use `on-brand`, which stays #17131F in both themes. Never put `text-ink` on a brand or Category colour, because in dark mode it would become light text on yellow. §8.2 says \"text on the brand colours is ink\"; `on-brand` is the name for that fixed ink. It is the one token this file adds to §8.2.",
+        "section": "colors"
+      },
+      {
+        "name": "The Cobalt Takes White Rule",
+        "body": "Cobalt is the only brand colour that carries white text (6.2:1). Everything else saturated carries `on-brand`.",
+        "section": "colors"
+      },
+      {
+        "name": "The Colour Comes From Meaning Rule",
+        "body": "Every saturated fill means something: a brand role (tomato for today, cobalt for new, sun for the one action) or a Category. Never pick a colour from a list by position, and never add a stock colour that belongs to no game or Category.",
+        "section": "colors"
+      },
+      {
+        "name": "The 13 Pixel Floor Rule",
+        "body": "No text anywhere is smaller than 13 px, including tile labels on 1×1 mosaic tiles, tab labels and badges.",
+        "section": "typography"
+      },
+      {
+        "name": "The Bangers Is A Sound Rule",
+        "body": "Bangers appears only as a sound word: the loading word of the Category (\"VROOM!\", \"SWISH!\", \"CLICK!\") and the P1 / VS / P2 marks. It never sets headings, buttons or body text. The loading word is white with a 3 px `on-brand` text stroke (4 px on desktop) and an offset two-colour echo (`text-shadow: -5px 4px 0 cobalt, 5px -3px 0 tomato`, scaled up on desktop). That echo belongs to the sound word and to nothing else.",
+        "section": "typography"
+      },
+      {
+        "name": "The One Hard Shadow Rule",
+        "body": "A hard, offset ink shadow appears only on the sun call-to-action buttons: the Play disc and \"Play this with me\". Nothing else gets one, including other buttons, tiles, chips, cards and badges.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Lift Means Raised Rule",
+        "body": "The lift shadow marks something you can pick up and play: a game tile or the hero art. Text cards (How to play) and chips stay flat.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do size tiles by importance from the data (a featured flag gives 2×2); give every tile its title.",
+      "Do give each home section its own shape: band, rail, mosaic, split panel, colour blocks.",
+      "Do put text on brand and Category colours in `on-brand` (#17131F), and white only on cobalt.",
+      "Do keep the hard ink shadow to the Play disc and \"Play this with me\".",
+      "Do use a soft lift shadow and overlap for depth.",
+      "Do read Category colour, icon and sound word only from the Category registry.",
+      "Do show real dates (\"Added in the last 7 days\", \"Tue 1 Dec\") and real counts only.",
+      "Do end the home page with \"Show more games\" and the footer; the page is finite.",
+      "Do keep back, home and fullscreen-exit visible on every game screen; the What next sheet always has equal \"Back to the game\" and \"Home\" buttons and a close button.",
+      "Do label ads clearly and keep them visually distinct from game tiles, and keep our own ad slots out of the path between Play and the game."
+    ],
+    "donts": [
+      "Don't cycle decoration by array index: no colour, tilt, size or badge chosen from a list by position.",
+      "Don't put a border plus a hard offset shadow on everything; outlines are for buttons, cards and the hero art, and the hard shadow is for the two sun buttons only.",
+      "Don't put icons in white circles or other decorative containers; Category and section icons sit directly on their colour. Icon buttons (back, share, close) are controls, not decoration.",
+      "Don't use \"AI purple\": no purple-to-blue gradients and no violet accent. The lilac Category colours (Strategy, Board & Card, Shooting) appear only on their own Category.",
+      "Don't use halftone as wallpaper; the dot field belongs only behind the sound word on the loading stage.",
+      "Don't auto-play the next game or count down into it.",
+      "Don't show fake or padded counts, \"people playing now\", fake countdowns or \"leaving soon\" scarcity.",
+      "Don't use guilt streaks, \"you'll lose…\" messages, confirmshaming (\"No, I don't like fun\") or repeated asking.",
+      "Don't trap the player: never intercept the back button, never hide the exit.",
+      "Don't copy Poki's look (pale-blue background with white tiles) or use mascots and baby-ish styling."
+    ]
+  }
+}

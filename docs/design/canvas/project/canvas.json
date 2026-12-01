@@ -1,0 +1,183 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-01T12:00:00Z"
+  },
+  "title": "Playnest design directions",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "1 · Playful & bright · phone",
+      "is_interactive": true
+    },
+    "D1-desktop.dc.html": {
+      "x": 470,
+      "y": 0,
+      "w": 1280,
+      "h": 1700,
+      "title": "1 · Playful & bright · desktop",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "D2-phone.dc.html": {
+      "x": 0,
+      "y": 2120,
+      "w": 390,
+      "h": 844,
+      "title": "2 · Clean & modern · phone",
+      "is_interactive": true
+    },
+    "D2-desktop.dc.html": {
+      "x": 470,
+      "y": 2120,
+      "w": 1280,
+      "h": 1700,
+      "title": "2 · Clean & modern · desktop",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "D3-phone.dc.html": {
+      "x": 0,
+      "y": 4240,
+      "w": 390,
+      "h": 844,
+      "title": "3 · Bold & dark · phone",
+      "is_interactive": true
+    },
+    "D3-desktop.dc.html": {
+      "x": 470,
+      "y": 4240,
+      "w": 1280,
+      "h": 1700,
+      "title": "3 · Bold & dark · desktop",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Icon.dc.html": {
+      "x": 1830,
+      "y": 0,
+      "w": 48,
+      "h": 48,
+      "title": "Icon (shared)"
+    },
+    "S-comic.dc.html": {
+      "x": 0,
+      "y": 6360,
+      "w": 390,
+      "h": 844,
+      "title": "1a · Comic strip · phone",
+      "is_interactive": true
+    },
+    "S-gamenight.dc.html": {
+      "x": 470,
+      "y": 6360,
+      "w": 390,
+      "h": 844,
+      "title": "1b · Game night · phone",
+      "is_interactive": true
+    },
+    "S-prize.dc.html": {
+      "x": 940,
+      "y": 6360,
+      "w": 390,
+      "h": 844,
+      "title": "1c · Prize counter · phone",
+      "is_interactive": true
+    },
+    "S-toybox.dc.html": {
+      "x": 1410,
+      "y": 6360,
+      "w": 390,
+      "h": 844,
+      "title": "1d · Toy box · phone",
+      "is_interactive": true
+    },
+    "S-comic-inked.dc.html": {
+      "x": 1880,
+      "y": 6360,
+      "w": 390,
+      "h": 844,
+      "title": "1e · Comic, inked (after critique) · phone",
+      "is_interactive": true
+    },
+    "F-arcade-phone.dc.html": {
+      "x": 0,
+      "y": 7600,
+      "w": 390,
+      "h": 844,
+      "title": "1f · Arcade pop (from engagement research) · phone",
+      "is_interactive": true
+    },
+    "F-arcade-desktop.dc.html": {
+      "x": 470,
+      "y": 7600,
+      "w": 1280,
+      "h": 2500,
+      "title": "1f · Arcade pop (from engagement research) · desktop",
+      "expand": "fill",
+      "is_interactive": true
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "D1-desktop.dc.html",
+    "D2-phone.dc.html",
+    "D2-desktop.dc.html",
+    "D3-phone.dc.html",
+    "D3-desktop.dc.html",
+    "Icon.dc.html",
+    "S-comic.dc.html",
+    "S-gamenight.dc.html",
+    "S-prize.dc.html",
+    "S-toybox.dc.html",
+    "S-comic-inked.dc.html",
+    "F-arcade-phone.dc.html",
+    "F-arcade-desktop.dc.html"
+  ],
+  "notes": {
+    "t1": {
+      "x": 0,
+      "y": -300,
+      "text": "1 · Playful & bright",
+      "kind": "title1",
+      "maxW": 1750
+    },
+    "t2": {
+      "x": 0,
+      "y": 1820,
+      "text": "2 · Clean & modern",
+      "kind": "title1",
+      "maxW": 1750
+    },
+    "t3": {
+      "x": 0,
+      "y": 3940,
+      "text": "3 · Bold & dark",
+      "kind": "title1",
+      "maxW": 1750
+    },
+    "t4": {
+      "x": 0,
+      "y": 6060,
+      "text": "1 siblings · comic · game night · prize counter · toy box",
+      "kind": "title1",
+      "maxW": 1800
+    },
+    "t5": {
+      "x": 0,
+      "y": 7300,
+      "text": "1f · Arcade pop · built from the engagement research",
+      "kind": "title1",
+      "maxW": 1750
+    }
+  },
+  "designSystems": []
+}
