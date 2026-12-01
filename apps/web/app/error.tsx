@@ -6,8 +6,8 @@ import { EmptyState } from '../components/ui/empty-state';
 export default function ErrorPage({ retry }: { error: unknown; retry: () => void }) {
   return (
     <main className="page-container py-6">
-      <h1 className="sr-only">Something went wrong</h1>
       <EmptyState
+        titleAs="h1"
         title="Something went wrong"
         action={
           <>

@@ -10,6 +10,11 @@ describe('the error page', () => {
     expect(html).not.toContain('API down');
   });
 
+  it('gives the page one heading, read once', () => {
+    expect(html.match(/Something went wrong/g)).toHaveLength(1);
+    expect(html).toMatch(/<h1[^>]*>Something went wrong<\/h1>/);
+  });
+
   it('offers a retry and a way home', () => {
     expect(html).toMatch(/<button[^>]*>Try again<\/button>/);
     expect(html).toMatch(/<a[^>]*href="\/"[^>]*>Back to games<\/a>/);
