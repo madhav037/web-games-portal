@@ -16,6 +16,16 @@ enum GameStatus {
   @@map("game_status")
 }
 
+enum HiddenReason {
+  brand
+  notFamilySafe   @map("not-family-safe")
+  unsupportedHost @map("unsupported-host")
+  removedFromFeed @map("removed-from-feed")
+  manual
+
+  @@map("hidden_reason")
+}
+
 enum GameOrientation {
   landscape
   portrait
@@ -58,6 +68,7 @@ model Game {
   embedUrl           String           @map("embed_url")
   thumbnailUrl       String           @map("thumbnail_url")
   status             GameStatus       @default(active)
+  hiddenReason       HiddenReason?    @map("hidden_reason")
   publishedAt        DateTime         @map("published_at") @db.Timestamptz
   createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz
   updatedAt          DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
