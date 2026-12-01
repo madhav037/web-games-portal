@@ -435,7 +435,7 @@ The shapes are soft and generous: rounded rectangles everywhere, pills for anyth
 
 ## Components
 
-The inventory is the contract that stops anything being built twice. Primitives live in `components/ui/`. Feature components live in `components/<feature>/` and are built only from primitives plus their own layout. Two existing files get evolved, not duplicated: `components/catalog/game-list.tsx` became GameTile and GameGrid (the home grid moves to Mosaic in spec 4), and `components/game/game-frame.tsx` becomes the Game stage.
+The inventory is the contract that stops anything being built twice. Primitives live in `components/ui/`. Feature components live in `components/<feature>/` and are built only from primitives plus their own layout. Two existing files get evolved, not duplicated: `components/catalog/game-list.tsx` became GameTile and GameGrid, and `components/game/game-frame.tsx` becomes the Game stage.
 
 ### Primitives (`components/ui/`)
 
