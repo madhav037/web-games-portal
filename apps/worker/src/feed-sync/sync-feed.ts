@@ -2,7 +2,12 @@ import type { Game, GameOrientation, GameStatus, HiddenReason, PrismaClient } fr
 import { categorySlugs } from './categories.js';
 import { filterReason, tagSlugs } from './filters.js';
 import { replaceCategoryLinks, replaceTagLinks } from './game-links.js';
-import { type CatalogSource, type PlaygamaEntry, validPlaygamaEntry } from './playgama-source.js';
+import {
+  type CatalogSource,
+  feedEntryId,
+  type PlaygamaEntry,
+  validPlaygamaEntry,
+} from './playgama-source.js';
 
 export const PLAYGAMA = 'Playgama';
 
@@ -115,7 +120,7 @@ async function syncDownload(
   const removed = await prisma.game.updateMany({
     where: {
       feedId,
-      feedGameId: { notIn: entries.map((entry) => entry.id) },
+      feedGameId: { notIn: download.flatMap((raw) => feedEntryId(raw) ?? []) },
       OR: [
         { status: 'active' },
         { hiddenReason: { in: ['brand', 'notFamilySafe', 'unsupportedHost'] } },

@@ -475,6 +475,23 @@ describe('feed-sync job', () => {
     ]);
   });
 
+  it('leaves a Game untouched and counts it as failed when its entry is still downloaded but invalid', async () => {
+    const entries = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'].map((id) =>
+      playgamaEntry(id),
+    );
+    catalog = entries;
+    await syncFeed('Playgama');
+    const before = await prisma.game.findFirstOrThrow({ where: { feedGameId: 'j' } });
+
+    catalog = [...entries.slice(0, 9), playgamaEntry('j', { title: 'New Title', images: [] })];
+    await syncFeed('Playgama');
+
+    expect(await prisma.game.findFirstOrThrow({ where: { feedGameId: 'j' } })).toEqual(before);
+    expect(
+      await prisma.feedSyncRun.findFirstOrThrow({ orderBy: { startedAt: 'desc' } }),
+    ).toMatchObject({ status: 'ok', entries: 9, failed: 1, updated: 0, hidden: 0 });
+  });
+
   it('counts the Hidden Games of the Feed after the run, removed ones included and manual ones not', async () => {
     const entries = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'].map((id) =>
       playgamaEntry(id, id === 'b' ? { title: 'Barbie Dreamhouse' } : {}),
