@@ -173,7 +173,9 @@
             (spread in Playgama's newest-first order on the very first run). Existing Games get the
             Feed's fields overwritten, with <code>?clid=</code> on the embed URL when
             <code>PLAYGAMA_CLID</code> is set. Games missing from the download are Hidden as
-            <code>removed-from-feed</code>. A Game a person hid (<code>manual</code>) is never touched.
+            <code>removed-from-feed</code>. Each Game in the download, Hidden or not, has its Category
+            and Tag links replaced to match it; a Game whose links did not change is left alone. A
+            Game a person hid (<code>manual</code>) never has its status or reason changed.
           </li>
           <li>
             <b>The run is recorded</b> in <code>feed_sync_runs</code> with its valid entries and the
