@@ -4,7 +4,7 @@ import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redi
 import { applyMigrations, createPrismaClient, type Prisma, type PrismaClient } from '@wgp/db';
 import { BullMqJobQueue } from '@wgp/jobs';
 import { Job, Queue, QueueEvents } from 'bullmq';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadEnv } from '../src/common/env.js';
 import type { PlaygamaEntry } from '../src/feed-sync/playgama-source.js';
 import { createWorker } from '../src/worker.js';
@@ -48,14 +48,7 @@ describe('feed-sync job', () => {
     const databaseUrl = postgres.getConnectionUri();
     const connection = { url: redis.getConnectionUrl() };
     applyMigrations(databaseUrl);
-    worker = await createWorker(loadEnv({ DATABASE_URL: databaseUrl, REDIS_URL: connection.url }), {
-      Playgama: async () => {
-        if (downloadError) {
-          throw downloadError;
-        }
-        return catalog;
-      },
-    });
+    await startWorker();
     jobQueue = new BullMqJobQueue(connection.url, () => undefined);
     prisma = createPrismaClient(databaseUrl);
     feedSyncQueue = new Queue('feed-sync', { connection });
@@ -77,6 +70,25 @@ describe('feed-sync job', () => {
     catalog = playgamaSample;
     downloadError = undefined;
   });
+
+  async function startWorker(playgamaClid?: string): Promise<void> {
+    await worker?.close();
+    worker = await createWorker(
+      loadEnv({
+        DATABASE_URL: postgres.getConnectionUri(),
+        REDIS_URL: redis.getConnectionUrl(),
+        PLAYGAMA_CLID: playgamaClid,
+      }),
+      {
+        Playgama: async () => {
+          if (downloadError) {
+            throw downloadError;
+          }
+          return catalog;
+        },
+      },
+    );
+  }
 
   async function syncFeed(feedName: string): Promise<void> {
     const jobId = await jobQueue.add('feed-sync', { version: 1, feedName });
@@ -517,7 +529,7 @@ describe('feed-sync job', () => {
         hidden: 0,
         failed: 0,
         uncategorised: 0,
-        warning: null,
+        warning: expect.stringMatching(/^PLAYGAMA_CLID is not set/),
       }),
       expect.objectContaining({ status: 'ok', entries: 11, added: 1, updated: 1, failed: 0 }),
     ]);
@@ -662,6 +674,69 @@ describe('feed-sync job', () => {
       status: 'ok',
       entries: 3,
       added: 3,
+    });
+  });
+
+  it('stores embed URLs as Playgama gives them and warns when PLAYGAMA_CLID is not set', async () => {
+    await syncFeed('Playgama');
+
+    const embedUrls = (await prisma.game.findMany()).map((game) => game.embedUrl);
+    expect(embedUrls).toHaveLength(10);
+    for (const embedUrl of embedUrls) {
+      expect(embedUrl).toMatch(/^https:\/\/playgama\.com\/export\/game\/[a-z-]+$/);
+    }
+    expect(await prisma.feedSyncRun.findFirstOrThrow()).toMatchObject({
+      status: 'ok',
+      warning:
+        'PLAYGAMA_CLID is not set, so embed URLs carry no Playgama partner ID and plays are not credited to us',
+    });
+  });
+
+  describe('with a Playgama partner ID', () => {
+    afterEach(() => startWorker());
+
+    it('appends ?clid= to every embed URL', async () => {
+      await startWorker('test-clid-123');
+
+      await syncFeed('Playgama');
+
+      expect(await prisma.game.findUnique({ where: { slug: 'mahjong-lines' } })).toMatchObject({
+        embedUrl: 'https://playgama.com/export/game/mahjong-lines?clid=test-clid-123',
+      });
+      const embedUrls = (await prisma.game.findMany()).map((game) => game.embedUrl);
+      expect(embedUrls).toHaveLength(10);
+      for (const embedUrl of embedUrls) {
+        expect(embedUrl).toMatch(
+          /^https:\/\/playgama\.com\/export\/game\/[a-z-]+\?clid=test-clid-123$/,
+        );
+      }
+      expect(await prisma.feedSyncRun.findFirstOrThrow()).toMatchObject({ warning: null });
+    });
+
+    it('moves every Game to a changed partner ID on the next run', async () => {
+      await startWorker('test-clid-old');
+      await syncFeed('Playgama');
+      const before = await prisma.game.findMany({ orderBy: { id: 'asc' } });
+
+      await startWorker('test-clid-new');
+      await syncFeed('Playgama');
+
+      const after = await prisma.game.findMany({ orderBy: { id: 'asc' } });
+      expect(after.map((game) => game.slug)).toEqual(before.map((game) => game.slug));
+      expect(after.find((game) => game.slug === 'mahjong-lines')?.embedUrl).toBe(
+        'https://playgama.com/export/game/mahjong-lines?clid=test-clid-new',
+      );
+      for (const game of after) {
+        expect(game.embedUrl).toMatch(/\?clid=test-clid-new$/);
+      }
+      expect(
+        await prisma.feedSyncRun.findFirstOrThrow({ orderBy: { startedAt: 'desc' } }),
+      ).toMatchObject({
+        status: 'ok',
+        added: 0,
+        updated: 10,
+        warning: null,
+      });
     });
   });
 

@@ -24,4 +24,16 @@ describe('worker env schema', () => {
       }),
     ).toThrow(/^Invalid environment variables[^\n]*\n {2}PLAYGAMA_EXPORT_URL: [^\n]*$/);
   });
+
+  it('boots without a Playgama partner ID and keeps one when set', () => {
+    const required = {
+      DATABASE_URL: 'postgresql://wgp:wgp@localhost:5432/wgp',
+      REDIS_URL: 'redis://localhost:6379',
+    };
+
+    expect(loadEnv(required).PLAYGAMA_CLID).toBeUndefined();
+    expect(loadEnv({ ...required, PLAYGAMA_CLID: 'test-clid-123' }).PLAYGAMA_CLID).toBe(
+      'test-clid-123',
+    );
+  });
 });
