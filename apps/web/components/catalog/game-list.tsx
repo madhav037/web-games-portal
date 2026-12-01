@@ -19,10 +19,7 @@ export function GameList({ games }: { games: Game[] }) {
     <ul className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3">
       {games.map((game, index) => (
         <li key={game.slug}>
-          <Link
-            href={`/game/${game.slug}`}
-            className="block rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
-          >
+          <Link href={`/game/${game.slug}`} className="block rounded-md">
             <img
               src={game.thumbnailUrl}
               srcSet={thumbnailSrcSet(game.thumbnailUrl)}
@@ -33,7 +30,7 @@ export function GameList({ games }: { games: Game[] }) {
               fetchPriority={index === 0 ? 'high' : 'low'}
               loading={index === 0 ? undefined : 'lazy'}
               decoding="async"
-              className="h-auto w-full rounded"
+              className="h-auto w-full rounded-md bg-skeleton"
             />
             <span aria-hidden="true" className="mt-1 block">
               {game.title}

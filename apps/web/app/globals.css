@@ -1,1 +1,115 @@
 @import 'tailwindcss';
+
+@theme {
+  --color-ground: #fffcf7;
+  --color-panel: #ffffff;
+  --color-ink: #17131f;
+  --color-soft: #4a4458;
+  --color-skeleton: #ece6dc;
+  --color-bar: #17131f;
+  --color-tomato: #ff4f2b;
+  --color-cobalt: #2b50e8;
+  --color-sun: #ffc21a;
+  --color-focus: #2b50e8;
+  --color-safe: #12a37a;
+  --color-on-brand: #17131f;
+  --color-stage: #0e0b14;
+
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.25;
+
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-xl: 32px;
+
+  --text-display-sm: 1.25rem;
+  --text-display-sm--line-height: 1.1;
+  --text-display-md: 1.625rem;
+  --text-display-md--line-height: 1;
+  --text-display-lg: clamp(1.625rem, 1.2rem + 1.2vw, 2rem);
+  --text-display-lg--line-height: 1;
+  --text-display-lg--letter-spacing: -0.02em;
+  --text-display-xl: clamp(2rem, 1.4rem + 1.8vw, 2.75rem);
+  --text-display-xl--line-height: 1;
+  --text-display-xl--letter-spacing: -0.02em;
+  --text-display-2xl: clamp(2.75rem, 1.6rem + 4.6vw, 4.5rem);
+  --text-display-2xl--line-height: 0.95;
+  --text-display-2xl--letter-spacing: -0.02em;
+
+  --shadow-lift: 0 14px 26px -12px rgb(23 19 31 / 0.55);
+  --shadow-press: 0 6px 0 -1px var(--color-on-brand);
+  --shadow-float: 0 12px 28px -10px rgb(0 0 0 / 0.6);
+
+  --ease-spring: cubic-bezier(0.3, 1.6, 0.5, 1);
+  --ease-tilt: cubic-bezier(0.2, 0.9, 0.25, 1.25);
+  --ease-sheet: cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+@theme inline {
+  --font-display: var(--font-fredoka), system-ui, sans-serif;
+  --font-sans: var(--font-nunito), system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-ground: #14111b;
+    --color-panel: #221d2b;
+    --color-ink: #f6f1ff;
+    --color-soft: #cfc7dd;
+    --color-skeleton: #2c2637;
+    --color-bar: #2b2537;
+    --shadow-lift: 0 14px 26px -12px rgb(0 0 0 / 0.9);
+  }
+}
+
+@utility focus-ring {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--color-white);
+}
+
+@utility motion-lift {
+  transition: var(--motion-transition);
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    &:hover {
+      translate: 0 -4px;
+      rotate: -1.2deg;
+    }
+  }
+}
+
+@utility motion-press {
+  transition: var(--motion-transition);
+  @media (prefers-reduced-motion: no-preference) {
+    &:active {
+      scale: 0.93;
+    }
+  }
+}
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+    --motion-transition:
+      translate 300ms var(--ease-tilt), rotate 300ms var(--ease-tilt),
+      scale 200ms var(--ease-spring);
+  }
+
+  body {
+    @apply bg-ground font-sans text-ink;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    @apply font-display;
+  }
+
+  :focus-visible {
+    @apply focus-ring;
+  }
+}
