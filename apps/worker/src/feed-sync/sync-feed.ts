@@ -3,16 +3,20 @@ import { type CatalogSource, type PlaygamaEntry, validPlaygamaEntry } from './pl
 
 export const PLAYGAMA = 'Playgama';
 
+const missingClidWarning =
+  'PLAYGAMA_CLID is not set, so embed URLs carry no Playgama partner ID and plays are not credited to us';
+
 export async function syncFeed(
   prisma: PrismaClient,
   feedName: string,
   source: CatalogSource,
+  playgamaClid?: string,
 ): Promise<void> {
   await prisma.feed.createMany({ data: [{ name: feedName }], skipDuplicates: true });
   const feed = await prisma.feed.findUniqueOrThrow({ where: { name: feedName } });
   const startedAt = new Date();
   try {
-    await syncDownload(prisma, feed.id, startedAt, await source());
+    await syncDownload(prisma, feed.id, startedAt, await source(), playgamaClid);
   } catch (error) {
     await prisma.feedSyncRun.create({
       data: { feedId: feed.id, startedAt, finishedAt: new Date(), status: 'failed' },
@@ -26,6 +30,7 @@ async function syncDownload(
   feedId: string,
   startedAt: Date,
   download: readonly unknown[],
+  playgamaClid: string | undefined,
 ): Promise<void> {
   const entries = download
     .map(validPlaygamaEntry)
@@ -35,6 +40,7 @@ async function syncDownload(
     startedAt,
     entries: entries.length,
     failed: download.length - entries.length,
+    warning: playgamaClid ? null : missingClidWarning,
   };
   const lastOkRun = await prisma.feedSyncRun.findFirst({
     where: { feedId, status: 'ok' },
@@ -52,7 +58,7 @@ async function syncDownload(
   let updated = 0;
 
   for (const [index, entry] of entries.entries()) {
-    const fields = feedOwnedFields(entry);
+    const fields = feedOwnedFields(entry, playgamaClid);
     const existing = await prisma.game.findUnique({
       where: { feedId_feedGameId: { feedId, feedGameId: entry.id } },
     });
@@ -83,7 +89,7 @@ async function syncDownload(
   });
 }
 
-function feedOwnedFields(entry: PlaygamaEntry) {
+function feedOwnedFields(entry: PlaygamaEntry, playgamaClid: string | undefined) {
   const mobileReady = entry.mobileReady ?? [];
   return {
     title: entry.title,
@@ -93,9 +99,15 @@ function feedOwnedFields(entry: PlaygamaEntry) {
     playsOnPhone: mobileReady.includes('For Android') || mobileReady.includes('For IOS'),
     playsOnPc: mobileReady.includes('For Desktop'),
     hasInGamePurchases: entry.inGamePurchases === 'Yes',
-    embedUrl: entry.gameURL,
+    embedUrl: playgamaClid ? withClid(entry.gameURL, playgamaClid) : entry.gameURL,
     thumbnailUrl: entry.images[0],
   };
+}
+
+function withClid(gameUrl: string, clid: string): string {
+  const url = new URL(gameUrl);
+  url.searchParams.set('clid', clid);
+  return url.href;
 }
 
 function orientationOf(screen: PlaygamaEntry['screenOrientation']): GameOrientation | null {
