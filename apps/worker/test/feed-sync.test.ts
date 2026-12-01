@@ -856,6 +856,7 @@ describe('feed-sync job', () => {
           'borwser-games',
           'boys-games',
           'girls-games',
+          'games-for-girls',
         ],
       }),
     ];

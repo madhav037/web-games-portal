@@ -93,9 +93,9 @@ export const deniedTags = new Set([
   '1-player-games',
   'ai-games',
   'borwser-games',
-  'boys-games',
-  'girls-games',
 ]);
+
+export const boysGirlsWords = ['boy', 'boys', 'girl', 'girls'];
 
 export const hiddenAsBrandIds = new Set(['112101', '109413']);
 
@@ -113,6 +113,7 @@ function words(text: string): string {
 
 const brandPhrases = brandWords.map(words);
 const notFamilySafePhrases = notFamilySafeWords.map(words);
+const deniedTagPhrases = [...brandPhrases, ...boysGirlsWords.map(words)];
 
 function mentions(texts: readonly string[], phrases: readonly string[]): boolean {
   const haystack = texts.map(words).join('');
@@ -142,7 +143,7 @@ const kebabCase = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 export function tagSlugs(tags: readonly string[]): string[] {
   const slugs = tags
-    .filter((tag) => !deniedTags.has(tag) && !mentions([tag], brandPhrases))
+    .filter((tag) => !deniedTags.has(tag) && !mentions([tag], deniedTagPhrases))
     .map((tag) => tag.replace(/-games$/, ''))
     .filter((slug) => kebabCase.test(slug));
   return [...new Set(slugs)];
