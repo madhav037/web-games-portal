@@ -62,11 +62,23 @@ services:
     environment:
       DATABASE_URL: postgresql://wgp:wgp@postgres:5432/wgp
       REDIS_URL: redis://redis:6379
+      PLAYGAMA_CLID: ${PLAYGAMA_CLID:-}
+      PLAYGAMA_EXPORT_URL: ${PLAYGAMA_EXPORT_URL:-http://fake-playgama:3002/}
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
+      fake-playgama:
+        condition: service_started
+
+  fake-playgama:
+    profiles: [full]
+    image: node:26-slim
+    command: ['node', '/fake/fake-playgama.mjs', '/fake/playgama-sample.json', '3002']
+    volumes:
+      - ../ci/fake-playgama.mjs:/fake/fake-playgama.mjs:ro
+      - ../../apps/worker/test/fixtures/playgama-sample.json:/fake/playgama-sample.json:ro
 
   web:
     profiles: [full]
