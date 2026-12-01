@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { Fredoka, Nunito } from 'next/font/google';
 import type { ReactNode } from 'react';
+import { CategoryChipRow } from '../components/layout/category-chip-row';
+import { HiddenOnGamePage } from '../components/layout/hidden-on-game-page';
 import { SiteFooter } from '../components/layout/site-footer';
 import { SiteHeader } from '../components/layout/site-header';
 import { TabBar } from '../components/layout/tab-bar';
@@ -30,6 +32,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" className={`${fredoka.variable} ${nunito.variable}`}>
       <body className="pb-26 md:pb-0">
         <SiteHeader />
+        <HiddenOnGamePage>
+          <CategoryChipRow />
+        </HiddenOnGamePage>
         {children}
         <SiteFooter />
         <TabBar />
