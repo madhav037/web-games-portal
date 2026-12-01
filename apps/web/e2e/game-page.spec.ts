@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
+import { blockGameHosts } from './block-game-hosts';
+
+test.beforeEach(blockGameHosts);
 
 test('a player opens a Game from the home page and gets its sandboxed iframe', async ({ page }) => {
-  await page.route(/^https:\/\/([a-z0-9-]+\.)?playgama\.com\//, (route) => route.abort());
-
   await page.goto('/');
   await expect(page.getByRole('listitem').first()).toBeVisible();
   await page.getByRole('link', { name: 'Master Chess' }).click();
@@ -21,7 +22,6 @@ test('a player opens a Game from the home page and gets its sandboxed iframe', a
 test('the Game page gives the game the screen: a back button and the title, no tab bar', async ({
   page,
 }) => {
-  await page.route(/^https:\/\/([a-z0-9-]+\.)?playgama\.com\//, (route) => route.abort());
   await page.goto('/game/master-chess');
 
   await expect(page.getByRole('link', { name: 'Back to games' })).toBeVisible();
@@ -31,7 +31,6 @@ test('the Game page gives the game the screen: a back button and the title, no t
 });
 
 test('the back button returns to the home page', async ({ page }) => {
-  await page.route(/^https:\/\/([a-z0-9-]+\.)?playgama\.com\//, (route) => route.abort());
   await page.goto('/game/master-chess');
 
   await page.getByRole('link', { name: 'Back to games' }).click();
@@ -60,7 +59,6 @@ test.describe('at 360 px wide', () => {
 
   for (const path of ['/game/master-chess', '/game/no-such-game']) {
     test(`${path} has no sideways scroll`, async ({ page }) => {
-      await page.route(/^https:\/\/([a-z0-9-]+\.)?playgama\.com\//, (route) => route.abort());
       await page.goto(path);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
