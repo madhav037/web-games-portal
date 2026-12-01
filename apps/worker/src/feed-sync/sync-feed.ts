@@ -1,11 +1,5 @@
-import type {
-  Game,
-  GameOrientation,
-  GameStatus,
-  HiddenReason,
-  Prisma,
-  PrismaClient,
-} from '@wgp/db';
+import { Logger } from '@nestjs/common';
+import type { Game, GameOrientation, GameStatus, HiddenReason, PrismaClient } from '@wgp/db';
 import { categorySlugs } from './categories.js';
 import { filterReason, filterReasons, tagSlugs } from './filters.js';
 import { replaceCategoryLinks, replaceTagLinks } from './game-links.js';
@@ -23,6 +17,22 @@ const safetyStopPercent = 80;
 const missingClidWarning =
   'PLAYGAMA_CLID is not set, so embed URLs carry no Playgama partner ID and plays are not credited to us';
 
+const logger = new Logger('FeedSync');
+
+interface RunFields {
+  feedId: string;
+  startedAt: Date;
+  entries?: number;
+  failed?: number;
+  warning?: string | null;
+}
+
+interface FailureReason {
+  cause: 'download error' | 'write error' | 'safety stop';
+  error?: string;
+  lastOkEntries?: number;
+}
+
 export async function syncFeed(
   prisma: PrismaClient,
   feedName: string,
@@ -31,39 +41,49 @@ export async function syncFeed(
 ): Promise<void> {
   await prisma.feed.createMany({ data: [{ name: feedName }], skipDuplicates: true });
   const feed = await prisma.feed.findUniqueOrThrow({ where: { name: feedName } });
-  const startedAt = new Date();
+  let run: RunFields = { feedId: feed.id, startedAt: new Date() };
   try {
-    await syncDownload(prisma, feed.id, startedAt, await source(), playgamaClid);
+    const download = await source();
+    const entries = download
+      .map(validPlaygamaEntry)
+      .filter((entry): entry is PlaygamaEntry => entry !== undefined);
+    run = {
+      ...run,
+      entries: entries.length,
+      failed: download.length - entries.length,
+      warning: playgamaClid ? null : missingClidWarning,
+    };
+    await syncDownload(prisma, run, download, entries, playgamaClid);
   } catch (error) {
-    await recordFailedRun(prisma, { feedId: feed.id, startedAt });
+    await recordFailedRun(prisma, run, {
+      cause: run.entries === undefined ? 'download error' : 'write error',
+      error: messageOf(error),
+    }).catch((writeError: unknown) =>
+      logger.error({
+        message: 'Could not record the failed Feed sync run',
+        feedId: run.feedId,
+        error: messageOf(writeError),
+      }),
+    );
     throw error;
   }
 }
 
 async function syncDownload(
   prisma: PrismaClient,
-  feedId: string,
-  startedAt: Date,
+  run: RunFields,
   download: readonly unknown[],
+  entries: readonly PlaygamaEntry[],
   playgamaClid: string | undefined,
 ): Promise<void> {
-  const entries = download
-    .map(validPlaygamaEntry)
-    .filter((entry): entry is PlaygamaEntry => entry !== undefined);
-  const runFields = {
-    feedId,
-    startedAt,
-    entries: entries.length,
-    failed: download.length - entries.length,
-    warning: playgamaClid ? null : missingClidWarning,
-  };
+  const { feedId, startedAt } = run;
   const lastOkRun = await prisma.feedSyncRun.findFirst({
     where: { feedId, status: 'ok' },
     orderBy: { startedAt: 'desc' },
   });
   const lastOkEntries = lastOkRun?.entries ?? 0;
   if (entries.length === 0 || entries.length * 100 < lastOkEntries * safetyStopPercent) {
-    await recordFailedRun(prisma, runFields);
+    await recordFailedRun(prisma, run, { cause: 'safety stop', lastOkEntries });
     return;
   }
   const firstRun = !lastOkRun;
@@ -139,7 +159,7 @@ async function syncDownload(
 
   await prisma.feedSyncRun.create({
     data: {
-      ...runFields,
+      ...run,
       finishedAt: new Date(),
       status: 'ok',
       added: addedIds.size,
@@ -150,11 +170,23 @@ async function syncDownload(
   });
 }
 
-function recordFailedRun(
+async function recordFailedRun(
   prisma: PrismaClient,
-  data: Omit<Prisma.FeedSyncRunUncheckedCreateInput, 'finishedAt' | 'status'>,
-): Promise<unknown> {
-  return prisma.feedSyncRun.create({ data: { ...data, finishedAt: new Date(), status: 'failed' } });
+  run: RunFields,
+  reason: FailureReason,
+): Promise<void> {
+  logger.error({
+    message: 'Feed sync run failed',
+    feedId: run.feedId,
+    entries: run.entries ?? 0,
+    failed: run.failed ?? 0,
+    ...reason,
+  });
+  await prisma.feedSyncRun.create({ data: { ...run, finishedAt: new Date(), status: 'failed' } });
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 function keepsStatus(game: Game): boolean {

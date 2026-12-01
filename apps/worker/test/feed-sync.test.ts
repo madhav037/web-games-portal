@@ -4,7 +4,17 @@ import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redi
 import { applyMigrations, createPrismaClient, type Prisma, type PrismaClient } from '@wgp/db';
 import { BullMqJobQueue } from '@wgp/jobs';
 import { Job, Queue, QueueEvents } from 'bullmq';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockInstance,
+  vi,
+} from 'vitest';
 import { loadEnv } from '../src/common/env.js';
 import type { PlaygamaEntry } from '../src/feed-sync/playgama-source.js';
 import { createWorker } from '../src/worker.js';
@@ -39,6 +49,7 @@ describe('feed-sync job', () => {
   let feedSyncEvents: QueueEvents;
   let catalog: unknown[];
   let downloadError: Error | undefined;
+  let stderr: MockInstance<typeof process.stderr.write>;
 
   beforeAll(async () => {
     [postgres, redis] = await Promise.all([
@@ -69,7 +80,53 @@ describe('feed-sync job', () => {
     await prisma.$executeRaw`TRUNCATE game_categories, game_tags, categories, tags, feed_sync_runs, games, feeds`;
     catalog = playgamaSample;
     downloadError = undefined;
+    stderr = vi.spyOn(process.stderr, 'write');
   });
+
+  afterEach(() => stderr.mockRestore());
+
+  function feedSyncLogs(): unknown[] {
+    return stderr.mock.calls
+      .flatMap(([chunk]) => String(chunk).split('\n'))
+      .filter((line) => line.includes('"context":"FeedSync"'))
+      .map((line): unknown => JSON.parse(line));
+  }
+
+  async function refusingWrites(table: 'games' | 'feed_sync_runs', run: () => Promise<void>) {
+    await prisma.$executeRawUnsafe(
+      `CREATE FUNCTION refuse_write() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'writes to ${table} refused'; END $$`,
+    );
+    await prisma.$executeRawUnsafe(
+      `CREATE TRIGGER refuse_write BEFORE INSERT OR UPDATE ON ${table} FOR EACH ROW EXECUTE FUNCTION refuse_write()`,
+    );
+    try {
+      await run();
+    } finally {
+      await prisma.$executeRawUnsafe(`DROP TRIGGER refuse_write ON ${table}`);
+      await prisma.$executeRawUnsafe('DROP FUNCTION refuse_write');
+    }
+  }
+
+  async function deadLetterOf(feedName: string): Promise<unknown> {
+    const deadLetters = new Queue('feed-sync-dlq', {
+      connection: { url: redis.getConnectionUrl() },
+    });
+    try {
+      await jobQueue.add('feed-sync', { version: 1, feedName });
+      let deadLetter: unknown;
+      await vi.waitFor(
+        async () => {
+          [deadLetter] = (await deadLetters.getWaiting()).map((job): unknown => job.data);
+          expect(deadLetter).toBeDefined();
+        },
+        { timeout: 15_000, interval: 250 },
+      );
+      return deadLetter;
+    } finally {
+      await deadLetters.drain();
+      await deadLetters.close();
+    }
+  }
 
   async function startWorker(playgamaClid?: string): Promise<void> {
     await worker?.close();
@@ -631,7 +688,25 @@ describe('feed-sync job', () => {
     expect(await prisma.game.findMany({ orderBy: { id: 'asc' } })).toEqual(before);
     expect(await prisma.feedSyncRun.findMany({ orderBy: { startedAt: 'asc' } })).toEqual([
       expect.objectContaining({ status: 'ok', entries: 10 }),
-      expect.objectContaining({ status: 'failed', entries: 7, added: 0, updated: 0, failed: 3 }),
+      expect.objectContaining({
+        status: 'failed',
+        entries: 7,
+        added: 0,
+        updated: 0,
+        failed: 3,
+        warning: expect.stringMatching(/^PLAYGAMA_CLID is not set/),
+      }),
+    ]);
+    expect(feedSyncLogs()).toEqual([
+      expect.objectContaining({
+        level: 'error',
+        message: expect.objectContaining({
+          cause: 'safety stop',
+          entries: 7,
+          failed: 3,
+          lastOkEntries: 10,
+        }),
+      }),
     ]);
   });
 
@@ -967,62 +1042,101 @@ describe('feed-sync job', () => {
   });
 
   it('moves a feed-sync job that keeps failing to the dead-letter queue with its payload', async () => {
-    const deadLetters = new Queue('feed-sync-dlq', {
-      connection: { url: redis.getConnectionUrl() },
+    expect(await deadLetterOf('Unknown Feed')).toEqual({
+      payload: { version: 1, feedName: 'Unknown Feed' },
+      lastError: 'No source for Feed "Unknown Feed"',
+      attempts: 3,
     });
-    try {
-      await jobQueue.add('feed-sync', { version: 1, feedName: 'Unknown Feed' });
-
-      await vi.waitFor(async () => expect(await deadLetters.getWaitingCount()).toBe(1), {
-        timeout: 15_000,
-        interval: 250,
-      });
-      const [deadLetter] = await deadLetters.getWaiting();
-      expect(deadLetter?.data).toEqual({
-        payload: { version: 1, feedName: 'Unknown Feed' },
-        lastError: 'No source for Feed "Unknown Feed"',
-        attempts: 3,
-      });
-      expect(await prisma.game.count()).toBe(0);
-    } finally {
-      await deadLetters.close();
-    }
+    expect(await prisma.game.count()).toBe(0);
   }, 20_000);
 
   it('records a failed run for every attempt whose download fails, then dead-letters the job', async () => {
-    const deadLetters = new Queue('feed-sync-dlq', {
-      connection: { url: redis.getConnectionUrl() },
+    await syncFeed('Playgama');
+    const before = await prisma.game.findMany({ orderBy: { id: 'asc' } });
+    downloadError = new Error('Playgama export answered HTTP 503 at offset 0');
+    const attemptsStart = new Date();
+
+    expect(await deadLetterOf('Playgama')).toEqual({
+      payload: { version: 1, feedName: 'Playgama' },
+      lastError: 'Playgama export answered HTTP 503 at offset 0',
+      attempts: 3,
     });
-    try {
-      await syncFeed('Playgama');
-      const before = await prisma.game.findMany({ orderBy: { id: 'asc' } });
-      downloadError = new Error('Playgama export answered HTTP 503 at offset 0');
-      const attemptsStart = new Date();
 
-      await jobQueue.add('feed-sync', { version: 1, feedName: 'Playgama' });
-
-      await vi.waitFor(
-        async () =>
-          expect((await deadLetters.getWaiting()).map((job) => job.data)).toContainEqual({
-            payload: { version: 1, feedName: 'Playgama' },
-            lastError: 'Playgama export answered HTTP 503 at offset 0',
-            attempts: 3,
-          }),
-        { timeout: 15_000, interval: 250 },
-      );
-      expect(await prisma.game.findMany({ orderBy: { id: 'asc' } })).toEqual(before);
-      const failedRuns = await prisma.feedSyncRun.findMany({ where: { status: 'failed' } });
-      expect(failedRuns).toEqual([
-        expect.objectContaining({ entries: 0, added: 0, updated: 0, failed: 0 }),
-        expect.objectContaining({ entries: 0, added: 0, updated: 0, failed: 0 }),
-        expect.objectContaining({ entries: 0, added: 0, updated: 0, failed: 0 }),
-      ]);
-      for (const run of failedRuns) {
-        expect(run.startedAt.getTime()).toBeGreaterThanOrEqual(attemptsStart.getTime());
-      }
-    } finally {
-      await deadLetters.drain();
-      await deadLetters.close();
+    expect(await prisma.game.findMany({ orderBy: { id: 'asc' } })).toEqual(before);
+    const failedRuns = await prisma.feedSyncRun.findMany({ where: { status: 'failed' } });
+    expect(failedRuns).toEqual(
+      Array(3).fill(expect.objectContaining({ entries: 0, added: 0, updated: 0, failed: 0 })),
+    );
+    for (const run of failedRuns) {
+      expect(run.startedAt.getTime()).toBeGreaterThanOrEqual(attemptsStart.getTime());
     }
+    expect(feedSyncLogs()).toEqual(
+      Array(3).fill(
+        expect.objectContaining({
+          level: 'error',
+          message: expect.objectContaining({
+            cause: 'download error',
+            entries: 0,
+            failed: 0,
+            error: 'Playgama export answered HTTP 503 at offset 0',
+          }),
+        }),
+      ),
+    );
+  }, 20_000);
+
+  it('records a failed run with the download counts when writing the Games fails', async () => {
+    catalog = [...playgamaSample, playgamaEntry('1', { title: '' })];
+
+    await refusingWrites('games', async () => {
+      expect(await deadLetterOf('Playgama')).toMatchObject({
+        lastError: expect.stringContaining('writes to games refused'),
+      });
+    });
+
+    expect(await prisma.game.count()).toBe(0);
+    expect(await prisma.feedSyncRun.findMany()).toEqual(
+      Array(3).fill(
+        expect.objectContaining({
+          status: 'failed',
+          entries: 10,
+          failed: 1,
+          added: 0,
+          warning: expect.stringMatching(/^PLAYGAMA_CLID is not set/),
+        }),
+      ),
+    );
+    expect(feedSyncLogs()).toEqual(
+      Array(3).fill(
+        expect.objectContaining({
+          message: expect.objectContaining({
+            cause: 'write error',
+            entries: 10,
+            failed: 1,
+            error: expect.stringContaining('writes to games refused'),
+          }),
+        }),
+      ),
+    );
+  }, 20_000);
+
+  it('dead-letters the original error when its failed run cannot be recorded', async () => {
+    downloadError = new Error('Playgama export answered HTTP 503 at offset 0');
+
+    await refusingWrites('feed_sync_runs', async () => {
+      expect(await deadLetterOf('Playgama')).toMatchObject({
+        lastError: 'Playgama export answered HTTP 503 at offset 0',
+      });
+    });
+
+    expect(await prisma.feedSyncRun.count()).toBe(0);
+    expect(feedSyncLogs()).toContainEqual(
+      expect.objectContaining({
+        message: expect.objectContaining({
+          message: 'Could not record the failed Feed sync run',
+          error: expect.stringContaining('writes to feed_sync_runs refused'),
+        }),
+      }),
+    );
   }, 20_000);
 });
