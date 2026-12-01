@@ -23,7 +23,7 @@ type Target =
   | Omit<ComponentProps<typeof Link>, 'className'>
   | (Omit<ComponentProps<'button'>, 'className'> & { href?: undefined });
 
-export type ButtonProps = Look & Target;
+type ButtonProps = Look & Target;
 
 export function Button({ variant, size = 'md', ...target }: ButtonProps) {
   const className = [
