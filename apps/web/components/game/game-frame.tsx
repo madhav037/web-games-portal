@@ -26,7 +26,7 @@ export function GameFrame({ game }: { game: Game }) {
       allow="fullscreen; autoplay; gamepad"
       loading="lazy"
       data-focused={focused || undefined}
-      className="mt-4 aspect-video w-full rounded-lg border-0 bg-stage focus:focus-ring data-focused:focus-ring"
+      className="mt-2 aspect-video w-full rounded-lg border-0 bg-stage md:shadow-lift focus:focus-ring data-focused:focus-ring"
     />
   );
 }
