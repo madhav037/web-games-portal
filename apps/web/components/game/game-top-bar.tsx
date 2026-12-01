@@ -11,7 +11,7 @@ export function GameTopBar({ title }: { title: string }) {
       <div className="hidden md:block">
         <Wordmark />
       </div>
-      <h1 className="min-w-0 flex-1 truncate text-display-sm md:order-last md:basis-full md:text-display-xl md:whitespace-normal">
+      <h1 className="min-w-0 flex-1 truncate py-1 text-display-sm md:order-last md:basis-full md:overflow-visible md:py-0 md:text-display-xl md:whitespace-normal">
         {title}
       </h1>
     </header>
