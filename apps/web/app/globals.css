@@ -46,6 +46,16 @@
   --ease-spring: cubic-bezier(0.3, 1.6, 0.5, 1);
   --ease-tilt: cubic-bezier(0.2, 0.9, 0.25, 1.25);
   --ease-sheet: cubic-bezier(0.2, 0.9, 0.25, 1);
+
+  --container-page: 1240px;
+
+  --animate-skeleton: skeleton-pulse 1.1s ease-in-out infinite alternate;
+
+  @keyframes skeleton-pulse {
+    from {
+      opacity: 0.5;
+    }
+  }
 }
 
 @theme inline {
@@ -85,9 +95,13 @@
   transition: var(--motion-transition);
   @media (prefers-reduced-motion: no-preference) {
     &:active {
-      scale: 0.93;
+      scale: var(--motion-press-scale, 0.93);
     }
   }
+}
+
+@utility motion-press-tile {
+  --motion-press-scale: 0.96;
 }
 
 @layer base {
