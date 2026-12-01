@@ -1,12 +1,43 @@
 import type { INestApplicationContext } from '@nestjs/common';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redis';
-import { applyMigrations, createPrismaClient, type PrismaClient } from '@wgp/db';
+import { applyMigrations, createPrismaClient, type Prisma, type PrismaClient } from '@wgp/db';
 import { BullMqJobQueue } from '@wgp/jobs';
 import { Job, Queue, QueueEvents } from 'bullmq';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockInstance,
+  vi,
+} from 'vitest';
 import { loadEnv } from '../src/common/env.js';
+import type { PlaygamaEntry } from '../src/feed-sync/playgama-source.js';
 import { createWorker } from '../src/worker.js';
+import playgamaSample from './fixtures/playgama-sample.json' with { type: 'json' };
+
+function playgamaEntry(id: string, overrides: Partial<PlaygamaEntry> = {}): PlaygamaEntry {
+  return {
+    id,
+    slug: `game-${id}`,
+    title: `Game ${id}`,
+    description: `About Game ${id}`,
+    howToPlayText: `Play Game ${id}`,
+    gameURL: `https://playgama.com/export/game/game-${id}`,
+    images: [
+      `https://static.playgama.com/game-${id}/big.png`,
+      `https://static.playgama.com/game-${id}/icon.png`,
+    ],
+    mobileReady: ['For Android', 'For IOS', 'For Desktop'],
+    inGamePurchases: 'No',
+    screenOrientation: { horizontal: true, vertical: true },
+    ...overrides,
+  };
+}
 
 describe('feed-sync job', () => {
   let postgres: StartedPostgreSqlContainer;
@@ -16,6 +47,9 @@ describe('feed-sync job', () => {
   let prisma: PrismaClient;
   let feedSyncQueue: Queue;
   let feedSyncEvents: QueueEvents;
+  let catalog: unknown[];
+  let downloadError: Error | undefined;
+  let stderr: MockInstance<typeof process.stderr.write>;
 
   beforeAll(async () => {
     [postgres, redis] = await Promise.all([
@@ -25,7 +59,7 @@ describe('feed-sync job', () => {
     const databaseUrl = postgres.getConnectionUri();
     const connection = { url: redis.getConnectionUrl() };
     applyMigrations(databaseUrl);
-    worker = await createWorker(loadEnv({ DATABASE_URL: databaseUrl, REDIS_URL: connection.url }));
+    await startWorker();
     jobQueue = new BullMqJobQueue(connection.url, () => undefined);
     prisma = createPrismaClient(databaseUrl);
     feedSyncQueue = new Queue('feed-sync', { connection });
@@ -43,8 +77,75 @@ describe('feed-sync job', () => {
   });
 
   beforeEach(async () => {
-    await prisma.$executeRaw`TRUNCATE games, feeds`;
+    await prisma.$executeRaw`TRUNCATE game_categories, game_tags, categories, tags, feed_sync_runs, games, feeds`;
+    catalog = playgamaSample;
+    downloadError = undefined;
+    stderr = vi.spyOn(process.stderr, 'write');
   });
+
+  afterEach(() => stderr.mockRestore());
+
+  function feedSyncLogs(): unknown[] {
+    return stderr.mock.calls
+      .flatMap(([chunk]) => String(chunk).split('\n'))
+      .filter((line) => line.includes('"context":"FeedSync"'))
+      .map((line): unknown => JSON.parse(line));
+  }
+
+  async function refusingWrites(table: 'games' | 'feed_sync_runs', run: () => Promise<void>) {
+    await prisma.$executeRawUnsafe(
+      `CREATE FUNCTION refuse_write() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'writes to ${table} refused'; END $$`,
+    );
+    await prisma.$executeRawUnsafe(
+      `CREATE TRIGGER refuse_write BEFORE INSERT OR UPDATE ON ${table} FOR EACH ROW EXECUTE FUNCTION refuse_write()`,
+    );
+    try {
+      await run();
+    } finally {
+      await prisma.$executeRawUnsafe(`DROP TRIGGER refuse_write ON ${table}`);
+      await prisma.$executeRawUnsafe('DROP FUNCTION refuse_write');
+    }
+  }
+
+  async function deadLetterOf(feedName: string): Promise<unknown> {
+    const deadLetters = new Queue('feed-sync-dlq', {
+      connection: { url: redis.getConnectionUrl() },
+    });
+    try {
+      await jobQueue.add('feed-sync', { version: 1, feedName });
+      let deadLetter: unknown;
+      await vi.waitFor(
+        async () => {
+          [deadLetter] = (await deadLetters.getWaiting()).map((job): unknown => job.data);
+          expect(deadLetter).toBeDefined();
+        },
+        { timeout: 15_000, interval: 250 },
+      );
+      return deadLetter;
+    } finally {
+      await deadLetters.drain();
+      await deadLetters.close();
+    }
+  }
+
+  async function startWorker(playgamaClid?: string): Promise<void> {
+    await worker?.close();
+    worker = await createWorker(
+      loadEnv({
+        DATABASE_URL: postgres.getConnectionUri(),
+        REDIS_URL: redis.getConnectionUrl(),
+        PLAYGAMA_CLID: playgamaClid,
+      }),
+      {
+        Playgama: async () => {
+          if (downloadError) {
+            throw downloadError;
+          }
+          return catalog;
+        },
+      },
+    );
+  }
 
   async function syncFeed(feedName: string): Promise<void> {
     const jobId = await jobQueue.add('feed-sync', { version: 1, feedName });
@@ -76,19 +177,176 @@ describe('feed-sync job', () => {
       embedUrl: 'https://playgama.com/export/game/mahjong-lines',
       thumbnailUrl:
         'https://static.playgama.com/p-img/pg/mahjong-lines/big_preview/96269817997541b48d15ed462ff66d47?width=448',
+      description: expect.stringMatching(/^Mahjong Lines is an engaging logic puzzle game/),
+      howToPlay: expect.stringMatching(/^The rules of Mahjong Lines are simple and intuitive/),
+      orientation: 'portrait',
+      playsOnPhone: true,
+      playsOnPc: true,
+      hasInGamePurchases: false,
       status: 'active',
       publishedAt: expect.any(Date),
     });
   });
 
+  it('records orientation, phone, PC and in-game purchase details from each entry', async () => {
+    catalog = [
+      playgamaEntry('1', {
+        mobileReady: ['For IOS'],
+        screenOrientation: { horizontal: true, vertical: false },
+        inGamePurchases: 'Yes',
+      }),
+      playgamaEntry('2', {
+        mobileReady: ['For Android'],
+        screenOrientation: { horizontal: false, vertical: true },
+      }),
+      playgamaEntry('3', {
+        description: undefined,
+        howToPlayText: undefined,
+        mobileReady: ['For Desktop'],
+        screenOrientation: { horizontal: false, vertical: false },
+      }),
+    ];
+
+    await syncFeed('Playgama');
+
+    const details = await prisma.game.findMany({
+      orderBy: { feedGameId: 'asc' },
+      select: {
+        feedGameId: true,
+        description: true,
+        howToPlay: true,
+        orientation: true,
+        playsOnPhone: true,
+        playsOnPc: true,
+        hasInGamePurchases: true,
+      },
+    });
+    expect(details).toEqual([
+      {
+        feedGameId: '1',
+        description: 'About Game 1',
+        howToPlay: 'Play Game 1',
+        orientation: 'landscape',
+        playsOnPhone: true,
+        playsOnPc: false,
+        hasInGamePurchases: true,
+      },
+      {
+        feedGameId: '2',
+        description: 'About Game 2',
+        howToPlay: 'Play Game 2',
+        orientation: 'portrait',
+        playsOnPhone: true,
+        playsOnPc: false,
+        hasInGamePurchases: false,
+      },
+      {
+        feedGameId: '3',
+        description: null,
+        howToPlay: null,
+        orientation: null,
+        playsOnPhone: false,
+        playsOnPc: true,
+        hasInGamePurchases: false,
+      },
+    ]);
+  });
+
+  it('overwrites the details Playgama changed but never the slug', async () => {
+    catalog = [playgamaEntry('1', { title: 'Space Race' })];
+    await syncFeed('Playgama');
+
+    catalog = [
+      playgamaEntry('1', {
+        title: 'Space Race Deluxe',
+        description: 'New description',
+        howToPlayText: 'New rules',
+        gameURL: 'https://playgama.com/export/game/space-race-deluxe',
+        images: ['https://static.playgama.com/space-race-deluxe/big.png'],
+        mobileReady: ['For Desktop'],
+        inGamePurchases: 'Yes',
+        screenOrientation: { horizontal: false, vertical: true },
+      }),
+    ];
+    await syncFeed('Playgama');
+
+    expect(await prisma.game.findMany()).toEqual([
+      expect.objectContaining({
+        slug: 'space-race',
+        title: 'Space Race Deluxe',
+        description: 'New description',
+        howToPlay: 'New rules',
+        embedUrl: 'https://playgama.com/export/game/space-race-deluxe',
+        thumbnailUrl: 'https://static.playgama.com/space-race-deluxe/big.png',
+        orientation: 'portrait',
+        playsOnPhone: false,
+        playsOnPc: true,
+        hasInGamePurchases: true,
+      }),
+    ]);
+  });
+
+  it('publishes first-run Games one millisecond apart in Playgama newest-first order', async () => {
+    await syncFeed('Playgama');
+
+    const games = await prisma.game.findMany({ orderBy: { publishedAt: 'desc' } });
+    expect(games.map((game) => game.feedGameId)).toEqual([
+      '118432',
+      '117445',
+      '118123',
+      '86262',
+      '118618',
+      '123572',
+      '99734',
+      '98051',
+      '125590',
+      '117406',
+    ]);
+    const gaps = games
+      .slice(1)
+      .map(
+        (game, index) => (games[index]?.publishedAt.getTime() ?? 0) - game.publishedAt.getTime(),
+      );
+    expect(gaps).toEqual(Array.from({ length: 9 }, () => 1));
+  });
+
+  it('publishes a Game added on a later run at the time it was first seen', async () => {
+    await syncFeed('Playgama');
+    const latestBefore = await prisma.game.findFirstOrThrow({ orderBy: { publishedAt: 'desc' } });
+    const secondRunStart = new Date();
+
+    catalog = [playgamaEntry('200000'), ...playgamaSample];
+    await syncFeed('Playgama');
+
+    const added = await prisma.game.findFirstOrThrow({ where: { feedGameId: '200000' } });
+    expect(added.publishedAt.getTime()).toBeGreaterThanOrEqual(secondRunStart.getTime());
+    expect(added.publishedAt.getTime()).toBeGreaterThan(latestBefore.publishedAt.getTime());
+    expect(
+      await prisma.game.findFirstOrThrow({ where: { feedGameId: latestBefore.feedGameId } }),
+    ).toEqual(latestBefore);
+  });
+
   it('leaves the Catalog unchanged when the Feed is synced again', async () => {
     await syncFeed('Playgama');
-    const before = await prisma.game.findMany({ orderBy: { id: 'asc' } });
+    const catalogNow = () =>
+      Promise.all([
+        prisma.game.findMany({ orderBy: { id: 'asc' } }),
+        prisma.gameCategory.findMany({ orderBy: [{ gameId: 'asc' }, { categoryId: 'asc' }] }),
+        prisma.gameTag.findMany({ orderBy: [{ gameId: 'asc' }, { tagId: 'asc' }] }),
+        prisma.category.findMany({ orderBy: { id: 'asc' } }),
+        prisma.tag.findMany({ orderBy: { id: 'asc' } }),
+      ]);
+    const before = await catalogNow();
 
     await syncFeed('Playgama');
 
-    expect(before).toHaveLength(10);
-    expect(await prisma.game.findMany({ orderBy: { id: 'asc' } })).toEqual(before);
+    expect(before[0]).toHaveLength(10);
+    expect(before[1].length).toBeGreaterThan(10);
+    expect(before[2].length).toBeGreaterThan(10);
+    expect(await catalogNow()).toEqual(before);
+    expect(
+      await prisma.feedSyncRun.findFirstOrThrow({ orderBy: { startedAt: 'desc' } }),
+    ).toMatchObject({ status: 'ok', added: 0, updated: 0 });
   });
 
   it('gives a Game the next free slug when another Game already has its title slug', async () => {
@@ -127,7 +385,12 @@ describe('feed-sync job', () => {
     await syncFeed('Playgama');
     const hidden = await prisma.game.update({
       where: { slug: 'mahjong-lines' },
-      data: { status: 'hidden', slug: 'mahjong-lines-classic', title: 'Old Title' },
+      data: {
+        status: 'hidden',
+        hiddenReason: 'manual',
+        slug: 'mahjong-lines-classic',
+        title: 'Old Title',
+      },
     });
 
     await syncFeed('Playgama');
@@ -138,6 +401,628 @@ describe('feed-sync job', () => {
       title: 'Mahjong Lines',
       publishedAt: hidden.publishedAt,
     });
+  });
+
+  async function statuses(): Promise<[string, string, string | null][]> {
+    const games = await prisma.game.findMany({ orderBy: { feedGameId: 'asc' } });
+    return games.map((game) => [game.feedGameId, game.status, game.hiddenReason]);
+  }
+
+  it('never changes a manual or broken Game, whether filtered, clean or gone from the download', async () => {
+    const entries = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((id) => playgamaEntry(id));
+    catalog = [...entries, playgamaEntry('x'), playgamaEntry('y')];
+    await syncFeed('Playgama');
+    const set = (feedGameId: string, data: Prisma.GameUpdateManyMutationInput) =>
+      prisma.game.updateMany({ where: { feedGameId }, data });
+    await set('a', { status: 'hidden', hiddenReason: 'manual' });
+    await set('b', { status: 'hidden', hiddenReason: 'manual' });
+    await set('x', { status: 'hidden', hiddenReason: 'manual' });
+    await set('c', { status: 'broken' });
+    await set('y', { status: 'broken' });
+
+    catalog = [
+      playgamaEntry('a'),
+      playgamaEntry('b', { title: 'Skibidi Mansion' }),
+      ...entries.slice(2),
+    ];
+    await syncFeed('Playgama');
+    await syncFeed('Playgama');
+
+    expect((await statuses()).filter(([id]) => ['a', 'b', 'c', 'x', 'y'].includes(id))).toEqual([
+      ['a', 'hidden', 'manual'],
+      ['b', 'hidden', 'manual'],
+      ['c', 'broken', null],
+      ['x', 'hidden', 'manual'],
+      ['y', 'broken', null],
+    ]);
+  });
+
+  it('hides brand, not Family-safe and off-host Games with their reason and keeps the rest active', async () => {
+    catalog = [
+      playgamaEntry('a', { title: 'Sprunki Adventure 3' }),
+      playgamaEntry('b', { slug: 'italian-brainrot-merge' }),
+      playgamaEntry('c', { title: 'Pokémon Catcher' }),
+      playgamaEntry('d', { title: 'Haunted House', genres: ['horror'] }),
+      playgamaEntry('e', { tags: ['dating-games'] }),
+      playgamaEntry('f', { title: 'Lucky Casino Night' }),
+      playgamaEntry('g', { slug: 'drunk-wrestlers' }),
+      playgamaEntry('h', { gameURL: 'https://html5.gamedistribution.com/abc/' }),
+      playgamaEntry('i', { gameURL: 'https://notplaygama.com/export/game/game-i' }),
+      playgamaEntry('j', { gameURL: 'https://cdn.playgama.com/export/game/game-j' }),
+      playgamaEntry('k', {
+        title: 'Supersonic Bloodhound Kissing Booth',
+        tags: ['marionette-games'],
+      }),
+    ];
+
+    await syncFeed('Playgama');
+
+    expect(await statuses()).toEqual([
+      ['a', 'hidden', 'brand'],
+      ['b', 'hidden', 'brand'],
+      ['c', 'hidden', 'brand'],
+      ['d', 'hidden', 'notFamilySafe'],
+      ['e', 'hidden', 'notFamilySafe'],
+      ['f', 'hidden', 'notFamilySafe'],
+      ['g', 'hidden', 'notFamilySafe'],
+      ['h', 'hidden', 'unsupportedHost'],
+      ['i', 'hidden', 'unsupportedHost'],
+      ['j', 'active', null],
+      ['k', 'active', null],
+    ]);
+  });
+
+  it('gives brand before not-family-safe before unsupported-host, and keeps zombie and gun Games', async () => {
+    const offHost = 'https://html5.gamedistribution.com/abc/';
+    catalog = [
+      playgamaEntry('a', { title: 'Skibidi Horror Casino', gameURL: offHost }),
+      playgamaEntry('b', { title: 'Scary Night', gameURL: offHost }),
+      playgamaEntry('c', { title: 'Zombie Gun Squad', tags: ['zombie-games', 'gun-games'] }),
+    ];
+
+    await syncFeed('Playgama');
+
+    expect(await statuses()).toEqual([
+      ['a', 'hidden', 'brand'],
+      ['b', 'hidden', 'notFamilySafe'],
+      ['c', 'active', null],
+    ]);
+  });
+
+  it('hides the hand-listed lookalikes as brand and keeps allowlisted Games active', async () => {
+    catalog = [
+      playgamaEntry('109413', { title: 'Steve parkour in mine' }),
+      playgamaEntry('112101', { title: 'Grand Shift Auto' }),
+      playgamaEntry('108567', {
+        title: 'Mystery of the Old House: Hidden Objects',
+        tags: ['horror-for-kids'],
+      }),
+    ];
+
+    await syncFeed('Playgama');
+
+    expect(await statuses()).toEqual([
+      ['108567', 'active', null],
+      ['109413', 'hidden', 'brand'],
+      ['112101', 'hidden', 'brand'],
+    ]);
+  });
+
+  it('hides a Game missing from the download as removed-from-feed and recomputes it when it returns', async () => {
+    const kept = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((id) => playgamaEntry(id));
+    const returning = [playgamaEntry('i'), playgamaEntry('j', { title: 'Casino Royale' })];
+    const active = kept.map((entry): [string, string, null] => [entry.id, 'active', null]);
+    catalog = [...kept, ...returning];
+    await syncFeed('Playgama');
+
+    catalog = kept;
+    await syncFeed('Playgama');
+    expect(await statuses()).toEqual([
+      ...active,
+      ['i', 'hidden', 'removedFromFeed'],
+      ['j', 'hidden', 'removedFromFeed'],
+    ]);
+
+    catalog = [...kept, ...returning];
+    await syncFeed('Playgama');
+    expect(await statuses()).toEqual([
+      ...active,
+      ['i', 'active', null],
+      ['j', 'hidden', 'notFamilySafe'],
+    ]);
+  });
+
+  it('leaves a Game untouched and counts it as failed when its entry is still downloaded but invalid', async () => {
+    const entries = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'].map((id) =>
+      playgamaEntry(id),
+    );
+    catalog = entries;
+    await syncFeed('Playgama');
+    const before = await prisma.game.findFirstOrThrow({ where: { feedGameId: 'j' } });
+
+    catalog = [...entries.slice(0, 9), playgamaEntry('j', { title: 'New Title', images: [] })];
+    await syncFeed('Playgama');
+
+    expect(await prisma.game.findFirstOrThrow({ where: { feedGameId: 'j' } })).toEqual(before);
+    expect(
+      await prisma.feedSyncRun.findFirstOrThrow({ orderBy: { startedAt: 'desc' } }),
+    ).toMatchObject({ status: 'ok', entries: 9, failed: 1, updated: 0, hidden: 0 });
+  });
+
+  it('counts the Hidden Games of the Feed after the run, removed ones included and manual ones not', async () => {
+    const entries = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'].map((id) =>
+      playgamaEntry(id, id === 'b' ? { title: 'Barbie Dreamhouse' } : {}),
+    );
+    catalog = entries;
+    await syncFeed('Playgama');
+    await prisma.game.updateMany({
+      where: { feedGameId: 'c' },
+      data: { status: 'hidden', hiddenReason: 'manual' },
+    });
+
+    catalog = entries.slice(0, 9);
+    await syncFeed('Playgama');
+
+    expect(
+      (await prisma.feedSyncRun.findMany({ orderBy: { startedAt: 'asc' } })).map((run) => [
+        run.hidden,
+        run.updated,
+      ]),
+    ).toEqual([
+      [1, 0],
+      [2, 1],
+    ]);
+  });
+
+  it('brings a Game back on the next run once its filter reason no longer applies', async () => {
+    catalog = [playgamaEntry('1', { title: 'Blood Moon Racer' }), playgamaEntry('2')];
+    await syncFeed('Playgama');
+    await prisma.game.updateMany({
+      where: { feedGameId: '2' },
+      data: { status: 'hidden', hiddenReason: 'brand' },
+    });
+
+    catalog = [playgamaEntry('1', { title: 'Moon Racer' }), playgamaEntry('2')];
+    await syncFeed('Playgama');
+
+    expect(await statuses()).toEqual([
+      ['1', 'active', null],
+      ['2', 'active', null],
+    ]);
+  });
+
+  it('records each run with its status, times and the Games it added and updated', async () => {
+    const firstStart = new Date();
+    await syncFeed('Playgama');
+
+    catalog = [
+      playgamaEntry('200000'),
+      ...playgamaSample.map((entry) =>
+        entry.id === '118432' ? { ...entry, title: 'Mahjong Lines Deluxe' } : entry,
+      ),
+    ];
+    await syncFeed('Playgama');
+
+    const runs = await prisma.feedSyncRun.findMany({
+      orderBy: { startedAt: 'asc' },
+      include: { feed: true },
+    });
+    expect(runs).toEqual([
+      expect.objectContaining({
+        status: 'ok',
+        entries: 10,
+        added: 10,
+        updated: 0,
+        hidden: 0,
+        failed: 0,
+        uncategorised: 0,
+        warning: expect.stringMatching(/^PLAYGAMA_CLID is not set/),
+      }),
+      expect.objectContaining({ status: 'ok', entries: 11, added: 1, updated: 1, failed: 0 }),
+    ]);
+    expect(runs.map((run) => run.feed.name)).toEqual(['Playgama', 'Playgama']);
+    for (const run of runs) {
+      expect(run.startedAt.getTime()).toBeGreaterThanOrEqual(firstStart.getTime());
+      expect(run.finishedAt.getTime()).toBeGreaterThanOrEqual(run.startedAt.getTime());
+    }
+    expect(runs[1]?.startedAt.getTime()).toBeGreaterThanOrEqual(runs[0]?.finishedAt.getTime() ?? 0);
+  });
+
+  it('skips entries with missing or malformed fields, counts them as failed and syncs the rest', async () => {
+    const withoutId = { ...playgamaEntry('3'), id: undefined };
+    catalog = [
+      playgamaEntry('1'),
+      withoutId,
+      playgamaEntry('4', { slug: '' }),
+      playgamaEntry('5', { title: '' }),
+      playgamaEntry('6', { gameURL: 'http://playgama.com/export/game/game-6' }),
+      playgamaEntry('7', { gameURL: 'not a url' }),
+      playgamaEntry('8', { images: [] }),
+      { ...playgamaEntry('9'), images: undefined },
+      { ...playgamaEntry('10'), description: 42 },
+      { ...playgamaEntry('11'), howToPlayText: ['rules'] },
+      { ...playgamaEntry('12'), genres: 'puzzle' },
+      { ...playgamaEntry('13'), tags: [7] },
+      { ...playgamaEntry('14'), mobileReady: 'For Desktop' },
+      { ...playgamaEntry('15'), screenOrientation: { horizontal: 'yes', vertical: false } },
+      { ...playgamaEntry('16'), inGamePurchases: 'Maybe' },
+      'not an entry',
+      null,
+      {
+        ...playgamaEntry('2'),
+        description: null,
+        genres: ['puzzle'],
+        tags: ['mahjong-games'],
+        videos: [],
+        gender: ['Male'],
+      },
+    ];
+
+    await syncFeed('Playgama');
+
+    expect(
+      (await prisma.game.findMany({ orderBy: { feedGameId: 'asc' } })).map(
+        (game) => game.feedGameId,
+      ),
+    ).toEqual(['1', '2']);
+    expect(await prisma.feedSyncRun.findMany()).toEqual([
+      expect.objectContaining({ status: 'ok', entries: 2, added: 2, failed: 16 }),
+    ]);
+  });
+
+  it('changes nothing and records a failed run when under 80% of the last ok run is valid', async () => {
+    await syncFeed('Playgama');
+    const before = await prisma.game.findMany({ orderBy: { id: 'asc' } });
+
+    catalog = [
+      ...playgamaSample
+        .slice(0, 6)
+        .map((entry, index) => (index === 0 ? { ...entry, title: 'Renamed' } : entry)),
+      playgamaEntry('200000'),
+      playgamaEntry('200001', { title: '' }),
+      playgamaEntry('200002', { images: [] }),
+      playgamaEntry('200003', { gameURL: 'ftp://playgama.com/game' }),
+    ];
+    await syncFeed('Playgama');
+
+    expect(await prisma.game.findMany({ orderBy: { id: 'asc' } })).toEqual(before);
+    expect(await prisma.feedSyncRun.findMany({ orderBy: { startedAt: 'asc' } })).toEqual([
+      expect.objectContaining({ status: 'ok', entries: 10 }),
+      expect.objectContaining({
+        status: 'failed',
+        entries: 7,
+        added: 0,
+        updated: 0,
+        failed: 3,
+        warning: expect.stringMatching(/^PLAYGAMA_CLID is not set/),
+      }),
+    ]);
+    expect(feedSyncLogs()).toEqual([
+      expect.objectContaining({
+        level: 'error',
+        message: expect.objectContaining({
+          cause: 'safety stop',
+          entries: 7,
+          failed: 3,
+          lastOkEntries: 10,
+        }),
+      }),
+    ]);
+  });
+
+  it('proceeds when at least 80% of the last ok run is valid, ignoring failed runs', async () => {
+    await syncFeed('Playgama');
+    catalog = playgamaSample.slice(0, 7);
+    await syncFeed('Playgama');
+
+    catalog = [{ ...playgamaSample[0], title: 'Renamed' }, ...playgamaSample.slice(1, 8)];
+    await syncFeed('Playgama');
+    expect(
+      await prisma.game.findFirstOrThrow({ where: { feedGameId: playgamaSample[0]?.id } }),
+    ).toMatchObject({ title: 'Renamed' });
+
+    catalog = playgamaSample.slice(0, 7);
+    await syncFeed('Playgama');
+
+    expect(
+      (await prisma.feedSyncRun.findMany({ orderBy: { startedAt: 'asc' } })).map((run) => [
+        run.status,
+        run.entries,
+      ]),
+    ).toEqual([
+      ['ok', 10],
+      ['failed', 7],
+      ['ok', 8],
+      ['ok', 7],
+    ]);
+  });
+
+  async function seedWalkingSkeletonGames(): Promise<string> {
+    const feed = await prisma.feed.create({ data: { name: 'Playgama' } });
+    for (const feedGameId of ['1', '2', '3', '4', '5']) {
+      await prisma.game.create({
+        data: {
+          feedId: feed.id,
+          feedGameId,
+          slug: `walking-skeleton-${feedGameId}`,
+          title: 'Walking Skeleton Game',
+          embedUrl: 'https://playgama.com/export/game/walking-skeleton',
+          thumbnailUrl: 'https://static.playgama.com/walking-skeleton.png',
+          publishedAt: new Date(0),
+        },
+      });
+    }
+    return feed.id;
+  }
+
+  it.each([
+    ['empty', []],
+    ['all invalid', [playgamaEntry('1', { title: '' }), null]],
+  ])(
+    'changes nothing and records a failed run when the download is %s, even on a first run',
+    async (_, download) => {
+      await seedWalkingSkeletonGames();
+      const before = await prisma.game.findMany({ orderBy: { id: 'asc' } });
+      catalog = download;
+
+      await syncFeed('Playgama');
+
+      expect(await prisma.game.findMany({ orderBy: { id: 'asc' } })).toEqual(before);
+      expect(await prisma.feedSyncRun.findMany()).toEqual([
+        expect.objectContaining({ status: 'failed', entries: 0, failed: download.length }),
+      ]);
+    },
+  );
+
+  it('treats a Feed with Games but no earlier ok run as a first run', async () => {
+    const feedId = await seedWalkingSkeletonGames();
+    await prisma.feedSyncRun.create({
+      data: {
+        feedId,
+        startedAt: new Date(),
+        finishedAt: new Date(),
+        status: 'failed',
+        entries: 1000,
+      },
+    });
+    catalog = [playgamaEntry('300'), playgamaEntry('200'), playgamaEntry('100')];
+
+    await syncFeed('Playgama');
+
+    const added = await prisma.game.findMany({
+      where: { feedGameId: { in: ['100', '200', '300'] } },
+      orderBy: { publishedAt: 'desc' },
+    });
+    expect(added.map((game) => game.feedGameId)).toEqual(['300', '200', '100']);
+    expect(added.map((game) => game.publishedAt.getTime())).toEqual([
+      added[0]?.publishedAt.getTime(),
+      (added[0]?.publishedAt.getTime() ?? 0) - 1,
+      (added[0]?.publishedAt.getTime() ?? 0) - 2,
+    ]);
+    expect(await prisma.feedSyncRun.findFirst({ orderBy: { startedAt: 'desc' } })).toMatchObject({
+      status: 'ok',
+      entries: 3,
+      added: 3,
+    });
+    expect(
+      await prisma.game.findMany({
+        where: { feedGameId: { in: ['1', '2', '3', '4', '5'] } },
+        select: { status: true, hiddenReason: true },
+      }),
+    ).toEqual(Array(5).fill({ status: 'hidden', hiddenReason: 'removedFromFeed' }));
+  });
+
+  it('stores embed URLs as Playgama gives them and warns when PLAYGAMA_CLID is not set', async () => {
+    await syncFeed('Playgama');
+
+    const embedUrls = (await prisma.game.findMany()).map((game) => game.embedUrl);
+    expect(embedUrls).toHaveLength(10);
+    for (const embedUrl of embedUrls) {
+      expect(embedUrl).toMatch(/^https:\/\/playgama\.com\/export\/game\/[a-z-]+$/);
+    }
+    expect(await prisma.feedSyncRun.findFirstOrThrow()).toMatchObject({
+      status: 'ok',
+      warning:
+        'PLAYGAMA_CLID is not set, so embed URLs carry no Playgama partner ID and plays are not credited to us',
+    });
+  });
+
+  describe('with a Playgama partner ID', () => {
+    afterEach(() => startWorker());
+
+    it('appends ?clid= to every embed URL', async () => {
+      await startWorker('test-clid-123');
+
+      await syncFeed('Playgama');
+
+      expect(await prisma.game.findUnique({ where: { slug: 'mahjong-lines' } })).toMatchObject({
+        embedUrl: 'https://playgama.com/export/game/mahjong-lines?clid=test-clid-123',
+      });
+      const embedUrls = (await prisma.game.findMany()).map((game) => game.embedUrl);
+      expect(embedUrls).toHaveLength(10);
+      for (const embedUrl of embedUrls) {
+        expect(embedUrl).toMatch(
+          /^https:\/\/playgama\.com\/export\/game\/[a-z-]+\?clid=test-clid-123$/,
+        );
+      }
+      expect(await prisma.feedSyncRun.findFirstOrThrow()).toMatchObject({ warning: null });
+    });
+
+    it('moves every Game to a changed partner ID on the next run', async () => {
+      await startWorker('test-clid-old');
+      await syncFeed('Playgama');
+      const before = await prisma.game.findMany({ orderBy: { id: 'asc' } });
+
+      await startWorker('test-clid-new');
+      await syncFeed('Playgama');
+
+      const after = await prisma.game.findMany({ orderBy: { id: 'asc' } });
+      expect(after.map((game) => game.slug)).toEqual(before.map((game) => game.slug));
+      expect(after.find((game) => game.slug === 'mahjong-lines')?.embedUrl).toBe(
+        'https://playgama.com/export/game/mahjong-lines?clid=test-clid-new',
+      );
+      for (const game of after) {
+        expect(game.embedUrl).toMatch(/\?clid=test-clid-new$/);
+      }
+      expect(
+        await prisma.feedSyncRun.findFirstOrThrow({ orderBy: { startedAt: 'desc' } }),
+      ).toMatchObject({
+        status: 'ok',
+        added: 0,
+        updated: 10,
+        warning: null,
+      });
+    });
+  });
+
+  async function categoriesOf(feedGameId: string): Promise<string[]> {
+    const links = await prisma.gameCategory.findMany({
+      where: { game: { feedGameId } },
+      select: { category: { select: { slug: true } } },
+    });
+    return links.map((link) => link.category.slug).sort();
+  }
+
+  it('creates the 17 Categories and puts a Game in every Category its genres map to', async () => {
+    catalog = [playgamaEntry('1', { genres: ['puzzle', 'mahjong', 'car', 'two-player', 'easy'] })];
+
+    await syncFeed('Playgama');
+
+    expect(await categoriesOf('1')).toEqual([
+      '2-player-multiplayer',
+      'board-card',
+      'puzzle',
+      'racing-driving',
+    ]);
+    const categories = await prisma.category.findMany({
+      orderBy: { slug: 'asc' },
+      select: { slug: true, name: true },
+    });
+    expect(categories).toHaveLength(17);
+    expect(categories).toEqual(
+      expect.arrayContaining([
+        { slug: 'dress-up-makeover', name: 'Dress-up & Makeover' },
+        { slug: 'platformer-obby', name: 'Platformer & Obby' },
+        { slug: 'word-quiz', name: 'Word & Quiz' },
+      ]),
+    );
+  });
+
+  it('gives each Category the name in the mapping file again on the next run', async () => {
+    await syncFeed('Playgama');
+    await prisma.category.update({ where: { slug: 'word-quiz' }, data: { name: 'Words' } });
+
+    await syncFeed('Playgama');
+
+    expect(await prisma.category.findUniqueOrThrow({ where: { slug: 'word-quiz' } })).toMatchObject(
+      { name: 'Word & Quiz' },
+    );
+  });
+
+  it('keeps a Game no genre maps active and counts it as uncategorised', async () => {
+    catalog = [
+      playgamaEntry('1', { genres: ['puzzle'] }),
+      playgamaEntry('2', { genres: ['3d', 'funny'] }),
+      playgamaEntry('3', { genres: [] }),
+    ];
+
+    await syncFeed('Playgama');
+
+    expect(await statuses()).toEqual([
+      ['1', 'active', null],
+      ['2', 'active', null],
+      ['3', 'active', null],
+    ]);
+    expect(await categoriesOf('2')).toEqual([]);
+    expect(await prisma.feedSyncRun.findFirstOrThrow()).toMatchObject({ uncategorised: 2 });
+  });
+
+  async function tagsOf(feedGameId: string): Promise<string[]> {
+    const links = await prisma.gameTag.findMany({
+      where: { game: { feedGameId } },
+      select: { tag: { select: { slug: true } } },
+    });
+    return links.map((link) => link.tag.slug).sort();
+  }
+
+  it('makes Tags from Playgama tags without the trailing -games, named with spaces', async () => {
+    catalog = [
+      playgamaEntry('1', { tags: ['mahjong-solitaire-online', 'casual-games', 'mind-games'] }),
+      playgamaEntry('2', { tags: ['casual-games', 'games-for-teens'] }),
+    ];
+
+    await syncFeed('Playgama');
+
+    expect(await tagsOf('1')).toEqual(['casual', 'mahjong-solitaire-online', 'mind']);
+    expect(await tagsOf('2')).toEqual(['casual', 'games-for-teens']);
+    expect(
+      await prisma.tag.findMany({ orderBy: { slug: 'asc' }, select: { slug: true, name: true } }),
+    ).toEqual([
+      { slug: 'casual', name: 'casual' },
+      { slug: 'games-for-teens', name: 'games for teens' },
+      { slug: 'mahjong-solitaire-online', name: 'mahjong solitaire online' },
+      { slug: 'mind', name: 'mind' },
+    ]);
+  });
+
+  it('drops brand, competitor, platform, technology and boys/girls Tags', async () => {
+    catalog = [
+      playgamaEntry('1', {
+        tags: [
+          'puzzle-games',
+          'roblox-games',
+          'roblox-tycoon',
+          'minecraft-adventure',
+          'italian-brainrot',
+          'crazy-games',
+          'unblocked',
+          'kizi-games',
+          'desktop-games',
+          'android-games',
+          'iphone-games',
+          'webgl-games',
+          'unity-games-online',
+          'godot-games-online',
+          '2d-games',
+          '1-player-games',
+          'ai-games',
+          'borwser-games',
+          'boys-games',
+          'girls-games',
+          'games-for-girls',
+        ],
+      }),
+    ];
+
+    await syncFeed('Playgama');
+
+    expect(await tagsOf('1')).toEqual(['puzzle']);
+    expect(await prisma.tag.count()).toBe(1);
+  });
+
+  it("replaces a Game's Category and Tag links when its genres or tags change", async () => {
+    catalog = [
+      playgamaEntry('1', { genres: ['puzzle', 'cards'], tags: ['casual-games', 'tiles-games'] }),
+      playgamaEntry('2', { genres: ['racing'], tags: ['speed-games'] }),
+      playgamaEntry('3', { genres: ['cooking'], tags: ['cake-games'] }),
+    ];
+    await syncFeed('Playgama');
+
+    catalog = [
+      playgamaEntry('1', { genres: ['puzzle', 'sports'], tags: ['casual-games', 'golf-games'] }),
+      playgamaEntry('2', { genres: [], tags: [] }),
+      playgamaEntry('3', { genres: ['cooking'], tags: ['cake-games'] }),
+    ];
+    await syncFeed('Playgama');
+
+    expect(await categoriesOf('1')).toEqual(['puzzle', 'sports']);
+    expect(await tagsOf('1')).toEqual(['casual', 'golf']);
+    expect(await categoriesOf('2')).toEqual([]);
+    expect(await tagsOf('2')).toEqual([]);
+    expect(await categoriesOf('3')).toEqual(['cooking']);
+    expect(
+      await prisma.feedSyncRun.findFirstOrThrow({ orderBy: { startedAt: 'desc' } }),
+    ).toMatchObject({ added: 0, updated: 2, uncategorised: 1 });
   });
 
   it('schedules a Playgama feed-sync every night at 03:00 UTC', async () => {
@@ -157,25 +1042,101 @@ describe('feed-sync job', () => {
   });
 
   it('moves a feed-sync job that keeps failing to the dead-letter queue with its payload', async () => {
-    const deadLetters = new Queue('feed-sync-dlq', {
-      connection: { url: redis.getConnectionUrl() },
+    expect(await deadLetterOf('Unknown Feed')).toEqual({
+      payload: { version: 1, feedName: 'Unknown Feed' },
+      lastError: 'No source for Feed "Unknown Feed"',
+      attempts: 3,
     });
-    try {
-      await jobQueue.add('feed-sync', { version: 1, feedName: 'Unknown Feed' });
+    expect(await prisma.game.count()).toBe(0);
+  }, 20_000);
 
-      await vi.waitFor(async () => expect(await deadLetters.getWaitingCount()).toBe(1), {
-        timeout: 15_000,
-        interval: 250,
-      });
-      const [deadLetter] = await deadLetters.getWaiting();
-      expect(deadLetter?.data).toEqual({
-        payload: { version: 1, feedName: 'Unknown Feed' },
-        lastError: 'No source for Feed "Unknown Feed"',
-        attempts: 3,
-      });
-      expect(await prisma.game.count()).toBe(0);
-    } finally {
-      await deadLetters.close();
+  it('records a failed run for every attempt whose download fails, then dead-letters the job', async () => {
+    await syncFeed('Playgama');
+    const before = await prisma.game.findMany({ orderBy: { id: 'asc' } });
+    downloadError = new Error('Playgama export answered HTTP 503 at offset 0');
+    const attemptsStart = new Date();
+
+    expect(await deadLetterOf('Playgama')).toEqual({
+      payload: { version: 1, feedName: 'Playgama' },
+      lastError: 'Playgama export answered HTTP 503 at offset 0',
+      attempts: 3,
+    });
+
+    expect(await prisma.game.findMany({ orderBy: { id: 'asc' } })).toEqual(before);
+    const failedRuns = await prisma.feedSyncRun.findMany({ where: { status: 'failed' } });
+    expect(failedRuns).toEqual(
+      Array(3).fill(expect.objectContaining({ entries: 0, added: 0, updated: 0, failed: 0 })),
+    );
+    for (const run of failedRuns) {
+      expect(run.startedAt.getTime()).toBeGreaterThanOrEqual(attemptsStart.getTime());
     }
+    expect(feedSyncLogs()).toEqual(
+      Array(3).fill(
+        expect.objectContaining({
+          level: 'error',
+          message: expect.objectContaining({
+            cause: 'download error',
+            entries: 0,
+            failed: 0,
+            error: 'Playgama export answered HTTP 503 at offset 0',
+          }),
+        }),
+      ),
+    );
+  }, 20_000);
+
+  it('records a failed run with the download counts when writing the Games fails', async () => {
+    catalog = [...playgamaSample, playgamaEntry('1', { title: '' })];
+
+    await refusingWrites('games', async () => {
+      expect(await deadLetterOf('Playgama')).toMatchObject({
+        lastError: expect.stringContaining('writes to games refused'),
+      });
+    });
+
+    expect(await prisma.game.count()).toBe(0);
+    expect(await prisma.feedSyncRun.findMany()).toEqual(
+      Array(3).fill(
+        expect.objectContaining({
+          status: 'failed',
+          entries: 10,
+          failed: 1,
+          added: 0,
+          warning: expect.stringMatching(/^PLAYGAMA_CLID is not set/),
+        }),
+      ),
+    );
+    expect(feedSyncLogs()).toEqual(
+      Array(3).fill(
+        expect.objectContaining({
+          message: expect.objectContaining({
+            cause: 'write error',
+            entries: 10,
+            failed: 1,
+            error: expect.stringContaining('writes to games refused'),
+          }),
+        }),
+      ),
+    );
+  }, 20_000);
+
+  it('dead-letters the original error when its failed run cannot be recorded', async () => {
+    downloadError = new Error('Playgama export answered HTTP 503 at offset 0');
+
+    await refusingWrites('feed_sync_runs', async () => {
+      expect(await deadLetterOf('Playgama')).toMatchObject({
+        lastError: 'Playgama export answered HTTP 503 at offset 0',
+      });
+    });
+
+    expect(await prisma.feedSyncRun.count()).toBe(0);
+    expect(feedSyncLogs()).toContainEqual(
+      expect.objectContaining({
+        message: expect.objectContaining({
+          message: 'Could not record the failed Feed sync run',
+          error: expect.stringContaining('writes to feed_sync_runs refused'),
+        }),
+      }),
+    );
   }, 20_000);
 });

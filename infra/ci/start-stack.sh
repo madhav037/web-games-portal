@@ -27,15 +27,17 @@ web_up() {
   curl -sf -o /dev/null http://localhost:3000/
 }
 
-sample_games=$(node -p "require('./apps/worker/src/feed-sync/playgama-sample.json').length")
+sample_catalog=apps/worker/test/fixtures/playgama-sample.json
+sample_games=$(node -p "require('./$sample_catalog').length")
 
 pnpm db:migrate
 pnpm --filter @wgp/api build
 pnpm --filter @wgp/web build
 pnpm feed-sync
 
+node infra/ci/fake-playgama.mjs "$sample_catalog" 3002 >"$logs/playgama.log" 2>&1 &
 PORT=3001 WEB_ORIGIN=http://localhost:3000 node apps/api/dist/main.js >"$logs/api.log" 2>&1 &
-node apps/worker/dist/main.js >"$logs/worker.log" 2>&1 &
+PLAYGAMA_EXPORT_URL=http://127.0.0.1:3002/ node apps/worker/dist/main.js >"$logs/worker.log" 2>&1 &
 cp -r apps/web/.next/static apps/web/.next/standalone/apps/web/.next/
 API_BASE_URL=http://localhost:3001 HOSTNAME=0.0.0.0 PORT=3000 node apps/web/.next/standalone/apps/web/server.js >"$logs/web.log" 2>&1 &
 

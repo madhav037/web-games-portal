@@ -16,31 +16,131 @@ enum GameStatus {
   @@map("game_status")
 }
 
+enum HiddenReason {
+  brand
+  notFamilySafe   @map("not-family-safe")
+  unsupportedHost @map("unsupported-host")
+  removedFromFeed @map("removed-from-feed")
+  manual
+
+  @@map("hidden_reason")
+}
+
+enum GameOrientation {
+  landscape
+  portrait
+  both
+
+  @@map("game_orientation")
+}
+
+enum FeedSyncRunStatus {
+  ok
+  failed
+
+  @@map("feed_sync_run_status")
+}
+
 model Feed {
-  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  name      String   @unique
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  id        String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name      String        @unique
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
   games     Game[]
+  syncRuns  FeedSyncRun[]
 
   @@map("feeds")
 }
 
 model Game {
-  id           String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  feedId       String     @map("feed_id") @db.Uuid
-  feed         Feed       @relation(fields: [feedId], references: [id], onDelete: Restrict)
-  feedGameId   String     @map("feed_game_id")
-  slug         String     @unique
-  title        String
-  embedUrl     String     @map("embed_url")
-  thumbnailUrl String     @map("thumbnail_url")
-  status       GameStatus @default(active)
-  publishedAt  DateTime   @map("published_at") @db.Timestamptz
-  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt    DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  id                 String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  feedId             String           @map("feed_id") @db.Uuid
+  feed               Feed             @relation(fields: [feedId], references: [id], onDelete: Restrict)
+  feedGameId         String           @map("feed_game_id")
+  slug               String           @unique
+  title              String
+  description        String?
+  howToPlay          String?          @map("how_to_play")
+  orientation        GameOrientation?
+  playsOnPhone       Boolean          @default(false) @map("plays_on_phone")
+  playsOnPc          Boolean          @default(false) @map("plays_on_pc")
+  hasInGamePurchases Boolean          @default(false) @map("has_in_game_purchases")
+  embedUrl           String           @map("embed_url")
+  thumbnailUrl       String           @map("thumbnail_url")
+  status             GameStatus       @default(active)
+  hiddenReason       HiddenReason?    @map("hidden_reason")
+  publishedAt        DateTime         @map("published_at") @db.Timestamptz
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  categories         GameCategory[]
+  tags               GameTag[]
 
   @@unique([feedId, feedGameId])
   @@index([status, publishedAt])
   @@map("games")
+}
+
+model Category {
+  id        String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  slug      String         @unique
+  name      String
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  games     GameCategory[]
+
+  @@map("categories")
+}
+
+model GameCategory {
+  gameId     String   @map("game_id") @db.Uuid
+  game       Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  categoryId String   @map("category_id") @db.Uuid
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@id([gameId, categoryId])
+  @@index([categoryId])
+  @@map("game_categories")
+}
+
+model Tag {
+  id        String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  slug      String    @unique
+  name      String
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  games     GameTag[]
+
+  @@map("tags")
+}
+
+model GameTag {
+  gameId    String   @map("game_id") @db.Uuid
+  game      Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  tagId     String   @map("tag_id") @db.Uuid
+  tag       Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@id([gameId, tagId])
+  @@index([tagId])
+  @@map("game_tags")
+}
+
+model FeedSyncRun {
+  id            String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  feedId        String            @map("feed_id") @db.Uuid
+  feed          Feed              @relation(fields: [feedId], references: [id], onDelete: Restrict)
+  startedAt     DateTime          @map("started_at") @db.Timestamptz
+  finishedAt    DateTime          @map("finished_at") @db.Timestamptz
+  status        FeedSyncRunStatus
+  entries       Int               @default(0)
+  added         Int               @default(0)
+  updated       Int               @default(0)
+  hidden        Int               @default(0)
+  failed        Int               @default(0)
+  uncategorised Int               @default(0)
+  warning       String?
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([feedId, status, startedAt])
+  @@map("feed_sync_runs")
 }
