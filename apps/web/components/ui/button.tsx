@@ -1,0 +1,37 @@
+import Link from 'next/link';
+import type { ComponentProps } from 'react';
+
+const variants = {
+  ink: 'bg-bar px-7 font-display text-white',
+  sun: 'border-3 border-on-brand bg-sun px-7 font-display text-on-brand shadow-press focus-visible:ring-2 focus-visible:ring-white',
+  outline: 'border-line border-ink bg-panel px-5 font-display text-ink',
+  text: 'min-h-11 px-2.5 text-sm text-soft',
+  icon: 'size-11 text-ink',
+};
+
+const sizes = {
+  md: 'min-h-12 text-base',
+  lg: 'min-h-14 text-xl',
+};
+
+type Look =
+  | { variant: 'ink' | 'sun' | 'outline'; size?: keyof typeof sizes }
+  | { variant: 'text'; size?: never }
+  | { variant: 'icon'; size?: never; 'aria-label': string };
+
+type Target =
+  | Omit<ComponentProps<typeof Link>, 'className'>
+  | (Omit<ComponentProps<'button'>, 'className'> & { href?: undefined });
+
+type ButtonProps = Look & Target;
+
+export function Button({ variant, size = 'md', ...target }: ButtonProps) {
+  const className = [
+    'inline-flex items-center justify-center gap-2 rounded-full font-bold motion-press motion-safe:hover:-translate-y-0.5',
+    variants[variant],
+    variant === 'ink' || variant === 'sun' || variant === 'outline' ? sizes[size] : '',
+  ].join(' ');
+
+  if (target.href === undefined) return <button type="button" {...target} className={className} />;
+  return <Link {...target} className={className} />;
+}

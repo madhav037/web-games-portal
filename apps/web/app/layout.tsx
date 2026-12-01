@@ -1,6 +1,9 @@
 import type { Metadata } from 'next';
 import { Fredoka, Nunito } from 'next/font/google';
 import type { ReactNode } from 'react';
+import { SiteFooter } from '../components/layout/site-footer';
+import { SiteHeader } from '../components/layout/site-header';
+import { TabBar } from '../components/layout/tab-bar';
 import { siteName } from '../lib/site';
 import './globals.css';
 
@@ -25,7 +28,12 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={`${fredoka.variable} ${nunito.variable}`}>
-      <body>{children}</body>
+      <body className="pb-26 md:pb-0">
+        <SiteHeader />
+        {children}
+        <SiteFooter />
+        <TabBar />
+      </body>
     </html>
   );
 }

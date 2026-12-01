@@ -358,6 +358,8 @@ This snippet maps every token in this file to its Tailwind 4 name. The `next/fon
   --radius-lg: 24px;
   --radius-xl: 32px;
 
+  --border-width-line: 2.5px;
+
   --text-display-sm: 1.25rem;
   --text-display-md: 1.625rem;
   --text-display-lg: clamp(1.625rem, 1.2rem + 1.2vw, 2rem);
@@ -425,7 +427,7 @@ The shapes are soft and generous: rounded rectangles everywhere, pills for anyth
 | Extra large | `--radius-xl`           | 32 px | Colour bands, the What next sheet                                       |
 | Pill        | Tailwind `rounded-full` | full  | Buttons, chips, the search field, the Play disc, icon buttons           |
 
-**Lines [8.2].** Ink outlines are 2.5 px on outlined buttons, the search field, the How to play card and the footer rule, and 3 px on the hero art, the 2-player panel, sun buttons and the VS mark. Use `border-ink` for outlines on ground and panel, and the fixed `on-brand` ink for outlines on sun and on the hero art.
+**Lines [8.2].** Ink outlines are 2.5 px (the `--border-width-line` token, used as `border-line`) on outlined buttons, the search field, the How to play card and the footer rule, and 3 px on the hero art, the 2-player panel, sun buttons and the VS mark. Use `border-ink` for outlines on ground and panel, and the fixed `on-brand` ink for outlines on sun and on the hero art.
 
 **The slant [mockup].** The Today's pick band has a slanted top edge, made with `clip-path: polygon(0 14px, 100% 0, 100% 100%, 0 100%)` on phone and `26px` on desktop. The 2-player panel splits on a diagonal (44 px offset on phone, 60 px on desktop). The slant is a property of the Band primitive and of the 2-player panel only.
 
