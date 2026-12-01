@@ -662,7 +662,7 @@ describe('feed-sync job', () => {
     ]);
   });
 
-  it('treats a Feed with Games but no earlier ok run as a first run', async () => {
+  async function seedWalkingSkeletonGames(): Promise<string> {
     const feed = await prisma.feed.create({ data: { name: 'Playgama' } });
     for (const feedGameId of ['1', '2', '3', '4', '5']) {
       await prisma.game.create({
@@ -677,9 +677,33 @@ describe('feed-sync job', () => {
         },
       });
     }
+    return feed.id;
+  }
+
+  it.each([
+    ['empty', []],
+    ['all invalid', [playgamaEntry('1', { title: '' }), null]],
+  ])(
+    'changes nothing and records a failed run when the download is %s, even on a first run',
+    async (_, download) => {
+      await seedWalkingSkeletonGames();
+      const before = await prisma.game.findMany({ orderBy: { id: 'asc' } });
+      catalog = download;
+
+      await syncFeed('Playgama');
+
+      expect(await prisma.game.findMany({ orderBy: { id: 'asc' } })).toEqual(before);
+      expect(await prisma.feedSyncRun.findMany()).toEqual([
+        expect.objectContaining({ status: 'failed', entries: 0, failed: download.length }),
+      ]);
+    },
+  );
+
+  it('treats a Feed with Games but no earlier ok run as a first run', async () => {
+    const feedId = await seedWalkingSkeletonGames();
     await prisma.feedSyncRun.create({
       data: {
-        feedId: feed.id,
+        feedId,
         startedAt: new Date(),
         finishedAt: new Date(),
         status: 'failed',
@@ -705,6 +729,12 @@ describe('feed-sync job', () => {
       entries: 3,
       added: 3,
     });
+    expect(
+      await prisma.game.findMany({
+        where: { feedGameId: { in: ['1', '2', '3', '4', '5'] } },
+        select: { status: true, hiddenReason: true },
+      }),
+    ).toEqual(Array(5).fill({ status: 'hidden', hiddenReason: 'removedFromFeed' }));
   });
 
   it('stores embed URLs as Playgama gives them and warns when PLAYGAMA_CLID is not set', async () => {

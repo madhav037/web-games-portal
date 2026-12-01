@@ -61,7 +61,8 @@ async function syncDownload(
     where: { feedId, status: 'ok' },
     orderBy: { startedAt: 'desc' },
   });
-  if (lastOkRun && entries.length * 100 < lastOkRun.entries * safetyStopPercent) {
+  const lastOkEntries = lastOkRun?.entries ?? 0;
+  if (entries.length === 0 || entries.length * 100 < lastOkEntries * safetyStopPercent) {
     await recordFailedRun(prisma, runFields);
     return;
   }

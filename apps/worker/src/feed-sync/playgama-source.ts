@@ -130,8 +130,9 @@ export function playgamaCatalogSource(url = PLAYGAMA_EXPORT_URL): CatalogSource 
       ) {
         throw new Error(`Playgama export sent an unexpected page at offset ${offset}`);
       }
-      if (page.games.length === 0) {
-        break;
+      totalCount = page.totalCount;
+      if (page.games.length === 0 && offset < totalCount) {
+        throw new Error(`Playgama export stopped at ${offset} of ${totalCount} games`);
       }
       for (const entry of page.games as unknown[]) {
         const id = feedEntryId(entry);
@@ -144,7 +145,6 @@ export function playgamaCatalogSource(url = PLAYGAMA_EXPORT_URL): CatalogSource 
         entries.push(entry);
       }
       offset += page.games.length;
-      totalCount = page.totalCount;
     }
     return entries;
   };

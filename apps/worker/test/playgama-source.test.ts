@@ -120,6 +120,40 @@ describe('Playgama catalog source', () => {
     await expect(playgamaCatalogSource(url)()).rejects.toThrow(/502/);
   });
 
+  it('fails the download when a page is empty before totalCount entries arrived', async () => {
+    const url = await fakePlaygama(({ pagination }, response) =>
+      sendPage(response, pagination.offset === 0 ? entries(idsFrom(3000, 1000)) : [], 3091),
+    );
+
+    await expect(playgamaCatalogSource(url)()).rejects.toThrow(/stopped at 1000 of 3091/);
+  });
+
+  it('fails the download when the first page is empty but totalCount is not', async () => {
+    const url = await fakePlaygama((_, response) => sendPage(response, [], 3091));
+
+    await expect(playgamaCatalogSource(url)()).rejects.toThrow(/stopped at 0 of 3091/);
+  });
+
+  it('returns an empty download when Playgama reports an empty catalog', async () => {
+    const url = await fakePlaygama((_, response) => sendPage(response, [], 0));
+
+    expect(await playgamaCatalogSource(url)()).toEqual([]);
+  });
+
+  it.each([
+    ['without games', { totalCount: 5 }],
+    ['without totalCount', { games: [] }],
+    ['with a fractional totalCount', { games: [], totalCount: 1.5 }],
+    ['that is not an object', 'busy'],
+  ])('fails the download on a page %s', async (_, page) => {
+    const url = await fakePlaygama((_request, response) => {
+      response.writeHead(201, { 'content-type': 'application/json' });
+      response.end(JSON.stringify(page));
+    });
+
+    await expect(playgamaCatalogSource(url)()).rejects.toThrow(/unexpected page at offset 0/);
+  });
+
   it('fails the download when Playgama cannot be reached', async () => {
     const url = await fakePlaygama(() => undefined);
     await new Promise((resolve) => server?.close(resolve));
