@@ -38,7 +38,7 @@ const looks: Record<TileLook, { link: string; art: string; title: string }> = {
   },
   square: {
     link: 'block rounded-md',
-    art: `${tileArtClassName}`,
+    art: tileArtClassName,
     title: 'mt-1.5 line-clamp-2 font-display text-xs md:text-sm',
   },
 };

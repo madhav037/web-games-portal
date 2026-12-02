@@ -97,6 +97,37 @@ test.describe('on desktop', () => {
   });
 });
 
+test.describe('the What next sheet', () => {
+  test.skip(({ isMobile }) => isMobile, 'desktop layout only');
+
+  async function playThenLeaveFullscreen(page: Page) {
+    await page.getByRole('button', { name: 'Fullscreen', exact: true }).click();
+    await page.getByRole('button', { name: 'Exit fullscreen' }).click();
+  }
+
+  test('shows once after a minute of play, never sooner, with equal ways back', async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await page.goto('/game/golf-orbit');
+    await expect(page.getByText('Loading Golf Orbit')).toBeHidden();
+    const sheet = page.getByRole('dialog', { name: 'Nice one! Up next' });
+
+    await playThenLeaveFullscreen(page);
+    await expect(sheet).toBeHidden();
+
+    await page.clock.fastForward(61_000);
+    await playThenLeaveFullscreen(page);
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByRole('link')).toHaveCount(4);
+    await sheet.getByRole('button', { name: 'Back to the game' }).click();
+    await expect(sheet).toBeHidden();
+
+    await playThenLeaveFullscreen(page);
+    await expect(sheet).toBeHidden();
+  });
+});
+
 test.describe('on a phone held upright', () => {
   test.skip(({ isMobile }) => !isMobile, 'phone layout only');
 

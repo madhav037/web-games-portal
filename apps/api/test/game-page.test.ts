@@ -137,7 +137,7 @@ describe('the Game page data over HTTP', () => {
       expect(data.map((game) => game.slug)).not.toContain('bare-game');
     });
 
-    it('returns 12 Games by default and honours a smaller limit', async () => {
+    it('returns every other active Game when fewer than the default 12 exist, and honours a smaller limit', async () => {
       expect((await similar('golf-orbit')).data).toHaveLength(9);
       expect((await similar('golf-orbit', '?limit=3')).data).toHaveLength(3);
     });

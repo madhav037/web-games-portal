@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { siteName } from '../../lib/site';
 import { Button } from '../ui/button';
 import { Icon } from '../ui/icon';
 
@@ -23,7 +24,7 @@ function useShareGame(title: string) {
 
   async function share() {
     const url = window.location.href.split('#')[0] ?? window.location.href;
-    const data = { title, text: `Play ${title} with me on Playnest`, url };
+    const data = { title, text: `Play ${title} with me on ${siteName}`, url };
     if (navigator.share && navigator.canShare?.(data) && matchMedia('(pointer: coarse)').matches) {
       await navigator.share(data).catch(() => undefined);
       return;
