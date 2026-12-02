@@ -45,6 +45,20 @@ describe('API client', () => {
     expect(requests[0]?.url).toBe('http://api.test/v1/catalog');
   });
 
+  it('searches with the query and returns the found Games', async () => {
+    const { client, requests } = respondWith(
+      200,
+      JSON.stringify({ data: [game], meta: { nextCursor: null } }),
+      { 'content-type': 'application/json' },
+    );
+
+    expect(await client.searchGames({ q: 'chess', limit: 5 })).toEqual({
+      data: [game],
+      meta: { nextCursor: null },
+    });
+    expect(requests[0]?.url).toBe('http://api.test/v1/search?q=chess&limit=5');
+  });
+
   it('reads one Tag out of its envelope', async () => {
     const tag = { slug: 'brain-training', name: 'brain training', gameCount: 4 };
     const { client, requests } = respondWith(200, JSON.stringify({ data: tag }), {

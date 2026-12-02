@@ -1,0 +1,99 @@
+import { applyMigrations, createPrismaClient, type PrismaClient } from '@wgp/db';
+import { PLAYGAMA, syncFeed } from '@wgp/worker/feed-sync';
+import playgamaSample from '@wgp/worker/playgama-sample' with { type: 'json' };
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { type StartedApi, startApi } from './start-api.js';
+
+interface Found {
+  data: { slug: string; title: string; featured: boolean }[];
+  meta: { nextCursor: string | null };
+}
+
+describe('GET /v1/search', () => {
+  let api: StartedApi;
+  let prisma: PrismaClient;
+
+  async function search(query: string): Promise<Found> {
+    const response = await fetch(`${api.baseUrl}/v1/search?${query}`);
+    expect(response.status).toBe(200);
+    return (await response.json()) as Found;
+  }
+
+  const slugsFor = async (q: string) =>
+    (await search(`q=${encodeURIComponent(q)}`)).data.map((game) => game.slug);
+
+  beforeAll(async () => {
+    api = await startApi();
+    const databaseUrl = api.postgres.getConnectionUri();
+    applyMigrations(databaseUrl);
+    prisma = createPrismaClient(databaseUrl);
+    await syncFeed(prisma, PLAYGAMA, async () => playgamaSample);
+    await prisma.game.update({
+      where: { slug: 'sudoku-online' },
+      data: { status: 'hidden', hiddenReason: 'manual' },
+    });
+  });
+
+  afterAll(async () => {
+    await prisma?.$disconnect();
+    await api?.stop();
+  });
+
+  it('finds a Game by a word of its title, in the list envelope with no next cursor', async () => {
+    const response = await fetch(`${api.baseUrl}/v1/search?q=solitaire`);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe(
+      'public, max-age=60, s-maxage=300, stale-while-revalidate=86400',
+    );
+    const body = (await response.json()) as Found;
+    expect(body.data[0]).toMatchObject({ slug: 'solitaire-the-collection', featured: false });
+    expect(body.meta).toEqual({ nextCursor: null });
+  });
+
+  it.each([
+    ['the start of a word', 'mahj', 'mahjong-lines'],
+    ['a missing letter', 'solitare', 'solitaire-the-collection'],
+    ['a dropped double letter', 'backgamon', 'backgammon'],
+    ['capitals and spaces', '  Golf ORBIT ', 'golf-orbit'],
+  ])('finds a Game from %s', async (_case, q, slug) => {
+    expect((await slugsFor(q))[0]).toBe(slug);
+  });
+
+  it('finds a Game by a word only its description has', async () => {
+    expect(await slugsFor('screws')).toEqual(['nuts-puzzle-sort-by-color']);
+  });
+
+  it('ranks title matches above description matches', async () => {
+    const slugs = await slugsFor('mahjong');
+
+    expect(slugs[0]).toBe('mahjong-lines');
+    expect(slugs).toContain('tile-valley');
+  });
+
+  it('never returns a hidden Game', async () => {
+    expect(await slugsFor('sudoku')).not.toContain('sudoku-online');
+  });
+
+  it('returns an empty list when nothing matches', async () => {
+    expect(await slugsFor('zzzzqqqq')).toEqual([]);
+  });
+
+  it('returns at most limit Games', async () => {
+    const { data } = await search('q=game&limit=2');
+
+    expect(data).toHaveLength(2);
+  });
+
+  it.each([
+    ['no q', ''],
+    ['a blank q', 'q=%20%20'],
+    ['a q over 100 characters', `q=${'a'.repeat(101)}`],
+    ['limit=49', 'q=golf&limit=49'],
+  ])('rejects %s as VALIDATION_FAILED', async (_case, query) => {
+    const response = await fetch(`${api.baseUrl}/v1/search?${query}`);
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: { code: 'VALIDATION_FAILED' } });
+  });
+});

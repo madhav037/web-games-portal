@@ -17,6 +17,7 @@ import {
   GameList,
   GameResponse,
   ListGamesQuery,
+  SearchGamesQuery,
   type SimilarGameDto,
   SimilarGameList,
   SimilarGamesQuery,
@@ -68,6 +69,17 @@ export class CatalogController {
   })
   listCategories(): Promise<Page<CategorySummaryDto>> {
     return this.catalog.listCategories();
+  }
+
+  @Get('search')
+  @Header('Cache-Control', catalogCacheControl)
+  @ApiOkResponse({
+    description: 'Active Games matching the words, best title matches first',
+    type: GameList,
+  })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
+  searchGames(@Query() query: SearchGamesQuery): Promise<Page<GameDto>> {
+    return this.catalog.searchGames(query);
   }
 
   @Get('tags/:slug')

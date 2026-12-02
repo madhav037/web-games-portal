@@ -1,7 +1,18 @@
 import { ApiProperty, ApiPropertyOptional, ApiSchema } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import { type CategorySlug, categorySlugList, type GameOrientation } from '@wgp/db';
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, Min } from 'class-validator';
+import {
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 import { PageMeta } from '../../common/api-schemas.js';
 import { CategoryDto } from './category.dto.js';
 
@@ -125,4 +136,20 @@ export class ListGamesQuery {
   )
   @IsBoolean()
   featured?: boolean;
+}
+
+export class SearchGamesQuery {
+  @ApiProperty({ minLength: 1, maxLength: 100, description: 'What the player typed' })
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  q!: string;
+
+  @ApiPropertyOptional({ type: 'integer', minimum: 1, maximum: 48, default: 24 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(48)
+  limit: number = 24;
 }

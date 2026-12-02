@@ -10,6 +10,7 @@ import type {
   GameDetailDto,
   GameDto,
   ListGamesQuery,
+  SearchGamesQuery,
   SimilarGameDto,
   SimilarGamesQuery,
 } from './game.dto.js';
@@ -164,6 +165,21 @@ export class CatalogService implements OnModuleDestroy {
       rows.filter((row) => isCategorySlug(row.slug)),
       null,
     );
+  }
+
+  async searchGames({ q, limit }: SearchGamesQuery): Promise<Page<GameDto>> {
+    const rows = await this.prisma.$queryRaw<GameDto[]>`
+      select g.slug, g.title, g.embed_url as "embedUrl", g.thumbnail_url as "thumbnailUrl",
+        g.published_at as "publishedAt", g.featured
+      from games g, websearch_to_tsquery('english', ${q}) query
+      where g.status = 'active'
+        and (to_tsvector('english', g.title || ' ' || coalesce(g.description, '')) @@ query
+          or ${q} <% g.title)
+      order by word_similarity(${q}, g.title) desc,
+        ts_rank(to_tsvector('english', g.title || ' ' || coalesce(g.description, '')), query) desc,
+        g.published_at desc, g.id desc
+      limit ${limit}`;
+    return new Page(rows, null);
   }
 
   async getTag(slug: string): Promise<TagDto> {
