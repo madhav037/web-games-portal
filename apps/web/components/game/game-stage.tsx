@@ -24,25 +24,35 @@ function firstSentence(text: string | null): string | null {
   return sentence.trim();
 }
 
+function SidewaysHint({ onPlayFullscreen }: { onPlayFullscreen: () => void }) {
+  return (
+    <div className="hidden items-center gap-2 rounded-md bg-white py-1.5 pr-1.5 pl-2.5 text-left text-on-brand max-md:portrait:flex">
+      <Icon name="phone" size={22} className="shrink-0 rotate-90" />
+      <span className="flex-1 text-xs font-extrabold">Turn your phone sideways</span>
+      <Button variant="ink" onClick={onPlayFullscreen}>
+        Play fullscreen
+      </Button>
+    </div>
+  );
+}
+
 export function GameStage({
   game,
   look,
-  quickPicks,
-  nextUp,
+  picks,
 }: {
   game: GameDetail;
   look: CategoryLook;
-  quickPicks: SimilarGame[];
-  nextUp: SimilarGame[];
+  picks: SimilarGame[];
 }) {
-  const { stage, fullscreen, exitFullscreen, enterFullscreen, onFullscreenExit } = useGameSession();
+  const { stage, landscape, fullscreen, exitFullscreen, enterFullscreen, onFullscreenExit } =
+    useGameSession();
   const frame = useRef<HTMLIFrameElement>(null);
   const [src, setSrc] = useState<string>();
   const [loadedAt, setLoadedAt] = useState<number>();
   const [slow, setSlow] = useState(false);
   const [focused, setFocused] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const landscape = game.orientation === 'landscape' || game.orientation === null;
 
   useEffect(() => setSrc(game.embedUrl), [game.embedUrl]);
 
@@ -64,16 +74,16 @@ export function GameStage({
 
   useEffect(() => {
     onFullscreenExit.current = () => {
-      const seenKey = `playnest:what-next:${game.slug}`;
+      const seenKey = `what-next:${game.slug}`;
       const playedLongEnough = loadedAt !== undefined && Date.now() - loadedAt >= whatNextAfterMs;
-      if (!playedLongEnough || nextUp.length === 0 || sessionStorage.getItem(seenKey)) return;
+      if (!playedLongEnough || picks.length === 0 || sessionStorage.getItem(seenKey)) return;
       sessionStorage.setItem(seenKey, '1');
       setSheetOpen(true);
     };
     return () => {
       onFullscreenExit.current = null;
     };
-  }, [game.slug, loadedAt, nextUp.length, onFullscreenExit]);
+  }, [game.slug, loadedAt, picks.length, onFullscreenExit]);
 
   const loading = loadedAt === undefined;
   const hint = firstSentence(game.howToPlay) ?? firstSentence(game.description);
@@ -113,18 +123,14 @@ export function GameStage({
               <p className="line-clamp-2 hidden max-w-[46ch] font-bold md:block">{hint}</p>
             ) : null}
             {landscape ? (
-              <div className="absolute inset-x-2.5 bottom-2.5 hidden items-center gap-2 rounded-md bg-white py-1.5 pr-1.5 pl-2.5 text-left text-on-brand max-md:portrait:flex">
-                <Icon name="phone" size={22} className="shrink-0 rotate-90" />
-                <span className="flex-1 text-xs font-extrabold">Turn your phone sideways</span>
-                <Button variant="ink" onClick={enterFullscreen}>
-                  Play fullscreen
-                </Button>
+              <div className="absolute inset-x-2.5 bottom-2.5">
+                <SidewaysHint onPlayFullscreen={enterFullscreen} />
               </div>
             ) : null}
           </div>
         ) : null}
 
-        {loading && slow && quickPicks.length > 0 ? (
+        {loading && slow && picks.length > 0 ? (
           <div className="absolute inset-0 flex flex-col justify-end bg-stage/75 p-2.5 text-white motion-safe:animate-fade-in md:p-5">
             <p className="font-display text-display-sm font-bold md:text-display-lg">
               Taking a while? Try one of these
@@ -133,7 +139,7 @@ export function GameStage({
               {game.title} keeps loading in the background.
             </p>
             <ul className="grid grid-cols-3 gap-2 md:gap-3.5">
-              {quickPicks.map((pick) => (
+              {picks.map((pick) => (
                 <li key={pick.slug}>
                   <GameTile game={pick} look="quick" sizes={quickPickSizes} />
                 </li>
@@ -143,18 +149,22 @@ export function GameStage({
         ) : null}
 
         {fullscreen !== 'off' ? (
-          <button
-            type="button"
-            onClick={exitFullscreen}
-            className="absolute top-2.5 right-2.5 z-10 inline-flex min-h-11 items-center gap-2 rounded-full bg-stage/80 px-4 font-display font-bold text-white motion-press"
-          >
-            <Icon name="exitFullscreen" size={20} />
-            Exit fullscreen
-          </button>
+          <div className="absolute top-2.5 right-2.5 z-10">
+            <Button variant="ink" onClick={exitFullscreen}>
+              <Icon name="exitFullscreen" size={20} />
+              Exit fullscreen
+            </Button>
+          </div>
         ) : null}
       </div>
 
-      {sheetOpen ? <WhatNextSheet games={nextUp} onBackToGame={() => setSheetOpen(false)} /> : null}
+      {landscape && !loading && fullscreen === 'off' ? (
+        <div className="mt-2.5 md:hidden">
+          <SidewaysHint onPlayFullscreen={enterFullscreen} />
+        </div>
+      ) : null}
+
+      {sheetOpen ? <WhatNextSheet games={picks} onBackToGame={() => setSheetOpen(false)} /> : null}
     </>
   );
 }

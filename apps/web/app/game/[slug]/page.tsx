@@ -65,8 +65,7 @@ export default async function GamePage({ params }: Params) {
               key={game.slug}
               game={game}
               look={lookOf(game.categories[0]?.slug)}
-              quickPicks={picks}
-              nextUp={picks}
+              picks={picks}
             />
           </div>
           <div className="lg:col-start-1">

@@ -4,7 +4,7 @@ import { AppError } from '../../common/errors.js';
 import { Page } from '../../common/page.js';
 import { decodeGameCursor, encodeGameCursor } from './game-cursor.js';
 import type { CatalogSummaryDto } from './catalog-summary.dto.js';
-import type { CategorySummaryDto } from './category.dto.js';
+import type { CategoryDto, CategorySummaryDto } from './category.dto.js';
 import type { TagDto } from './tag.dto.js';
 import type {
   GameDetailDto,
@@ -15,8 +15,6 @@ import type {
   SimilarGamesQuery,
 } from './game.dto.js';
 
-type SimilarGameRow = GameDto & { categorySlug: string | null; categoryName: string | null };
-
 const gameFields = {
   slug: true,
   title: true,
@@ -25,6 +23,19 @@ const gameFields = {
   publishedAt: true,
   featured: true,
 } as const;
+
+const categoriesBySize = {
+  select: { category: { select: { slug: true, name: true, _count: { select: { games: true } } } } },
+} as const;
+
+type SizedCategory = { category: { slug: string; name: string; _count: { games: number } } };
+
+function mostSpecificFirst(links: SizedCategory[]): CategoryDto[] {
+  return links
+    .map(({ category }) => category)
+    .sort((a, b) => a._count.games - b._count.games || a.name.localeCompare(b.name))
+    .flatMap(({ slug, name }) => (isCategorySlug(slug) ? [{ slug, name }] : []));
+}
 
 @Injectable()
 export class CatalogService implements OnModuleDestroy {
@@ -99,22 +110,12 @@ export class CatalogService implements OnModuleDestroy {
         playsOnPhone: true,
         playsOnPc: true,
         hasInGamePurchases: true,
-        categories: {
-          select: {
-            category: { select: { slug: true, name: true, _count: { select: { games: true } } } },
-          },
-        },
+        categories: categoriesBySize,
       },
     });
     if (!game) throw new AppError('GAME_NOT_FOUND', 'Game not found');
     const { categories, ...details } = game;
-    return {
-      ...details,
-      categories: categories
-        .map(({ category }) => category)
-        .sort((a, b) => a._count.games - b._count.games || a.name.localeCompare(b.name))
-        .flatMap(({ slug, name }) => (isCategorySlug(slug) ? [{ slug, name }] : [])),
-    };
+    return { ...details, categories: mostSpecificFirst(categories) };
   }
 
   async listSimilarGames(
@@ -126,43 +127,42 @@ export class CatalogService implements OnModuleDestroy {
       select: { id: true },
     });
     if (!game) throw new AppError('GAME_NOT_FOUND', 'Game not found');
-    const rows = await this.prisma.$queryRaw<SimilarGameRow[]>`
-      with category_size as (
-        select category_id, count(*) as games from game_categories group by category_id
-      ),
-      ranked as (
-        select g.id, g.slug, g.title, g.embed_url, g.thumbnail_url, g.published_at, g.featured,
-          3 * (select count(*) from game_categories gc
-               where gc.game_id = g.id
-                 and gc.category_id in (select category_id from game_categories where game_id = ${game.id}::uuid))
-          + (select count(*) from game_tags gt
-             where gt.game_id = g.id
-               and gt.tag_id in (select tag_id from game_tags where game_id = ${game.id}::uuid)) as score
-        from games g
-        where g.status = 'active' and g.id <> ${game.id}::uuid
-        order by score desc, g.published_at desc, g.id desc
-        limit ${limit}
-      )
-      select r.slug, r.title, r.embed_url as "embedUrl", r.thumbnail_url as "thumbnailUrl",
-        r.published_at as "publishedAt", r.featured, c.slug as "categorySlug", c.name as "categoryName"
-      from ranked r
-      left join lateral (
-        select c.slug, c.name from game_categories gc
-        join categories c on c.id = gc.category_id
-        join category_size s on s.category_id = gc.category_id
-        where gc.game_id = r.id
-        order by s.games, c.name
-        limit 1
-      ) c on true
-      order by r.score desc, r.published_at desc, r.id desc`;
+    const ranked = await this.prisma.$queryRaw<{ id: string }[]>`
+      select g.id
+      from games g
+      where g.status = 'active' and g.id <> ${game.id}::uuid
+      order by
+        3 * (select count(*) from game_categories gc
+             where gc.game_id = g.id
+               and gc.category_id in (select category_id from game_categories where game_id = ${game.id}::uuid))
+        + (select count(*) from game_tags gt
+           where gt.game_id = g.id
+             and gt.tag_id in (select tag_id from game_tags where game_id = ${game.id}::uuid)) desc,
+        g.published_at desc, g.id desc
+      limit ${limit}`;
+    const rows = await this.prisma.game.findMany({
+      where: { id: { in: ranked.map(({ id }) => id) } },
+      select: { id: true, ...gameFields, categories: categoriesBySize },
+    });
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    // shortcut: one ranked page of at most 48 Games with no cursor, page it when a "more like this" list needs more
     return new Page(
-      rows.map(({ categorySlug, categoryName, ...listed }) => ({
-        ...listed,
-        category:
-          categorySlug !== null && categoryName !== null && isCategorySlug(categorySlug)
-            ? { slug: categorySlug, name: categoryName }
-            : null,
-      })),
+      ranked.flatMap(({ id }) => {
+        const row = byId.get(id);
+        if (!row) return [];
+        const { slug, title, embedUrl, thumbnailUrl, publishedAt, featured, categories } = row;
+        return [
+          {
+            slug,
+            title,
+            embedUrl,
+            thumbnailUrl,
+            publishedAt,
+            featured,
+            category: mostSpecificFirst(categories)[0] ?? null,
+          },
+        ];
+      }),
       null,
     );
   }

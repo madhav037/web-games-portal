@@ -14,6 +14,7 @@ type Fullscreen = 'off' | 'native' | 'viewport';
 
 type GameSession = {
   stage: React.RefObject<HTMLDivElement | null>;
+  landscape: boolean;
   fullscreen: Fullscreen;
   enterFullscreen: () => void;
   exitFullscreen: () => void;
@@ -91,7 +92,7 @@ export function GameSessionProvider({
 
   return (
     <GameSessionContext
-      value={{ stage, fullscreen, enterFullscreen, exitFullscreen, onFullscreenExit }}
+      value={{ stage, landscape, fullscreen, enterFullscreen, exitFullscreen, onFullscreenExit }}
     >
       {children}
     </GameSessionContext>
