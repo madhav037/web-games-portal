@@ -34,6 +34,15 @@
             }
           },
           {
+            "name": "tag",
+            "required": false,
+            "in": "query",
+            "description": "A Tag slug",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "featured",
             "required": false,
             "in": "query",
@@ -232,6 +241,56 @@
         ]
       }
     },
+    "/v1/tags/{slug}": {
+      "get": {
+        "operationId": "CatalogController_getTag",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One Tag with its active Game count",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "TAG_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Catalog"
+        ]
+      }
+    },
     "/v1/catalog": {
       "get": {
         "operationId": "CatalogController_summariseCatalog",
@@ -280,6 +339,7 @@
           "VALIDATION_FAILED",
           "NOT_FOUND",
           "GAME_NOT_FOUND",
+          "TAG_NOT_FOUND",
           "INTERNAL_ERROR",
           "SERVICE_UNAVAILABLE"
         ]
@@ -624,7 +684,7 @@
             "type": "string",
             "format": "uri",
             "nullable": true,
-            "description": "Art of its newest active Game"
+            "description": "Art of one of its active Games, preferring Games in fewest Categories"
           }
         },
         "required": [
@@ -650,6 +710,37 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "Tag": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "gameCount": {
+            "type": "integer",
+            "description": "Active Games with this Tag"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "gameCount"
+        ]
+      },
+      "TagResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Tag"
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "CatalogSummary": {

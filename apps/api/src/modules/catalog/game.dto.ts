@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional, ApiSchema } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import { type CategorySlug, categorySlugList, type GameOrientation } from '@wgp/db';
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, Min } from 'class-validator';
 import { PageMeta } from '../../common/api-schemas.js';
 import { CategoryDto } from './category.dto.js';
 
@@ -112,6 +112,11 @@ export class ListGamesQuery {
   @IsOptional()
   @IsIn(categorySlugList)
   category?: CategorySlug;
+
+  @ApiPropertyOptional({ description: 'A Tag slug' })
+  @IsOptional()
+  @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, { message: 'tag must be a Tag slug' })
+  tag?: string;
 
   @ApiPropertyOptional({ type: Boolean, description: 'Only Featured Games' })
   @IsOptional()

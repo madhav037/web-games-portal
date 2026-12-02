@@ -45,6 +45,16 @@ describe('API client', () => {
     expect(requests[0]?.url).toBe('http://api.test/v1/catalog');
   });
 
+  it('reads one Tag out of its envelope', async () => {
+    const tag = { slug: 'brain-training', name: 'brain training', gameCount: 4 };
+    const { client, requests } = respondWith(200, JSON.stringify({ data: tag }), {
+      'content-type': 'application/json',
+    });
+
+    expect(await client.getTag('brain-training')).toEqual(tag);
+    expect(requests[0]?.url).toBe('http://api.test/v1/tags/brain-training');
+  });
+
   it('throws an ApiError carrying the code, requestId and status from the error envelope', async () => {
     const { client } = respondWith(
       400,

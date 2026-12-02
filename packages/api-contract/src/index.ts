@@ -9,6 +9,7 @@ export type SimilarGame = Schemas['SimilarGame'];
 export type GameOrientation = Schemas['GameOrientation'];
 export type Category = Schemas['Category'];
 export type CategorySummary = Schemas['CategorySummary'];
+export type Tag = Schemas['Tag'];
 export type CategorySlug = Schemas['CategorySlug'];
 export type ErrorCode = Schemas['ErrorCode'];
 export type ListGamesQuery = NonNullable<paths['/v1/games']['get']['parameters']['query']>;
@@ -73,6 +74,9 @@ export function createApiClient(options: ClientOptions) {
     },
     async getCatalogSummary(): Promise<Schemas['CatalogSummary']> {
       return unwrap(await client.GET('/v1/catalog')).data;
+    },
+    async getTag(slug: string): Promise<Tag> {
+      return unwrap(await client.GET('/v1/tags/{slug}', { params: { path: { slug } } })).data;
     },
     async getGame(slug: string): Promise<GameDetail> {
       return unwrap(await client.GET('/v1/games/{slug}', { params: { path: { slug } } })).data;

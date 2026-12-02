@@ -10,6 +10,7 @@ import type { Page } from '../../common/page.js';
 import { CatalogService } from './catalog.service.js';
 import { type CatalogSummaryDto, CatalogSummaryResponse } from './catalog-summary.dto.js';
 import { CategoryList, type CategorySummaryDto } from './category.dto.js';
+import { type TagDto, TagResponse } from './tag.dto.js';
 import {
   type GameDetailDto,
   type GameDto,
@@ -67,6 +68,14 @@ export class CatalogController {
   })
   listCategories(): Promise<Page<CategorySummaryDto>> {
     return this.catalog.listCategories();
+  }
+
+  @Get('tags/:slug')
+  @Header('Cache-Control', catalogCacheControl)
+  @ApiOkResponse({ description: 'One Tag with its active Game count', type: TagResponse })
+  @ApiNotFoundResponse({ description: 'TAG_NOT_FOUND', type: ErrorResponse })
+  getTag(@Param('slug') slug: string): Promise<TagDto> {
+    return this.catalog.getTag(slug);
   }
 
   @Get('catalog')

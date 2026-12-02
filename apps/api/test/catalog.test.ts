@@ -253,10 +253,58 @@ describe('the Catalog over HTTP', () => {
       await prisma.game.updateMany({ data: { featured: false } });
     });
 
+    it('lists only the active Games of one Tag', async () => {
+      const { data } = await listGames('?tag=brain-training&limit=100');
+
+      expect(data.map((game) => game.slug).sort()).toEqual([
+        'solitaire-the-collection',
+        'word-finder',
+      ]);
+    });
+
+    it('lists nothing for a Tag no Game has', async () => {
+      const { data, meta } = await listGames('?tag=no-such-tag');
+
+      expect(data).toEqual([]);
+      expect(meta.nextCursor).toBeNull();
+    });
+
+    it('rejects a tag that is not a slug as VALIDATION_FAILED', async () => {
+      const response = await fetch(`${api.baseUrl}/v1/games?tag=Brain%20Training!`);
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({
+        error: { code: 'VALIDATION_FAILED', details: [{ field: 'tag' }] },
+      });
+    });
+
     it('rejects featured=yes as VALIDATION_FAILED', async () => {
       const response = await fetch(`${api.baseUrl}/v1/games?featured=yes`);
 
       expect(response.status).toBe(400);
+    });
+  });
+
+  describe('GET /v1/tags/:slug', () => {
+    it('names the Tag and counts its active Games', async () => {
+      const response = await fetch(`${api.baseUrl}/v1/tags/brain-training`);
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toBe(catalogCacheControl);
+      expect(await response.json()).toEqual({
+        data: { slug: 'brain-training', name: 'brain training', gameCount: 2 },
+      });
+    });
+
+    it('returns 404 TAG_NOT_FOUND for an unknown Tag', async () => {
+      const response = await fetch(`${api.baseUrl}/v1/tags/no-such-tag`, {
+        headers: { 'x-request-id': 'tag-missing' },
+      });
+
+      expect(response.status).toBe(404);
+      expect(await response.json()).toEqual({
+        error: { code: 'TAG_NOT_FOUND', message: 'Tag not found', requestId: 'tag-missing' },
+      });
     });
   });
 

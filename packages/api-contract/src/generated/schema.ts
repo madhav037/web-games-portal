@@ -68,6 +68,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/tags/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CatalogController_getTag"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/catalog": {
         parameters: {
             query?: never;
@@ -89,7 +105,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
-        ErrorCode: "VALIDATION_FAILED" | "NOT_FOUND" | "GAME_NOT_FOUND" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
+        ErrorCode: "VALIDATION_FAILED" | "NOT_FOUND" | "GAME_NOT_FOUND" | "TAG_NOT_FOUND" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE";
         ErrorDetail: {
             field: string;
             message: string;
@@ -179,13 +195,22 @@ export interface components {
             gameCount: number;
             /**
              * Format: uri
-             * @description Art of its newest active Game
+             * @description Art of one of its active Games, preferring Games in fewest Categories
              */
             thumbnailUrl: string | null;
         };
         CategoryList: {
             data: components["schemas"]["CategorySummary"][];
             meta: components["schemas"]["PageMeta"];
+        };
+        Tag: {
+            slug: string;
+            name: string;
+            /** @description Active Games with this Tag */
+            gameCount: number;
+        };
+        TagResponse: {
+            data: components["schemas"]["Tag"];
         };
         CatalogSummary: {
             /** @description Active Games in the Catalog */
@@ -210,6 +235,8 @@ export interface operations {
                 cursor?: string;
                 limit?: number;
                 category?: components["schemas"]["CategorySlug"];
+                /** @description A Tag slug */
+                tag?: string;
                 /** @description Only Featured Games */
                 featured?: boolean;
             };
@@ -355,6 +382,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CategoryList"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CatalogController_getTag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One Tag with its active Game count */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagResponse"];
+                };
+            };
+            /** @description TAG_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Error */

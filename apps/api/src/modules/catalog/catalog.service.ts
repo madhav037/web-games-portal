@@ -5,6 +5,7 @@ import { Page } from '../../common/page.js';
 import { decodeGameCursor, encodeGameCursor } from './game-cursor.js';
 import type { CatalogSummaryDto } from './catalog-summary.dto.js';
 import type { CategorySummaryDto } from './category.dto.js';
+import type { TagDto } from './tag.dto.js';
 import type {
   GameDetailDto,
   GameDto,
@@ -28,12 +29,19 @@ const gameFields = {
 export class CatalogService implements OnModuleDestroy {
   constructor(private readonly prisma: PrismaClient) {}
 
-  async listGames({ cursor, limit, category, featured }: ListGamesQuery): Promise<Page<GameDto>> {
+  async listGames({
+    cursor,
+    limit,
+    category,
+    tag,
+    featured,
+  }: ListGamesQuery): Promise<Page<GameDto>> {
     const after = cursor === undefined ? undefined : decodeGameCursor(cursor);
     const rows = await this.prisma.game.findMany({
       where: {
         status: 'active',
         ...(category && { categories: { some: { category: { slug: category } } } }),
+        ...(tag && { tags: { some: { tag: { slug: tag } } } }),
         ...(featured !== undefined && { featured }),
         ...(after && {
           OR: [
@@ -156,6 +164,19 @@ export class CatalogService implements OnModuleDestroy {
       rows.filter((row) => isCategorySlug(row.slug)),
       null,
     );
+  }
+
+  async getTag(slug: string): Promise<TagDto> {
+    const tag = await this.prisma.tag.findUnique({
+      where: { slug },
+      select: {
+        slug: true,
+        name: true,
+        _count: { select: { games: { where: { game: { status: 'active' } } } } },
+      },
+    });
+    if (!tag) throw new AppError('TAG_NOT_FOUND', 'Tag not found');
+    return { slug: tag.slug, name: tag.name, gameCount: tag._count.games };
   }
 
   async summarise(): Promise<CatalogSummaryDto> {
