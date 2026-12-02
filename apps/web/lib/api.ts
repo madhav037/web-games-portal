@@ -14,7 +14,7 @@ export async function loadOptional<T>(
   try {
     return await load(apiClient(AbortSignal.timeout(optionalTimeoutMs)));
   } catch (error) {
-    console.error(`${what} unavailable, rendering the page without them`, error);
+    console.error('%s unavailable, rendering the page without them', what, error);
     return [];
   }
 }
