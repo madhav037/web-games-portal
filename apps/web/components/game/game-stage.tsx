@@ -132,7 +132,7 @@ export function GameStage({
 
         {loading && slow && picks.length > 0 ? (
           <div className="absolute inset-0 flex flex-col justify-end bg-stage/75 p-2.5 text-white motion-safe:animate-fade-in md:p-5">
-            <p className="font-display text-display-sm font-bold md:text-display-lg">
+            <p role="status" className="font-display text-display-sm font-bold md:text-display-lg">
               Taking a while? Try one of these
             </p>
             <p className="mt-0.5 mb-2 text-xs font-bold md:mb-3.5 md:text-base">
@@ -164,7 +164,15 @@ export function GameStage({
         </div>
       ) : null}
 
-      {sheetOpen ? <WhatNextSheet games={picks} onBackToGame={() => setSheetOpen(false)} /> : null}
+      {sheetOpen ? (
+        <WhatNextSheet
+          games={picks}
+          onBackToGame={() => {
+            setSheetOpen(false);
+            frame.current?.focus();
+          }}
+        />
+      ) : null}
     </>
   );
 }

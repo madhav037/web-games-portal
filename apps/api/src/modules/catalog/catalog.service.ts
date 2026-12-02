@@ -96,17 +96,17 @@ export class CatalogService implements OnModuleDestroy {
     });
     if (!game) throw new AppError('GAME_NOT_FOUND', 'Game not found');
     const ranked = await this.prisma.$queryRaw<{ id: string }[]>`
-      select g.id
-      from games g
+      with mine_c as (select category_id from game_categories where game_id = ${game.id}::uuid),
+           mine_t as (select tag_id from game_tags where game_id = ${game.id}::uuid),
+           score as (
+             select game_id, sum(w) as s from (
+               select gc.game_id, 3 as w from game_categories gc join mine_c using (category_id)
+               union all
+               select gt.game_id, 1 from game_tags gt join mine_t using (tag_id)
+             ) shared group by game_id)
+      select g.id from games g left join score on score.game_id = g.id
       where g.status = 'active' and g.id <> ${game.id}::uuid
-      order by
-        3 * (select count(*) from game_categories gc
-             where gc.game_id = g.id
-               and gc.category_id in (select category_id from game_categories where game_id = ${game.id}::uuid))
-        + (select count(*) from game_tags gt
-           where gt.game_id = g.id
-             and gt.tag_id in (select tag_id from game_tags where game_id = ${game.id}::uuid)) desc,
-        g.published_at desc, g.id desc
+      order by coalesce(score.s, 0) desc, g.published_at desc, g.id desc
       limit ${limit}`;
     const rows = await this.prisma.game.findMany({
       where: { id: { in: ranked.map(({ id }) => id) } },

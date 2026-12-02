@@ -79,7 +79,11 @@ export function PlayWithMeButton({ title }: { title: string }) {
     <div>
       <Button variant="sun" onClick={() => void share()}>
         <Icon name={state === 'copied' ? 'check' : 'friends'} size={20} />
-        {state === 'copied' ? 'Link copied!' : 'Play this with me'}
+        {state === 'copied'
+          ? 'Link copied!'
+          : state === 'failed'
+            ? 'Couldn’t copy the link'
+            : 'Play this with me'}
       </Button>
       <ShareStatus state={state} />
     </div>

@@ -30,5 +30,5 @@ const uncategorisedLook: CategoryLook = {
 };
 
 export function lookOf(slug: CategorySlug | undefined): CategoryLook {
-  return slug === undefined ? uncategorisedLook : categoryLooks[slug];
+  return (slug === undefined ? undefined : categoryLooks[slug]) ?? uncategorisedLook;
 }

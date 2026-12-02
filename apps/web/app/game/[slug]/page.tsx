@@ -54,7 +54,7 @@ export default async function GamePage({ params }: Params) {
   return (
     <GameSessionProvider landscape={game.orientation === 'landscape' || game.orientation === null}>
       <main className={`page-container pb-12 ${soundFontVariable}`}>
-        <GameTopBar title={game.title}>
+        <GameTopBar>
           <FullscreenButton />
           <ShareIconButton title={game.title} />
         </GameTopBar>
