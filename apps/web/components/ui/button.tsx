@@ -6,6 +6,7 @@ const variants = {
   sun: 'border-heavy border-on-brand sun-surface px-7 font-display shadow-press focus-visible:ring-2 focus-visible:ring-white',
   outline: 'border-line border-ink bg-panel px-5 font-display text-ink',
   text: 'min-h-11 px-2.5 text-sm text-soft',
+  disc: 'size-21.5 flex-col gap-0 border-heavy border-on-brand sun-surface font-display text-lg leading-none shadow-press md:size-32 md:text-2xl',
   icon: 'size-11',
 };
 
@@ -23,6 +24,7 @@ const sizes = {
 type Look =
   | { variant: 'ink' | 'sun' | 'outline'; size?: keyof typeof sizes; tone?: never }
   | { variant: 'text'; size?: never; tone?: never }
+  | { variant: 'disc'; size?: never; tone?: never; 'aria-label': string }
   | { variant: 'icon'; size?: never; tone?: keyof typeof iconTones; 'aria-label': string };
 
 type Target =

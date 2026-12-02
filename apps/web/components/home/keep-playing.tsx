@@ -13,11 +13,11 @@ const shownCount = 8;
 const tileClassName = 'w-23 shrink-0 md:w-33';
 const flagScript = `try{if(JSON.parse(localStorage.getItem(${JSON.stringify(recentGamesKey)})||"[]").length)document.documentElement.dataset.recent=""}catch(e){}`;
 
-export function KeepPlayingSlot() {
+export function KeepPlayingSlot({ className = '' }: { className?: string }) {
   return (
     <>
       <script dangerouslySetInnerHTML={{ __html: flagScript }} />
-      <div className="hidden [html[data-recent]_&]:block">
+      <div className={`hidden [html[data-recent]_&]:block ${className}`}>
         <KeepPlaying />
       </div>
     </>

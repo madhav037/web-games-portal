@@ -9,9 +9,12 @@ export type TileGame = Pick<Game, 'slug' | 'title' | 'thumbnailUrl'>;
 export const tileArtClassName = 'aspect-square w-full rounded-md bg-skeleton';
 
 // shortcut: sizes thumbnails through Playgama's CDN width parameter, until the worker pre-sizes them into R2 (technical-design §8)
-export function thumbnailSrcSet(thumbnailUrl: string): string | undefined {
+export function thumbnailSrcSet(
+  thumbnailUrl: string,
+  widths: number[] = [320, 384, 448],
+): string | undefined {
   if (!URL.canParse(thumbnailUrl)) return undefined;
-  return [320, 384, 448]
+  return widths
     .map((width) => {
       const url = new URL(thumbnailUrl);
       url.searchParams.set('width', String(width));
@@ -20,7 +23,7 @@ export function thumbnailSrcSet(thumbnailUrl: string): string | undefined {
     .join(', ');
 }
 
-type TileLook = 'grid' | 'next' | 'quick' | 'square';
+type TileLook = 'grid' | 'next' | 'quick' | 'square' | 'mosaic';
 
 const looks: Record<TileLook, { link: string; art: string; title: string }> = {
   grid: {
@@ -43,6 +46,12 @@ const looks: Record<TileLook, { link: string; art: string; title: string }> = {
     art: `${tileArtClassName}`,
     title: 'mt-1.5 line-clamp-2 font-display text-xs md:text-sm',
   },
+  mosaic: {
+    link: 'block size-full overflow-hidden rounded-md bg-skeleton shadow-lift',
+    art: 'size-full',
+    title:
+      'absolute bottom-1.5 left-1.5 line-clamp-2 max-w-[calc(100%-12px)] rounded-sm bg-white px-2 pt-0.75 pb-0.5 font-display text-xs leading-[1.1] font-semibold text-on-brand md:bottom-2 md:left-2 md:text-sm in-data-big:text-base md:in-data-big:text-lg',
+  },
 };
 
 export function GameTile({
@@ -51,12 +60,14 @@ export function GameTile({
   priority = false,
   look = 'grid',
   category,
+  isNew = false,
 }: {
   game: TileGame;
   sizes: string;
   priority?: boolean;
   look?: TileLook;
   category?: Category | null;
+  isNew?: boolean;
 }) {
   const style = looks[look];
   return (
@@ -87,6 +98,11 @@ export function GameTile({
           </span>
         ) : null}
       </span>
+      {isNew ? (
+        <span className="absolute top-1.5 right-1.5 rounded-sm bg-sun px-2 py-px text-xs font-extrabold text-on-brand md:top-2 md:right-2">
+          New
+        </span>
+      ) : null}
       <LinkPending />
     </Link>
   );

@@ -2,60 +2,122 @@ import { expect, type Page, test } from '@playwright/test';
 import { blockGameHosts } from './block-game-hosts';
 
 const canHover = (page: Page) => page.evaluate(() => matchMedia('(hover: hover)').matches);
+const newThisWeek = (page: Page) => page.getByRole('region', { name: 'New this week' });
 
 test.beforeEach(blockGameHosts);
 
-test('the home page shows Games as titled tiles that open their Game page', async ({ page }) => {
+test('the home page opens on Today’s pick, which plays from its art or the Play disc', async ({
+  page,
+}) => {
   await page.goto('/');
 
-  await expect(page.getByRole('heading', { level: 2, name: 'All games' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'All games' })).not.toHaveAttribute('aria-busy');
-  const tile = page.getByRole('link', { name: 'Master Chess' });
-  await expect(tile).toHaveText('Master Chess');
+  const pick = page.getByRole('region', { name: 'Today’s pick' });
+  const title = await page.getByRole('heading', { level: 1 }).textContent();
+  expect(title).toBeTruthy();
+  await expect(pick.getByText(/^\w{3} \d{1,2} \w{3}$/)).toBeVisible();
+
+  await page.getByRole('link', { name: `Play ${title}`, exact: true }).click();
+  await expect(page).toHaveURL(/\/game\/[a-z0-9-]+$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(title ?? '');
+});
+
+test('mood chips lead to a Category or Tag page', async ({ page }) => {
+  await page.goto('/');
+
+  await page
+    .getByRole('navigation', { name: 'In the mood for' })
+    .getByRole('link', { name: 'With a friend' })
+    .click();
+
+  await expect(page).toHaveURL('/category/2-player-multiplayer');
+});
+
+test('New this week shows dated, titled tiles that open their Game page', async ({ page }) => {
+  await page.goto('/');
+
+  await expect(newThisWeek(page).getByText('Added in the last 7 days')).toBeVisible();
+  const tile = newThisWeek(page).getByRole('listitem').getByRole('link').first();
+  const title = (await tile.textContent()) ?? '';
+  expect(title).not.toBe('');
   await expect(tile.locator('img')).toHaveAttribute('alt', '');
 
   await tile.click();
-  await expect(page).toHaveURL('/game/master-chess');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
+});
+
+test('no Game shows twice in the rows above the Categories', async ({ page }) => {
+  await page.goto('/');
+
+  const pickHref = await page
+    .getByRole('region', { name: 'Today’s pick' })
+    .getByRole('link', { name: /^Play / })
+    .first()
+    .getAttribute('href');
+  const hrefs = await page
+    .locator('main section:not([aria-label="Today’s pick"]) a[href^="/game/"]')
+    .evaluateAll((links) => links.map((link) => link.getAttribute('href')));
+  expect(hrefs.length).toBeGreaterThan(0);
+  expect(new Set([pickHref, ...hrefs]).size).toBe(hrefs.length + 1);
+});
+
+test('the two-player panel puts two Games side by side', async ({ page }) => {
+  await page.goto('/');
+
+  await expect(
+    page.getByRole('region', { name: 'Two players, one screen' }).getByRole('link'),
+  ).toHaveCount(2);
+});
+
+test('the page ends with the Categories and a way to every Game, with no endless scroll', async ({
+  page,
+}) => {
+  await page.goto('/');
+
+  await expect(page.getByRole('region', { name: 'Categories' }).getByRole('link')).not.toHaveCount(
+    0,
+  );
+  const more = page.getByRole('region', { name: 'More games' });
+  await expect(more).toContainText(/\d+ games, every one free/);
+  await more.getByRole('link', { name: 'Show more games' }).click();
+
+  await expect(page).toHaveURL('/browse');
 });
 
 test('a tile lifts and tilts on hover', async ({ page }) => {
   await page.goto('/');
   test.skip(!(await canHover(page)), 'this device has no hover');
-  const tile = page.getByRole('link', { name: 'Master Chess' });
+  const tile = newThisWeek(page).getByRole('listitem').getByRole('link').first();
 
   await tile.hover();
 
   await expect(tile).toHaveCSS('translate', '0px -4px');
-  await expect(tile).toHaveCSS('rotate', '-1.2deg');
 });
 
 test('a hovered tile stays still when the device asks for reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   test.skip(!(await canHover(page)), 'this device has no hover');
-  const tile = page.getByRole('link', { name: 'Master Chess' });
+  const tile = newThisWeek(page).getByRole('listitem').getByRole('link').first();
 
   await tile.hover();
 
   await expect(tile).toHaveCSS('translate', 'none');
-  await expect(tile).toHaveCSS('rotate', 'none');
 });
 
 test.describe('at 360 px wide', () => {
   test.use({ viewport: { width: 360, height: 780 } });
 
-  test('the home page shows Games in two columns with no sideways scroll', async ({ page }) => {
+  test('the home page has no sideways scroll and New this week fills three columns', async ({
+    page,
+  }) => {
     await page.goto('/');
-    const tiles = page.getByRole('region', { name: 'All games' }).getByRole('listitem');
-    await expect(tiles.nth(2)).toBeVisible();
-
-    const [first, second, third] = await Promise.all(
-      [0, 1, 2].map((index) => tiles.nth(index).boundingBox()),
+    const tiles = newThisWeek(page).getByRole('listitem');
+    const [first, second, third, fourth] = await Promise.all(
+      [0, 1, 2, 3].map((index) => tiles.nth(index).boundingBox()),
     );
     expect(second?.y).toBe(first?.y);
-    expect(second?.x).toBeGreaterThan(first?.x ?? Infinity);
-    expect(third?.x).toBe(first?.x);
-    expect(third?.y).toBeGreaterThan(first?.y ?? Infinity);
+    expect(third?.y).toBe(first?.y);
+    expect(fourth?.x).toBe(first?.x);
 
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

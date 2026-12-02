@@ -59,6 +59,7 @@
   --animate-stage-bounce: stage-bounce 500ms var(--ease-spring) both;
   --animate-sheet-up: sheet-up 300ms var(--ease-sheet) both;
   --animate-fade-in: fade-in 250ms ease-out both;
+  --animate-drift: drift 14s ease-in-out infinite alternate;
 
   @keyframes skeleton-pulse {
     from {
@@ -102,6 +103,17 @@
   @keyframes fade-in {
     from {
       opacity: 0;
+    }
+  }
+
+  @keyframes drift {
+    from {
+      scale: 1.04;
+      translate: -1.5% 0;
+    }
+    to {
+      scale: 1.1;
+      translate: 1.5% -1%;
     }
   }
 }
