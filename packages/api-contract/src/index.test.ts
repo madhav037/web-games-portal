@@ -81,6 +81,18 @@ describe('API client', () => {
     expect(failure).toMatchObject({ status: 404, code: 'GAME_NOT_FOUND', requestId: 'req-3' });
   });
 
+  it('lists the Categories and returns their data and meta', async () => {
+    const list = { data: [{ slug: 'puzzle', name: 'Puzzle' }], meta: { nextCursor: null } };
+    const { client, requests } = respondWith(200, JSON.stringify(list), {
+      'content-type': 'application/json',
+    });
+
+    const categories = await client.listCategories();
+
+    expect(categories).toEqual(list);
+    expect(requests[0]?.url).toBe('http://api.test/v1/categories');
+  });
+
   it('throws an INTERNAL_ERROR ApiError when the failure has no error envelope', async () => {
     const { client } = respondWith(502, 'Bad Gateway', { 'x-request-id': 'req-2' });
 

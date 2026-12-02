@@ -312,7 +312,7 @@ The display ramp (20 to 72 px) applies to headings. Text sizes snap to Tailwind 
 
 **Spacing.** Tailwind's default 4 px scale [8.2]. Layouts use 4, 8, 12, 16, 24, 32, 48 and 64 px (`1`, `2`, `3`, `4`, `6`, `8`, `12`, `16`). Tile gaps are 8 to 14 px. Section gaps are 32 to 48 px on phone and 48 to 64 px on desktop.
 
-**Containers [mockup].** The phone gutter is 16 px (12 to 14 px inside bands and mosaics). The desktop gutter is `max(4vw, 16px)`, and content is capped at 1240 px and centred. Bands on desktop sit inside the container with `xl` corners. On phone the New this week band runs full width, with `xl` corners at the top and on its attached "See all new games" footer.
+**Containers [mockup].** The phone gutter is 16 px (12 to 14 px inside bands and mosaics). The desktop gutter is `max(4vw, 16px)`, and content is capped at 1240 px and centred. The `page-container` utility in `globals.css` applies both, plus the 16 px phone gutter; the header, the Category chip row and page content all use it. Bands on desktop sit inside the container with `xl` corners. On phone the New this week band runs full width, with `xl` corners at the top and on its attached "See all new games" footer.
 
 **Breakpoint [mockup].** The mockups switch layout at 760 px. Use Tailwind's default `md` (768 px) instead of adding a custom breakpoint. Below `md` is the phone layout; from `md` up is the desktop layout.
 
@@ -330,7 +330,7 @@ The display ramp (20 to 72 px) applies to headings. Text sizes snap to Tailwind 
 
 ### Token block for `globals.css`
 
-This snippet maps every token in this file to its Tailwind 4 name. The `next/font` variable names on the right of `@theme inline` are placeholders for whatever `layout.tsx` declares.
+This is the token part of `apps/web/app/globals.css` as shipped; keep the two in step. The sound-word tokens (`--text-sound` and `--font-sound` for Bangers) are not shipped yet: spec #22 defers Bangers to spec 5, which adds them here and in `globals.css`. The utilities below the tokens in `globals.css` (`focus-ring`, `motion-lift`, `motion-press`, `motion-press-tile`, `page-container`, `display-title` for the `display-sm` title line, and `sun-surface` for the sun fill with `on-brand` text) build only on these tokens.
 
 ```css
 @import 'tailwindcss';
@@ -358,26 +358,45 @@ This snippet maps every token in this file to its Tailwind 4 name. The `next/fon
   --radius-lg: 24px;
   --radius-xl: 32px;
 
+  --border-width-line: 2.5px;
+  --border-width-heavy: 3px;
+
   --text-display-sm: 1.25rem;
+  --text-display-sm--line-height: 1.1;
   --text-display-md: 1.625rem;
+  --text-display-md--line-height: 1;
   --text-display-lg: clamp(1.625rem, 1.2rem + 1.2vw, 2rem);
+  --text-display-lg--line-height: 1;
+  --text-display-lg--letter-spacing: -0.02em;
   --text-display-xl: clamp(2rem, 1.4rem + 1.8vw, 2.75rem);
+  --text-display-xl--line-height: 1;
+  --text-display-xl--letter-spacing: -0.02em;
   --text-display-2xl: clamp(2.75rem, 1.6rem + 4.6vw, 4.5rem);
-  --text-sound: clamp(4.25rem, 2.5rem + 6vw, 7.5rem);
+  --text-display-2xl--line-height: 0.95;
+  --text-display-2xl--letter-spacing: -0.02em;
 
   --shadow-lift: 0 14px 26px -12px rgb(23 19 31 / 0.55);
-  --shadow-press: 0 6px 0 -1px #17131f;
+  --shadow-press: 0 6px 0 -1px var(--color-on-brand);
   --shadow-float: 0 12px 28px -10px rgb(0 0 0 / 0.6);
 
   --ease-spring: cubic-bezier(0.3, 1.6, 0.5, 1);
   --ease-tilt: cubic-bezier(0.2, 0.9, 0.25, 1.25);
   --ease-sheet: cubic-bezier(0.2, 0.9, 0.25, 1);
+
+  --container-page: 1240px;
+
+  --animate-skeleton: skeleton-pulse 1.1s ease-in-out infinite alternate;
+
+  @keyframes skeleton-pulse {
+    from {
+      opacity: 0.5;
+    }
+  }
 }
 
 @theme inline {
   --font-display: var(--font-fredoka), system-ui, sans-serif;
   --font-sans: var(--font-nunito), system-ui, sans-serif;
-  --font-sound: var(--font-bangers), system-ui, sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -401,11 +420,11 @@ Depth is a hybrid. Most of it comes from **overlap**: art tilted across band edg
 
 ### Shadow Vocabulary
 
-| Name  | `@theme` name    | Value                                                                                              | When                                                                                                                                                                                     | Source                          |
-| ----- | ---------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| Lift  | `--shadow-lift`  | `0 14px 26px -12px rgb(23 19 31 / 0.55)`; dark `rgb(0 0 0 / 0.9)`                                  | Raised tiles in the mosaic and rails, the hero art, Category block thumbnails, desktop Play next cards. The desktop mockup used a slightly larger `0 16px 30px -14px`, which is optional | [8.2] soft lift, value [mockup] |
-| Press | `--shadow-press` | `0 6px 0 -1px #17131F` (the Play disc uses `0 8px 0 -2px` on phone and `0 10px 0 -2px` on desktop) | **Only** the two sun call-to-action buttons: the Play disc and "Play this with me"                                                                                                       | [8.2]                           |
-| Float | `--shadow-float` | `0 12px 28px -10px rgb(0 0 0 / 0.6)`                                                               | The floating phone tab bar. The What next sheet uses `0 -12px 30px -12px rgb(0 0 0 / 0.5)` (phone) or `0 24px 50px -18px rgb(0 0 0 / 0.6)` (desktop)                                     | [mockup]                        |
+| Name  | `@theme` name    | Value                                                                                                                                             | When                                                                                                                                                                                     | Source                          |
+| ----- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| Lift  | `--shadow-lift`  | `0 14px 26px -12px rgb(23 19 31 / 0.55)`; dark `rgb(0 0 0 / 0.9)`                                                                                 | Raised tiles in the mosaic and rails, the hero art, Category block thumbnails, desktop Play next cards. The desktop mockup used a slightly larger `0 16px 30px -14px`, which is optional | [8.2] soft lift, value [mockup] |
+| Press | `--shadow-press` | `0 6px 0 -1px var(--color-on-brand)`, which is #17131F in both themes (the Play disc uses `0 8px 0 -2px` on phone and `0 10px 0 -2px` on desktop) | **Only** the two sun call-to-action buttons: the Play disc and "Play this with me"                                                                                                       | [8.2]                           |
+| Float | `--shadow-float` | `0 12px 28px -10px rgb(0 0 0 / 0.6)`                                                                                                              | The floating phone tab bar. The What next sheet uses `0 -12px 30px -12px rgb(0 0 0 / 0.5)` (phone) or `0 24px 50px -18px rgb(0 0 0 / 0.6)` (desktop)                                     | [mockup]                        |
 
 ### Named Rules
 
@@ -425,7 +444,7 @@ The shapes are soft and generous: rounded rectangles everywhere, pills for anyth
 | Extra large | `--radius-xl`           | 32 px | Colour bands, the What next sheet                                       |
 | Pill        | Tailwind `rounded-full` | full  | Buttons, chips, the search field, the Play disc, icon buttons           |
 
-**Lines [8.2].** Ink outlines are 2.5 px on outlined buttons, the search field, the How to play card and the footer rule, and 3 px on the hero art, the 2-player panel, sun buttons and the VS mark. Use `border-ink` for outlines on ground and panel, and the fixed `on-brand` ink for outlines on sun and on the hero art.
+**Lines [8.2].** Ink outlines are 2.5 px (the `--border-width-line` token, used as `border-line`) on outlined buttons, the search field, the How to play card and the footer rule, and 3 px (the `--border-width-heavy` token, used as `border-heavy`) on the hero art, the 2-player panel, sun buttons and the VS mark. Use `border-ink` for outlines on ground and panel, and the fixed `on-brand` ink for outlines on sun and on the hero art.
 
 **The slant [mockup].** The Today's pick band has a slanted top edge, made with `clip-path: polygon(0 14px, 100% 0, 100% 100%, 0 100%)` on phone and `26px` on desktop. The 2-player panel splits on a diagonal (44 px offset on phone, 60 px on desktop). The slant is a property of the Band primitive and of the 2-player panel only.
 
@@ -433,7 +452,7 @@ The shapes are soft and generous: rounded rectangles everywhere, pills for anyth
 
 ## Components
 
-The inventory is the contract that stops anything being built twice. Primitives live in `components/ui/`. Feature components live in `components/<feature>/` and are built only from primitives plus their own layout. Two existing files get evolved, not duplicated: `components/catalog/game-list.tsx` becomes a use of Mosaic and GameTile, and `components/game/game-frame.tsx` becomes the Game stage.
+The inventory is the contract that stops anything being built twice. Primitives live in `components/ui/`. Feature components live in `components/<feature>/` and are built only from primitives plus their own layout. Two existing files get evolved, not duplicated: `components/catalog/game-list.tsx` became GameTile and GameGrid, and `components/game/game-frame.tsx` becomes the Game stage.
 
 ### Primitives (`components/ui/`)
 
@@ -448,6 +467,8 @@ The inventory is the contract that stops anything being built twice. Primitives 
 | **Band**           | A colour slab. `colour` is tomato, cobalt or a Category; it sets `on-brand` text, or white on cobalt. `slant` adds the slanted top edge. An optional attached footer link sits flush under the band ("See all new games")                                                                                                                                                                                                                                                                                                                                                                 | `rounded-xl`                               | —                                                                                                                                                                                                                                        |
 | **SectionHeading** | An `h2` in display 700 at the section size, with an optional `soft` subline and an optional trailing `text` Button (Clear, See all)                                                                                                                                                                                                                                                                                                                                                                                                                                                       | —                                          | —                                                                                                                                                                                                                                        |
 | **Skeleton**       | Tile-shaped placeholders that match GameTile sizes, plus a 12 to 14 px label bar. Skeleton fill, with a pulse from 0.5 to 1 opacity over 1.1 s                                                                                                                                                                                                                                                                                                                                                                                                                                            | Same radius as the tile                    | `aria-hidden`; the region carries `aria-busy`                                                                                                                                                                                            |
+| **GameGrid**       | A plain responsive grid of `square` / `under` GameTiles: two columns on phone, three from `sm`, four from `md` and six from `lg`, with a 12 px gap. Its loading form fills the same grid with Skeleton tiles                                                                                                                                                                                                                                                                                                                                                                              | None                                       | The first tile's art loads with high priority; the rest are lazy                                                                                                                                                                         |
+| **EmptyState**     | A friendly message when a list has nothing to show: a display-face title and one `soft` line on a panel card; an optional `action` slot holds Buttons below them (the site not-found and error pages, where `titleAs="h1"` makes the title the page heading)                                                                                                                                                                                                                                                                                                                              | `rounded-lg`                               | —                                                                                                                                                                                                                                        |
 | **Sheet**          | `role="dialog"` with a scrim (stage at 50 %) and a 44 px close button. Phone: a bottom sheet with `xl` top corners and a grab handle (44 × 5 px, skeleton), sliding up over 320 ms with `--ease-sheet`. Desktop: a centred card up to 620 px wide with `xl` corners that pops in over 300 ms                                                                                                                                                                                                                                                                                              | `rounded-xl`                               | Focus moves in and is trapped; Escape and the scrim close it; focus returns to the trigger                                                                                                                                               |
 | **Icon**           | Wraps `lucide-react` (T20, ADR 0008). `name`, `size` (16 to 24 px), stroke 2.5 by default (2.75 on the back arrow). `aria-hidden` unless it is given a label                                                                                                                                                                                                                                                                                                                                                                                                                              | —                                          | —                                                                                                                                                                                                                                        |
 
@@ -466,7 +487,7 @@ The inventory is the contract that stops anything being built twice. Primitives 
 | **Footer**                       | `layout/`                          | —                                                                                                                                | A 2.5 px ink rule on top, the line "Every game here is family-safe." (display 20 px), a `soft` explanation, and links (About, Privacy, Terms, Contact)                                                                                                                                                                                                                                                                                                                                                           |
 | **Phone tab bar**                | `layout/`                          | Icon                                                                                                                             | Bar fill, `rounded-lg`, float shadow, four equal tabs (22 px icon over a 13 px label). The active tab is a sun fill with `on-brand` text and `aria-current="page"`; the other tabs have white text. Each tab is at least 44 px tall. Hidden on the game page                                                                                                                                                                                                                                                     |
 | **Desktop top bar and chip row** | `layout/`                          | Trust line, Rail, Chip                                                                                                           | The wordmark is lowercase "playnest" in display 700 with a tomato play triangle; the name comes from one config value (B13). The search field is a 50 px pill on panel with a 2.5 px ink border. The chip row lists all 17 Categories                                                                                                                                                                                                                                                                            |
-| **Game top bar**                 | `game/`                            | Button `icon` (sun back), Button `icon` or `outline` (fullscreen, share)                                                         | Slim bar: back, title (phone) or wordmark (desktop), fullscreen, share                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| **Game top bar**                 | `game/`                            | Button `icon` (sun back), Button `icon` or `outline` (fullscreen, share)                                                         | Slim bar: back, title (phone) or wordmark (desktop), fullscreen, share. On desktop the title, the page `h1`, gets its own row under the bar, above the stage                                                                                                                                                                                                                                                                                                                                                     |
 | **Game stage**                   | `game/` (evolves `game-frame.tsx`) | Skeleton, GameTile `quick`, Button `ink` ("Play fullscreen"), Icon                                                               | Stage background; `rounded-lg` and lift on desktop, full-bleed on phone. **Loading:** the Category colour, a halftone dot field, the sound word popping in, and "Loading <game>". There is no percentage, and the frame bounces once when the game starts. **Sideways:** on landscape games on phones, a white strip reading "Turn your phone sideways" with "Play fullscreen". **Slow (after 10 s):** a stage scrim with "Taking a while? Try one of these" and three quick picks, while the game keeps loading |
 | **Play next**                    | `game/`                            | SectionHeading, Rail + GameTile `landscape` / `under` (phone); GameTile `side` with lift in a column (desktop)                   | Always present, because the game gives no game-over signal                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | **Play this with me**            | `game/`                            | Button `sun` `lg` with Icon (friends)                                                                                            | Followed by a `soft` helper line ("Sends a friend a link straight to this game."). Uses Web Share on phones and copies the link on desktop. The copy invites a friend; it never challenges a score                                                                                                                                                                                                                                                                                                               |

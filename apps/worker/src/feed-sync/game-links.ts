@@ -1,5 +1,4 @@
-import type { Prisma, PrismaClient } from '@wgp/db';
-import { categories } from './categories.js';
+import { categories, type Prisma, type PrismaClient } from '@wgp/db';
 
 type ValuesByGame = ReadonlyMap<string, readonly string[]>;
 

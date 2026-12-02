@@ -4,6 +4,8 @@ import type { components, paths } from './generated/schema.js';
 type Schemas = components['schemas'];
 
 export type Game = Schemas['Game'];
+export type Category = Schemas['Category'];
+export type CategorySlug = Schemas['CategorySlug'];
 export type ErrorCode = Schemas['ErrorCode'];
 export type ListGamesQuery = NonNullable<paths['/v1/games']['get']['parameters']['query']>;
 
@@ -40,20 +42,30 @@ function toApiError(error: unknown, response: Response): ApiError {
   );
 }
 
+function unwrap<T>({
+  data,
+  error,
+  response,
+}: {
+  data?: T;
+  error?: unknown;
+  response: Response;
+}): T {
+  if (data === undefined) throw toApiError(error, response);
+  return data;
+}
+
 export function createApiClient(options: ClientOptions) {
   const client = createClient<paths>(options);
   return {
     async listGames(query: ListGamesQuery = {}): Promise<Schemas['GameList']> {
-      const { data, error, response } = await client.GET('/v1/games', { params: { query } });
-      if (data === undefined) throw toApiError(error, response);
-      return data;
+      return unwrap(await client.GET('/v1/games', { params: { query } }));
+    },
+    async listCategories(): Promise<Schemas['CategoryList']> {
+      return unwrap(await client.GET('/v1/categories'));
     },
     async getGame(slug: string): Promise<Game> {
-      const { data, error, response } = await client.GET('/v1/games/{slug}', {
-        params: { path: { slug } },
-      });
-      if (data === undefined) throw toApiError(error, response);
-      return data.data;
+      return unwrap(await client.GET('/v1/games/{slug}', { params: { path: { slug } } })).data;
     },
   };
 }

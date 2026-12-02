@@ -36,6 +36,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CatalogController_listCategories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -75,6 +91,16 @@ export interface components {
         };
         GameResponse: {
             data: components["schemas"]["Game"];
+        };
+        /** @enum {string} */
+        CategorySlug: "puzzle" | "arcade" | "action" | "simulation" | "platformer-obby" | "adventure" | "racing-driving" | "shooting" | "idle-clicker" | "2-player-multiplayer" | "strategy" | "animals" | "board-card" | "sports" | "dress-up-makeover" | "word-quiz" | "cooking";
+        Category: {
+            slug: components["schemas"]["CategorySlug"];
+            name: string;
+        };
+        CategoryList: {
+            data: components["schemas"]["Category"][];
+            meta: components["schemas"]["PageMeta"];
         };
     };
     responses: never;
@@ -154,6 +180,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CatalogController_listCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every Category, sorted by name */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryList"];
                 };
             };
             /** @description Error */

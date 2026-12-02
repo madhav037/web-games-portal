@@ -1,6 +1,7 @@
 import { ApiError } from '@wgp/api-contract';
 import { notFound } from 'next/navigation';
 import { GameFrame } from '../../../components/game/game-frame';
+import { GameTopBar } from '../../../components/game/game-top-bar';
 import { apiClient } from '../../../lib/api';
 
 // shortcut: rendered on every request so the build needs no running API, spec 6 switches to ISR
@@ -15,8 +16,8 @@ export default async function GamePage({ params }: { params: Promise<{ slug: str
       throw error;
     });
   return (
-    <main className="mx-auto max-w-3xl p-6">
-      <h1 className="text-2xl font-bold">{game.title}</h1>
+    <main className="page-container">
+      <GameTopBar title={game.title} />
       <GameFrame game={game} />
     </main>
   );
