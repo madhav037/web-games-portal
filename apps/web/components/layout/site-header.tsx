@@ -13,7 +13,7 @@ export function SiteHeader() {
           <Icon name="search" />
         </Button>
       </div>
-      <SearchField />
+      <SearchField className="hidden max-w-140 flex-1 basis-70 md:block" />
       <TrustLine />
     </header>
   );
