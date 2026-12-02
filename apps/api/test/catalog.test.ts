@@ -308,6 +308,39 @@ describe('the Catalog over HTTP', () => {
     });
   });
 
+  describe('GET /v1/todays-pick', () => {
+    async function todaysPick(): Promise<{ slug: string; description: string | null }> {
+      const response = await fetch(`${api.baseUrl}/v1/todays-pick`);
+      expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toBe(catalogCacheControl);
+      return ((await response.json()) as { data: { slug: string; description: string | null } })
+        .data;
+    }
+
+    it('is the newest Game, with its details, when no Game is Featured', async () => {
+      const { data: newest } = await listGames('?limit=1');
+
+      const pick = await todaysPick();
+
+      expect(pick.slug).toBe(newest[0]?.slug);
+      expect(pick).toHaveProperty('description');
+    });
+
+    it('is one of the active Featured Games, the same one all day', async () => {
+      await prisma.game.updateMany({
+        where: { slug: { in: ['golf-orbit', 'master-chess', 'mahjong-lines'] } },
+        data: { featured: true },
+      });
+
+      const first = await todaysPick();
+      const second = await todaysPick();
+
+      expect(['golf-orbit', 'master-chess']).toContain(first.slug);
+      expect(second.slug).toBe(first.slug);
+      await prisma.game.updateMany({ data: { featured: false } });
+    });
+  });
+
   describe('GET /v1/catalog', () => {
     it('counts the active Games only', async () => {
       const response = await fetch(`${api.baseUrl}/v1/catalog`);

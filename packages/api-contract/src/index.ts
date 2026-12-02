@@ -82,6 +82,9 @@ export function createApiClient(options: ClientOptions) {
     async getTag(slug: string): Promise<Tag> {
       return unwrap(await client.GET('/v1/tags/{slug}', { params: { path: { slug } } })).data;
     },
+    async getTodaysPick(): Promise<GameDetail> {
+      return unwrap(await client.GET('/v1/todays-pick')).data;
+    },
     async getGame(slug: string): Promise<GameDetail> {
       return unwrap(await client.GET('/v1/games/{slug}', { params: { path: { slug } } })).data;
     },

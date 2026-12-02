@@ -38,6 +38,21 @@ export class CatalogController {
     return this.catalog.listGames(query);
   }
 
+  @Get('todays-pick')
+  @Header('Cache-Control', catalogCacheControl)
+  @ApiOkResponse({
+    description:
+      'One Game for everyone today: a daily rotation of the Featured Games, else the newest',
+    type: GameResponse,
+  })
+  @ApiNotFoundResponse({
+    description: 'GAME_NOT_FOUND when the Catalog is empty',
+    type: ErrorResponse,
+  })
+  getTodaysPick(): Promise<GameDetailDto> {
+    return this.catalog.getTodaysPick();
+  }
+
   @Get('games/:slug')
   @Header('Cache-Control', catalogCacheControl)
   @ApiOkResponse({ description: 'One active Game', type: GameResponse })

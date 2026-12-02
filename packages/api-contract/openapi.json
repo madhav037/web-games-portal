@@ -89,6 +89,47 @@
         ]
       }
     },
+    "/v1/todays-pick": {
+      "get": {
+        "operationId": "CatalogController_getTodaysPick",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "One Game for everyone today: a daily rotation of the Featured Games, else the newest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "GAME_NOT_FOUND when the Catalog is empty",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Catalog"
+        ]
+      }
+    },
     "/v1/games/{slug}": {
       "get": {
         "operationId": "CatalogController_getGame",

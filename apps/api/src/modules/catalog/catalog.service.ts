@@ -70,6 +70,24 @@ export class CatalogService implements OnModuleDestroy {
     );
   }
 
+  async getTodaysPick(today = new Date()): Promise<GameDetailDto> {
+    const featured = await this.prisma.game.findMany({
+      where: { status: 'active', featured: true },
+      orderBy: { id: 'asc' },
+      select: { slug: true },
+    });
+    const day = Math.floor(today.getTime() / 86_400_000);
+    const pick =
+      featured[day % featured.length] ??
+      (await this.prisma.game.findFirst({
+        where: { status: 'active' },
+        orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+        select: { slug: true },
+      }));
+    if (!pick) throw new AppError('GAME_NOT_FOUND', 'Game not found');
+    return this.getGame(pick.slug);
+  }
+
   async getGame(slug: string): Promise<GameDetailDto> {
     const game = await this.prisma.game.findFirst({
       where: { slug, status: 'active' },

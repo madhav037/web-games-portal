@@ -45,6 +45,16 @@ describe('API client', () => {
     expect(requests[0]?.url).toBe('http://api.test/v1/catalog');
   });
 
+  it("returns today's pick", async () => {
+    const pick = { ...game, description: 'Draw paths for penguins.' };
+    const { client, requests } = respondWith(200, JSON.stringify({ data: pick }), {
+      'content-type': 'application/json',
+    });
+
+    expect(await client.getTodaysPick()).toEqual(pick);
+    expect(requests[0]?.url).toBe('http://api.test/v1/todays-pick');
+  });
+
   it('searches with the query and returns the found Games', async () => {
     const { client, requests } = respondWith(
       200,
