@@ -18,6 +18,10 @@ export async function listSimilarGamesOrNone(slug: string, limit: number): Promi
   }
 }
 
+export function countGames(count: number): string {
+  return `${count.toLocaleString('en-US')} ${count === 1 ? 'game' : 'games'}`;
+}
+
 export const listingPageSize = 48;
 const maxListingPages = 20;
 const maxGamesPerRequest = 100;

@@ -4,7 +4,7 @@ import { Button } from '../ui/button';
 import { thumbnailSrcSet } from '../ui/game-tile';
 import { Icon } from '../ui/icon';
 
-const pickDate = new Intl.DateTimeFormat('en-GB', {
+const pickDate = new Intl.DateTimeFormat('en-US', {
   weekday: 'short',
   day: 'numeric',
   month: 'short',

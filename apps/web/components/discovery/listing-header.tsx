@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { CategoryLook } from '../../lib/category-looks';
+import { countGames } from '../../lib/games';
 import { Icon } from '../ui/icon';
 
 export function ListingHeader({
@@ -11,7 +12,7 @@ export function ListingHeader({
   gameCount: number;
   look?: CategoryLook;
 }) {
-  const counted = `${gameCount.toLocaleString('en-US')} ${gameCount === 1 ? 'game' : 'games'}`;
+  const counted = countGames(gameCount);
   if (!look) {
     return (
       <header className="mb-5 md:mb-6">

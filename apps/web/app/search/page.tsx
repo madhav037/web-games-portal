@@ -4,6 +4,7 @@ import { SearchField } from '../../components/layout/search-field';
 import { EmptyState } from '../../components/ui/empty-state';
 import { GameGrid } from '../../components/ui/game-grid';
 import { SectionHeading } from '../../components/ui/section-heading';
+import { countGames } from '../../lib/games';
 import { apiClient } from '../../lib/api';
 import { siteName } from '../../lib/site';
 
@@ -33,8 +34,10 @@ export default async function SearchPage({ searchParams }: Props) {
       {q && games.length > 0 ? (
         <section aria-label="Results">
           <p className="mb-4 font-bold text-soft">
-            {games.length === resultCount ? `Top ${resultCount}` : games.length}{' '}
-            {games.length === 1 ? 'game' : 'games'} found
+            {games.length === resultCount
+              ? `Top ${countGames(resultCount)}`
+              : countGames(games.length)}{' '}
+            found
           </p>
           <GameGrid games={games} />
         </section>

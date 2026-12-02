@@ -1,7 +1,7 @@
 import type { Game } from '@wgp/api-contract';
+import { isAddedThisWeek } from '../../lib/new-games';
 import { GameTile } from './game-tile';
 
-const newForMs = 7 * 86_400_000;
 const fullMosaic = 9;
 
 // shortcut: pixel values assume the 1240 px --container-page and the gaps below, update them when either changes
@@ -37,7 +37,7 @@ export function Mosaic({
               game={game}
               look="mosaic"
               sizes={isBig ? tileSizes.big : tileSizes.small}
-              isNew={badgeNew && now - Date.parse(game.publishedAt) < newForMs}
+              isNew={badgeNew && isAddedThisWeek(game.publishedAt, now)}
             />
           </li>
         );

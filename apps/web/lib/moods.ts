@@ -8,6 +8,6 @@ export const moods: Mood[] = [
   { label: 'Brain teasers', href: '/tag/brain-training', look: 'puzzle' },
   { label: 'Chill', href: '/tag/relaxing', look: 'simulation' },
   { label: 'Racing', href: '/category/racing-driving', look: 'racing-driving' },
-  { label: 'Cute', href: '/tag/cute', look: 'animals' },
+  { label: 'Cute animals', href: '/category/animals', look: 'animals' },
   { label: 'Dress up', href: '/category/dress-up-makeover', look: 'dress-up-makeover' },
 ];

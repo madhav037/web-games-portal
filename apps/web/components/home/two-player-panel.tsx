@@ -1,6 +1,7 @@
 import type { Game } from '@wgp/api-contract';
 import Link from 'next/link';
 import { soundFontVariable } from '../../lib/sound-font';
+import { thumbnailSrcSet } from '../ui/game-tile';
 
 const sides = {
   p1: {
@@ -42,6 +43,8 @@ export function TwoPlayerPanel({ games: [first, second] }: { games: Game[] }) {
           >
             <img
               src={game.thumbnailUrl}
+              srcSet={thumbnailSrcSet(game.thumbnailUrl)}
+              sizes="(min-width: 1024px) 300px, 50vw"
               alt=""
               loading="lazy"
               decoding="async"
@@ -54,7 +57,7 @@ export function TwoPlayerPanel({ games: [first, second] }: { games: Game[] }) {
               {side.toUpperCase()}
             </span>
             <span
-              className={`absolute line-clamp-2 max-w-[70%] rounded-sm bg-white px-2.5 pt-1 pb-0.5 font-display text-base leading-[1.1] font-bold text-on-brand md:text-lg ${sides[side].title}`}
+              className={`absolute line-clamp-2 max-w-[70%] px-2.5 pt-1 pb-0.5 text-base tile-label md:text-lg ${sides[side].title}`}
             >
               {game.title}
             </span>

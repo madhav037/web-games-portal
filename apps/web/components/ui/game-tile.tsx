@@ -50,7 +50,7 @@ const looks: Record<TileLook, { link: string; art: string; title: string }> = {
     link: 'block size-full overflow-hidden rounded-md bg-skeleton shadow-lift',
     art: 'size-full',
     title:
-      'absolute bottom-1.5 left-1.5 line-clamp-2 max-w-[calc(100%-12px)] rounded-sm bg-white px-2 pt-0.75 pb-0.5 font-display text-xs leading-[1.1] font-semibold text-on-brand md:bottom-2 md:left-2 md:text-sm in-data-big:text-base md:in-data-big:text-lg',
+      'absolute bottom-1.5 left-1.5 line-clamp-2 max-w-[calc(100%-12px)] px-2 pt-0.75 pb-0.5 text-xs tile-label md:bottom-2 md:left-2 md:text-sm in-data-big:text-base md:in-data-big:text-lg',
   },
 };
 

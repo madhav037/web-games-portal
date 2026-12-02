@@ -9,13 +9,14 @@ import { TwoPlayerPanel } from '../components/home/two-player-panel';
 import { Button } from '../components/ui/button';
 import { EmptyState } from '../components/ui/empty-state';
 import { apiClient } from '../lib/api';
+import { countGames } from '../lib/games';
+import { isAddedThisWeek } from '../lib/new-games';
 import { siteName } from '../lib/site';
 import { twoPlayerSlugs } from '../lib/two-player';
 
 // shortcut: rendered on every request so the build needs no running API, spec 6 switches to ISR
 export const dynamic = 'force-dynamic';
 
-const weekMs = 7 * 86_400_000;
 const mosaicSize = 9;
 const fetchSize = 24;
 
@@ -63,12 +64,15 @@ export default async function HomePage() {
   }
 
   const seen = new Set([pick.slug, ...duo.map(({ slug }) => slug)]);
+  const added = newest.data.filter(({ publishedAt }) =>
+    isAddedThisWeek(publishedAt, now.getTime()),
+  );
   const newThisWeek = takeUnseen(
-    newest.data.filter(({ publishedAt }) => now.getTime() - Date.parse(publishedAt) < weekMs),
+    [...added.filter(({ featured }) => featured), ...added.filter(({ featured }) => !featured)],
     seen,
   );
-  const brainTeasers = takeUnseen(teasers.data, seen);
   const ourPicks = takeUnseen(picks.data, seen);
+  const brainTeasers = takeUnseen(teasers.data, seen);
   return (
     <main className="pb-6">
       <TodaysPick game={pick} now={now} />
@@ -84,6 +88,9 @@ export default async function HomePage() {
         </div>
         <div className="mt-12 flex flex-wrap gap-10 md:mt-14">
           <TwoPlayerPanel games={duo} />
+          <MosaicSection id="our-picks" title="Our picks" games={ourPicks} now={now.getTime()} />
+        </div>
+        <div className="mt-12 md:mt-14">
           <MosaicSection
             id="brain-teasers"
             title="Brain teasers"
@@ -91,9 +98,6 @@ export default async function HomePage() {
             seeAllHref="/tag/brain-training"
             now={now.getTime()}
           />
-        </div>
-        <div className="mt-12 md:mt-14">
-          <MosaicSection id="our-picks" title="Our picks" games={ourPicks} now={now.getTime()} />
         </div>
         <MoreCategories title="Categories" />
         <section
@@ -103,9 +107,7 @@ export default async function HomePage() {
           <Button variant="ink" size="lg" href="/browse">
             Show more games
           </Button>
-          <p className="text-sm font-bold text-soft">
-            {gameCount.toLocaleString('en-US')} games, every one free
-          </p>
+          <p className="text-sm font-bold text-soft">{countGames(gameCount)}, every one free</p>
         </section>
       </div>
     </main>

@@ -175,6 +175,10 @@
   @apply font-display text-display-sm font-bold;
 }
 
+@utility tile-label {
+  @apply rounded-sm bg-white font-display leading-[1.1] font-bold text-on-brand;
+}
+
 @utility sun-surface {
   background-color: var(--color-sun);
   color: var(--color-on-brand);

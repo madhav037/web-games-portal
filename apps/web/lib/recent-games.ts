@@ -1,6 +1,6 @@
-import type { Game } from '@wgp/api-contract';
+import type { TileGame } from '../components/ui/game-tile';
 
-export type RecentGame = Pick<Game, 'slug' | 'title' | 'thumbnailUrl'>;
+export type RecentGame = TileGame;
 
 export const recentGamesKey = 'recent-games';
 const maxRecentGames = 24;
