@@ -10,12 +10,18 @@ const tileSizes =
 
 const skeletonTileCount = 12;
 
-export function GameGrid({ games }: { games: Game[] }) {
+export function GameGrid({
+  games,
+  aboveTheFold = true,
+}: {
+  games: Game[];
+  aboveTheFold?: boolean;
+}) {
   return (
     <ul className={gridClassName}>
       {games.map((game, index) => (
         <li key={game.slug}>
-          <GameTile game={game} sizes={tileSizes} priority={index === 0} />
+          <GameTile game={game} sizes={tileSizes} priority={aboveTheFold && index === 0} />
         </li>
       ))}
     </ul>

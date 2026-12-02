@@ -320,7 +320,7 @@ Display sizes are 20, 26, 32, 44 and 72 px. Big headings scale between the phone
 **Navigation.**
 - **Phone:** the wordmark and a search icon at the top, and a floating bottom tab bar (Home, Browse, Search, Recent).
 - **Desktop:** a top bar (wordmark, search field, trust line) and a row of Category chips under it.
-- **Game page:** hides the tab bar and uses a slim top bar (back, title, fullscreen, share).
+- **Game page:** hides the tab bar and uses a slim top bar (back, wordmark, fullscreen, share).
 
 **Icons.** `lucide-react` (T20, ADR 0008), always through the one `Icon` component.
 
@@ -338,12 +338,13 @@ Display sizes are 20, 26, 32, 44 and 72 px. Big headings scale between the phone
 - **Loading moment:** the Category colour, the sound word and the game's name, with no fake percentage.
   - **Landscape games on phones:** a "Turn your phone sideways" hint with a Play fullscreen button.
   - **After 10 seconds:** three other picks appear while the game keeps loading.
-- **Below the frame:**
-  - the title and Category chip
-  - a "Play this with me" link
-  - a Play next rail on phones, which becomes a side column on desktop
-  - How to play
-  - Report a problem
+- **Below the frame**, games first and text last, after checking Poki and CrazyGames (changed 2026-12-02 in spec 5, #29, approved by the owner):
+  - the title, Category chip and platform line, and a "Play this with me" button
+  - Play next: six similar Games in a 2-column grid on phones, which becomes a side column on desktop
+  - More games like this: up to 24 similar Games
+  - About, at the bottom: the description cut to three lines with "Show more", then How to play, Plays on, Screen and In-game purchases
+  - a floating "Back to game" pill once the frame scrolls out of view
+  - Report a problem waits for broken-game reports (month 2)
 - **What next sheet:** shown when the player leaves fullscreen, once per game per visit. It has no countdown and equal "Back to the game" and "Home" buttons. It is the only dialog for now.
 
 **Reuse.**

@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { iconNames } from '../components/ui/icon';
-import { categoryLooks, listCategoriesOrNone } from './categories';
+import { listCategoriesOrNone } from './categories';
+import { categoryLooks } from './category-looks';
 
 const stylesheet = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
 const onBrand = /--color-on-brand:\s*(#[0-9a-f]{6});/i.exec(stylesheet)?.[1];

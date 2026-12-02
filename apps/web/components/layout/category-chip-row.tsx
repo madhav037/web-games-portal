@@ -1,9 +1,10 @@
 import { connection } from 'next/server';
 import { Suspense } from 'react';
-import { categoryLooks, listCategoriesOrNone } from '../../lib/categories';
+import { listCategoriesOrNone } from '../../lib/categories';
+import { categoryLooks } from '../../lib/category-looks';
 import { Chip } from '../ui/chip';
 
-const rowClassName = 'page-container flex gap-3 overflow-x-auto pt-2 pb-4 [scrollbar-width:none]';
+const rowClassName = 'page-container flex gap-3 overflow-x-auto pt-2 pb-4 no-scrollbar';
 
 export function CategoryChipRow() {
   return (

@@ -113,6 +113,77 @@
         ]
       }
     },
+    "/v1/games/{slug}/similar": {
+      "get": {
+        "operationId": "CatalogController_listSimilarGames",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 48,
+              "default": 12,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Active Games ranked by shared Categories and Tags",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimilarGameList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "GAME_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Catalog"
+        ]
+      }
+    },
     "/v1/categories": {
       "get": {
         "operationId": "CatalogController_listCategories",
@@ -281,15 +352,12 @@
           "meta"
         ]
       },
-      "GameResponse": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/Game"
-          }
-        },
-        "required": [
-          "data"
+      "GameOrientation": {
+        "type": "string",
+        "enum": [
+          "landscape",
+          "portrait",
+          "both"
         ]
       },
       "CategorySlug": {
@@ -331,6 +399,145 @@
         "required": [
           "slug",
           "name"
+        ]
+      },
+      "GameDetail": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "embedUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "thumbnailUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "howToPlay": {
+            "type": "string",
+            "nullable": true
+          },
+          "orientation": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GameOrientation"
+              }
+            ]
+          },
+          "playsOnPhone": {
+            "type": "boolean"
+          },
+          "playsOnPc": {
+            "type": "boolean"
+          },
+          "hasInGamePurchases": {
+            "type": "boolean"
+          },
+          "categories": {
+            "description": "Most specific Category first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Category"
+            }
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "embedUrl",
+          "thumbnailUrl",
+          "publishedAt",
+          "description",
+          "howToPlay",
+          "orientation",
+          "playsOnPhone",
+          "playsOnPc",
+          "hasInGamePurchases",
+          "categories"
+        ]
+      },
+      "GameResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/GameDetail"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "SimilarGame": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "embedUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "thumbnailUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "category": {
+            "nullable": true,
+            "description": "The Game’s most specific Category",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Category"
+              }
+            ]
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "embedUrl",
+          "thumbnailUrl",
+          "publishedAt",
+          "category"
+        ]
+      },
+      "SimilarGameList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SimilarGame"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ]
       },
       "CategoryList": {

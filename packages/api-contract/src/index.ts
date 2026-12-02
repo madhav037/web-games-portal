@@ -4,10 +4,16 @@ import type { components, paths } from './generated/schema.js';
 type Schemas = components['schemas'];
 
 export type Game = Schemas['Game'];
+export type GameDetail = Schemas['GameDetail'];
+export type SimilarGame = Schemas['SimilarGame'];
+export type GameOrientation = Schemas['GameOrientation'];
 export type Category = Schemas['Category'];
 export type CategorySlug = Schemas['CategorySlug'];
 export type ErrorCode = Schemas['ErrorCode'];
 export type ListGamesQuery = NonNullable<paths['/v1/games']['get']['parameters']['query']>;
+export type SimilarGamesQuery = NonNullable<
+  paths['/v1/games/{slug}/similar']['get']['parameters']['query']
+>;
 
 export class ApiError extends Error {
   constructor(
@@ -64,8 +70,16 @@ export function createApiClient(options: ClientOptions) {
     async listCategories(): Promise<Schemas['CategoryList']> {
       return unwrap(await client.GET('/v1/categories'));
     },
-    async getGame(slug: string): Promise<Game> {
+    async getGame(slug: string): Promise<GameDetail> {
       return unwrap(await client.GET('/v1/games/{slug}', { params: { path: { slug } } })).data;
+    },
+    async listSimilarGames(
+      slug: string,
+      query: SimilarGamesQuery = {},
+    ): Promise<Schemas['SimilarGameList']> {
+      return unwrap(
+        await client.GET('/v1/games/{slug}/similar', { params: { path: { slug }, query } }),
+      );
     },
   };
 }

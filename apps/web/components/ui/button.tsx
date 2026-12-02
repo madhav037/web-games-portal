@@ -12,6 +12,7 @@ const variants = {
 const iconTones = {
   clear: 'text-ink',
   sun: 'sun-surface',
+  outline: 'text-ink md:border-line md:border-ink md:bg-panel',
 };
 
 const sizes = {

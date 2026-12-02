@@ -201,7 +201,7 @@ describe('the Catalog over HTTP', () => {
   });
 
   describe('GET /v1/games/:slug returns one Game', () => {
-    it('wraps the Game in { data } with the same shape as the list', async () => {
+    it('wraps the Game in { data } with the list fields and its details', async () => {
       const { data: listed } = await listGames('?limit=100');
       const response = await fetch(`${api.baseUrl}/v1/games/master-chess`);
 
@@ -209,7 +209,7 @@ describe('the Catalog over HTTP', () => {
       expect(response.headers.get('cache-control')).toBe(catalogCacheControl);
       const body = (await response.json()) as { data: ListedGame };
       expect(Object.keys(body)).toEqual(['data']);
-      expect(body.data).toEqual(listed.find((game) => game.slug === 'master-chess'));
+      expect(body.data).toMatchObject(listed.find((game) => game.slug === 'master-chess') ?? {});
       expect(body.data).toMatchObject({
         slug: 'master-chess',
         title: 'Master Chess',
