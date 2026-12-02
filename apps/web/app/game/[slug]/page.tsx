@@ -9,6 +9,7 @@ import { GameSessionProvider } from '../../../components/game/game-session';
 import { GameStage } from '../../../components/game/game-stage';
 import { GameTopBar } from '../../../components/game/game-top-bar';
 import { PlayNext } from '../../../components/game/play-next';
+import { RememberGame } from '../../../components/game/remember-game';
 import { ShareIconButton } from '../../../components/game/share-button';
 import { GameGrid } from '../../../components/ui/game-grid';
 import { SectionHeading } from '../../../components/ui/section-heading';
@@ -85,6 +86,7 @@ export default async function GamePage({ params }: Params) {
         ) : null}
         <AboutGame game={game} />
         <BackToGame />
+        <RememberGame game={game} />
       </main>
     </GameSessionProvider>
   );

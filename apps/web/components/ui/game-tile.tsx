@@ -4,6 +4,8 @@ import type { CSSProperties } from 'react';
 import { lookOf } from '../../lib/category-looks';
 import { LinkPending } from './link-pending';
 
+export type TileGame = Pick<Game, 'slug' | 'title' | 'thumbnailUrl'>;
+
 export const tileArtClassName = 'aspect-square w-full rounded-md bg-skeleton';
 
 // shortcut: sizes thumbnails through Playgama's CDN width parameter, until the worker pre-sizes them into R2 (technical-design §8)
@@ -50,7 +52,7 @@ export function GameTile({
   look = 'grid',
   category,
 }: {
-  game: Game;
+  game: TileGame;
   sizes: string;
   priority?: boolean;
   look?: TileLook;

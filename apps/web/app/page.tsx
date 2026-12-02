@@ -1,4 +1,5 @@
 import { Suspense, type ReactNode } from 'react';
+import { KeepPlayingSlot } from '../components/home/keep-playing';
 import { EmptyState } from '../components/ui/empty-state';
 import { GameGrid, GameGridSkeleton } from '../components/ui/game-grid';
 import { SectionHeading } from '../components/ui/section-heading';
@@ -12,6 +13,9 @@ export default function HomePage() {
   return (
     <main className="page-container py-6">
       <h1 className="sr-only">{siteName}</h1>
+      <div className="mb-8">
+        <KeepPlayingSlot />
+      </div>
       <Suspense
         fallback={
           <AllGamesSection busy>
