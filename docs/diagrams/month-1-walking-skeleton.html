@@ -88,7 +88,7 @@
           </g>
           <g data-step="8">
             <path class="flow" d="M260 380 H438" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-seq)" />
-            <text class="label" x="350" y="373" text-anchor="middle">GET /v1/games/&lt;slug&gt;</text>
+            <text class="label" x="350" y="373" text-anchor="middle">GET /v1/games/&lt;slug&gt; + /similar</text>
           </g>
           <g data-step="9">
             <path class="flow dashed" d="M440 420 H262" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-seq)" />
@@ -128,14 +128,14 @@
             stays cacheable.
           </li>
           <li><b>The player taps a game</b>; the browser asks for <code>/game/&lt;slug&gt;</code>.</li>
-          <li><b><code>web</code> asks the API for that one game</b> by slug.</li>
+          <li><b><code>web</code> asks the API for that one game</b> by slug, and in parallel for its similar games (<code>/v1/games/&lt;slug&gt;/similar</code>, ranked by shared Categories and Tags). If the similar list fails, the page still renders without it.</li>
           <li>
             <b>The API reads Postgres as in steps 3–4</b> and returns <code>{ data }</code>, or an
             unknown slug, or a game that is <code>hidden</code> or <code>broken</code>, gets
             <code>404</code> with code <code>GAME_NOT_FOUND</code>, which
             <code>web</code> shows as its not-found page.
           </li>
-          <li><b><code>web</code> returns the game page</b> with the sandboxed iframe pointing at the game's embed URL.</li>
+          <li><b><code>web</code> returns the game page</b>: the stage with its loading moment, the title, How to play and the Play next games. The browser sets the iframe's embed URL once the page is interactive, so the loading moment always knows when the frame has loaded.</li>
           <li>
             <b>The iframe loads the game straight from Playgama.</b> Game files never pass through
             our servers, and the feed shows its own ads inside the game.

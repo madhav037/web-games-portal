@@ -131,7 +131,7 @@
             "in": "query",
             "schema": {
               "minimum": 1,
-              "maximum": 24,
+              "maximum": 48,
               "default": 12,
               "type": "integer"
             }

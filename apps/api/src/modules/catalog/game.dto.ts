@@ -75,11 +75,11 @@ export class SimilarGameList {
 }
 
 export class SimilarGamesQuery {
-  @ApiPropertyOptional({ type: 'integer', minimum: 1, maximum: 24, default: 12 })
+  @ApiPropertyOptional({ type: 'integer', minimum: 1, maximum: 48, default: 12 })
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(24)
+  @Max(48)
   limit: number = 12;
 }
 

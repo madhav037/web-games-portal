@@ -50,11 +50,58 @@
 
   --container-page: 1240px;
 
+  --text-sound: clamp(4.25rem, 2.5rem + 6vw, 7.5rem);
+  --text-sound--line-height: 1;
+  --text-sound--letter-spacing: 3px;
+
   --animate-skeleton: skeleton-pulse 1.1s ease-in-out infinite alternate;
+  --animate-sound-pop: sound-pop 550ms var(--ease-spring) both;
+  --animate-stage-bounce: stage-bounce 500ms var(--ease-spring) both;
+  --animate-sheet-up: sheet-up 300ms var(--ease-sheet) both;
+  --animate-fade-in: fade-in 250ms ease-out both;
 
   @keyframes skeleton-pulse {
     from {
       opacity: 0.5;
+    }
+  }
+
+  @keyframes sound-pop {
+    0% {
+      transform: scale(0.3) rotate(-14deg);
+      opacity: 0;
+    }
+    55% {
+      transform: scale(1.15) rotate(4deg);
+      opacity: 1;
+    }
+    100% {
+      transform: scale(1) rotate(-3deg);
+    }
+  }
+
+  @keyframes stage-bounce {
+    0% {
+      scale: 0.97;
+    }
+    55% {
+      scale: 1.01;
+    }
+    100% {
+      scale: 1;
+    }
+  }
+
+  @keyframes sheet-up {
+    from {
+      translate: 0 24px;
+      opacity: 0;
+    }
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
     }
   }
 }
@@ -62,6 +109,7 @@
 @theme inline {
   --font-display: var(--font-fredoka), system-ui, sans-serif;
   --font-sans: var(--font-nunito), system-ui, sans-serif;
+  --font-sound: var(--font-bangers), system-ui, sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -122,6 +170,35 @@
 
 @utility motion-press-tile {
   --motion-press-scale: 0.96;
+}
+
+@utility halftone {
+  background-image: radial-gradient(rgb(23 19 31 / 0.2) 2.5px, transparent 3px);
+  background-size: 14px 14px;
+}
+
+@utility sound-word {
+  @apply font-sound text-sound;
+  color: var(--color-white);
+  -webkit-text-stroke: 3px var(--color-on-brand);
+  paint-order: stroke fill;
+  text-shadow:
+    -5px 4px 0 var(--color-cobalt),
+    5px -3px 0 var(--color-tomato);
+  @variant md {
+    -webkit-text-stroke-width: 4px;
+    letter-spacing: 5px;
+    text-shadow:
+      -8px 6px 0 var(--color-cobalt),
+      8px -5px 0 var(--color-tomato);
+  }
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 @layer base {

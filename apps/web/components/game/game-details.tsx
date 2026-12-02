@@ -1,0 +1,69 @@
+import type { GameDetail } from '@wgp/api-contract';
+import { lookOf } from '../../lib/category-looks';
+import { Chip } from '../ui/chip';
+import { ClampedText } from '../ui/clamped-text';
+import { PlayWithMeButton } from './share-button';
+
+function devicesOf(game: GameDetail): string {
+  if (game.playsOnPhone && game.playsOnPc) return 'Phone and PC';
+  return game.playsOnPhone ? 'Phone and tablet' : 'PC only';
+}
+
+function platformLine(game: GameDetail): string {
+  const facts = [devicesOf(game)];
+  if (game.orientation === 'landscape' && game.playsOnPhone) facts.push('plays sideways on phones');
+  if (game.hasInGamePurchases) facts.push('has optional in-game purchases');
+  return facts.join(' · ');
+}
+
+export function GameHeading({ game }: { game: GameDetail }) {
+  const category = game.categories[0];
+  return (
+    <div className="mt-3.5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 md:mt-5">
+      <div className="min-w-0">
+        <h1 className="text-display-lg md:text-display-xl">{game.title}</h1>
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          {category ? (
+            <Chip href={`/category/${category.slug}`} look={lookOf(category.slug)} size="sm">
+              {category.name}
+            </Chip>
+          ) : null}
+          <span className="text-sm font-bold text-soft">{platformLine(game)}</span>
+        </div>
+      </div>
+      <PlayWithMeButton title={game.title} />
+    </div>
+  );
+}
+
+const screens = { landscape: 'Landscape', portrait: 'Portrait', both: 'Any way up' } as const;
+
+export function AboutGame({ game }: { game: GameDetail }) {
+  const facts: [string, string][] = [];
+  if (game.howToPlay) facts.push(['How to play', game.howToPlay]);
+  facts.push(['Plays on', devicesOf(game)]);
+  if (game.orientation) facts.push(['Screen', screens[game.orientation]]);
+  facts.push(['In-game purchases', game.hasInGamePurchases ? 'Yes, optional' : 'None']);
+  return (
+    <section aria-labelledby="about-game" className="mt-10 max-w-[80ch] md:mt-12">
+      <h2 id="about-game" className="text-display-lg">
+        About {game.title}
+      </h2>
+      {game.description ? (
+        <div className="mt-2.5">
+          <ClampedText text={game.description} className="text-soft" />
+        </div>
+      ) : null}
+      <dl className="mt-5 divide-y divide-skeleton border-y border-skeleton">
+        {facts.map(([term, detail]) => (
+          <div key={term} className="grid gap-1 py-3 sm:grid-cols-[11rem_1fr] sm:gap-4">
+            <dt className="font-display font-bold">{term}</dt>
+            <dd>
+              <ClampedText text={detail} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}

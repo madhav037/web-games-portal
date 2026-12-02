@@ -131,7 +131,7 @@ describe('the Game page data over HTTP', () => {
     });
 
     it('still fills the list with the newest Games when nothing is shared', async () => {
-      const { data } = await similar('bare-game', '?limit=24');
+      const { data } = await similar('bare-game', '?limit=48');
 
       expect(data).toHaveLength(9);
       expect(data.map((game) => game.slug)).not.toContain('bare-game');
@@ -142,7 +142,7 @@ describe('the Game page data over HTTP', () => {
       expect((await similar('golf-orbit', '?limit=3')).data).toHaveLength(3);
     });
 
-    it.each(['0', '25', 'abc'])('rejects limit=%s as VALIDATION_FAILED', async (limit) => {
+    it.each(['0', '49', 'abc'])('rejects limit=%s as VALIDATION_FAILED', async (limit) => {
       const response = await fetch(`${api.baseUrl}/v1/games/golf-orbit/similar?limit=${limit}`);
 
       expect(response.status).toBe(400);
