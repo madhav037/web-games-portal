@@ -36,6 +36,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/games/{slug}/similar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CatalogController_listSimilarGames"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/categories": {
         parameters: {
             query?: never;
@@ -89,14 +105,50 @@ export interface components {
             data: components["schemas"]["Game"][];
             meta: components["schemas"]["PageMeta"];
         };
-        GameResponse: {
-            data: components["schemas"]["Game"];
-        };
+        /** @enum {string} */
+        GameOrientation: "landscape" | "portrait" | "both";
         /** @enum {string} */
         CategorySlug: "puzzle" | "arcade" | "action" | "simulation" | "platformer-obby" | "adventure" | "racing-driving" | "shooting" | "idle-clicker" | "2-player-multiplayer" | "strategy" | "animals" | "board-card" | "sports" | "dress-up-makeover" | "word-quiz" | "cooking";
         Category: {
             slug: components["schemas"]["CategorySlug"];
             name: string;
+        };
+        GameDetail: {
+            slug: string;
+            title: string;
+            /** Format: uri */
+            embedUrl: string;
+            /** Format: uri */
+            thumbnailUrl: string;
+            /** Format: date-time */
+            publishedAt: string;
+            description: string | null;
+            howToPlay: string | null;
+            orientation: components["schemas"]["GameOrientation"] | null;
+            playsOnPhone: boolean;
+            playsOnPc: boolean;
+            hasInGamePurchases: boolean;
+            /** @description Most specific Category first */
+            categories: components["schemas"]["Category"][];
+        };
+        GameResponse: {
+            data: components["schemas"]["GameDetail"];
+        };
+        SimilarGame: {
+            slug: string;
+            title: string;
+            /** Format: uri */
+            embedUrl: string;
+            /** Format: uri */
+            thumbnailUrl: string;
+            /** Format: date-time */
+            publishedAt: string;
+            /** @description The Game’s most specific Category */
+            category: components["schemas"]["Category"] | null;
+        };
+        SimilarGameList: {
+            data: components["schemas"]["SimilarGame"][];
+            meta: components["schemas"]["PageMeta"];
         };
         CategoryList: {
             data: components["schemas"]["Category"][];
@@ -171,6 +223,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GameResponse"];
+                };
+            };
+            /** @description GAME_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CatalogController_listSimilarGames: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active Games ranked by shared Categories and Tags */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimilarGameList"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description GAME_NOT_FOUND */

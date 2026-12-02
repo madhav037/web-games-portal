@@ -9,7 +9,16 @@ import { ErrorResponse } from '../../common/api-schemas.js';
 import type { Page } from '../../common/page.js';
 import { CatalogService } from './catalog.service.js';
 import { type CategoryDto, CategoryList } from './category.dto.js';
-import { type GameDto, GameList, GameResponse, ListGamesQuery } from './game.dto.js';
+import {
+  type GameDetailDto,
+  type GameDto,
+  GameList,
+  GameResponse,
+  ListGamesQuery,
+  type SimilarGameDto,
+  SimilarGameList,
+  SimilarGamesQuery,
+} from './game.dto.js';
 
 const catalogCacheControl = 'public, max-age=60, s-maxage=300, stale-while-revalidate=86400';
 
@@ -30,8 +39,23 @@ export class CatalogController {
   @Header('Cache-Control', catalogCacheControl)
   @ApiOkResponse({ description: 'One active Game', type: GameResponse })
   @ApiNotFoundResponse({ description: 'GAME_NOT_FOUND', type: ErrorResponse })
-  getGame(@Param('slug') slug: string): Promise<GameDto> {
+  getGame(@Param('slug') slug: string): Promise<GameDetailDto> {
     return this.catalog.getGame(slug);
+  }
+
+  @Get('games/:slug/similar')
+  @Header('Cache-Control', catalogCacheControl)
+  @ApiOkResponse({
+    description: 'Active Games ranked by shared Categories and Tags',
+    type: SimilarGameList,
+  })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
+  @ApiNotFoundResponse({ description: 'GAME_NOT_FOUND', type: ErrorResponse })
+  listSimilarGames(
+    @Param('slug') slug: string,
+    @Query() query: SimilarGamesQuery,
+  ): Promise<Page<SimilarGameDto>> {
+    return this.catalog.listSimilarGames(slug, query);
   }
 
   @Get('categories')

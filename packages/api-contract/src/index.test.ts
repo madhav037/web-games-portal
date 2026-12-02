@@ -55,6 +55,20 @@ describe('API client', () => {
     });
   });
 
+  it('lists the Games similar to one Game with the limit and returns the list', async () => {
+    const similar = { ...game, category: { slug: 'board-card', name: 'Board & Card' } };
+    const { client, requests } = respondWith(
+      200,
+      JSON.stringify({ data: [similar], meta: { nextCursor: null } }),
+      { 'content-type': 'application/json' },
+    );
+
+    const page = await client.listSimilarGames('golf-orbit', { limit: 3 });
+
+    expect(page.data).toEqual([similar]);
+    expect(requests[0]?.url).toBe('http://api.test/v1/games/golf-orbit/similar?limit=3');
+  });
+
   it('gets one Game by slug and returns it unwrapped', async () => {
     const { client, requests } = respondWith(200, JSON.stringify({ data: game }), {
       'content-type': 'application/json',

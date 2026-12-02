@@ -4,7 +4,15 @@ import { AppError } from '../../common/errors.js';
 import { Page } from '../../common/page.js';
 import { decodeGameCursor, encodeGameCursor } from './game-cursor.js';
 import type { CategoryDto } from './category.dto.js';
-import type { GameDto, ListGamesQuery } from './game.dto.js';
+import type {
+  GameDetailDto,
+  GameDto,
+  ListGamesQuery,
+  SimilarGameDto,
+  SimilarGamesQuery,
+} from './game.dto.js';
+
+type SimilarGameRow = GameDto & { categorySlug: string | null; categoryName: string | null };
 
 const gameFields = {
   slug: true,
@@ -48,13 +56,83 @@ export class CatalogService implements OnModuleDestroy {
     );
   }
 
-  async getGame(slug: string): Promise<GameDto> {
+  async getGame(slug: string): Promise<GameDetailDto> {
     const game = await this.prisma.game.findFirst({
       where: { slug, status: 'active' },
-      select: gameFields,
+      select: {
+        ...gameFields,
+        description: true,
+        howToPlay: true,
+        orientation: true,
+        playsOnPhone: true,
+        playsOnPc: true,
+        hasInGamePurchases: true,
+        categories: {
+          select: {
+            category: { select: { slug: true, name: true, _count: { select: { games: true } } } },
+          },
+        },
+      },
     });
     if (!game) throw new AppError('GAME_NOT_FOUND', 'Game not found');
-    return game;
+    const { categories, ...details } = game;
+    return {
+      ...details,
+      categories: categories
+        .map(({ category }) => category)
+        .sort((a, b) => a._count.games - b._count.games || a.name.localeCompare(b.name))
+        .flatMap(({ slug, name }) => (isCategorySlug(slug) ? [{ slug, name }] : [])),
+    };
+  }
+
+  async listSimilarGames(
+    slug: string,
+    { limit }: SimilarGamesQuery,
+  ): Promise<Page<SimilarGameDto>> {
+    const game = await this.prisma.game.findFirst({
+      where: { slug, status: 'active' },
+      select: { id: true },
+    });
+    if (!game) throw new AppError('GAME_NOT_FOUND', 'Game not found');
+    const rows = await this.prisma.$queryRaw<SimilarGameRow[]>`
+      with category_size as (
+        select category_id, count(*) as games from game_categories group by category_id
+      ),
+      ranked as (
+        select g.id, g.slug, g.title, g.embed_url, g.thumbnail_url, g.published_at,
+          3 * (select count(*) from game_categories gc
+               where gc.game_id = g.id
+                 and gc.category_id in (select category_id from game_categories where game_id = ${game.id}::uuid))
+          + (select count(*) from game_tags gt
+             where gt.game_id = g.id
+               and gt.tag_id in (select tag_id from game_tags where game_id = ${game.id}::uuid)) as score
+        from games g
+        where g.status = 'active' and g.id <> ${game.id}::uuid
+        order by score desc, g.published_at desc, g.id desc
+        limit ${limit}
+      )
+      select r.slug, r.title, r.embed_url as "embedUrl", r.thumbnail_url as "thumbnailUrl",
+        r.published_at as "publishedAt", c.slug as "categorySlug", c.name as "categoryName"
+      from ranked r
+      left join lateral (
+        select c.slug, c.name from game_categories gc
+        join categories c on c.id = gc.category_id
+        join category_size s on s.category_id = gc.category_id
+        where gc.game_id = r.id
+        order by s.games, c.name
+        limit 1
+      ) c on true
+      order by r.score desc, r.published_at desc, r.id desc`;
+    return new Page(
+      rows.map(({ categorySlug, categoryName, ...listed }) => ({
+        ...listed,
+        category:
+          categorySlug !== null && categoryName !== null && isCategorySlug(categorySlug)
+            ? { slug: categorySlug, name: categoryName }
+            : null,
+      })),
+      null,
+    );
   }
 
   async listCategories(): Promise<Page<CategoryDto>> {
