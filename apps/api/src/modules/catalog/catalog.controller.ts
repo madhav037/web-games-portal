@@ -8,7 +8,8 @@ import {
 import { ErrorResponse } from '../../common/api-schemas.js';
 import type { Page } from '../../common/page.js';
 import { CatalogService } from './catalog.service.js';
-import { type CategoryDto, CategoryList } from './category.dto.js';
+import { type CatalogSummaryDto, CatalogSummaryResponse } from './catalog-summary.dto.js';
+import { CategoryList, type CategorySummaryDto } from './category.dto.js';
 import {
   type GameDetailDto,
   type GameDto,
@@ -60,8 +61,18 @@ export class CatalogController {
 
   @Get('categories')
   @Header('Cache-Control', catalogCacheControl)
-  @ApiOkResponse({ description: 'Every Category, sorted by name', type: CategoryList })
-  listCategories(): Promise<Page<CategoryDto>> {
+  @ApiOkResponse({
+    description: 'Every Category, sorted by name, with its active Game count and cover',
+    type: CategoryList,
+  })
+  listCategories(): Promise<Page<CategorySummaryDto>> {
     return this.catalog.listCategories();
+  }
+
+  @Get('catalog')
+  @Header('Cache-Control', catalogCacheControl)
+  @ApiOkResponse({ description: 'Counts across the Catalog', type: CatalogSummaryResponse })
+  summariseCatalog(): Promise<CatalogSummaryDto> {
+    return this.catalog.summarise();
   }
 }

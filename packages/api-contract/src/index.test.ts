@@ -7,6 +7,7 @@ const game = {
   embedUrl: 'https://playgama.com/export/game/master-chess',
   thumbnailUrl: 'https://static.playgama.com/master-chess.png',
   publishedAt: '2026-11-29T10:00:00.000Z',
+  featured: false,
 };
 
 function respondWith(status: number, body: string, headers: Record<string, string> = {}) {
@@ -33,6 +34,15 @@ describe('API client', () => {
 
     expect(page).toEqual({ data: [game], meta: { nextCursor: 'next' } });
     expect(requests[0]?.url).toBe('http://api.test/v1/games?cursor=abc&limit=5');
+  });
+
+  it('reads the Catalog summary out of its envelope', async () => {
+    const { client, requests } = respondWith(200, JSON.stringify({ data: { gameCount: 106 } }), {
+      'content-type': 'application/json',
+    });
+
+    expect(await client.getCatalogSummary()).toEqual({ gameCount: 106 });
+    expect(requests[0]?.url).toBe('http://api.test/v1/catalog');
   });
 
   it('throws an ApiError carrying the code, requestId and status from the error envelope', async () => {

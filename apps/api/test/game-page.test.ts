@@ -71,6 +71,7 @@ describe('the Game page data over HTTP', () => {
         playsOnPhone: true,
         playsOnPc: true,
         hasInGamePurchases: false,
+        featured: false,
         categories: [
           { slug: 'sports', name: 'Sports' },
           { slug: 'arcade', name: 'Arcade' },
@@ -123,6 +124,7 @@ describe('the Game page data over HTTP', () => {
       expect(Object.keys(data[0] ?? {}).sort()).toEqual([
         'category',
         'embedUrl',
+        'featured',
         'publishedAt',
         'slug',
         'thumbnailUrl',

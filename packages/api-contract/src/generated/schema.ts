@@ -68,6 +68,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CatalogController_summariseCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -87,6 +103,8 @@ export interface components {
         ErrorResponse: {
             error: components["schemas"]["ErrorBody"];
         };
+        /** @enum {string} */
+        CategorySlug: "puzzle" | "arcade" | "action" | "simulation" | "platformer-obby" | "adventure" | "racing-driving" | "shooting" | "idle-clicker" | "2-player-multiplayer" | "strategy" | "animals" | "board-card" | "sports" | "dress-up-makeover" | "word-quiz" | "cooking";
         Game: {
             slug: string;
             title: string;
@@ -96,6 +114,8 @@ export interface components {
             thumbnailUrl: string;
             /** Format: date-time */
             publishedAt: string;
+            /** @description Hand-picked for the home page */
+            featured: boolean;
         };
         PageMeta: {
             /** @description Pass as `cursor` for the next page */
@@ -107,8 +127,6 @@ export interface components {
         };
         /** @enum {string} */
         GameOrientation: "landscape" | "portrait" | "both";
-        /** @enum {string} */
-        CategorySlug: "puzzle" | "arcade" | "action" | "simulation" | "platformer-obby" | "adventure" | "racing-driving" | "shooting" | "idle-clicker" | "2-player-multiplayer" | "strategy" | "animals" | "board-card" | "sports" | "dress-up-makeover" | "word-quiz" | "cooking";
         Category: {
             slug: components["schemas"]["CategorySlug"];
             name: string;
@@ -122,6 +140,8 @@ export interface components {
             thumbnailUrl: string;
             /** Format: date-time */
             publishedAt: string;
+            /** @description Hand-picked for the home page */
+            featured: boolean;
             description: string | null;
             howToPlay: string | null;
             orientation: components["schemas"]["GameOrientation"] | null;
@@ -143,6 +163,8 @@ export interface components {
             thumbnailUrl: string;
             /** Format: date-time */
             publishedAt: string;
+            /** @description Hand-picked for the home page */
+            featured: boolean;
             /** @description The Game’s most specific Category */
             category: components["schemas"]["Category"] | null;
         };
@@ -150,9 +172,27 @@ export interface components {
             data: components["schemas"]["SimilarGame"][];
             meta: components["schemas"]["PageMeta"];
         };
+        CategorySummary: {
+            slug: components["schemas"]["CategorySlug"];
+            name: string;
+            /** @description Active Games in this Category */
+            gameCount: number;
+            /**
+             * Format: uri
+             * @description Art of its newest active Game
+             */
+            thumbnailUrl: string | null;
+        };
         CategoryList: {
-            data: components["schemas"]["Category"][];
+            data: components["schemas"]["CategorySummary"][];
             meta: components["schemas"]["PageMeta"];
+        };
+        CatalogSummary: {
+            /** @description Active Games in the Catalog */
+            gameCount: number;
+        };
+        CatalogSummaryResponse: {
+            data: components["schemas"]["CatalogSummary"];
         };
     };
     responses: never;
@@ -169,6 +209,9 @@ export interface operations {
                 /** @description `meta.nextCursor` from the previous page */
                 cursor?: string;
                 limit?: number;
+                category?: components["schemas"]["CategorySlug"];
+                /** @description Only Featured Games */
+                featured?: boolean;
             };
             header?: never;
             path?: never;
@@ -305,13 +348,42 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Every Category, sorted by name */
+            /** @description Every Category, sorted by name, with its active Game count and cover */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["CategoryList"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CatalogController_summariseCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Counts across the Catalog */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogSummaryResponse"];
                 };
             };
             /** @description Error */

@@ -17,6 +17,7 @@ interface ListedGame {
   embedUrl: string;
   thumbnailUrl: string;
   publishedAt: string;
+  featured: boolean;
 }
 
 interface GameList {
@@ -99,10 +100,12 @@ describe('the Catalog over HTTP', () => {
       thumbnailUrl:
         'https://static.playgama.com/p-img/pg/master-chess/big-preview/52cdd471a5044f1e94c36787ee523746?width=448',
       publishedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/),
+      featured: false,
     });
     for (const game of body.data) {
       expect(Object.keys(game).sort()).toEqual([
         'embedUrl',
+        'featured',
         'publishedAt',
         'slug',
         'thumbnailUrl',
@@ -197,6 +200,73 @@ describe('the Catalog over HTTP', () => {
         code: 'VALIDATION_FAILED',
         details: [{ field: 'cursor', message: expect.any(String) }],
       },
+    });
+  });
+
+  describe('filters', () => {
+    const activePuzzles = [
+      'find-the-frog-hidden-objects',
+      'nuts-puzzle-sort-by-color',
+      'solitaire-the-collection',
+      'sudoku-online',
+      'word-finder',
+    ];
+
+    it('lists only the active Games of one Category', async () => {
+      const { data, meta } = await listGames('?category=puzzle&limit=100');
+
+      expect(data.map((game) => game.slug).sort()).toEqual(activePuzzles);
+      expect(meta.nextCursor).toBeNull();
+    });
+
+    it('pages one Category with the cursor, newest first', async () => {
+      const all = await listGames('?category=puzzle&limit=100');
+      const first = await listGames('?category=puzzle&limit=3');
+      const second = await listGames(`?category=puzzle&limit=3&cursor=${first.meta.nextCursor}`);
+
+      expect(first.data).toHaveLength(3);
+      expect(second.meta.nextCursor).toBeNull();
+      expect([...first.data, ...second.data].map((game) => game.slug)).toEqual(
+        all.data.map((game) => game.slug),
+      );
+    });
+
+    it('rejects a Category the contract does not know as VALIDATION_FAILED', async () => {
+      const response = await fetch(`${api.baseUrl}/v1/games?category=horror`);
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({
+        error: { code: 'VALIDATION_FAILED', details: [{ field: 'category' }] },
+      });
+    });
+
+    it('lists only Featured Games when asked, and says which Games are Featured', async () => {
+      await prisma.game.update({ where: { slug: 'golf-orbit' }, data: { featured: true } });
+      await prisma.game.update({ where: { slug: 'mahjong-lines' }, data: { featured: true } });
+
+      const featured = await listGames('?featured=true');
+      const all = await listGames('?limit=100');
+
+      expect(featured.data.map((game) => game.slug)).toEqual(['golf-orbit']);
+      expect(featured.data[0]?.featured).toBe(true);
+      expect(all.data.find((game) => game.slug === 'master-chess')?.featured).toBe(false);
+      await prisma.game.updateMany({ data: { featured: false } });
+    });
+
+    it('rejects featured=yes as VALIDATION_FAILED', async () => {
+      const response = await fetch(`${api.baseUrl}/v1/games?featured=yes`);
+
+      expect(response.status).toBe(400);
+    });
+  });
+
+  describe('GET /v1/catalog', () => {
+    it('counts the active Games only', async () => {
+      const response = await fetch(`${api.baseUrl}/v1/catalog`);
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toBe(catalogCacheControl);
+      expect(await response.json()).toEqual({ data: { gameCount: extraGameCount + 8 } });
     });
   });
 

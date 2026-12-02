@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type StartedApi, startApi } from './start-api.js';
 
 interface CategoryList {
-  data: { slug: string; name: string }[];
+  data: { slug: string; name: string; gameCount: number; thumbnailUrl: string | null }[];
   meta: { nextCursor: string | null };
 }
 
@@ -74,7 +74,7 @@ describe('GET /v1/categories', () => {
       await syncFeed(prisma, PLAYGAMA, async () => playgamaSample);
     });
 
-    it('returns every Category as slug and name, sorted by name, with no next cursor', async () => {
+    it('returns every Category, sorted by name, with no next cursor', async () => {
       const { response, body } = await listCategories();
 
       expect(response.status).toBe(200);
@@ -82,7 +82,9 @@ describe('GET /v1/categories', () => {
         'public, max-age=60, s-maxage=300, stale-while-revalidate=86400',
       );
       expect(body.data.map((category) => category.name)).toEqual(namesInOrder);
-      expect(body.data).toContainEqual({ slug: 'word-quiz', name: 'Word & Quiz' });
+      expect(body.data).toContainEqual(
+        expect.objectContaining({ slug: 'word-quiz', name: 'Word & Quiz' }),
+      );
       expect(body.meta).toEqual({ nextCursor: null });
     });
 
@@ -99,10 +101,43 @@ describe('GET /v1/categories', () => {
       );
       for (const category of body.data) {
         expect(Object.keys(category).sort()).toEqual(
-          Object.keys(schemas.Category?.properties ?? {}).sort(),
+          Object.keys(schemas.CategorySummary?.properties ?? {}).sort(),
         );
         expect(schemas.CategorySlug?.enum).toContain(category.slug);
       }
+    });
+
+    it('counts each Category�s active Games and covers it with its most specific Game�s art', async () => {
+      await prisma.game.update({
+        where: { slug: 'mahjong-lines' },
+        data: { status: 'hidden', hiddenReason: 'manual' },
+      });
+      const sports = await prisma.game.findUniqueOrThrow({ where: { slug: 'golf-orbit' } });
+
+      const { body } = await listCategories();
+      const bySlug = new Map(body.data.map((category) => [category.slug, category]));
+
+      expect(bySlug.get('sports')).toEqual({
+        slug: 'sports',
+        name: 'Sports',
+        gameCount: 1,
+        thumbnailUrl: sports.thumbnailUrl,
+      });
+      expect(bySlug.get('puzzle')?.gameCount).toBe(6);
+      const puzzleOnly = await prisma.game.findMany({
+        where: { categories: { every: { category: { slug: 'puzzle' } } }, status: 'active' },
+        select: { thumbnailUrl: true },
+      });
+      expect(puzzleOnly.length).toBeGreaterThan(0);
+      expect(puzzleOnly.map((game) => game.thumbnailUrl)).toContain(
+        bySlug.get('puzzle')?.thumbnailUrl,
+      );
+      expect(bySlug.get('cooking')).toEqual({
+        slug: 'cooking',
+        name: 'Cooking',
+        gameCount: 0,
+        thumbnailUrl: null,
+      });
     });
 
     it('leaves out a Category whose slug the contract does not know', async () => {

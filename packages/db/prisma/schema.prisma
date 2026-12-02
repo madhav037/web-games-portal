@@ -65,6 +65,7 @@ model Game {
   playsOnPhone       Boolean          @default(false) @map("plays_on_phone")
   playsOnPc          Boolean          @default(false) @map("plays_on_pc")
   hasInGamePurchases Boolean          @default(false) @map("has_in_game_purchases")
+  featured           Boolean          @default(false)
   embedUrl           String           @map("embed_url")
   thumbnailUrl       String           @map("thumbnail_url")
   status             GameStatus       @default(active)

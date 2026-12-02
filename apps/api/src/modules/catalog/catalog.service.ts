@@ -3,7 +3,8 @@ import { isCategorySlug, PrismaClient } from '@wgp/db';
 import { AppError } from '../../common/errors.js';
 import { Page } from '../../common/page.js';
 import { decodeGameCursor, encodeGameCursor } from './game-cursor.js';
-import type { CategoryDto } from './category.dto.js';
+import type { CatalogSummaryDto } from './catalog-summary.dto.js';
+import type { CategorySummaryDto } from './category.dto.js';
 import type {
   GameDetailDto,
   GameDto,
@@ -20,17 +21,20 @@ const gameFields = {
   embedUrl: true,
   thumbnailUrl: true,
   publishedAt: true,
+  featured: true,
 } as const;
 
 @Injectable()
 export class CatalogService implements OnModuleDestroy {
   constructor(private readonly prisma: PrismaClient) {}
 
-  async listGames({ cursor, limit }: ListGamesQuery): Promise<Page<GameDto>> {
+  async listGames({ cursor, limit, category, featured }: ListGamesQuery): Promise<Page<GameDto>> {
     const after = cursor === undefined ? undefined : decodeGameCursor(cursor);
     const rows = await this.prisma.game.findMany({
       where: {
         status: 'active',
+        ...(category && { categories: { some: { category: { slug: category } } } }),
+        ...(featured !== undefined && { featured }),
         ...(after && {
           OR: [
             { publishedAt: { lt: after.publishedAt } },
@@ -45,12 +49,13 @@ export class CatalogService implements OnModuleDestroy {
     const games = rows.slice(0, limit);
     const last = games.at(-1);
     return new Page(
-      games.map(({ slug, title, embedUrl, thumbnailUrl, publishedAt }) => ({
+      games.map(({ slug, title, embedUrl, thumbnailUrl, publishedAt, featured }) => ({
         slug,
         title,
         embedUrl,
         thumbnailUrl,
         publishedAt,
+        featured,
       })),
       rows.length > limit && last ? encodeGameCursor(last) : null,
     );
@@ -99,7 +104,7 @@ export class CatalogService implements OnModuleDestroy {
         select category_id, count(*) as games from game_categories group by category_id
       ),
       ranked as (
-        select g.id, g.slug, g.title, g.embed_url, g.thumbnail_url, g.published_at,
+        select g.id, g.slug, g.title, g.embed_url, g.thumbnail_url, g.published_at, g.featured,
           3 * (select count(*) from game_categories gc
                where gc.game_id = g.id
                  and gc.category_id in (select category_id from game_categories where game_id = ${game.id}::uuid))
@@ -112,7 +117,7 @@ export class CatalogService implements OnModuleDestroy {
         limit ${limit}
       )
       select r.slug, r.title, r.embed_url as "embedUrl", r.thumbnail_url as "thumbnailUrl",
-        r.published_at as "publishedAt", c.slug as "categorySlug", c.name as "categoryName"
+        r.published_at as "publishedAt", r.featured, c.slug as "categorySlug", c.name as "categoryName"
       from ranked r
       left join lateral (
         select c.slug, c.name from game_categories gc
@@ -135,15 +140,26 @@ export class CatalogService implements OnModuleDestroy {
     );
   }
 
-  async listCategories(): Promise<Page<CategoryDto>> {
-    const rows = await this.prisma.category.findMany({
-      select: { slug: true, name: true },
-      orderBy: { name: 'asc' },
-    });
+  async listCategories(): Promise<Page<CategorySummaryDto>> {
+    const rows = await this.prisma.$queryRaw<CategorySummaryDto[]>`
+      select c.slug, c.name,
+        (select count(*)::int from game_categories gc join games g on g.id = gc.game_id
+         where gc.category_id = c.id and g.status = 'active') as "gameCount",
+        (select g.thumbnail_url from game_categories gc join games g on g.id = gc.game_id
+         where gc.category_id = c.id and g.status = 'active'
+         order by (select count(*) from game_categories own where own.game_id = g.id),
+           g.featured desc, g.published_at desc, g.id desc
+         limit 1) as "thumbnailUrl"
+      from categories c
+      order by c.name`;
     return new Page(
-      rows.filter((row): row is CategoryDto => isCategorySlug(row.slug)),
+      rows.filter((row) => isCategorySlug(row.slug)),
       null,
     );
+  }
+
+  async summarise(): Promise<CatalogSummaryDto> {
+    return { gameCount: await this.prisma.game.count({ where: { status: 'active' } }) };
   }
 
   async onModuleDestroy(): Promise<void> {

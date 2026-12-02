@@ -11,10 +11,24 @@ export class CategoryDto {
   name!: string;
 }
 
+@ApiSchema({ name: 'CategorySummary' })
+export class CategorySummaryDto extends CategoryDto {
+  @ApiProperty({ type: 'integer', description: 'Active Games in this Category' })
+  gameCount!: number;
+
+  @ApiProperty({
+    type: String,
+    format: 'uri',
+    nullable: true,
+    description: 'Art of one of its active Games, preferring Games in fewest Categories',
+  })
+  thumbnailUrl!: string | null;
+}
+
 @ApiSchema({ name: 'CategoryList' })
 export class CategoryList {
-  @ApiProperty({ type: [CategoryDto] })
-  data!: CategoryDto[];
+  @ApiProperty({ type: [CategorySummaryDto] })
+  data!: CategorySummaryDto[];
 
   @ApiProperty()
   meta!: PageMeta;
