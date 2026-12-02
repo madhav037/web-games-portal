@@ -9,18 +9,19 @@ export type TileGame = Pick<Game, 'slug' | 'title' | 'thumbnailUrl'>;
 export const tileArtClassName = 'aspect-square w-full rounded-md bg-skeleton';
 
 // shortcut: sizes thumbnails through Playgama's CDN width parameter, until the worker pre-sizes them into R2 (technical-design §8)
+export function thumbnailAt(thumbnailUrl: string, width: number): string | undefined {
+  if (!URL.canParse(thumbnailUrl)) return undefined;
+  const url = new URL(thumbnailUrl);
+  url.searchParams.set('width', String(width));
+  return url.href;
+}
+
 export function thumbnailSrcSet(
   thumbnailUrl: string,
   widths: number[] = [320, 384, 448],
 ): string | undefined {
   if (!URL.canParse(thumbnailUrl)) return undefined;
-  return widths
-    .map((width) => {
-      const url = new URL(thumbnailUrl);
-      url.searchParams.set('width', String(width));
-      return `${url.href} ${width}w`;
-    })
-    .join(', ');
+  return widths.map((width) => `${thumbnailAt(thumbnailUrl, width)} ${width}w`).join(', ');
 }
 
 type TileLook = 'grid' | 'next' | 'quick' | 'square' | 'mosaic';

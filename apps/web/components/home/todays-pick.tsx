@@ -1,7 +1,7 @@
 import type { GameDetail } from '@wgp/api-contract';
 import Link from 'next/link';
 import { Button } from '../ui/button';
-import { thumbnailSrcSet } from '../ui/game-tile';
+import { thumbnailAt, thumbnailSrcSet } from '../ui/game-tile';
 import { Icon } from '../ui/icon';
 
 const pickDate = new Intl.DateTimeFormat('en-US', {
@@ -33,17 +33,20 @@ export function TodaysPick({ game, now }: { game: GameDetail; now: Date }) {
             aria-hidden="true"
             className="block overflow-hidden rounded-lg border-heavy border-on-brand bg-stage shadow-lift"
           >
-            <img
-              src={game.thumbnailUrl}
-              srcSet={thumbnailSrcSet(game.thumbnailUrl, [640, 960, 1280])}
-              sizes="(min-width: 1024px) 760px, 100vw"
-              alt=""
-              width={1280}
-              height={720}
-              fetchPriority="high"
-              decoding="async"
-              className="aspect-[16/10] w-full object-cover motion-safe:animate-drift md:aspect-video"
-            />
+            <picture>
+              <source media="(max-width: 767px)" srcSet={thumbnailAt(game.thumbnailUrl, 480)} />
+              <img
+                src={game.thumbnailUrl}
+                srcSet={thumbnailSrcSet(game.thumbnailUrl, [960, 1280])}
+                sizes="(min-width: 1024px) 760px, 100vw"
+                alt=""
+                width={1280}
+                height={720}
+                fetchPriority="high"
+                decoding="async"
+                className="aspect-[16/10] w-full object-cover motion-safe:animate-drift md:aspect-video"
+              />
+            </picture>
           </Link>
           <div className="absolute -right-1 -bottom-3.5 rotate-4 md:-right-3.5 md:-bottom-5.5 md:rotate-5">
             <Button variant="disc" href={href} aria-label={`Play ${game.title}`}>
