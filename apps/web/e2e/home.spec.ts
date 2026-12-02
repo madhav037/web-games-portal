@@ -14,7 +14,7 @@ test('the home page opens on Today’s pick, which plays from its art or the Pla
   const pick = page.getByRole('region', { name: 'Today’s pick' });
   const title = await page.getByRole('heading', { level: 1 }).textContent();
   expect(title).toBeTruthy();
-  await expect(pick.getByText(/^\w{3} \d{1,2} \w{3}$/)).toBeVisible();
+  await expect(pick.getByText(/^\w{3}, \w{3} \d{1,2}$/)).toBeVisible();
 
   await page.getByRole('link', { name: `Play ${title}`, exact: true }).click();
   await expect(page).toHaveURL(/\/game\/[a-z0-9-]+$/);
