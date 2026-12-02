@@ -7,7 +7,7 @@ import { LinkPending } from './link-pending';
 export const tileArtClassName = 'aspect-square w-full rounded-md bg-skeleton';
 
 // shortcut: sizes thumbnails through Playgama's CDN width parameter, until the worker pre-sizes them into R2 (technical-design §8)
-function thumbnailSrcSet(thumbnailUrl: string): string | undefined {
+export function thumbnailSrcSet(thumbnailUrl: string): string | undefined {
   if (!URL.canParse(thumbnailUrl)) return undefined;
   return [320, 384, 448]
     .map((width) => {

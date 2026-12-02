@@ -4,7 +4,7 @@ test('a route that does not exist yet returns 404 inside the site shell with a w
   page,
   isMobile,
 }) => {
-  const response = await page.goto('/browse');
+  const response = await page.goto('/no-such-page');
 
   expect(response?.status()).toBe(404);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
