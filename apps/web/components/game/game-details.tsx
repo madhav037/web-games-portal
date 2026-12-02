@@ -4,13 +4,15 @@ import { Chip } from '../ui/chip';
 import { ClampedText } from '../ui/clamped-text';
 import { PlayWithMeButton } from './share-button';
 
-function devicesOf(game: GameDetail): string {
+function devicesOf(game: GameDetail): string | null {
   if (game.playsOnPhone && game.playsOnPc) return 'Phone and PC';
-  return game.playsOnPhone ? 'Phone and tablet' : 'PC only';
+  if (game.playsOnPhone) return 'Phone and tablet';
+  return game.playsOnPc ? 'PC only' : null;
 }
 
 function platformLine(game: GameDetail): string {
-  const facts = [devicesOf(game)];
+  const devices = devicesOf(game);
+  const facts = devices ? [devices] : [];
   if (game.orientation === 'landscape' && game.playsOnPhone) facts.push('plays sideways on phones');
   if (game.hasInGamePurchases) facts.push('has optional in-game purchases');
   return facts.join(' · ');
@@ -41,7 +43,8 @@ const screens = { landscape: 'Landscape', portrait: 'Portrait', both: 'Any way u
 export function AboutGame({ game }: { game: GameDetail }) {
   const facts: [string, string][] = [];
   if (game.howToPlay) facts.push(['How to play', game.howToPlay]);
-  facts.push(['Plays on', devicesOf(game)]);
+  const devices = devicesOf(game);
+  if (devices) facts.push(['Plays on', devices]);
   if (game.orientation) facts.push(['Screen', screens[game.orientation]]);
   facts.push(['In-game purchases', game.hasInGamePurchases ? 'Yes, optional' : 'None']);
   return (

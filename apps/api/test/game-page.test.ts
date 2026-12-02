@@ -45,6 +45,18 @@ describe('the Game page data over HTTP', () => {
       where: { slug: 'sudoku-online' },
       data: { status: 'hidden', hiddenReason: 'manual' },
     });
+    const feed = await prisma.feed.findUniqueOrThrow({ where: { name: PLAYGAMA } });
+    await prisma.game.create({
+      data: {
+        feedId: feed.id,
+        feedGameId: 'bare',
+        slug: 'bare-game',
+        title: 'Bare Game',
+        embedUrl: 'https://playgama.com/export/game/bare-game',
+        thumbnailUrl: 'https://static.playgama.com/bare.png',
+        publishedAt: new Date(Date.UTC(2020, 0, 1)),
+      },
+    });
   });
 
   afterAll(async () => {
@@ -80,19 +92,6 @@ describe('the Game page data over HTTP', () => {
     });
 
     it('returns null details and no Categories when the Feed sent none', async () => {
-      const feed = await prisma.feed.findUniqueOrThrow({ where: { name: PLAYGAMA } });
-      await prisma.game.create({
-        data: {
-          feedId: feed.id,
-          feedGameId: 'bare',
-          slug: 'bare-game',
-          title: 'Bare Game',
-          embedUrl: 'https://playgama.com/export/game/bare-game',
-          thumbnailUrl: 'https://static.playgama.com/bare.png',
-          publishedAt: new Date(Date.UTC(2020, 0, 1)),
-        },
-      });
-
       const response = await fetch(`${api.baseUrl}/v1/games/bare-game`);
 
       expect(await response.json()).toMatchObject({
@@ -111,6 +110,8 @@ describe('the Game page data over HTTP', () => {
       expect(slugs).not.toContain('sudoku-online');
       expect(slugs.slice(0, 2).sort()).toEqual(['mahjong-lines', 'tile-valley']);
       expect(slugs.indexOf('backgammon')).toBeLessThan(slugs.indexOf('golf-orbit'));
+      expect(slugs.indexOf('mahjong-lines')).toBeLessThan(slugs.indexOf('backgammon'));
+      expect(slugs.indexOf('backgammon')).toBeLessThan(slugs.indexOf('nuts-puzzle-sort-by-color'));
     });
 
     it('gives each Game its most specific Category for the badge', async () => {
@@ -135,8 +136,12 @@ describe('the Game page data over HTTP', () => {
     it('still fills the list with the newest Games when nothing is shared', async () => {
       const { data } = await similar('bare-game', '?limit=48');
 
-      expect(data).toHaveLength(9);
-      expect(data.map((game) => game.slug)).not.toContain('bare-game');
+      const newestFirst = await prisma.game.findMany({
+        where: { status: 'active', slug: { not: 'bare-game' } },
+        orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+        select: { slug: true },
+      });
+      expect(data.map((game) => game.slug)).toEqual(newestFirst.map(({ slug }) => slug));
     });
 
     it('returns every other active Game when fewer than the default 12 exist, and honours a smaller limit', async () => {
