@@ -370,7 +370,7 @@ Display sizes are 20, 26, 32, 44 and 72 px. Big headings scale between the phone
 | `auth` | Google sign-in, email link, sessions, logout, account deletion |
 | `users` | Profile (username, avatar), preferences |
 | `catalog` | Games, categories, tags, "similar games", trending lists |
-| `search` | Full-text + typo-tolerant search |
+| `search` | Full-text + typo-tolerant search. Until search needs a store of its own, it lives in the `catalog` module as `GET /v1/search` (ADR 0009) |
 | `library` | Favorites, play history, continue playing |
 | `ratings` | Likes and dislikes, aggregate scores |
 | `challenges` | Short share links |

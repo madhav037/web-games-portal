@@ -92,4 +92,17 @@ describe('recent games on this device', () => {
 
     expect(() => rememberGame(storage, game(1))).not.toThrow();
   });
+
+  it('reads nothing and never throws when the browser blocks site data', () => {
+    const blocked = memoryStorage();
+    blocked.getItem = () => {
+      throw new DOMException('Access is denied', 'SecurityError');
+    };
+
+    expect(readRecentGames(blocked)).toEqual([]);
+    expect(readRecentGames(undefined)).toEqual([]);
+    expect(() => rememberGame(blocked, game(1))).not.toThrow();
+    expect(() => rememberGame(undefined, game(1))).not.toThrow();
+    expect(() => clearRecentGames(undefined)).not.toThrow();
+  });
 });

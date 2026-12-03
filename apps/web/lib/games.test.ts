@@ -68,6 +68,15 @@ describe('listGamePages', () => {
     expect(requests.map((url) => url.searchParams.get('limit'))).toEqual(['100', '100', '40']);
   });
 
+  it('offers no more pages at the last page a listing can show', async () => {
+    serveCatalog(2000);
+
+    const { games, more } = await listGamePages({}, listingPage('20'));
+
+    expect(games).toHaveLength(20 * listingPageSize);
+    expect(more).toBe(false);
+  });
+
   it('stops at the end of the Catalog', async () => {
     serveCatalog(60);
 

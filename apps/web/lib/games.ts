@@ -50,5 +50,5 @@ export async function listGamePages(
     games.push(...page.data);
     cursor = page.meta.nextCursor ?? undefined;
   } while (cursor !== undefined && games.length < wanted);
-  return { games, more: cursor !== undefined };
+  return { games, more: cursor !== undefined && pages < maxListingPages };
 }

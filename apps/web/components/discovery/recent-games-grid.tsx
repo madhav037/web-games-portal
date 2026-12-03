@@ -1,6 +1,6 @@
 'use client';
 
-import { clearRecentGames } from '../../lib/recent-games';
+import { clearRecentGames, deviceStorage } from '../../lib/recent-games';
 import { useRecentGames } from '../../lib/use-recent-games';
 import { Button } from '../ui/button';
 import { EmptyState } from '../ui/empty-state';
@@ -33,7 +33,7 @@ export function RecentGamesGrid() {
     <>
       <div className="mb-4 flex items-center justify-between gap-4">
         <p className="font-bold text-soft">Newest first, kept only on this device.</p>
-        <Button variant="text" onClick={() => clearRecentGames(localStorage)}>
+        <Button variant="text" onClick={() => clearRecentGames(deviceStorage())}>
           Clear
         </Button>
       </div>
