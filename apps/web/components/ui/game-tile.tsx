@@ -18,7 +18,7 @@ export function thumbnailAt(thumbnailUrl: string, width: number): string | undef
 
 export function thumbnailSrcSet(
   thumbnailUrl: string,
-  widths: number[] = [320, 384, 448],
+  widths: number[] = [160, 240, 320, 384, 448],
 ): string | undefined {
   if (!URL.canParse(thumbnailUrl)) return undefined;
   return widths.map((width) => `${thumbnailAt(thumbnailUrl, width)} ${width}w`).join(', ');
