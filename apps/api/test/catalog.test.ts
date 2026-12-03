@@ -1,7 +1,7 @@
 import { applyMigrations, createPrismaClient, type PrismaClient } from '@wgp/db';
 import { PLAYGAMA, syncFeed } from '@wgp/worker/feed-sync';
 import playgamaSample from '@wgp/worker/playgama-sample' with { type: 'json' };
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { type StartedApi, startApi } from './start-api.js';
 
 const catalogCacheControl = 'public, max-age=60, s-maxage=300, stale-while-revalidate=86400';
@@ -341,6 +341,34 @@ describe('the Catalog over HTTP', () => {
       expect(['golf-orbit', 'master-chess']).toContain(first.slug);
       expect(second.slug).toBe(first.slug);
       await prisma.game.updateMany({ data: { featured: false } });
+    });
+
+    it('moves to the next Featured Game, in id order, at each UTC midnight', async () => {
+      await prisma.game.updateMany({
+        where: { slug: { in: ['golf-orbit', 'master-chess'] } },
+        data: { featured: true },
+      });
+      const [firstById, secondById] = (
+        await prisma.game.findMany({
+          where: { featured: true, status: 'active' },
+          orderBy: { id: 'asc' },
+          select: { slug: true },
+        })
+      ).map(({ slug }) => slug);
+      const pickAt = async (instant: string) => {
+        vi.setSystemTime(new Date(instant));
+        return (await todaysPick()).slug;
+      };
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        expect(await pickAt('2026-12-04T00:00:00.000Z')).toBe(secondById);
+        expect(await pickAt('2026-12-04T23:59:59.999Z')).toBe(secondById);
+        expect(await pickAt('2026-12-05T00:00:00.000Z')).toBe(firstById);
+        expect(await pickAt('2026-12-06T00:00:00.000Z')).toBe(secondById);
+      } finally {
+        vi.useRealTimers();
+        await prisma.game.updateMany({ data: { featured: false } });
+      }
     });
   });
 

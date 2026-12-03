@@ -1,7 +1,12 @@
 'use client';
 
 import { useEffect } from 'react';
-import { clearRecentGames, recentGamesKey } from '../../lib/recent-games';
+import {
+  clearRecentGames,
+  deviceStorage,
+  flagRecentGames,
+  recentGamesKey,
+} from '../../lib/recent-games';
 import { useRecentGames } from '../../lib/use-recent-games';
 import { Button } from '../ui/button';
 import { GameTile } from '../ui/game-tile';
@@ -13,14 +18,15 @@ const shownCount = 8;
 const tileClassName = 'w-23 shrink-0 md:w-33';
 const flagScript = `try{if(JSON.parse(localStorage.getItem(${JSON.stringify(recentGamesKey)})||"[]").length)document.documentElement.dataset.recent=""}catch(e){}`;
 
+export function RecentGamesFlag() {
+  return <script dangerouslySetInnerHTML={{ __html: flagScript }} />;
+}
+
 export function KeepPlayingSlot({ className = '' }: { className?: string }) {
   return (
-    <>
-      <script dangerouslySetInnerHTML={{ __html: flagScript }} />
-      <div className={`hidden [html[data-recent]_&]:block ${className}`}>
-        <KeepPlaying />
-      </div>
-    </>
+    <div className={`hidden [html[data-recent]_&]:block ${className}`}>
+      <KeepPlaying />
+    </div>
   );
 }
 
@@ -28,8 +34,7 @@ function KeepPlaying() {
   const games = useRecentGames();
 
   useEffect(() => {
-    if (games?.length === 0) delete document.documentElement.dataset.recent;
-    else if (games) document.documentElement.dataset.recent = '';
+    if (games) flagRecentGames(games.length > 0);
   }, [games]);
 
   if (games?.length === 0) return null;
@@ -38,7 +43,7 @@ function KeepPlaying() {
       <SectionHeading
         id="keep-playing"
         action={
-          <Button variant="text" onClick={() => clearRecentGames(localStorage)}>
+          <Button variant="text" onClick={() => clearRecentGames(deviceStorage())}>
             Clear
           </Button>
         }

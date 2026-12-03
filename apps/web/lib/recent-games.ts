@@ -19,7 +19,23 @@ function isRecentGame(value: unknown): value is RecentGame {
   );
 }
 
-function parse(stored: string | null): RecentGame[] {
+export function deviceStorage(): Storage | undefined {
+  try {
+    return window.localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
+export function storedRecentGames(storage: Storage | undefined): string | null {
+  try {
+    return storage?.getItem(recentGamesKey) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function parseRecentGames(stored: string | null): RecentGame[] {
   try {
     const value: unknown = JSON.parse(stored ?? '[]');
     return Array.isArray(value) ? value.filter(isRecentGame) : [];
@@ -28,14 +44,14 @@ function parse(stored: string | null): RecentGame[] {
   }
 }
 
-export function readRecentGames(storage: Storage): RecentGame[] {
-  return parse(storage.getItem(recentGamesKey));
+export function readRecentGames(storage: Storage | undefined): RecentGame[] {
+  return parseRecentGames(storedRecentGames(storage));
 }
 
-function write(storage: Storage, games: RecentGame[]): void {
+function write(storage: Storage | undefined, games: RecentGame[]): void {
   try {
-    if (games.length === 0) storage.removeItem(recentGamesKey);
-    else storage.setItem(recentGamesKey, JSON.stringify(games));
+    if (games.length === 0) storage?.removeItem(recentGamesKey);
+    else storage?.setItem(recentGamesKey, JSON.stringify(games));
   } catch (error) {
     console.warn('This browser would not keep recent games', error);
   }
@@ -43,7 +59,7 @@ function write(storage: Storage, games: RecentGame[]): void {
 }
 
 export function rememberGame(
-  storage: Storage,
+  storage: Storage | undefined,
   { slug, title, thumbnailUrl, squareThumbnailUrl }: RecentGame,
 ): void {
   const rest = readRecentGames(storage).filter((game) => game.slug !== slug);
@@ -53,8 +69,13 @@ export function rememberGame(
   );
 }
 
-export function clearRecentGames(storage: Storage): void {
+export function clearRecentGames(storage: Storage | undefined): void {
   write(storage, []);
+}
+
+export function flagRecentGames(present: boolean): void {
+  if (present) document.documentElement.dataset.recent = '';
+  else delete document.documentElement.dataset.recent;
 }
 
 export function subscribeToRecentGames(listener: () => void): () => void {

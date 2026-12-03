@@ -8,7 +8,7 @@ import { TodaysPick } from '../components/home/todays-pick';
 import { TwoPlayerPanel } from '../components/home/two-player-panel';
 import { Button } from '../components/ui/button';
 import { EmptyState } from '../components/ui/empty-state';
-import { apiClient } from '../lib/api';
+import { apiClient, loadOptional } from '../lib/api';
 import { countGames } from '../lib/games';
 import { isAddedThisWeek } from '../lib/new-games';
 import { siteName } from '../lib/site';
@@ -35,23 +35,27 @@ async function todaysPickOrNone(): Promise<GameDetail | null> {
   }
 }
 
-async function twoPlayerGames(): Promise<Game[]> {
-  const found = await Promise.allSettled(twoPlayerSlugs.map((slug) => apiClient().getGame(slug)));
-  return found
-    .flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []))
-    .slice(0, 2);
-}
-
 export default async function HomePage() {
   const now = new Date();
   const client = apiClient();
-  const [pick, newest, picks, teasers, duo, { gameCount }] = await Promise.all([
+  const [pick, newest, picks, teasers, duo, [gameCount]] = await Promise.all([
     todaysPickOrNone(),
     client.listGames({ limit: fetchSize }),
-    client.listGames({ featured: true, limit: fetchSize }),
-    client.listGames({ tag: 'brain-training', limit: fetchSize }),
-    twoPlayerGames(),
-    client.getCatalogSummary(),
+    loadOptional(
+      'Our picks',
+      async (api) => (await api.listGames({ featured: true, limit: fetchSize })).data,
+    ),
+    loadOptional(
+      'Brain teasers',
+      async (api) => (await api.listGames({ tag: 'brain-training', limit: fetchSize })).data,
+    ),
+    loadOptional('Two-player Games', async (api) => {
+      const found = await Promise.allSettled(twoPlayerSlugs.map((slug) => api.getGame(slug)));
+      return found
+        .flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []))
+        .slice(0, 2);
+    }),
+    loadOptional('The Game count', async (api) => [(await api.getCatalogSummary()).gameCount]),
   ]);
 
   if (!pick) {
@@ -71,8 +75,8 @@ export default async function HomePage() {
     [...added.filter(({ featured }) => featured), ...added.filter(({ featured }) => !featured)],
     seen,
   );
-  const ourPicks = takeUnseen(picks.data, seen);
-  const brainTeasers = takeUnseen(teasers.data, seen);
+  const ourPicks = takeUnseen(picks, seen);
+  const brainTeasers = takeUnseen(teasers, seen);
   return (
     <main className="pb-6">
       <TodaysPick game={pick} now={now} />
@@ -107,7 +111,9 @@ export default async function HomePage() {
           <Button variant="ink" size="lg" href="/browse">
             Show more games
           </Button>
-          <p className="text-sm font-bold text-soft">{countGames(gameCount)}, every one free</p>
+          {gameCount === undefined ? null : (
+            <p className="text-sm font-bold text-soft">{countGames(gameCount)}, every one free</p>
+          )}
         </section>
       </div>
     </main>

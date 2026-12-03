@@ -2,9 +2,10 @@
 
 import { useSyncExternalStore } from 'react';
 import {
+  deviceStorage,
+  parseRecentGames,
   type RecentGame,
-  readRecentGames,
-  recentGamesKey,
+  storedRecentGames,
   subscribeToRecentGames,
 } from './recent-games';
 
@@ -12,10 +13,10 @@ let cachedRaw: string | null | undefined;
 let cachedGames: RecentGame[] = [];
 
 function snapshot(): RecentGame[] {
-  const raw = localStorage.getItem(recentGamesKey);
+  const raw = storedRecentGames(deviceStorage());
   if (raw !== cachedRaw) {
     cachedRaw = raw;
-    cachedGames = readRecentGames(localStorage);
+    cachedGames = parseRecentGames(raw);
   }
   return cachedGames;
 }
