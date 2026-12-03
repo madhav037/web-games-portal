@@ -74,6 +74,7 @@ export function GameTile({
   return (
     <Link
       href={`/game/${game.slug}`}
+      prefetch={false}
       className={`relative motion-lift motion-press motion-press-tile ${style.link}`}
     >
       <img
