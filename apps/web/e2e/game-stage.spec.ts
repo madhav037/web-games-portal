@@ -103,6 +103,7 @@ test.describe('the What next sheet', () => {
   async function playThenLeaveFullscreen(page: Page) {
     await page.getByRole('button', { name: 'Fullscreen', exact: true }).click();
     await page.getByRole('button', { name: 'Exit fullscreen' }).click();
+    await expect(page.getByRole('button', { name: 'Exit fullscreen' })).toBeHidden();
   }
 
   test('shows once after a minute of play, never sooner, with equal ways back', async ({
