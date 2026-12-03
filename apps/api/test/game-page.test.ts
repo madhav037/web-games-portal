@@ -76,6 +76,7 @@ describe('the Game page data over HTTP', () => {
         title: 'Golf Orbit',
         embedUrl: 'https://playgama.com/export/game/golf-orbit',
         thumbnailUrl: expect.stringContaining('golf-orbit'),
+        squareThumbnailUrl: expect.stringContaining('/icon/'),
         publishedAt: expect.any(String),
         description: expect.stringContaining('golf'),
         howToPlay: expect.stringContaining('shot'),
@@ -128,6 +129,7 @@ describe('the Game page data over HTTP', () => {
         'featured',
         'publishedAt',
         'slug',
+        'squareThumbnailUrl',
         'thumbnailUrl',
         'title',
       ]);

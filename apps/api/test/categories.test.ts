@@ -121,15 +121,15 @@ describe('GET /v1/categories', () => {
         slug: 'sports',
         name: 'Sports',
         gameCount: 1,
-        thumbnailUrl: sports.thumbnailUrl,
+        thumbnailUrl: sports.squareThumbnailUrl ?? sports.thumbnailUrl,
       });
       expect(bySlug.get('puzzle')?.gameCount).toBe(6);
       const puzzleOnly = await prisma.game.findMany({
         where: { categories: { every: { category: { slug: 'puzzle' } } }, status: 'active' },
-        select: { thumbnailUrl: true },
+        select: { thumbnailUrl: true, squareThumbnailUrl: true },
       });
       expect(puzzleOnly.length).toBeGreaterThan(0);
-      expect(puzzleOnly.map((game) => game.thumbnailUrl)).toContain(
+      expect(puzzleOnly.map((game) => game.squareThumbnailUrl ?? game.thumbnailUrl)).toContain(
         bySlug.get('puzzle')?.thumbnailUrl,
       );
       expect(bySlug.get('cooking')).toEqual({

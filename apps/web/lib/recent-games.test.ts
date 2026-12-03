@@ -19,6 +19,7 @@ const game = (index: number) => ({
   slug: `game-${index}`,
   title: `Game ${index}`,
   thumbnailUrl: `https://static.playgama.com/game-${index}.png`,
+  squareThumbnailUrl: `https://static.playgama.com/game-${index}/icon/square.png`,
 });
 
 describe('recent games on this device', () => {
@@ -54,6 +55,23 @@ describe('recent games on this device', () => {
     rememberGame(storage, listed);
 
     expect(JSON.parse(storage.getItem(recentGamesKey) ?? '')).toEqual([game(1)]);
+  });
+
+  it('still reads Games stored before square art, and Games without it', () => {
+    const { slug, title, thumbnailUrl } = game(1);
+    const storedBeforeSquareArt = { slug, title, thumbnailUrl };
+    const storage = memoryStorage({
+      [recentGamesKey]: JSON.stringify([
+        storedBeforeSquareArt,
+        { ...game(2), squareThumbnailUrl: null },
+        { ...game(3), squareThumbnailUrl: 42 },
+      ]),
+    });
+
+    expect(readRecentGames(storage)).toEqual([
+      storedBeforeSquareArt,
+      { ...game(2), squareThumbnailUrl: null },
+    ]);
   });
 
   it('forgets everything on Clear', () => {

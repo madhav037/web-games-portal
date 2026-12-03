@@ -543,6 +543,12 @@
             "type": "string",
             "format": "uri"
           },
+          "squareThumbnailUrl": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true,
+            "description": "Square art for tiles; fall back to thumbnailUrl when missing"
+          },
           "publishedAt": {
             "type": "string",
             "format": "date-time"
@@ -636,6 +642,12 @@
             "type": "string",
             "format": "uri"
           },
+          "squareThumbnailUrl": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true,
+            "description": "Square art for tiles; fall back to thumbnailUrl when missing"
+          },
           "publishedAt": {
             "type": "string",
             "format": "date-time"
@@ -721,6 +733,12 @@
             "type": "string",
             "format": "uri"
           },
+          "squareThumbnailUrl": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true,
+            "description": "Square art for tiles; fall back to thumbnailUrl when missing"
+          },
           "publishedAt": {
             "type": "string",
             "format": "date-time"
@@ -789,7 +807,7 @@
             "type": "string",
             "format": "uri",
             "nullable": true,
-            "description": "Art of one of its active Games, preferring Games in fewest Categories"
+            "description": "Square art (else the 16:9 art) of one of its active Games, preferring Games in fewest Categories"
           }
         },
         "required": [

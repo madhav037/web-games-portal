@@ -403,7 +403,7 @@ Display sizes are 20, 26, 32, 44 and 72 px. Big headings scale between the phone
 | `users` | id (uuid), email (unique, nullable), username, avatar_url, role, created_at, deleted_at | |
 | `auth_identities` | user_id, provider (`google` / `email`), provider_user_id | |
 | `sessions` | id, user_id, token_hash, expires_at, last_seen_at, user_agent | |
-| `games` | id, slug (unique), title, description, how_to_play, controls, thumbnail_url, orientation, is_multiplayer, platform flags (phone, PC), has_in_game_purchases, status (`active` / `hidden` / `broken`), hidden_reason (`brand` / `not-family-safe` / `unsupported-host` / `removed-from-feed` / `manual`), feed_id, feed_game_id, embed_url, published_at | One copy per game. `thumbnail_url` links the feed's image in month 1 (shortcut); `thumbnail_key` (R2) is added in month 2 |
+| `games` | id, slug (unique), title, description, how_to_play, controls, thumbnail_url (16:9), square_thumbnail_url (the feed's `/icon/` image, nullable), orientation, is_multiplayer, platform flags (phone, PC), has_in_game_purchases, status (`active` / `hidden` / `broken`), hidden_reason (`brand` / `not-family-safe` / `unsupported-host` / `removed-from-feed` / `manual`), feed_id, feed_game_id, embed_url, published_at | One copy per game. `thumbnail_url` links the feed's image in month 1 (shortcut); `thumbnail_key` (R2) is added in month 2 |
 | `feeds` | id, name, api_config, revenue_terms_note | One row per Feed (GLOSSARY) |
 | `categories`, `game_categories` | slug, name, updated_at; many-to-many | The sync renames a Category when the mapping file does |
 | `tags`, `game_tags` | | |

@@ -160,6 +160,11 @@ export interface components {
             embedUrl: string;
             /** Format: uri */
             thumbnailUrl: string;
+            /**
+             * Format: uri
+             * @description Square art for tiles; fall back to thumbnailUrl when missing
+             */
+            squareThumbnailUrl?: string | null;
             /** Format: date-time */
             publishedAt: string;
             /** @description Hand-picked for the home page */
@@ -186,6 +191,11 @@ export interface components {
             embedUrl: string;
             /** Format: uri */
             thumbnailUrl: string;
+            /**
+             * Format: uri
+             * @description Square art for tiles; fall back to thumbnailUrl when missing
+             */
+            squareThumbnailUrl?: string | null;
             /** Format: date-time */
             publishedAt: string;
             /** @description Hand-picked for the home page */
@@ -209,6 +219,11 @@ export interface components {
             embedUrl: string;
             /** Format: uri */
             thumbnailUrl: string;
+            /**
+             * Format: uri
+             * @description Square art for tiles; fall back to thumbnailUrl when missing
+             */
+            squareThumbnailUrl?: string | null;
             /** Format: date-time */
             publishedAt: string;
             /** @description Hand-picked for the home page */
@@ -227,7 +242,7 @@ export interface components {
             gameCount: number;
             /**
              * Format: uri
-             * @description Art of one of its active Games, preferring Games in fewest Categories
+             * @description Square art (else the 16:9 art) of one of its active Games, preferring Games in fewest Categories
              */
             thumbnailUrl: string | null;
         };

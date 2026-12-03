@@ -68,6 +68,7 @@ model Game {
   featured           Boolean          @default(false)
   embedUrl           String           @map("embed_url")
   thumbnailUrl       String           @map("thumbnail_url")
+  squareThumbnailUrl String?          @map("square_thumbnail_url")
   status             GameStatus       @default(active)
   hiddenReason       HiddenReason?    @map("hidden_reason")
   publishedAt        DateTime         @map("published_at") @db.Timestamptz

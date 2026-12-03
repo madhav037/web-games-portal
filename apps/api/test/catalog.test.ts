@@ -99,6 +99,8 @@ describe('the Catalog over HTTP', () => {
       embedUrl: 'https://playgama.com/export/game/master-chess',
       thumbnailUrl:
         'https://static.playgama.com/p-img/pg/master-chess/big-preview/52cdd471a5044f1e94c36787ee523746?width=448',
+      squareThumbnailUrl:
+        'https://static.playgama.com/p-img/pg/backfill/game-86262/icon/f565a4e4737045152e0e5800694d608304b9e28d3f23ea052257e6699fd3a27c?width=448',
       publishedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/),
       featured: false,
     });
@@ -108,6 +110,7 @@ describe('the Catalog over HTTP', () => {
         'featured',
         'publishedAt',
         'slug',
+        'squareThumbnailUrl',
         'thumbnailUrl',
         'title',
       ]);

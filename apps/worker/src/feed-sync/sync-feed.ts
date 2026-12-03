@@ -213,6 +213,7 @@ function feedOwnedFields(entry: PlaygamaEntry, playgamaClid: string | undefined)
     hasInGamePurchases: entry.inGamePurchases === 'Yes',
     embedUrl: playgamaClid ? withClid(entry.gameURL, playgamaClid) : entry.gameURL,
     thumbnailUrl: entry.images[0],
+    squareThumbnailUrl: entry.images.find((image) => image.includes('/icon/')) ?? null,
   };
 }
 
