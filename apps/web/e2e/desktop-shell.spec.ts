@@ -35,6 +35,27 @@ test.describe('on desktop', () => {
     }
   });
 
+  for (const width of [768, 1024, 1280, 1440]) {
+    test(`at ${width} px every Category chip is on screen without scrolling, also when focused`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/');
+      const chips = page.getByRole('navigation', { name: 'Categories' }).getByRole('link');
+
+      await expect(chips).toHaveCount(17);
+      for (const chip of await chips.all()) {
+        const box = await chip.boundingBox();
+        expect(box?.x).toBeGreaterThanOrEqual(0);
+        expect((box?.x ?? 0) + (box?.width ?? width)).toBeLessThanOrEqual(width);
+      }
+      for (const chip of await chips.all()) {
+        await chip.focus();
+        await expect(chip).toBeInViewport({ ratio: 1 });
+      }
+    });
+  }
+
   test('the top bar shows the wordmark and the trust line', async ({ page }) => {
     await page.goto('/');
     const header = page.getByRole('banner');

@@ -4,7 +4,7 @@ import { listCategoriesOrNone } from '../../lib/categories';
 import { categoryLooks } from '../../lib/category-looks';
 import { Chip } from '../ui/chip';
 
-const rowClassName = 'page-container flex gap-3 overflow-x-auto pt-2 pb-4 no-scrollbar';
+const rowClassName = 'page-container flex flex-wrap gap-3 pt-2 pb-4';
 
 export function CategoryChipRow() {
   return (
