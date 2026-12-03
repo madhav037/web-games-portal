@@ -1,5 +1,4 @@
 import { ApiError, type Game, type GameDetail } from '@wgp/api-contract';
-import { Suspense } from 'react';
 import { MoreCategories } from '../components/discovery/more-categories';
 import { KeepPlayingSlot } from '../components/home/keep-playing';
 import { MoodChips } from '../components/home/mood-chips';
@@ -88,31 +87,23 @@ export default async function HomePage() {
             <MoodChips />
           </div>
         </div>
-        <Suspense>
-          <div className="mt-10 md:mt-12">
-            <NewThisWeek games={newThisWeek} now={now.getTime()} />
-          </div>
-        </Suspense>
-        <Suspense>
-          <div className="mt-12 flex flex-wrap gap-10 md:mt-14">
-            <TwoPlayerPanel games={duo} />
-            <MosaicSection id="our-picks" title="Our picks" games={ourPicks} now={now.getTime()} />
-          </div>
-        </Suspense>
-        <Suspense>
-          <div className="mt-12 md:mt-14">
-            <MosaicSection
-              id="brain-teasers"
-              title="Brain teasers"
-              games={brainTeasers}
-              seeAllHref="/tag/brain-training"
-              now={now.getTime()}
-            />
-          </div>
-        </Suspense>
-        <Suspense>
-          <MoreCategories title="Categories" />
-        </Suspense>
+        <div className="mt-10 md:mt-12">
+          <NewThisWeek games={newThisWeek} now={now.getTime()} />
+        </div>
+        <div className="mt-12 flex flex-wrap gap-10 md:mt-14">
+          <TwoPlayerPanel games={duo} />
+          <MosaicSection id="our-picks" title="Our picks" games={ourPicks} now={now.getTime()} />
+        </div>
+        <div className="mt-12 md:mt-14">
+          <MosaicSection
+            id="brain-teasers"
+            title="Brain teasers"
+            games={brainTeasers}
+            seeAllHref="/tag/brain-training"
+            now={now.getTime()}
+          />
+        </div>
+        <MoreCategories title="Categories" />
         <section
           aria-label="More games"
           className="mt-12 flex flex-col items-center gap-3 md:mt-16"
