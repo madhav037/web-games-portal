@@ -12,7 +12,7 @@ export function CategoryChipRow() {
       fallback={
         <div aria-hidden="true" className="hidden md:block">
           <div className={rowClassName}>
-            <div className="min-h-11" />
+            <div className="min-h-53 lg:min-h-39" />
           </div>
         </div>
       }
