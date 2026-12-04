@@ -39,7 +39,7 @@ export function TwoPlayerPanel({ games: [first, second] }: { games: Game[] }) {
           <Link
             key={game.slug}
             href={`/game/${game.slug}`}
-            className={`group relative overflow-hidden focus-visible:-outline-offset-8 ${sides[side].link}`}
+            className={`group relative overflow-hidden focus-visible:outline-none focus-visible:after:absolute focus-visible:after:inset-2 focus-visible:after:focus-ring ${sides[side].link}`}
           >
             <img
               src={game.thumbnailUrl}
