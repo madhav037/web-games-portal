@@ -289,7 +289,7 @@ describe('feed-sync job', () => {
     ]);
   });
 
-  it('stores the /icon/ image as square art wherever it sits in the list, and null without one', async () => {
+  it('picks the square and 16:9 art by the /icon/ path wherever they sit in the list, and stores null without square art', async () => {
     catalog = [
       playgamaEntry('1'),
       playgamaEntry('2', {
@@ -298,7 +298,7 @@ describe('feed-sync job', () => {
           'https://static.playgama.com/game-2/big.png',
         ],
       }),
-      playgamaEntry('3', { images: ['https://static.playgama.com/game-3/big.png'] }),
+      playgamaEntry('3', { images: ['https://static.playgama.com/game-3/big.png?from=/icon/'] }),
     ];
 
     await syncFeed('Playgama');
@@ -306,12 +306,24 @@ describe('feed-sync job', () => {
     expect(
       await prisma.game.findMany({
         orderBy: { feedGameId: 'asc' },
-        select: { feedGameId: true, squareThumbnailUrl: true },
+        select: { feedGameId: true, thumbnailUrl: true, squareThumbnailUrl: true },
       }),
     ).toEqual([
-      { feedGameId: '1', squareThumbnailUrl: 'https://static.playgama.com/game-1/icon/square.png' },
-      { feedGameId: '2', squareThumbnailUrl: 'https://static.playgama.com/game-2/icon/square.png' },
-      { feedGameId: '3', squareThumbnailUrl: null },
+      {
+        feedGameId: '1',
+        thumbnailUrl: expect.not.stringContaining('/icon/'),
+        squareThumbnailUrl: 'https://static.playgama.com/game-1/icon/square.png',
+      },
+      {
+        feedGameId: '2',
+        thumbnailUrl: 'https://static.playgama.com/game-2/big.png',
+        squareThumbnailUrl: 'https://static.playgama.com/game-2/icon/square.png',
+      },
+      {
+        feedGameId: '3',
+        thumbnailUrl: 'https://static.playgama.com/game-3/big.png?from=/icon/',
+        squareThumbnailUrl: null,
+      },
     ]);
   });
 
