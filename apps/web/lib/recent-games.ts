@@ -9,12 +9,13 @@ const listeners = new Set<() => void>();
 
 function isRecentGame(value: unknown): value is RecentGame {
   if (typeof value !== 'object' || value === null) return false;
-  const { slug, title, thumbnailUrl } = value as Record<string, unknown>;
+  const { slug, title, thumbnailUrl, squareThumbnailUrl } = value as Record<string, unknown>;
   return (
     typeof slug === 'string' &&
     slugPattern.test(slug) &&
     typeof title === 'string' &&
-    typeof thumbnailUrl === 'string'
+    typeof thumbnailUrl === 'string' &&
+    (squareThumbnailUrl == null || typeof squareThumbnailUrl === 'string')
   );
 }
 
@@ -59,10 +60,13 @@ function write(storage: Storage | undefined, games: RecentGame[]): void {
 
 export function rememberGame(
   storage: Storage | undefined,
-  { slug, title, thumbnailUrl }: RecentGame,
+  { slug, title, thumbnailUrl, squareThumbnailUrl }: RecentGame,
 ): void {
   const rest = readRecentGames(storage).filter((game) => game.slug !== slug);
-  write(storage, [{ slug, title, thumbnailUrl }, ...rest].slice(0, maxRecentGames));
+  write(
+    storage,
+    [{ slug, title, thumbnailUrl, squareThumbnailUrl }, ...rest].slice(0, maxRecentGames),
+  );
 }
 
 export function clearRecentGames(storage: Storage | undefined): void {

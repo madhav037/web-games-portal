@@ -20,6 +20,7 @@ const gameFields = {
   title: true,
   embedUrl: true,
   thumbnailUrl: true,
+  squareThumbnailUrl: true,
   publishedAt: true,
   featured: true,
 } as const;
@@ -69,14 +70,17 @@ export class CatalogService implements OnModuleDestroy {
     const games = rows.slice(0, limit);
     const last = games.at(-1);
     return new Page(
-      games.map(({ slug, title, embedUrl, thumbnailUrl, publishedAt, featured }) => ({
-        slug,
-        title,
-        embedUrl,
-        thumbnailUrl,
-        publishedAt,
-        featured,
-      })),
+      games.map(
+        ({ slug, title, embedUrl, thumbnailUrl, squareThumbnailUrl, publishedAt, featured }) => ({
+          slug,
+          title,
+          embedUrl,
+          thumbnailUrl,
+          squareThumbnailUrl,
+          publishedAt,
+          featured,
+        }),
+      ),
       rows.length > limit && last ? encodeGameCursor(last) : null,
     );
   }
@@ -150,13 +154,23 @@ export class CatalogService implements OnModuleDestroy {
       ranked.flatMap(({ id }) => {
         const row = byId.get(id);
         if (!row) return [];
-        const { slug, title, embedUrl, thumbnailUrl, publishedAt, featured, categories } = row;
+        const {
+          slug,
+          title,
+          embedUrl,
+          thumbnailUrl,
+          squareThumbnailUrl,
+          publishedAt,
+          featured,
+          categories,
+        } = row;
         return [
           {
             slug,
             title,
             embedUrl,
             thumbnailUrl,
+            squareThumbnailUrl,
             publishedAt,
             featured,
             category: mostSpecificFirst(categories)[0] ?? null,
@@ -172,7 +186,7 @@ export class CatalogService implements OnModuleDestroy {
       select c.slug, c.name,
         (select count(*)::int from game_categories gc join games g on g.id = gc.game_id
          where gc.category_id = c.id and g.status = 'active') as "gameCount",
-        (select g.thumbnail_url from game_categories gc join games g on g.id = gc.game_id
+        (select coalesce(g.square_thumbnail_url, g.thumbnail_url) from game_categories gc join games g on g.id = gc.game_id
          where gc.category_id = c.id and g.status = 'active'
          order by (select count(*) from game_categories own where own.game_id = g.id),
            g.featured desc, g.published_at desc, g.id desc
@@ -188,7 +202,7 @@ export class CatalogService implements OnModuleDestroy {
   async searchGames({ q, limit }: SearchGamesQuery): Promise<Page<GameDto>> {
     const rows = await this.prisma.$queryRaw<GameDto[]>`
       select g.slug, g.title, g.embed_url as "embedUrl", g.thumbnail_url as "thumbnailUrl",
-        g.published_at as "publishedAt", g.featured
+        g.square_thumbnail_url as "squareThumbnailUrl", g.published_at as "publishedAt", g.featured
       from games g, websearch_to_tsquery('english', ${q}) query
       where g.status = 'active'
         and (to_tsvector('english', g.title || ' ' || coalesce(g.description, '')) @@ query

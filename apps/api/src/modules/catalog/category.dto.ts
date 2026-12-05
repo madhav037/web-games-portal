@@ -20,7 +20,8 @@ export class CategorySummaryDto extends CategoryDto {
     type: String,
     format: 'uri',
     nullable: true,
-    description: 'Art of one of its active Games, preferring Games in fewest Categories',
+    description:
+      'Square art (else the 16:9 art) of one of its active Games, preferring Games in fewest Categories',
   })
   thumbnailUrl!: string | null;
 }

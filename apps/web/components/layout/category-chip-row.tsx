@@ -4,7 +4,9 @@ import { listCategoriesOrNone } from '../../lib/categories';
 import { categoryLooks } from '../../lib/category-looks';
 import { Chip } from '../ui/chip';
 
-const rowClassName = 'page-container flex gap-3 overflow-x-auto pt-2 pb-4 no-scrollbar';
+const rowClassName = 'page-container flex flex-wrap gap-3 pt-2 pb-4';
+// shortcut: sized for the 17 Category chips wrapping to 4 rows below lg and 3 from lg, re-measure when a Category is added or renamed
+const wrappedRowHeight = 'min-h-53 lg:min-h-39';
 
 export function CategoryChipRow() {
   return (
@@ -12,7 +14,7 @@ export function CategoryChipRow() {
       fallback={
         <div aria-hidden="true" className="hidden md:block">
           <div className={rowClassName}>
-            <div className="min-h-11" />
+            <div className={wrappedRowHeight} />
           </div>
         </div>
       }

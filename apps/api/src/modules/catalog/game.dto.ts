@@ -30,6 +30,14 @@ export class GameDto {
   @ApiProperty({ format: 'uri' })
   thumbnailUrl!: string;
 
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uri',
+    nullable: true,
+    description: 'Square art for tiles; fall back to thumbnailUrl when missing',
+  })
+  squareThumbnailUrl?: string | null;
+
   @ApiProperty({ type: String, format: 'date-time' })
   publishedAt!: Date;
 

@@ -30,7 +30,7 @@ function playgamaEntry(id: string, overrides: Partial<PlaygamaEntry> = {}): Play
     gameURL: `https://playgama.com/export/game/game-${id}`,
     images: [
       `https://static.playgama.com/game-${id}/big.png`,
-      `https://static.playgama.com/game-${id}/icon.png`,
+      `https://static.playgama.com/game-${id}/icon/square.png`,
     ],
     mobileReady: ['For Android', 'For IOS', 'For Desktop'],
     inGamePurchases: 'No',
@@ -177,6 +177,8 @@ describe('feed-sync job', () => {
       embedUrl: 'https://playgama.com/export/game/mahjong-lines',
       thumbnailUrl:
         'https://static.playgama.com/p-img/pg/mahjong-lines/big_preview/96269817997541b48d15ed462ff66d47?width=448',
+      squareThumbnailUrl:
+        'https://static.playgama.com/p-img/pg/mahjong-lines/icon/c414c10941374924b807e56c0676f190?width=448',
       description: expect.stringMatching(/^Mahjong Lines is an engaging logic puzzle game/),
       howToPlay: expect.stringMatching(/^The rules of Mahjong Lines are simple and intuitive/),
       orientation: 'portrait',
@@ -278,11 +280,50 @@ describe('feed-sync job', () => {
         howToPlay: 'New rules',
         embedUrl: 'https://playgama.com/export/game/space-race-deluxe',
         thumbnailUrl: 'https://static.playgama.com/space-race-deluxe/big.png',
+        squareThumbnailUrl: null,
         orientation: 'portrait',
         playsOnPhone: false,
         playsOnPc: true,
         hasInGamePurchases: true,
       }),
+    ]);
+  });
+
+  it('picks the square and 16:9 art by the /icon/ path wherever they sit in the list, and stores null without square art', async () => {
+    catalog = [
+      playgamaEntry('1'),
+      playgamaEntry('2', {
+        images: [
+          'https://static.playgama.com/game-2/icon/square.png',
+          'https://static.playgama.com/game-2/big.png',
+        ],
+      }),
+      playgamaEntry('3', { images: ['https://static.playgama.com/game-3/big.png?from=/icon/'] }),
+    ];
+
+    await syncFeed('Playgama');
+
+    expect(
+      await prisma.game.findMany({
+        orderBy: { feedGameId: 'asc' },
+        select: { feedGameId: true, thumbnailUrl: true, squareThumbnailUrl: true },
+      }),
+    ).toEqual([
+      {
+        feedGameId: '1',
+        thumbnailUrl: expect.not.stringContaining('/icon/'),
+        squareThumbnailUrl: 'https://static.playgama.com/game-1/icon/square.png',
+      },
+      {
+        feedGameId: '2',
+        thumbnailUrl: 'https://static.playgama.com/game-2/big.png',
+        squareThumbnailUrl: 'https://static.playgama.com/game-2/icon/square.png',
+      },
+      {
+        feedGameId: '3',
+        thumbnailUrl: 'https://static.playgama.com/game-3/big.png?from=/icon/',
+        squareThumbnailUrl: null,
+      },
     ]);
   });
 

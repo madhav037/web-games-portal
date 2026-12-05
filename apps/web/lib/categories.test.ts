@@ -6,6 +6,9 @@ import { categoryLooks } from './category-looks';
 
 const stylesheet = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
 const onBrand = /--color-on-brand:\s*(#[0-9a-f]{6});/i.exec(stylesheet)?.[1];
+const tokenColours = [...stylesheet.matchAll(/--color-[a-z-]+:\s*(#[0-9a-f]{6});/gi)].map(
+  ([, hex]) => hex?.toLowerCase(),
+);
 
 function luminance(hex: string): number {
   const [r, g, b] = [1, 3, 5].map((start) => {
@@ -31,11 +34,19 @@ describe('the Category registry', () => {
   });
 
   it.each(Object.entries(categoryLooks))(
-    'gives %s a colour with at least 4.5:1 contrast against on-brand text',
+    'gives %s a colour with at least 5.5:1 contrast against on-brand text',
     (_slug, { colour }) => {
-      expect(contrast(colour, onBrand ?? '')).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(colour, onBrand ?? '')).toBeGreaterThanOrEqual(5.5);
     },
   );
+
+  it('gives every Category its own colour, never a brand token', () => {
+    const colours = Object.values(categoryLooks).map(({ colour }) => colour.toLowerCase());
+
+    expect(new Set(colours).size).toBe(colours.length);
+    expect(tokenColours).toContain('#ff4f2b');
+    expect(colours.filter((colour) => tokenColours.includes(colour))).toEqual([]);
+  });
 
   it.each(Object.entries(categoryLooks))(
     'gives %s an icon the Icon component knows',

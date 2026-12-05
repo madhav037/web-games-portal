@@ -4,7 +4,7 @@ import type { CSSProperties } from 'react';
 import { lookOf } from '../../lib/category-looks';
 import { LinkPending } from './link-pending';
 
-export type TileGame = Pick<Game, 'slug' | 'title' | 'thumbnailUrl'>;
+export type TileGame = Pick<Game, 'slug' | 'title' | 'thumbnailUrl' | 'squareThumbnailUrl'>;
 
 export const tileArtClassName = 'aspect-square w-full rounded-md bg-skeleton';
 
@@ -26,7 +26,7 @@ export function thumbnailSrcSet(
 
 type TileLook = 'grid' | 'next' | 'quick' | 'square' | 'mosaic';
 
-const looks: Record<TileLook, { link: string; art: string; title: string }> = {
+const looks: Record<TileLook, { link: string; art: string; title: string; wide?: true }> = {
   grid: {
     link: 'block rounded-md',
     art: `${tileArtClassName} shadow-lift`,
@@ -36,11 +36,13 @@ const looks: Record<TileLook, { link: string; art: string; title: string }> = {
     link: 'block rounded-md lg:flex lg:items-center lg:gap-3.5 lg:rounded-lg lg:bg-panel lg:p-2 lg:shadow-lift',
     art: 'aspect-[16/10] w-full rounded-md bg-skeleton shadow-lift lg:w-[46%] lg:shrink-0 lg:shadow-none',
     title: 'mt-2 line-clamp-2 font-display text-sm lg:mt-0 lg:text-base',
+    wide: true,
   },
   quick: {
     link: 'block overflow-hidden rounded-md bg-white text-on-brand',
     art: 'aspect-video w-full bg-skeleton',
     title: 'block truncate px-2 py-1 font-display text-xs md:px-2.5 md:py-1.5 md:text-sm',
+    wide: true,
   },
   square: {
     link: 'block rounded-md',
@@ -71,6 +73,7 @@ export function GameTile({
   isNew?: boolean;
 }) {
   const style = looks[look];
+  const art = (style.wide ? undefined : game.squareThumbnailUrl) ?? game.thumbnailUrl;
   return (
     <Link
       href={`/game/${game.slug}`}
@@ -78,8 +81,8 @@ export function GameTile({
       className={`relative motion-lift motion-press motion-press-tile ${style.link}`}
     >
       <img
-        src={game.thumbnailUrl}
-        srcSet={thumbnailSrcSet(game.thumbnailUrl)}
+        src={art}
+        srcSet={thumbnailSrcSet(art)}
         sizes={sizes}
         alt=""
         width={448}

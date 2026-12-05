@@ -5,10 +5,10 @@ export type CategoryLook = { colour: string; icon: IconName; sound: string; tilt
 
 export const categoryLooks: Record<CategorySlug, CategoryLook> = {
   action: { colour: '#ff4d6d', icon: 'action', sound: 'ZAP!', tilt: -6 },
-  'racing-driving': { colour: '#ff4f2b', icon: 'racing', sound: 'VROOM!', tilt: 7 },
+  'racing-driving': { colour: '#ff7043', icon: 'racing', sound: 'VROOM!', tilt: 7 },
   cooking: { colour: '#ff8a1f', icon: 'cooking', sound: 'SIZZLE!', tilt: -8 },
   'idle-clicker': { colour: '#ffb020', icon: 'idle', sound: 'CLICK!', tilt: 5 },
-  '2-player-multiplayer': { colour: '#ffc21a', icon: 'friends', sound: 'VS!', tilt: -4 },
+  '2-player-multiplayer': { colour: '#ffe03a', icon: 'friends', sound: 'VS!', tilt: -4 },
   arcade: { colour: '#d4e83a', icon: 'arcade', sound: 'BLIP!', tilt: 8 },
   animals: { colour: '#8fd14f', icon: 'animals', sound: 'MEOW!', tilt: -7 },
   sports: { colour: '#2fcb6e', icon: 'sports', sound: 'SWISH!', tilt: 6 },

@@ -79,6 +79,15 @@ describe('GET /v1/search', () => {
     expect(await slugsFor('zzzzqqqq')).toEqual([]);
   });
 
+  it('returns each Game with its square art', async () => {
+    const { data } = await search('q=golf');
+
+    expect(data[0]).toMatchObject({
+      slug: 'golf-orbit',
+      squareThumbnailUrl: expect.stringMatching(/\/icon\//),
+    });
+  });
+
   it('returns at most limit Games', async () => {
     const { data } = await search('q=game&limit=2');
 

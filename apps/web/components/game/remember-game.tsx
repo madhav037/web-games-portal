@@ -8,10 +8,14 @@ import {
   rememberGame,
 } from '../../lib/recent-games';
 
-export function RememberGame({ game: { slug, title, thumbnailUrl } }: { game: RecentGame }) {
+export function RememberGame({
+  game: { slug, title, thumbnailUrl, squareThumbnailUrl },
+}: {
+  game: RecentGame;
+}) {
   useEffect(() => {
-    rememberGame(deviceStorage(), { slug, title, thumbnailUrl });
+    rememberGame(deviceStorage(), { slug, title, thumbnailUrl, squareThumbnailUrl });
     flagRecentGames(true);
-  }, [slug, title, thumbnailUrl]);
+  }, [slug, title, thumbnailUrl, squareThumbnailUrl]);
   return null;
 }

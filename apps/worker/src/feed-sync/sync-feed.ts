@@ -201,6 +201,10 @@ function filteredStatus(entry: PlaygamaEntry): {
   return { status: hiddenReason ? 'hidden' : 'active', hiddenReason };
 }
 
+function isSquareArt(image: string): boolean {
+  return new URL(image).pathname.includes('/icon/');
+}
+
 function feedOwnedFields(entry: PlaygamaEntry, playgamaClid: string | undefined) {
   const mobileReady = entry.mobileReady ?? [];
   return {
@@ -212,7 +216,8 @@ function feedOwnedFields(entry: PlaygamaEntry, playgamaClid: string | undefined)
     playsOnPc: mobileReady.includes('For Desktop'),
     hasInGamePurchases: entry.inGamePurchases === 'Yes',
     embedUrl: playgamaClid ? withClid(entry.gameURL, playgamaClid) : entry.gameURL,
-    thumbnailUrl: entry.images[0],
+    thumbnailUrl: entry.images.find((image) => !isSquareArt(image)) ?? entry.images[0],
+    squareThumbnailUrl: entry.images.find(isSquareArt) ?? null,
   };
 }
 
