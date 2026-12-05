@@ -45,6 +45,20 @@ test('New this week shows dated, titled tiles that open their Game page', async 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
 });
 
+test('Mosaic cells are square on desktop, so square art is not cropped', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'phone rows keep their fixed height');
+  await page.goto('/');
+
+  const cells = await newThisWeek(page).getByRole('listitem').all();
+  expect(cells.length).toBeGreaterThan(0);
+  for (const cell of cells) {
+    const box = await cell.boundingBox();
+    expect(Math.abs((box?.width ?? 0) - (box?.height ?? -1))).toBeLessThanOrEqual(1);
+  }
+});
+
 test('no Game shows twice in the rows above the Categories', async ({ page }) => {
   await page.goto('/');
 

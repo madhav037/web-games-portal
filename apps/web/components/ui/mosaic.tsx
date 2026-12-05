@@ -23,7 +23,7 @@ export function Mosaic({
 }) {
   return (
     <ul
-      className={`grid grid-flow-dense auto-rows-[104px] grid-cols-3 gap-2 md:auto-rows-[150px] md:gap-3 ${wide ? 'md:grid-cols-6' : 'md:grid-cols-4'}`}
+      className={`grid grid-flow-dense auto-rows-[104px] grid-cols-3 gap-2 md:auto-rows-auto md:gap-3 ${wide ? 'md:grid-cols-6' : 'md:grid-cols-4'}`}
     >
       {games.map((game, index) => {
         const isBig = index === 0 && games.length >= fullMosaic;
@@ -31,7 +31,7 @@ export function Mosaic({
           <li
             key={game.slug}
             data-big={isBig || undefined}
-            className={isBig ? 'col-span-2 row-span-2' : undefined}
+            className={isBig ? 'col-span-2 row-span-2 md:aspect-square' : 'md:aspect-square'}
           >
             <GameTile
               game={game}
