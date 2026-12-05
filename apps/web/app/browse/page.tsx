@@ -1,0 +1,45 @@
+import type { Metadata } from 'next';
+import { CategoryBlocks } from '../../components/discovery/category-blocks';
+import { GameListing } from '../../components/discovery/game-listing';
+import { ListingHeader } from '../../components/discovery/listing-header';
+import { SectionHeading } from '../../components/ui/section-heading';
+import { apiClient } from '../../lib/api';
+import { listCategories } from '../../lib/categories';
+import { listGamePages, listingPage } from '../../lib/games';
+import { siteName } from '../../lib/site';
+
+// shortcut: rendered on every request so the build needs no running API, spec 6 switches to ISR
+export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  title: `All games: play free on ${siteName}`,
+  description: `Every game on ${siteName}, free in your browser. Pick a category or scroll the newest.`,
+};
+
+type Props = { searchParams: Promise<{ page?: string | string[] }> };
+
+export default async function BrowsePage({ searchParams }: Props) {
+  const page = listingPage((await searchParams).page);
+  const [categories, { gameCount }, { games, more }] = await Promise.all([
+    listCategories(),
+    apiClient().getCatalogSummary(),
+    listGamePages({}, page),
+  ]);
+  return (
+    <main className="page-container py-4 md:py-6">
+      <ListingHeader title="All games" gameCount={gameCount} />
+      <section aria-labelledby="categories" className="mb-10 md:mb-12">
+        <SectionHeading id="categories">Categories</SectionHeading>
+        <div className="mt-4">
+          <CategoryBlocks categories={categories} />
+        </div>
+      </section>
+      <section aria-labelledby="newest">
+        <SectionHeading id="newest">Newest first</SectionHeading>
+        <div className="mt-4">
+          <GameListing games={games} more={more} nextHref={`/browse?page=${page + 1}`} />
+        </div>
+      </section>
+    </main>
+  );
+}

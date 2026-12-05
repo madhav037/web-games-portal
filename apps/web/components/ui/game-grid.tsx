@@ -1,5 +1,4 @@
-import type { Game } from '@wgp/api-contract';
-import { GameTile } from './game-tile';
+import { GameTile, type TileGame } from './game-tile';
 import { TileSkeleton } from './skeleton';
 
 const gridClassName = 'grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6';
@@ -14,7 +13,7 @@ export function GameGrid({
   games,
   aboveTheFold = true,
 }: {
-  games: Game[];
+  games: TileGame[];
   aboveTheFold?: boolean;
 }) {
   return (

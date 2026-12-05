@@ -36,7 +36,7 @@ test('the back button returns to the home page', async ({ page }) => {
   await page.getByRole('link', { name: 'Back to games' }).click();
 
   await expect(page).toHaveURL('/');
-  await expect(page.getByRole('link', { name: 'Master Chess' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Master Chess' }).first()).toBeVisible();
 });
 
 test('an unknown Game shows the not-found page with a 404 status', async ({ page }) => {

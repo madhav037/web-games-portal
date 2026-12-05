@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest';
+import { clearRecentGames, readRecentGames, recentGamesKey, rememberGame } from './recent-games';
+
+function memoryStorage(initial: Record<string, string> = {}): Storage {
+  const items = new Map(Object.entries(initial));
+  return {
+    get length() {
+      return items.size;
+    },
+    clear: () => items.clear(),
+    getItem: (key) => items.get(key) ?? null,
+    key: (index) => [...items.keys()][index] ?? null,
+    removeItem: (key) => void items.delete(key),
+    setItem: (key, value) => void items.set(key, value),
+  };
+}
+
+const game = (index: number) => ({
+  slug: `game-${index}`,
+  title: `Game ${index}`,
+  thumbnailUrl: `https://static.playgama.com/game-${index}.png`,
+});
+
+describe('recent games on this device', () => {
+  it('starts empty', () => {
+    expect(readRecentGames(memoryStorage())).toEqual([]);
+  });
+
+  it('keeps the newest Game first and moves a replayed Game back to the front', () => {
+    const storage = memoryStorage();
+
+    rememberGame(storage, game(1));
+    rememberGame(storage, game(2));
+    rememberGame(storage, game(1));
+
+    expect(readRecentGames(storage).map(({ slug }) => slug)).toEqual(['game-1', 'game-2']);
+  });
+
+  it('keeps only the 24 most recent Games', () => {
+    const storage = memoryStorage();
+
+    for (let index = 1; index <= 30; index += 1) rememberGame(storage, game(index));
+
+    const slugs = readRecentGames(storage).map(({ slug }) => slug);
+    expect(slugs).toHaveLength(24);
+    expect(slugs[0]).toBe('game-30');
+    expect(slugs.at(-1)).toBe('game-7');
+  });
+
+  it('stores only the slug, title and art', () => {
+    const storage = memoryStorage();
+
+    const listed = { ...game(1), embedUrl: 'https://example.com', featured: true };
+    rememberGame(storage, listed);
+
+    expect(JSON.parse(storage.getItem(recentGamesKey) ?? '')).toEqual([game(1)]);
+  });
+
+  it('forgets everything on Clear', () => {
+    const storage = memoryStorage();
+    rememberGame(storage, game(1));
+
+    clearRecentGames(storage);
+
+    expect(readRecentGames(storage)).toEqual([]);
+    expect(storage.getItem(recentGamesKey)).toBeNull();
+  });
+
+  it.each([
+    ['not JSON', '{oops'],
+    ['not a list', '{"slug":"game-1"}'],
+    ['a list of strings', '["game-1"]'],
+  ])('reads stored data that is %s as empty', (_case, stored) => {
+    expect(readRecentGames(memoryStorage({ [recentGamesKey]: stored }))).toEqual([]);
+  });
+
+  it('skips stored entries that are missing a field or have an unsafe slug', () => {
+    const stored = JSON.stringify([
+      game(1),
+      { slug: 'game-2', title: 'Game 2' },
+      { ...game(3), slug: '../admin' },
+    ]);
+
+    expect(readRecentGames(memoryStorage({ [recentGamesKey]: stored }))).toEqual([game(1)]);
+  });
+
+  it('still works when the browser refuses to store anything', () => {
+    const storage = memoryStorage();
+    storage.setItem = () => {
+      throw new Error('QuotaExceededError');
+    };
+
+    expect(() => rememberGame(storage, game(1))).not.toThrow();
+  });
+
+  it('reads nothing and never throws when the browser blocks site data', () => {
+    const blocked = memoryStorage();
+    blocked.getItem = () => {
+      throw new DOMException('Access is denied', 'SecurityError');
+    };
+
+    expect(readRecentGames(blocked)).toEqual([]);
+    expect(readRecentGames(undefined)).toEqual([]);
+    expect(() => rememberGame(blocked, game(1))).not.toThrow();
+    expect(() => rememberGame(undefined, game(1))).not.toThrow();
+    expect(() => clearRecentGames(undefined)).not.toThrow();
+  });
+});

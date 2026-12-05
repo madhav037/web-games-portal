@@ -3,11 +3,14 @@ import { isCategorySlug, PrismaClient } from '@wgp/db';
 import { AppError } from '../../common/errors.js';
 import { Page } from '../../common/page.js';
 import { decodeGameCursor, encodeGameCursor } from './game-cursor.js';
-import type { CategoryDto } from './category.dto.js';
+import type { CatalogSummaryDto } from './catalog-summary.dto.js';
+import type { CategoryDto, CategorySummaryDto } from './category.dto.js';
+import type { TagDto } from './tag.dto.js';
 import type {
   GameDetailDto,
   GameDto,
   ListGamesQuery,
+  SearchGamesQuery,
   SimilarGameDto,
   SimilarGamesQuery,
 } from './game.dto.js';
@@ -18,6 +21,7 @@ const gameFields = {
   embedUrl: true,
   thumbnailUrl: true,
   publishedAt: true,
+  featured: true,
 } as const;
 
 const categoriesBySize = {
@@ -37,11 +41,20 @@ function mostSpecificFirst(links: SizedCategory[]): CategoryDto[] {
 export class CatalogService implements OnModuleDestroy {
   constructor(private readonly prisma: PrismaClient) {}
 
-  async listGames({ cursor, limit }: ListGamesQuery): Promise<Page<GameDto>> {
+  async listGames({
+    cursor,
+    limit,
+    category,
+    tag,
+    featured,
+  }: ListGamesQuery): Promise<Page<GameDto>> {
     const after = cursor === undefined ? undefined : decodeGameCursor(cursor);
     const rows = await this.prisma.game.findMany({
       where: {
         status: 'active',
+        ...(category && { categories: { some: { category: { slug: category } } } }),
+        ...(tag && { tags: { some: { tag: { slug: tag } } } }),
+        ...(featured !== undefined && { featured }),
         ...(after && {
           OR: [
             { publishedAt: { lt: after.publishedAt } },
@@ -56,15 +69,34 @@ export class CatalogService implements OnModuleDestroy {
     const games = rows.slice(0, limit);
     const last = games.at(-1);
     return new Page(
-      games.map(({ slug, title, embedUrl, thumbnailUrl, publishedAt }) => ({
+      games.map(({ slug, title, embedUrl, thumbnailUrl, publishedAt, featured }) => ({
         slug,
         title,
         embedUrl,
         thumbnailUrl,
         publishedAt,
+        featured,
       })),
       rows.length > limit && last ? encodeGameCursor(last) : null,
     );
+  }
+
+  async getTodaysPick(today = new Date()): Promise<GameDetailDto> {
+    const featured = await this.prisma.game.findMany({
+      where: { status: 'active', featured: true },
+      orderBy: { id: 'asc' },
+      select: { slug: true },
+    });
+    const day = Math.floor(today.getTime() / 86_400_000);
+    const pick =
+      featured[day % featured.length] ??
+      (await this.prisma.game.findFirst({
+        where: { status: 'active' },
+        orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+        select: { slug: true },
+      }));
+    if (!pick) throw new AppError('GAME_NOT_FOUND', 'Game not found');
+    return this.getGame(pick.slug);
   }
 
   async getGame(slug: string): Promise<GameDetailDto> {
@@ -118,7 +150,7 @@ export class CatalogService implements OnModuleDestroy {
       ranked.flatMap(({ id }) => {
         const row = byId.get(id);
         if (!row) return [];
-        const { slug, title, embedUrl, thumbnailUrl, publishedAt, categories } = row;
+        const { slug, title, embedUrl, thumbnailUrl, publishedAt, featured, categories } = row;
         return [
           {
             slug,
@@ -126,6 +158,7 @@ export class CatalogService implements OnModuleDestroy {
             embedUrl,
             thumbnailUrl,
             publishedAt,
+            featured,
             category: mostSpecificFirst(categories)[0] ?? null,
           },
         ];
@@ -134,15 +167,54 @@ export class CatalogService implements OnModuleDestroy {
     );
   }
 
-  async listCategories(): Promise<Page<CategoryDto>> {
-    const rows = await this.prisma.category.findMany({
-      select: { slug: true, name: true },
-      orderBy: { name: 'asc' },
-    });
+  async listCategories(): Promise<Page<CategorySummaryDto>> {
+    const rows = await this.prisma.$queryRaw<CategorySummaryDto[]>`
+      select c.slug, c.name,
+        (select count(*)::int from game_categories gc join games g on g.id = gc.game_id
+         where gc.category_id = c.id and g.status = 'active') as "gameCount",
+        (select g.thumbnail_url from game_categories gc join games g on g.id = gc.game_id
+         where gc.category_id = c.id and g.status = 'active'
+         order by (select count(*) from game_categories own where own.game_id = g.id),
+           g.featured desc, g.published_at desc, g.id desc
+         limit 1) as "thumbnailUrl"
+      from categories c
+      order by c.name`;
     return new Page(
-      rows.filter((row): row is CategoryDto => isCategorySlug(row.slug)),
+      rows.filter((row) => isCategorySlug(row.slug)),
       null,
     );
+  }
+
+  async searchGames({ q, limit }: SearchGamesQuery): Promise<Page<GameDto>> {
+    const rows = await this.prisma.$queryRaw<GameDto[]>`
+      select g.slug, g.title, g.embed_url as "embedUrl", g.thumbnail_url as "thumbnailUrl",
+        g.published_at as "publishedAt", g.featured
+      from games g, websearch_to_tsquery('english', ${q}) query
+      where g.status = 'active'
+        and (to_tsvector('english', g.title || ' ' || coalesce(g.description, '')) @@ query
+          or ${q} <% g.title)
+      order by word_similarity(${q}, g.title) desc,
+        ts_rank(to_tsvector('english', g.title || ' ' || coalesce(g.description, '')), query) desc,
+        g.published_at desc, g.id desc
+      limit ${limit}`;
+    return new Page(rows, null);
+  }
+
+  async getTag(slug: string): Promise<TagDto> {
+    const tag = await this.prisma.tag.findUnique({
+      where: { slug },
+      select: {
+        slug: true,
+        name: true,
+        _count: { select: { games: { where: { game: { status: 'active' } } } } },
+      },
+    });
+    if (!tag) throw new AppError('TAG_NOT_FOUND', 'Tag not found');
+    return { slug: tag.slug, name: tag.name, gameCount: tag._count.games };
+  }
+
+  async summarise(): Promise<CatalogSummaryDto> {
+    return { gameCount: await this.prisma.game.count({ where: { status: 'active' } }) };
   }
 
   async onModuleDestroy(): Promise<void> {

@@ -1,7 +1,7 @@
 import { applyMigrations, createPrismaClient, type PrismaClient } from '@wgp/db';
 import { PLAYGAMA, syncFeed } from '@wgp/worker/feed-sync';
 import playgamaSample from '@wgp/worker/playgama-sample' with { type: 'json' };
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { type StartedApi, startApi } from './start-api.js';
 
 const catalogCacheControl = 'public, max-age=60, s-maxage=300, stale-while-revalidate=86400';
@@ -17,6 +17,7 @@ interface ListedGame {
   embedUrl: string;
   thumbnailUrl: string;
   publishedAt: string;
+  featured: boolean;
 }
 
 interface GameList {
@@ -99,10 +100,12 @@ describe('the Catalog over HTTP', () => {
       thumbnailUrl:
         'https://static.playgama.com/p-img/pg/master-chess/big-preview/52cdd471a5044f1e94c36787ee523746?width=448',
       publishedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/),
+      featured: false,
     });
     for (const game of body.data) {
       expect(Object.keys(game).sort()).toEqual([
         'embedUrl',
+        'featured',
         'publishedAt',
         'slug',
         'thumbnailUrl',
@@ -197,6 +200,182 @@ describe('the Catalog over HTTP', () => {
         code: 'VALIDATION_FAILED',
         details: [{ field: 'cursor', message: expect.any(String) }],
       },
+    });
+  });
+
+  describe('filters', () => {
+    const activePuzzles = [
+      'find-the-frog-hidden-objects',
+      'nuts-puzzle-sort-by-color',
+      'solitaire-the-collection',
+      'sudoku-online',
+      'word-finder',
+    ];
+
+    it('lists only the active Games of one Category', async () => {
+      const { data, meta } = await listGames('?category=puzzle&limit=100');
+
+      expect(data.map((game) => game.slug).sort()).toEqual(activePuzzles);
+      expect(meta.nextCursor).toBeNull();
+    });
+
+    it('pages one Category with the cursor, newest first', async () => {
+      const all = await listGames('?category=puzzle&limit=100');
+      const first = await listGames('?category=puzzle&limit=3');
+      const second = await listGames(`?category=puzzle&limit=3&cursor=${first.meta.nextCursor}`);
+
+      expect(first.data).toHaveLength(3);
+      expect(second.meta.nextCursor).toBeNull();
+      expect([...first.data, ...second.data].map((game) => game.slug)).toEqual(
+        all.data.map((game) => game.slug),
+      );
+    });
+
+    it('rejects a Category the contract does not know as VALIDATION_FAILED', async () => {
+      const response = await fetch(`${api.baseUrl}/v1/games?category=horror`);
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({
+        error: { code: 'VALIDATION_FAILED', details: [{ field: 'category' }] },
+      });
+    });
+
+    it('lists only Featured Games when asked, and says which Games are Featured', async () => {
+      await prisma.game.update({ where: { slug: 'golf-orbit' }, data: { featured: true } });
+      await prisma.game.update({ where: { slug: 'mahjong-lines' }, data: { featured: true } });
+
+      const featured = await listGames('?featured=true');
+      const all = await listGames('?limit=100');
+
+      expect(featured.data.map((game) => game.slug)).toEqual(['golf-orbit']);
+      expect(featured.data[0]?.featured).toBe(true);
+      expect(all.data.find((game) => game.slug === 'master-chess')?.featured).toBe(false);
+      await prisma.game.updateMany({ data: { featured: false } });
+    });
+
+    it('lists only the active Games of one Tag', async () => {
+      const { data } = await listGames('?tag=brain-training&limit=100');
+
+      expect(data.map((game) => game.slug).sort()).toEqual([
+        'solitaire-the-collection',
+        'word-finder',
+      ]);
+    });
+
+    it('lists nothing for a Tag no Game has', async () => {
+      const { data, meta } = await listGames('?tag=no-such-tag');
+
+      expect(data).toEqual([]);
+      expect(meta.nextCursor).toBeNull();
+    });
+
+    it('rejects a tag that is not a slug as VALIDATION_FAILED', async () => {
+      const response = await fetch(`${api.baseUrl}/v1/games?tag=Brain%20Training!`);
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({
+        error: { code: 'VALIDATION_FAILED', details: [{ field: 'tag' }] },
+      });
+    });
+
+    it('rejects featured=yes as VALIDATION_FAILED', async () => {
+      const response = await fetch(`${api.baseUrl}/v1/games?featured=yes`);
+
+      expect(response.status).toBe(400);
+    });
+  });
+
+  describe('GET /v1/tags/:slug', () => {
+    it('names the Tag and counts its active Games', async () => {
+      const response = await fetch(`${api.baseUrl}/v1/tags/brain-training`);
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toBe(catalogCacheControl);
+      expect(await response.json()).toEqual({
+        data: { slug: 'brain-training', name: 'brain training', gameCount: 2 },
+      });
+    });
+
+    it('returns 404 TAG_NOT_FOUND for an unknown Tag', async () => {
+      const response = await fetch(`${api.baseUrl}/v1/tags/no-such-tag`, {
+        headers: { 'x-request-id': 'tag-missing' },
+      });
+
+      expect(response.status).toBe(404);
+      expect(await response.json()).toEqual({
+        error: { code: 'TAG_NOT_FOUND', message: 'Tag not found', requestId: 'tag-missing' },
+      });
+    });
+  });
+
+  describe('GET /v1/todays-pick', () => {
+    async function todaysPick(): Promise<{ slug: string; description: string | null }> {
+      const response = await fetch(`${api.baseUrl}/v1/todays-pick`);
+      expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toBe(catalogCacheControl);
+      return ((await response.json()) as { data: { slug: string; description: string | null } })
+        .data;
+    }
+
+    it('is the newest Game, with its details, when no Game is Featured', async () => {
+      const { data: newest } = await listGames('?limit=1');
+
+      const pick = await todaysPick();
+
+      expect(pick.slug).toBe(newest[0]?.slug);
+      expect(pick).toHaveProperty('description');
+    });
+
+    it('is one of the active Featured Games, the same one all day', async () => {
+      await prisma.game.updateMany({
+        where: { slug: { in: ['golf-orbit', 'master-chess', 'mahjong-lines'] } },
+        data: { featured: true },
+      });
+
+      const first = await todaysPick();
+      const second = await todaysPick();
+
+      expect(['golf-orbit', 'master-chess']).toContain(first.slug);
+      expect(second.slug).toBe(first.slug);
+      await prisma.game.updateMany({ data: { featured: false } });
+    });
+
+    it('moves to the next Featured Game, in id order, at each UTC midnight', async () => {
+      await prisma.game.updateMany({
+        where: { slug: { in: ['golf-orbit', 'master-chess'] } },
+        data: { featured: true },
+      });
+      const [firstById, secondById] = (
+        await prisma.game.findMany({
+          where: { featured: true, status: 'active' },
+          orderBy: { id: 'asc' },
+          select: { slug: true },
+        })
+      ).map(({ slug }) => slug);
+      const pickAt = async (instant: string) => {
+        vi.setSystemTime(new Date(instant));
+        return (await todaysPick()).slug;
+      };
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        expect(await pickAt('2026-12-04T00:00:00.000Z')).toBe(secondById);
+        expect(await pickAt('2026-12-04T23:59:59.999Z')).toBe(secondById);
+        expect(await pickAt('2026-12-05T00:00:00.000Z')).toBe(firstById);
+        expect(await pickAt('2026-12-06T00:00:00.000Z')).toBe(secondById);
+      } finally {
+        vi.useRealTimers();
+        await prisma.game.updateMany({ data: { featured: false } });
+      }
+    });
+  });
+
+  describe('GET /v1/catalog', () => {
+    it('counts the active Games only', async () => {
+      const response = await fetch(`${api.baseUrl}/v1/catalog`);
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toBe(catalogCacheControl);
+      expect(await response.json()).toEqual({ data: { gameCount: extraGameCount + 8 } });
     });
   });
 

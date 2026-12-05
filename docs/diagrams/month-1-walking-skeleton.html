@@ -64,7 +64,7 @@
           </g>
           <g data-step="2">
             <path class="flow" d="M260 130 H438" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-seq)" />
-            <text class="label" x="350" y="123" text-anchor="middle">GET /v1/games</text>
+            <text class="label" x="350" y="123" text-anchor="middle">GET /v1/todays-pick, /v1/games …</text>
           </g>
           <g data-step="3">
             <path class="flow" d="M440 170 H618" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-seq)" />
@@ -115,7 +115,10 @@
           </li>
           <li>
             <b><code>web</code> calls the API through the generated client</b>
-            (<code>packages/api-contract</code>, ADR 0001). The website never touches the database.
+            (<code>packages/api-contract</code>, ADR 0001), in parallel: Today's pick
+            (<code>/v1/todays-pick</code>), the newest, Featured and brain-teaser Games
+            (<code>/v1/games</code> with filters), the Categories with counts and the Catalog count.
+            The website never touches the database.
           </li>
           <li><b>The API's catalog module reads active games</b> from Postgres through Prisma.</li>
           <li><b>Postgres returns the rows.</b> The catalog module owns the <code>games</code> table (ADR 0006).</li>

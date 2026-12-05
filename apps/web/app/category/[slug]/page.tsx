@@ -1,0 +1,48 @@
+import type { CategorySummary } from '@wgp/api-contract';
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { GameListing } from '../../../components/discovery/game-listing';
+import { ListingHeader } from '../../../components/discovery/listing-header';
+import { MoreCategories } from '../../../components/discovery/more-categories';
+import { listCategories } from '../../../lib/categories';
+import { categoryLooks } from '../../../lib/category-looks';
+import { listGamePages, listingPage } from '../../../lib/games';
+import { siteName } from '../../../lib/site';
+
+// shortcut: rendered on every request so the build needs no running API, spec 6 switches to ISR
+export const dynamic = 'force-dynamic';
+
+type Props = {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ page?: string | string[] }>;
+};
+
+async function findCategory(slug: string): Promise<CategorySummary> {
+  return (await listCategories()).find((category) => category.slug === slug) ?? notFound();
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { name } = await findCategory((await params).slug);
+  return {
+    title: `${name} games: play free on ${siteName}`,
+    description: `Play ${name.toLowerCase()} games free in your browser on ${siteName}. No downloads, no sign-up.`,
+  };
+}
+
+export default async function CategoryPage({ params, searchParams }: Props) {
+  const { slug } = await params;
+  const page = listingPage((await searchParams).page);
+  const category = await findCategory(slug);
+  const { games, more } = await listGamePages({ category: category.slug }, page);
+  return (
+    <main className="page-container py-4 md:py-6">
+      <ListingHeader
+        title={category.name}
+        gameCount={category.gameCount}
+        look={categoryLooks[category.slug]}
+      />
+      <GameListing games={games} more={more} nextHref={`/category/${slug}?page=${page + 1}`} />
+      <MoreCategories except={category.slug} />
+    </main>
+  );
+}

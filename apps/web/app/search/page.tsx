@@ -1,0 +1,63 @@
+import type { Metadata } from 'next';
+import { MoreCategories } from '../../components/discovery/more-categories';
+import { SearchField } from '../../components/layout/search-field';
+import { EmptyState } from '../../components/ui/empty-state';
+import { GameGrid } from '../../components/ui/game-grid';
+import { SectionHeading } from '../../components/ui/section-heading';
+import { countGames } from '../../lib/games';
+import { apiClient } from '../../lib/api';
+import { siteName } from '../../lib/site';
+
+export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  title: `Search games: ${siteName}`,
+  robots: { index: false },
+};
+
+const maxQueryLength = 100;
+const resultCount = 48;
+const suggestionCount = 12;
+
+type Props = { searchParams: Promise<{ q?: string | string[] }> };
+
+export default async function SearchPage({ searchParams }: Props) {
+  const raw = (await searchParams).q;
+  const q = (typeof raw === 'string' ? raw : '').trim().slice(0, maxQueryLength);
+  const games = q ? (await apiClient().searchGames({ q, limit: resultCount })).data : [];
+  const suggestions =
+    q && games.length === 0 ? (await apiClient().listGames({ limit: suggestionCount })).data : [];
+  return (
+    <main className="page-container py-4 md:py-6">
+      <h1 className="text-display-xl">{q ? `Results for “${q}”` : 'Search games'}</h1>
+      <SearchField defaultValue={q} autoFocus={!q} className="mt-4 mb-6 max-w-140" />
+      {q && games.length > 0 ? (
+        <section aria-label="Results">
+          <p className="mb-4 font-bold text-soft">
+            {games.length === resultCount
+              ? `Top ${countGames(resultCount)}`
+              : countGames(games.length)}{' '}
+            found
+          </p>
+          <GameGrid games={games} />
+        </section>
+      ) : null}
+      {q && games.length === 0 ? (
+        <>
+          <EmptyState title={`No games match “${q}”`}>
+            Check the spelling, or try one of these.
+          </EmptyState>
+          {suggestions.length > 0 ? (
+            <section aria-labelledby="new-to-try" className="mt-10">
+              <SectionHeading id="new-to-try">New games to try</SectionHeading>
+              <div className="mt-4">
+                <GameGrid games={suggestions} aboveTheFold={false} />
+              </div>
+            </section>
+          ) : null}
+        </>
+      ) : null}
+      <MoreCategories title={q ? 'More categories' : 'Categories'} />
+    </main>
+  );
+}

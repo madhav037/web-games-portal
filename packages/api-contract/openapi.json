@@ -24,6 +24,32 @@
               "default": 24,
               "type": "integer"
             }
+          },
+          {
+            "name": "category",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/CategorySlug"
+            }
+          },
+          {
+            "name": "tag",
+            "required": false,
+            "in": "query",
+            "description": "A Tag slug",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "featured",
+            "required": false,
+            "in": "query",
+            "description": "Only Featured Games",
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -39,6 +65,47 @@
           },
           "400": {
             "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Catalog"
+        ]
+      }
+    },
+    "/v1/todays-pick": {
+      "get": {
+        "operationId": "CatalogController_getTodaysPick",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "One Game for everyone today: a daily rotation of the Featured Games, else the newest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "GAME_NOT_FOUND when the Catalog is empty",
             "content": {
               "application/json": {
                 "schema": {
@@ -190,11 +257,156 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Every Category, sorted by name",
+            "description": "Every Category, sorted by name, with its active Game count and cover",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CategoryList"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Catalog"
+        ]
+      }
+    },
+    "/v1/search": {
+      "get": {
+        "operationId": "CatalogController_searchGames",
+        "parameters": [
+          {
+            "name": "q",
+            "required": true,
+            "in": "query",
+            "description": "What the player typed",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 48,
+              "default": 24,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Active Games matching the words, best title matches first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Catalog"
+        ]
+      }
+    },
+    "/v1/tags/{slug}": {
+      "get": {
+        "operationId": "CatalogController_getTag",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One Tag with its active Game count",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "TAG_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Catalog"
+        ]
+      }
+    },
+    "/v1/catalog": {
+      "get": {
+        "operationId": "CatalogController_summariseCatalog",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Counts across the Catalog",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogSummaryResponse"
                 }
               }
             }
@@ -232,6 +444,7 @@
           "VALIDATION_FAILED",
           "NOT_FOUND",
           "GAME_NOT_FOUND",
+          "TAG_NOT_FOUND",
           "INTERNAL_ERROR",
           "SERVICE_UNAVAILABLE"
         ]
@@ -291,6 +504,28 @@
           "error"
         ]
       },
+      "CategorySlug": {
+        "type": "string",
+        "enum": [
+          "puzzle",
+          "arcade",
+          "action",
+          "simulation",
+          "platformer-obby",
+          "adventure",
+          "racing-driving",
+          "shooting",
+          "idle-clicker",
+          "2-player-multiplayer",
+          "strategy",
+          "animals",
+          "board-card",
+          "sports",
+          "dress-up-makeover",
+          "word-quiz",
+          "cooking"
+        ]
+      },
       "Game": {
         "type": "object",
         "properties": {
@@ -311,6 +546,10 @@
           "publishedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "featured": {
+            "type": "boolean",
+            "description": "Hand-picked for the home page"
           }
         },
         "required": [
@@ -318,7 +557,8 @@
           "title",
           "embedUrl",
           "thumbnailUrl",
-          "publishedAt"
+          "publishedAt",
+          "featured"
         ]
       },
       "PageMeta": {
@@ -358,28 +598,6 @@
           "landscape",
           "portrait",
           "both"
-        ]
-      },
-      "CategorySlug": {
-        "type": "string",
-        "enum": [
-          "puzzle",
-          "arcade",
-          "action",
-          "simulation",
-          "platformer-obby",
-          "adventure",
-          "racing-driving",
-          "shooting",
-          "idle-clicker",
-          "2-player-multiplayer",
-          "strategy",
-          "animals",
-          "board-card",
-          "sports",
-          "dress-up-makeover",
-          "word-quiz",
-          "cooking"
         ]
       },
       "Category": {
@@ -422,6 +640,10 @@
             "type": "string",
             "format": "date-time"
           },
+          "featured": {
+            "type": "boolean",
+            "description": "Hand-picked for the home page"
+          },
           "description": {
             "type": "string",
             "nullable": true
@@ -461,6 +683,7 @@
           "embedUrl",
           "thumbnailUrl",
           "publishedAt",
+          "featured",
           "description",
           "howToPlay",
           "orientation",
@@ -502,6 +725,10 @@
             "type": "string",
             "format": "date-time"
           },
+          "featured": {
+            "type": "boolean",
+            "description": "Hand-picked for the home page"
+          },
           "category": {
             "nullable": true,
             "description": "The Game’s most specific Category",
@@ -519,6 +746,7 @@
           "embedUrl",
           "thumbnailUrl",
           "publishedAt",
+          "featured",
           "category"
         ]
       },
@@ -540,13 +768,44 @@
           "meta"
         ]
       },
+      "CategorySummary": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CategorySlug"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "gameCount": {
+            "type": "integer",
+            "description": "Active Games in this Category"
+          },
+          "thumbnailUrl": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true,
+            "description": "Art of one of its active Games, preferring Games in fewest Categories"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "gameCount",
+          "thumbnailUrl"
+        ]
+      },
       "CategoryList": {
         "type": "object",
         "properties": {
           "data": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Category"
+              "$ref": "#/components/schemas/CategorySummary"
             }
           },
           "meta": {
@@ -556,6 +815,60 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "Tag": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "gameCount": {
+            "type": "integer",
+            "description": "Active Games with this Tag"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "gameCount"
+        ]
+      },
+      "TagResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Tag"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "CatalogSummary": {
+        "type": "object",
+        "properties": {
+          "gameCount": {
+            "type": "integer",
+            "description": "Active Games in the Catalog"
+          }
+        },
+        "required": [
+          "gameCount"
+        ]
+      },
+      "CatalogSummaryResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CatalogSummary"
+          }
+        },
+        "required": [
+          "data"
         ]
       }
     }

@@ -8,13 +8,16 @@ import {
 import { ErrorResponse } from '../../common/api-schemas.js';
 import type { Page } from '../../common/page.js';
 import { CatalogService } from './catalog.service.js';
-import { type CategoryDto, CategoryList } from './category.dto.js';
+import { type CatalogSummaryDto, CatalogSummaryResponse } from './catalog-summary.dto.js';
+import { CategoryList, type CategorySummaryDto } from './category.dto.js';
+import { type TagDto, TagResponse } from './tag.dto.js';
 import {
   type GameDetailDto,
   type GameDto,
   GameList,
   GameResponse,
   ListGamesQuery,
+  SearchGamesQuery,
   type SimilarGameDto,
   SimilarGameList,
   SimilarGamesQuery,
@@ -33,6 +36,21 @@ export class CatalogController {
   @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
   listGames(@Query() query: ListGamesQuery): Promise<Page<GameDto>> {
     return this.catalog.listGames(query);
+  }
+
+  @Get('todays-pick')
+  @Header('Cache-Control', catalogCacheControl)
+  @ApiOkResponse({
+    description:
+      'One Game for everyone today: a daily rotation of the Featured Games, else the newest',
+    type: GameResponse,
+  })
+  @ApiNotFoundResponse({
+    description: 'GAME_NOT_FOUND when the Catalog is empty',
+    type: ErrorResponse,
+  })
+  getTodaysPick(): Promise<GameDetailDto> {
+    return this.catalog.getTodaysPick();
   }
 
   @Get('games/:slug')
@@ -60,8 +78,37 @@ export class CatalogController {
 
   @Get('categories')
   @Header('Cache-Control', catalogCacheControl)
-  @ApiOkResponse({ description: 'Every Category, sorted by name', type: CategoryList })
-  listCategories(): Promise<Page<CategoryDto>> {
+  @ApiOkResponse({
+    description: 'Every Category, sorted by name, with its active Game count and cover',
+    type: CategoryList,
+  })
+  listCategories(): Promise<Page<CategorySummaryDto>> {
     return this.catalog.listCategories();
+  }
+
+  @Get('search')
+  @Header('Cache-Control', catalogCacheControl)
+  @ApiOkResponse({
+    description: 'Active Games matching the words, best title matches first',
+    type: GameList,
+  })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
+  searchGames(@Query() query: SearchGamesQuery): Promise<Page<GameDto>> {
+    return this.catalog.searchGames(query);
+  }
+
+  @Get('tags/:slug')
+  @Header('Cache-Control', catalogCacheControl)
+  @ApiOkResponse({ description: 'One Tag with its active Game count', type: TagResponse })
+  @ApiNotFoundResponse({ description: 'TAG_NOT_FOUND', type: ErrorResponse })
+  getTag(@Param('slug') slug: string): Promise<TagDto> {
+    return this.catalog.getTag(slug);
+  }
+
+  @Get('catalog')
+  @Header('Cache-Control', catalogCacheControl)
+  @ApiOkResponse({ description: 'Counts across the Catalog', type: CatalogSummaryResponse })
+  summariseCatalog(): Promise<CatalogSummaryDto> {
+    return this.catalog.summarise();
   }
 }

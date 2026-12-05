@@ -7,6 +7,7 @@ const game = {
   embedUrl: 'https://playgama.com/export/game/master-chess',
   thumbnailUrl: 'https://static.playgama.com/master-chess.png',
   publishedAt: '2026-11-29T10:00:00.000Z',
+  featured: false,
 };
 
 function respondWith(status: number, body: string, headers: Record<string, string> = {}) {
@@ -33,6 +34,49 @@ describe('API client', () => {
 
     expect(page).toEqual({ data: [game], meta: { nextCursor: 'next' } });
     expect(requests[0]?.url).toBe('http://api.test/v1/games?cursor=abc&limit=5');
+  });
+
+  it('reads the Catalog summary out of its envelope', async () => {
+    const { client, requests } = respondWith(200, JSON.stringify({ data: { gameCount: 106 } }), {
+      'content-type': 'application/json',
+    });
+
+    expect(await client.getCatalogSummary()).toEqual({ gameCount: 106 });
+    expect(requests[0]?.url).toBe('http://api.test/v1/catalog');
+  });
+
+  it("returns today's pick", async () => {
+    const pick = { ...game, description: 'Draw paths for penguins.' };
+    const { client, requests } = respondWith(200, JSON.stringify({ data: pick }), {
+      'content-type': 'application/json',
+    });
+
+    expect(await client.getTodaysPick()).toEqual(pick);
+    expect(requests[0]?.url).toBe('http://api.test/v1/todays-pick');
+  });
+
+  it('searches with the query and returns the found Games', async () => {
+    const { client, requests } = respondWith(
+      200,
+      JSON.stringify({ data: [game], meta: { nextCursor: null } }),
+      { 'content-type': 'application/json' },
+    );
+
+    expect(await client.searchGames({ q: 'chess', limit: 5 })).toEqual({
+      data: [game],
+      meta: { nextCursor: null },
+    });
+    expect(requests[0]?.url).toBe('http://api.test/v1/search?q=chess&limit=5');
+  });
+
+  it('reads one Tag out of its envelope', async () => {
+    const tag = { slug: 'brain-training', name: 'brain training', gameCount: 4 };
+    const { client, requests } = respondWith(200, JSON.stringify({ data: tag }), {
+      'content-type': 'application/json',
+    });
+
+    expect(await client.getTag('brain-training')).toEqual(tag);
+    expect(requests[0]?.url).toBe('http://api.test/v1/tags/brain-training');
   });
 
   it('throws an ApiError carrying the code, requestId and status from the error envelope', async () => {

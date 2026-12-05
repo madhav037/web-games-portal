@@ -65,6 +65,7 @@ model Game {
   playsOnPhone       Boolean          @default(false) @map("plays_on_phone")
   playsOnPc          Boolean          @default(false) @map("plays_on_pc")
   hasInGamePurchases Boolean          @default(false) @map("has_in_game_purchases")
+  featured           Boolean          @default(false)
   embedUrl           String           @map("embed_url")
   thumbnailUrl       String           @map("thumbnail_url")
   status             GameStatus       @default(active)
@@ -77,6 +78,7 @@ model Game {
 
   @@unique([feedId, feedGameId])
   @@index([status, publishedAt])
+  @@index([title(ops: raw("gin_trgm_ops"))], type: Gin, map: "games_title_trgm_idx")
   @@map("games")
 }
 

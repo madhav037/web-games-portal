@@ -4,6 +4,7 @@ export const errorStatus = {
   VALIDATION_FAILED: HttpStatus.BAD_REQUEST,
   NOT_FOUND: HttpStatus.NOT_FOUND,
   GAME_NOT_FOUND: HttpStatus.NOT_FOUND,
+  TAG_NOT_FOUND: HttpStatus.NOT_FOUND,
   INTERNAL_ERROR: HttpStatus.INTERNAL_SERVER_ERROR,
   SERVICE_UNAVAILABLE: HttpStatus.SERVICE_UNAVAILABLE,
 } as const satisfies Record<string, HttpStatus>;

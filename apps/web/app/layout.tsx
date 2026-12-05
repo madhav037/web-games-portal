@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+import { RecentGamesFlag } from '../components/home/keep-playing';
 import { CategoryChipRow } from '../components/layout/category-chip-row';
 import { HiddenOnGamePage } from '../components/layout/hidden-on-game-page';
 import { SiteFooter } from '../components/layout/site-footer';
@@ -17,8 +18,9 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={fontVariables}>
+    <html lang="en" className={fontVariables} suppressHydrationWarning>
       <body>
+        <RecentGamesFlag />
         <HiddenOnGamePage>
           <SiteHeader />
           <CategoryChipRow />

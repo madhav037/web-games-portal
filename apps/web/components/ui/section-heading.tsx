@@ -4,10 +4,12 @@ import { Button } from './button';
 export function SectionHeading({
   id,
   seeAllHref,
+  action,
   children,
 }: {
   id: string;
   seeAllHref?: string;
+  action?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -19,7 +21,9 @@ export function SectionHeading({
         <Button variant="text" href={seeAllHref}>
           See all
         </Button>
-      ) : null}
+      ) : (
+        action
+      )}
     </div>
   );
 }

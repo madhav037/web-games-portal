@@ -4,21 +4,27 @@ import type { CSSProperties } from 'react';
 import { lookOf } from '../../lib/category-looks';
 import { LinkPending } from './link-pending';
 
+export type TileGame = Pick<Game, 'slug' | 'title' | 'thumbnailUrl'>;
+
 export const tileArtClassName = 'aspect-square w-full rounded-md bg-skeleton';
 
 // shortcut: sizes thumbnails through Playgama's CDN width parameter, until the worker pre-sizes them into R2 (technical-design §8)
-function thumbnailSrcSet(thumbnailUrl: string): string | undefined {
+export function thumbnailAt(thumbnailUrl: string, width: number): string | undefined {
   if (!URL.canParse(thumbnailUrl)) return undefined;
-  return [320, 384, 448]
-    .map((width) => {
-      const url = new URL(thumbnailUrl);
-      url.searchParams.set('width', String(width));
-      return `${url.href} ${width}w`;
-    })
-    .join(', ');
+  const url = new URL(thumbnailUrl);
+  url.searchParams.set('width', String(width));
+  return url.href;
 }
 
-type TileLook = 'grid' | 'next' | 'quick' | 'square';
+export function thumbnailSrcSet(
+  thumbnailUrl: string,
+  widths: number[] = [160, 240, 320, 384, 448],
+): string | undefined {
+  if (!URL.canParse(thumbnailUrl)) return undefined;
+  return widths.map((width) => `${thumbnailAt(thumbnailUrl, width)} ${width}w`).join(', ');
+}
+
+type TileLook = 'grid' | 'next' | 'quick' | 'square' | 'mosaic';
 
 const looks: Record<TileLook, { link: string; art: string; title: string }> = {
   grid: {
@@ -41,6 +47,12 @@ const looks: Record<TileLook, { link: string; art: string; title: string }> = {
     art: tileArtClassName,
     title: 'mt-1.5 line-clamp-2 font-display text-xs md:text-sm',
   },
+  mosaic: {
+    link: 'block size-full overflow-hidden rounded-md bg-skeleton shadow-lift',
+    art: 'size-full',
+    title:
+      'absolute bottom-1.5 left-1.5 line-clamp-2 max-w-[calc(100%-12px)] px-2 pt-0.75 pb-0.5 text-xs tile-label md:bottom-2 md:left-2 md:text-sm in-data-big:text-base md:in-data-big:text-lg',
+  },
 };
 
 export function GameTile({
@@ -49,17 +61,20 @@ export function GameTile({
   priority = false,
   look = 'grid',
   category,
+  isNew = false,
 }: {
-  game: Game;
+  game: TileGame;
   sizes: string;
   priority?: boolean;
   look?: TileLook;
   category?: Category | null;
+  isNew?: boolean;
 }) {
   const style = looks[look];
   return (
     <Link
       href={`/game/${game.slug}`}
+      prefetch={false}
       className={`relative motion-lift motion-press motion-press-tile ${style.link}`}
     >
       <img
@@ -85,6 +100,11 @@ export function GameTile({
           </span>
         ) : null}
       </span>
+      {isNew ? (
+        <span className="absolute top-1.5 right-1.5 rounded-sm bg-sun px-2 py-px text-xs font-extrabold text-on-brand md:top-2 md:right-2">
+          New
+        </span>
+      ) : null}
       <LinkPending />
     </Link>
   );

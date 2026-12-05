@@ -1,7 +1,18 @@
 import { ApiProperty, ApiPropertyOptional, ApiSchema } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import type { GameOrientation } from '@wgp/db';
-import { IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { type CategorySlug, categorySlugList, type GameOrientation } from '@wgp/db';
+import {
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 import { PageMeta } from '../../common/api-schemas.js';
 import { CategoryDto } from './category.dto.js';
 
@@ -21,6 +32,9 @@ export class GameDto {
 
   @ApiProperty({ type: String, format: 'date-time' })
   publishedAt!: Date;
+
+  @ApiProperty({ description: 'Hand-picked for the home page' })
+  featured!: boolean;
 }
 
 const gameOrientations = ['landscape', 'portrait', 'both'] as const satisfies GameOrientation[];
@@ -103,5 +117,39 @@ export class ListGamesQuery {
   @IsInt()
   @Min(1)
   @Max(100)
+  limit: number = 24;
+
+  @ApiPropertyOptional({ enum: categorySlugList, enumName: 'CategorySlug' })
+  @IsOptional()
+  @IsIn(categorySlugList)
+  category?: CategorySlug;
+
+  @ApiPropertyOptional({ description: 'A Tag slug' })
+  @IsOptional()
+  @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, { message: 'tag must be a Tag slug' })
+  tag?: string;
+
+  @ApiPropertyOptional({ type: Boolean, description: 'Only Featured Games' })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
+  @IsBoolean()
+  featured?: boolean;
+}
+
+export class SearchGamesQuery {
+  @ApiProperty({ minLength: 1, maxLength: 100, description: 'What the player typed' })
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  q!: string;
+
+  @ApiPropertyOptional({ type: 'integer', minimum: 1, maximum: 48, default: 24 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(48)
   limit: number = 24;
 }
