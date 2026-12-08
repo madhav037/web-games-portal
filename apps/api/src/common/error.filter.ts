@@ -10,6 +10,25 @@ import type { ServerResponse } from 'node:http';
 import { AppError, errorStatus } from './errors.js';
 import { requestIdHeader } from './request-context.js';
 
+const databaseUnreachableCodes = new Set([
+  'P1001',
+  'P1002',
+  'P1017',
+  'P2024',
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'ETIMEDOUT',
+  '57P01',
+  '57P02',
+  '57P03',
+]);
+
+function isDatabaseUnreachable(exception: unknown): boolean {
+  if (!(exception instanceof Error)) return false;
+  if (exception.message.startsWith('Connection terminated')) return true;
+  return 'code' in exception && databaseUnreachableCodes.has(String(exception.code));
+}
+
 export function sendError(
   response: ServerResponse,
   error: AppError,
@@ -49,6 +68,11 @@ export class ErrorFilter implements ExceptionFilter {
       }
     }
     this.logger.error(exception);
-    sendError(response, new AppError('INTERNAL_ERROR', 'Internal server error'));
+    sendError(
+      response,
+      isDatabaseUnreachable(exception)
+        ? new AppError('SERVICE_UNAVAILABLE', 'Service unavailable')
+        : new AppError('INTERNAL_ERROR', 'Internal server error'),
+    );
   }
 }
