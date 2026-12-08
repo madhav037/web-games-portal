@@ -9,13 +9,11 @@ import {
 } from '../../lib/recent-games';
 import { useRecentGames } from '../../lib/use-recent-games';
 import { Button } from '../ui/button';
-import { GameTile } from '../ui/game-tile';
-import { Rail } from '../ui/rail';
+import { Rail, RailTile, railTileClassName } from '../ui/rail';
 import { SectionHeading } from '../ui/section-heading';
 import { TileSkeleton } from '../ui/skeleton';
 
 const shownCount = 8;
-const tileClassName = 'w-23 shrink-0 md:w-33';
 const flagScript = `try{if(JSON.parse(localStorage.getItem(${JSON.stringify(recentGamesKey)})||"[]").length)document.documentElement.dataset.recent=""}catch(e){}`;
 
 export function RecentGamesFlag() {
@@ -54,15 +52,11 @@ function KeepPlaying() {
         <Rail>
           {games === null
             ? Array.from({ length: 4 }, (_, index) => (
-                <li key={index} className={tileClassName}>
+                <li key={index} className={railTileClassName}>
                   <TileSkeleton />
                 </li>
               ))
-            : games.slice(0, shownCount).map((game) => (
-                <li key={game.slug} className={tileClassName}>
-                  <GameTile game={game} look="square" sizes="(min-width: 768px) 132px, 92px" />
-                </li>
-              ))}
+            : games.slice(0, shownCount).map((game) => <RailTile key={game.slug} game={game} />)}
         </Rail>
       </div>
     </section>

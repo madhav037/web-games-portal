@@ -18,7 +18,5 @@ test('an unknown Tag is a 404', async ({ page }) => {
   const response = await page.goto('/tag/no-such-tag');
 
   expect(response?.status()).toBe(404);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    'This page is not in the arcade',
-  );
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wrong turn');
 });

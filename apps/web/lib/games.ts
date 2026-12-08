@@ -21,6 +21,18 @@ export function listSimilarGamesOrNone(slug: string, limit: number): Promise<Sim
   });
 }
 
+export async function listPicksOrNone(limit: number): Promise<Game[]> {
+  const [featured, newest] = await Promise.all([
+    loadOptional('Our picks', async (api) => (await api.listGames({ featured: true, limit })).data),
+    loadOptional('The newest Games', async (api) => (await api.listGames({ limit })).data),
+  ]);
+  return featured.length > 0 ? featured : newest;
+}
+
+export async function randomGameOrNone(): Promise<Game | undefined> {
+  return (await loadOptional('A random Game', async (api) => [await api.getRandomGame()]))[0];
+}
+
 export function countGames(count: number): string {
   return `${count.toLocaleString('en-US')} ${count === 1 ? 'game' : 'games'}`;
 }

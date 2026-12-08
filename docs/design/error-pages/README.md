@@ -6,48 +6,39 @@ The prototype asks one question: what should a player see when they hit a dead e
 - **Game 404:** an unknown game slug, served by `app/game/[slug]/not-found.tsx`. It keeps the slim Game top bar.
 - **500:** a server or API failure, served by `app/error.tsx` and reused by `app/global-error.tsx`.
 
-The owner picks one variant, or mixes parts of several. Nothing in `error.tsx`, `not-found.tsx` or `global-error.tsx` has changed yet.
+## The pick
 
-## How to view it
+On 2026-12-09 the owner picked **variant B, "Band", for all three cases**. It was built in issue #44, which also deleted the prototype code. The decisions were:
 
-The prototype code is throwaway. Delete it once a variant is chosen:
+1. B for the 404, the game 404 and the 500.
+2. The game 404 uses B's dark stage, fed by searching the words of the dead slug. Because one "closest match" is often wrong, the stage shows the top match plus a short "Also close" row of the next matches.
+3. No Bangers sound word. `DESIGN.md` stays as it is.
+4. A "Surprise me" button opens a random Game (new endpoint `GET /v1/random-game`). It sits in the 404 band next to the search field, and on the game 404 stage next to "Play it now". The 500 page leaves it out, because it needs the API.
+5. The dead path reaches the game 404 through `proxy.ts` (ADR 0010). The search API itself falls back to matching any word, ranked by the title words, when no Game matches every word.
+6. The 500 page offers this device's Keep playing rail, keeps the Game top bar on `/game/*` and in `global-error`, and retries by itself with a growing delay. Try again stays the one sun action.
 
-- `apps/web/components/prototype-error-pages/`
-- `apps/web/app/prototype/error-pages/`
-- `apps/web/app/game/prototype-not-found/`
+What changed from the prototype in the build:
 
-Both routes call `notFound()` in production builds.
+- The 404 reuses the home page's Today's pick band (`PickBand`), so the pick's art sits on the left on desktop, as on Home.
+- The 500 page's recent games sit under the dark band, in the same Keep playing and moods row as Home, instead of inside the band: the rail's "Clear" button has no readable colour on the dark stage.
+- The 404 also shows the Keep playing row, so a returning player gets their own games even while the API is down.
 
-The local database `wgp` is missing the `20261203180000_square_thumbnail` migration. Against `wgp`, every games call fails with INTERNAL_ERROR, and the 404 variants would quietly show their API-down fallbacks. The screenshots therefore come from a copy, `wgp_errorpages_proto`, with the migrations applied; `wgp` itself was only read. Run:
+The prototype itself is kept on branch `madhav037/error-pages-design` (commits `e7dc36c` and `ba87e9b`); its routes and run steps no longer exist on `main`. Everything from "The variants" on describes the prototype as it was offered.
 
-```sh
-pnpm --filter @wgp/api... build
-cd apps/api && PORT=3401 DATABASE_URL=postgresql://wgp:wgp@localhost:5432/wgp_errorpages_proto REDIS_URL=redis://localhost:6379/8 WEB_ORIGIN=http://localhost:3400 node dist/main.js
-API_BASE_URL=http://localhost:3401 PORT=3400 pnpm --filter @wgp/web dev
-```
+## The built pages
 
-Once a variant is picked, drop the copy:
+Screenshots of the built pages are in `built/`, taken against a copy of the local catalogue (110 games); phone at 390 px and 2x scale, desktop at 1440 px.
 
-```sh
-docker exec web-games-portal-postgres-1 psql -U wgp -d postgres -c "DROP DATABASE wgp_errorpages_proto"
-```
-
-With both servers running, open these on port 3400:
-
-| Case     | URL                                                    |
-| -------- | ------------------------------------------------------ |
-| 404      | `/prototype/error-pages?case=404&variant=A`            |
-| Game 404 | `/game/prototype-not-found?variant=A`                  |
-| 500      | `/prototype/error-pages?case=500&variant=A`            |
-
-A floating bar switches between variants and cases. The arrow keys `←` and `→` also cycle through the variants. Add `&shot=1` to hide the bar.
-
-Two optional parameters change the dead URL the page reacts to:
-
-- `&path=/games/some-title` on the 404 route
-- `&slug=some-title` on the game route
-
-The game route sits under `/game/` so that it gets the real game-page shell: no site header and no tab bar.
+| File | What |
+| --- | --- |
+| `404-phone.jpg`, `404-desktop.jpg` | `/no-such-page` for a returning player |
+| `404-first-visit-phone.jpg` | The same with no recent games |
+| `404-api-down-phone.jpg` | The 404 with the API stopped: no pick, no mosaic, Keep playing and moods |
+| `game-404-phone.jpg`, `game-404-desktop.jpg` | `/game/robot-battle-3d`: Robot Panic on the stage, then Also close and More to play |
+| `game-404-no-match-phone.jpg`, `game-404-no-match-desktop.jpg` | `/game/zzzz-qqqq`: no match, so the grid carries the page |
+| `500-phone.jpg`, `500-desktop.jpg` | Home with the API stopped |
+| `500-game-page-phone.jpg`, `500-game-page-desktop.jpg` | A Game page with the API stopped: the Game top bar stays |
+| `500-first-visit-phone.jpg` | The 500 with no recent games |
 
 ## The variants
 
