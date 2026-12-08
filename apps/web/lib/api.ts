@@ -1,9 +1,10 @@
 import { type ApiClient, createApiClient } from '@wgp/api-contract';
 import { readApiBaseUrl, readCatalogRevalidateSeconds } from './env';
 
+const defaultTimeoutMs = 5000;
 const optionalTimeoutMs = 3000;
 
-export function apiClient(signal?: AbortSignal): ApiClient {
+export function apiClient(signal = AbortSignal.timeout(defaultTimeoutMs)): ApiClient {
   const revalidate = readCatalogRevalidateSeconds(process.env.CATALOG_REVALIDATE_SECONDS);
   return createApiClient({
     baseUrl: readApiBaseUrl(process.env.API_BASE_URL),
@@ -13,7 +14,7 @@ export function apiClient(signal?: AbortSignal): ApiClient {
   });
 }
 
-export function uncachedApiClient(signal?: AbortSignal): ApiClient {
+export function uncachedApiClient(signal = AbortSignal.timeout(defaultTimeoutMs)): ApiClient {
   return createApiClient({ baseUrl: readApiBaseUrl(process.env.API_BASE_URL), signal });
 }
 
