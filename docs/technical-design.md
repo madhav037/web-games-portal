@@ -377,7 +377,7 @@ Display sizes are 20, 26, 32, 44 and 72 px. Big headings scale between the phone
 | `events` | Ingests play events → queue |
 | `reports` | Broken-game and content reports |
 | `admin` | Hide or feature games, edit descriptions, see reports (admin role + 2FA) |
-| `health` | `/health` (alive) and `/ready` (database + Redis reachable) |
+| `health` | `/health` (alive) and `/ready` (database reachable with every shipped migration applied, Redis reachable) |
 
 ### 9.2 API conventions
 - REST + JSON under `/v1/...`. The **OpenAPI spec is the contract**: written or generated from code, checked in CI, and used to generate the TypeScript client for `web`.
