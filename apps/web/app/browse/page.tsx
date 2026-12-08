@@ -6,15 +6,19 @@ import { SectionHeading } from '../../components/ui/section-heading';
 import { apiClient } from '../../lib/api';
 import { listCategories } from '../../lib/categories';
 import { listGamePages, listingPage } from '../../lib/games';
+import { pageMetadata } from '../../lib/seo';
 import { siteName } from '../../lib/site';
 
 // shortcut: rendered on every request so the build needs no running API, spec 6 switches to ISR
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = {
-  title: `All games: play free on ${siteName}`,
-  description: `Every game on ${siteName}, free in your browser. Pick a category or scroll the newest.`,
-};
+export function generateMetadata(): Metadata {
+  return pageMetadata({
+    path: '/browse',
+    title: `All games: play free on ${siteName}`,
+    description: `Every game on ${siteName}, free in your browser. Pick a category or scroll the newest.`,
+  });
+}
 
 type Props = { searchParams: Promise<{ page?: string | string[] }> };
 

@@ -7,14 +7,18 @@ import { SiteFooter } from '../components/layout/site-footer';
 import { SiteHeader } from '../components/layout/site-header';
 import { TabBar } from '../components/layout/tab-bar';
 import { fontVariables } from '../lib/fonts';
-import { siteName } from '../lib/site';
+import { readSiteIndexing, readSiteUrl } from '../lib/env';
+import { siteMetadata } from '../lib/seo';
 import './globals.css';
 
-export const metadata: Metadata = {
-  title: siteName,
-  applicationName: siteName,
-  description: 'Free browser games, instant play.',
-};
+export const dynamic = 'force-dynamic';
+
+export function generateMetadata(): Metadata {
+  return siteMetadata(
+    readSiteUrl(process.env.SITE_URL),
+    readSiteIndexing(process.env.SITE_INDEXING),
+  );
+}
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

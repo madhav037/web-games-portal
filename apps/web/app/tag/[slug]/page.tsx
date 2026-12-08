@@ -7,6 +7,7 @@ import { ListingHeader } from '../../../components/discovery/listing-header';
 import { MoreCategories } from '../../../components/discovery/more-categories';
 import { apiClient } from '../../../lib/api';
 import { listGamePages, listingPage } from '../../../lib/games';
+import { pageMetadata } from '../../../lib/seo';
 import { siteName } from '../../../lib/site';
 
 // shortcut: rendered on every request so the build needs no running API, spec 6 switches to ISR
@@ -30,10 +31,11 @@ const titleOf = ({ name }: Tag) => `${name.charAt(0).toUpperCase()}${name.slice(
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const tag = await findTag((await params).slug);
-  return {
+  return pageMetadata({
+    path: `/tag/${tag.slug}`,
     title: `${titleOf(tag)}: play free on ${siteName}`,
     description: `Play ${tag.name} games free in your browser on ${siteName}. No downloads, no sign-up.`,
-  };
+  });
 }
 
 export default async function TagPage({ params, searchParams }: Props) {

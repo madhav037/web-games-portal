@@ -3,9 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { iconNames } from '../components/ui/icon';
 import { listCategoriesOrNone } from './categories';
 import { categoryLooks } from './category-looks';
+import { colourToken } from './design-tokens';
 
 const stylesheet = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
-const onBrand = /--color-on-brand:\s*(#[0-9a-f]{6});/i.exec(stylesheet)?.[1];
+const onBrand = colourToken(stylesheet, 'on-brand');
 const tokenColours = [...stylesheet.matchAll(/--color-[a-z-]+:\s*(#[0-9a-f]{6});/gi)].map(
   ([, hex]) => hex?.toLowerCase(),
 );
@@ -36,7 +37,7 @@ describe('the Category registry', () => {
   it.each(Object.entries(categoryLooks))(
     'gives %s a colour with at least 5.5:1 contrast against on-brand text',
     (_slug, { colour }) => {
-      expect(contrast(colour, onBrand ?? '')).toBeGreaterThanOrEqual(5.5);
+      expect(contrast(colour, onBrand)).toBeGreaterThanOrEqual(5.5);
     },
   );
 

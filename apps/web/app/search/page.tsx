@@ -6,14 +6,19 @@ import { GameGrid } from '../../components/ui/game-grid';
 import { SectionHeading } from '../../components/ui/section-heading';
 import { countGames } from '../../lib/games';
 import { apiClient } from '../../lib/api';
+import { pageMetadata } from '../../lib/seo';
 import { siteName } from '../../lib/site';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = {
-  title: `Search games: ${siteName}`,
-  robots: { index: false },
-};
+export function generateMetadata(): Metadata {
+  return pageMetadata({
+    path: '/search',
+    title: `Search games: ${siteName}`,
+    description: `Search every free game on ${siteName} by name.`,
+    indexable: false,
+  });
+}
 
 const maxQueryLength = 100;
 const resultCount = 48;
