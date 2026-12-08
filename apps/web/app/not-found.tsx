@@ -6,6 +6,7 @@ import { siteName } from '../lib/site';
 export const metadata: Metadata = {
   title: `Page not found: ${siteName}`,
   description: `This page is not on ${siteName}. Head back to the free games.`,
+  robots: { index: false },
 };
 
 export default function NotFound() {
