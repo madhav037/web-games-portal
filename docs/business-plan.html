@@ -159,7 +159,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
 
 <header class="top">
   <div class="wrap">
-    <div class="eyebrow">Business plan · Updated 1 Dec 2026 · Working name: TBD</div>
+    <div class="eyebrow">Business plan · Updated 9 Dec 2026 · Working name: TBD</div>
     <h1>Web Games Portal: Business Plan</h1>
     <p class="lede">A free, instant-play browser games site in the style of Poki, with our own name, UI and brand. How the market works, what we build, how we make money, and the month-by-month plan to 1 million users.</p>
     <div class="legend">
@@ -500,6 +500,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
     </ol>
     <p class="small"><b>Change, 29 Nov 2026:</b> month 1 imports <b>Playgama only</b> (~3,000 games, above the 500 target); GamePix moves to month 2 once its terms are read. Playgama games embed and its catalog downloads without an account <span class="chip v">V</span>; the partner ID (<code>clid</code>) only attributes revenue and comes from partners@playgama.com.</p>
     <p class="small"><b>Change, 1 Dec 2026:</b> spec 3 decided (technical design 7.7). The nightly job reads the undocumented export endpoint behind "Download all Games"; Playgama's terms (§6.1) bar automated copying without written permission, so <b>nothing built on it goes public until Playgama confirms in writing</b>, or the job moves to the Partner API (needs the <code>clid</code>). One email to partners@playgama.com asks for both. Brand filter also hides ~42 "brainrot" games and lookalike names; a Family-safe word filter hides horror, gore, gambling, dating and alcohol games. 163 of 3,091 games hidden, 2,928 active <span class="chip v">V</span>.</p>
+    <p class="small"><b>Change, 9 Dec 2026:</b> spec 6 widened by the owner's decision, since month 1 was nearly done: on-demand page refresh after a feed sync, <code>sitemap.xml</code>, structured data, IndexNow (pings only once indexing is on at launch) and <code>noindex</code> on tag pages with fewer than 3 games. Indexing stays off on the test deployment, so nothing waits on Playgama. "Games like X" and question pages stay in month 2.</p>
   </div>
 
   <div class="callout warn" style="margin-top:1rem">
@@ -598,11 +599,11 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
           <tr><td class="num">3</td><td><b>Playgama catalog import</b></td><td>Nightly job on Playgama's catalog (3,085 games; automated source decided in the spec, since the Partner API needs the <code>clid</code>); categories and tags mapped; brand and family-safe filters; thumbnails linked from Playgama (moved to R2 before beta); 500+ active games.</td><td>1</td></tr>
           <tr><td class="num">4</td><td><b>Discovery pages</b></td><td>Home with new, featured and category rows; category and tag pages; typo-tolerant search. Trending waits for play events (month 2).</td><td>1, 2, 3</td></tr>
           <tr><td class="num">5</td><td><b>Game page</b></td><td>Iframe play, fullscreen, orientation hint; description, how to play, controls; similar games.</td><td>1, 2, 3</td></tr>
-          <tr><td class="num">6</td><td><b>PWA + basic SEO</b></td><td>Manifest, icons, hand-written service worker, offline page, install prompt on the second visit; server-rendered pages with title, description, canonical, Open Graph; <code>robots.txt</code>.</td><td>4, 5</td></tr>
+          <tr><td class="num">6</td><td><b>PWA + SEO foundation</b></td><td>Manifest, icons, hand-written service worker, offline page, install prompt on the second visit; server-rendered pages with title, description, canonical, Open Graph; <code>robots.txt</code> behind an indexing switch (off until launch). Cached pages that keep their last good copy while the API is down, refreshed every 10 min and right after a feed sync changes a game. Pulled forward from month 2: <code>sitemap.xml</code>, structured data, IndexNow, <code>noindex</code> on thin tag pages.</td><td>4, 5</td></tr>
           <tr><td class="num">7</td><td><b>Test deployment</b></td><td>Full container stack on the developer's machine through a Cloudflare quick tunnel; 10 testers check the pass mark.</td><td>6</td></tr>
         </tbody></table></div>
         <p class="small"><b>URLs:</b> <code>/game/&lt;slug&gt;</code> · <code>/category/&lt;slug&gt;</code> · <code>/tag/&lt;slug&gt;</code> · <code>/search?q=</code>. Slugs never change once set (<code>-2</code> on a clash); <code>/c/</code> and <code>/r/</code> are reserved for challenge links and rooms. Refined in B11 before launch.</p>
-        <p class="small muted"><b>Not in month 1</b> (already month 2): accounts, favorites, history, ratings, challenge links, 2-player section, trending and play events, analytics, sitemap and structured data, legal and consent, admin, broken-game checks, R2 thumbnails, GamePix, the real hosting decision.</p>
+        <p class="small muted"><b>Not in month 1</b> (already month 2): accounts, favorites, history, ratings, challenge links, 2-player section, trending and play events, analytics, legal and consent, admin, broken-game checks, R2 thumbnails, GamePix, the real hosting decision.</p>
         <div class="pass">
           <div class="ok"><h4>Pass mark</h4><p>A friend can open the test link on a phone, find a game and start playing in under 10 seconds.</p></div>
           <div class="behind"><h4>If behind</h4><p>Cut the PWA install prompt first, then tag pages. Never cut speed or mobile quality.</p></div>
@@ -616,7 +617,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
       <div class="month-body">
         <ul class="checks">
           <li>Accounts, favorites, history, ratings, challenge links, 2-player section<span class="owner dev">Developer</span></li>
-          <li>All SEO page types, sitemap, structured data<span class="owner dev">Developer</span></li>
+          <li>Remaining SEO page types ("games like X", question pages); sitemap, structured data and IndexNow moved into month 1 spec 6<span class="owner dev">Developer</span></li>
           <li>Analytics, error tracking, monitoring and alerts<span class="owner dev">Developer</span></li>
           <li>Privacy policy, terms, cookie consent, account deletion<span class="owner both">Both</span></li>
           <li>Admin panel; automatic broken-game check<span class="owner dev">Developer</span></li>
