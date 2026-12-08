@@ -39,6 +39,7 @@ node infra/ci/fake-playgama.mjs "$sample_catalog" 3002 >"$logs/playgama.log" 2>&
 PORT=3001 WEB_ORIGIN=http://localhost:3000 node apps/api/dist/main.js >"$logs/api.log" 2>&1 &
 PLAYGAMA_EXPORT_URL=http://127.0.0.1:3002/ node apps/worker/dist/main.js >"$logs/worker.log" 2>&1 &
 cp -r apps/web/.next/static apps/web/.next/standalone/apps/web/.next/
+cp -r apps/web/public apps/web/.next/standalone/apps/web/
 API_BASE_URL=http://localhost:3001 HOSTNAME=0.0.0.0 PORT=3000 node apps/web/.next/standalone/apps/web/server.js >"$logs/web.log" 2>&1 &
 
 wait_until "feed-sync to fill the Catalog with $sample_games Games" catalog_filled
