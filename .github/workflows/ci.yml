@@ -87,6 +87,7 @@ jobs:
     env:
       DATABASE_URL: postgresql://wgp:wgp@localhost:5432/wgp
       REDIS_URL: redis://localhost:6379
+      REVALIDATE_SECRET: ci-only-revalidate-secret-not-real
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
@@ -104,7 +105,7 @@ jobs:
         run: pnpm --filter @wgp/web exec playwright test --project=outage-warm
       - name: Outage 2/3, stop the API and wait past the 5 second catalog refresh time
         run: kill "$(cat stack-logs/api.pid)" && sleep 8
-      - name: Outage 3/3, warmed pages still answer with full content, new pages and search show the error page
+      - name: Outage 3/3, after a refresh call warmed pages still answer with full content, new pages and search show the error page
         run: pnpm --filter @wgp/web exec playwright test --project=outage-check
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

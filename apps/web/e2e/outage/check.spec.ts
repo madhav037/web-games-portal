@@ -1,9 +1,17 @@
 import { expect, test } from '@playwright/test';
 import { catalogLinks, loadWarmedPages } from './warmed-pages';
 
-test('pages viewed before the outage keep answering with their full content', async ({
+test('pages viewed before the outage keep answering with their full content after a refresh call', async ({
   request,
 }) => {
+  const secret = process.env.REVALIDATE_SECRET;
+  expect(secret, 'REVALIDATE_SECRET must be set as on the web server').toBeTruthy();
+  expect((await request.post('/api/revalidate')).status()).toBe(401);
+  const refresh = await request.post('/api/revalidate', {
+    headers: { authorization: `Bearer ${secret}` },
+  });
+  expect(refresh.status()).toBe(200);
+
   for (const [url, links] of Object.entries(await loadWarmedPages())) {
     for (const view of ['first', 'second']) {
       const response = await request.get(url);
