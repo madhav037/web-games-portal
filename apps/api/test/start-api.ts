@@ -2,9 +2,18 @@ import type { DynamicModule, INestApplication } from '@nestjs/common';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redis';
 import { createApp } from '../src/app.js';
-import { loadEnv } from '../src/common/env.js';
+import { type Env, loadEnv } from '../src/common/env.js';
 
 export const webOrigin = 'http://localhost:3000';
+
+export function testEnv(databaseUrl: string, redisUrl: string): Env {
+  return loadEnv({
+    PORT: '3001',
+    DATABASE_URL: databaseUrl,
+    REDIS_URL: redisUrl,
+    WEB_ORIGIN: webOrigin,
+  });
+}
 
 export interface StartedApi {
   app: INestApplication;
@@ -20,12 +29,7 @@ export async function startApi(imports: DynamicModule['imports'] = []): Promise<
     new RedisContainer('redis:8-alpine').start(),
   ]);
   const app = await createApp(
-    loadEnv({
-      PORT: '3001',
-      DATABASE_URL: postgres.getConnectionUri(),
-      REDIS_URL: redis.getConnectionUrl(),
-      WEB_ORIGIN: webOrigin,
-    }),
+    testEnv(postgres.getConnectionUri(), redis.getConnectionUrl()),
     imports,
   );
   await app.listen(0);
