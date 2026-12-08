@@ -55,6 +55,17 @@ test('an unknown Game offers the closest Game by the words of its address', asyn
   await expect(page).toHaveURL('/game/master-chess');
 });
 
+test('an unknown Game whose words match no single Game still offers the closest ones', async ({
+  page,
+}) => {
+  await page.goto('/game/chess-puzzle-3d');
+
+  const alsoClose = page.getByRole('region', { name: 'Also close' });
+  await expect(alsoClose.getByRole('link', { name: /Nuts Puzzle/ })).toBeVisible();
+  await page.getByRole('link', { name: 'Play it now' }).click();
+  await expect(page).toHaveURL('/game/master-chess');
+});
+
 test('the not-found page keeps the way home', async ({ page }) => {
   await page.goto('/game/no-such-game');
 

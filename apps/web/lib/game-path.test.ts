@@ -34,6 +34,10 @@ describe('lostGameOf', () => {
     expect(title).toHaveLength(30);
   });
 
+  it('reads an escaped character as a word break', () => {
+    expect(lostGameOf('/game/robot%20battle').words).toBe('robot battle');
+  });
+
   it.each([['/game/'], ['/game/---'], [null]])('has no words or title for %s', (path) => {
     expect(lostGameOf(path)).toEqual({ words: '', title: null });
   });

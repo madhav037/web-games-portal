@@ -1,6 +1,6 @@
 import type { Game } from '@wgp/api-contract';
 import Link from 'next/link';
-import type { LostGame as LostPath } from '../../lib/game-path';
+import type { LostPath } from '../../lib/game-path';
 import { GameTopBar } from '../game/game-top-bar';
 import { KeepPlayingSlot } from '../home/keep-playing';
 import { Button } from '../ui/button';
@@ -9,9 +9,12 @@ import { thumbnailAt } from '../ui/game-tile';
 import { Icon } from '../ui/icon';
 import { Rail, RailTile } from '../ui/rail';
 import { SectionHeading } from '../ui/section-heading';
+import { StagePanel } from './stage-panel';
 import { SurpriseMe } from './surprise-me';
 
 const gridSize = 12;
+export const closeMatchCount = 7;
+export const pickCount = gridSize + closeMatchCount;
 
 export function LostGame({
   lost,
@@ -30,31 +33,27 @@ export function LostGame({
   return (
     <main className="page-container pb-6">
       <GameTopBar />
-      <section
-        aria-labelledby="game-gone"
-        className="rounded-lg bg-stage px-5 py-7 text-white md:px-12 md:py-12"
-      >
-        <div className="flex flex-wrap items-center gap-x-10 gap-y-6">
-          <div className="min-w-0 flex-[1_1_280px]">
-            <h1 id="game-gone" className="text-display-xl break-words">
-              {lost.title ?? 'This game'} has left the arcade
-            </h1>
-            <p className="mt-2 font-bold md:text-xl">
-              {closest
-                ? `The closest game we have is ${closest.title}.`
-                : 'We found nothing close, so try one of these.'}
-            </p>
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              {closest ? (
-                <Button variant="sun" size="lg" href={`/game/${closest.slug}`}>
-                  <Icon name="play" size={22} className="fill-current" />
-                  Play it now
-                </Button>
-              ) : null}
-              <SurpriseMe game={surprise} size="lg" variant={closest ? 'outline' : 'sun'} />
-            </div>
-          </div>
-          {closest ? (
+      <StagePanel
+        id="game-gone"
+        title={`${lost.title ?? 'This game'} has left the arcade`}
+        message={
+          closest
+            ? `The closest game we have is ${closest.title}.`
+            : 'We found nothing close, so try one of these.'
+        }
+        actions={
+          <>
+            {closest ? (
+              <Button variant="sun" size="lg" href={`/game/${closest.slug}`}>
+                <Icon name="play" size={22} className="fill-current" />
+                Play it now
+              </Button>
+            ) : null}
+            <SurpriseMe game={surprise} size="lg" variant={closest ? 'outline' : 'sun'} />
+          </>
+        }
+        aside={
+          closest ? (
             <Link
               href={`/game/${closest.slug}`}
               tabIndex={-1}
@@ -74,8 +73,9 @@ export function LostGame({
                 {closest.title}
               </span>
             </Link>
-          ) : null}
-        </div>
+          ) : null
+        }
+      >
         {alsoClose.length > 0 ? (
           <section aria-labelledby="also-close" className="mt-8 md:mt-10">
             <SectionHeading id="also-close">Also close</SectionHeading>
@@ -88,7 +88,7 @@ export function LostGame({
             </div>
           </section>
         ) : null}
-      </section>
+      </StagePanel>
       <div className="mt-10 md:mt-12">
         {more.length > 0 ? (
           <section aria-labelledby="more-to-play">

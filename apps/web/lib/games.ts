@@ -29,6 +29,14 @@ export async function listPicksOrNone(limit: number): Promise<Game[]> {
   return featured.length > 0 ? featured : newest;
 }
 
+export function searchGamesOrNone(words: string, limit: number): Promise<Game[]> {
+  if (!words) return Promise.resolve([]);
+  return loadOptional(
+    'Close matches',
+    async (api) => (await api.searchGames({ q: words, limit })).data,
+  );
+}
+
 export async function randomGameOrNone(): Promise<Game | undefined> {
   return (await loadOptional('A random Game', async (api) => [await api.getRandomGame()]))[0];
 }

@@ -95,6 +95,10 @@ describe('GET /v1/search', () => {
       );
     });
 
+    it('lets an earlier title word outweigh two later ones', async () => {
+      expect((await slugsFor('chess sort color zzz'))[0]).toBe('master-chess');
+    });
+
     it('still never returns a hidden Game', async () => {
       const slugs = await slugsFor('sudoku chess 3d');
 

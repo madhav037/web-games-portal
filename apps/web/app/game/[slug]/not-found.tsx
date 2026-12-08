@@ -1,21 +1,12 @@
 import { headers } from 'next/headers';
-import { LostGame } from '../../../components/errors/lost-game';
-import { loadOptional } from '../../../lib/api';
+import { closeMatchCount, LostGame, pickCount } from '../../../components/errors/lost-game';
 import { lostGameOf, pathHeader } from '../../../lib/game-path';
-import { listPicksOrNone, randomGameOrNone } from '../../../lib/games';
-
-const matchCount = 7;
-const pickCount = 18;
+import { listPicksOrNone, randomGameOrNone, searchGamesOrNone } from '../../../lib/games';
 
 export default async function GameNotFound() {
   const lost = lostGameOf((await headers()).get(pathHeader));
   const [matches, picks, surprise] = await Promise.all([
-    lost.words
-      ? loadOptional(
-          'Close matches',
-          async (api) => (await api.searchGames({ q: lost.words, limit: matchCount })).data,
-        )
-      : [],
+    searchGamesOrNone(lost.words, closeMatchCount),
     listPicksOrNone(pickCount),
     randomGameOrNone(),
   ]);

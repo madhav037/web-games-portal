@@ -221,7 +221,7 @@ export class CatalogService implements OnModuleDestroy {
     const titleScore = Prisma.join(
       words.map(
         (word, index) =>
-          Prisma.sql`case when to_tsvector('english', g.title) @@ plainto_tsquery('english', ${word}) then ${words.length - index} else 0 end`,
+          Prisma.sql`case when to_tsvector('english', g.title) @@ plainto_tsquery('english', ${word}) then ${2 ** (words.length - index)} else 0 end`,
       ),
       ' + ',
     );
