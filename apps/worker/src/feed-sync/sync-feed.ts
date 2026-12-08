@@ -171,9 +171,8 @@ async function syncDownload(
   });
 
   const changedIds = new Set([...addedIds, ...updatedIds]);
-  return [...[...games.values()].filter((game) => changedIds.has(game.id)), ...removed]
-    .map((game) => game.slug)
-    .sort();
+  const changedGames = [...games.values()].filter((game) => changedIds.has(game.id));
+  return [...changedGames, ...removed].map((game) => game.slug).sort();
 }
 
 async function recordFailedRun(

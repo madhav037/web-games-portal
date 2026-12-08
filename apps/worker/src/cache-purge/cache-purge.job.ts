@@ -3,7 +3,7 @@ import type { JobQueue } from '@wgp/jobs';
 import { Env } from '../common/env.js';
 import { JOB_QUEUE } from '../common/tokens.js';
 
-const revalidatePath = '/api/revalidate';
+const revalidateRoute = '/api/revalidate';
 const callTimeoutMs = 10_000;
 
 @Injectable()
@@ -24,13 +24,13 @@ export class CachePurgeJob implements OnApplicationBootstrap {
         );
         return;
       }
-      const response = await fetch(new URL(revalidatePath, webUrl), {
+      const response = await fetch(new URL(revalidateRoute, webUrl), {
         method: 'POST',
         headers: { authorization: `Bearer ${secret}` },
         signal: AbortSignal.timeout(callTimeoutMs),
       });
       if (!response.ok) {
-        throw new Error(`web answered HTTP ${response.status} to POST ${revalidatePath}`);
+        throw new Error(`web answered HTTP ${response.status} to POST ${revalidateRoute}`);
       }
       this.logger.log(`Marked web's cached catalog stale after ${gameSlugs.length} Games changed`);
     });
