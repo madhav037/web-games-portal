@@ -32,6 +32,17 @@ describe('site-wide metadata', () => {
     );
   });
 
+  it('gives pages without metadata of their own, such as not-found, the default card', () => {
+    const metadata = siteMetadata('https://games.example.com', true);
+
+    expect(metadata.openGraph?.images).toEqual([
+      expect.objectContaining({ url: '/social-card.png' }),
+    ]);
+    expect(metadata.twitter?.images).toEqual([
+      expect.objectContaining({ url: '/social-card.png' }),
+    ]);
+  });
+
   it('keeps every page out of the index while indexing is off', () => {
     expect(siteMetadata('https://games.example.com', false).robots).toEqual({
       index: false,

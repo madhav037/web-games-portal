@@ -72,7 +72,15 @@ test.describe('with indexing off', () => {
     expect(robots).toMatch(/User-Agent: \*\s+Disallow: \/\s*$/);
   });
 
-  for (const path of ['/', '/game/master-chess', '/category/puzzle', '/search', '/recent']) {
+  for (const path of [
+    '/',
+    '/game/master-chess',
+    '/category/puzzle',
+    '/tag/relaxing',
+    '/browse',
+    '/search',
+    '/recent',
+  ]) {
     test(`${path} is noindex`, async ({ page }) => {
       await page.goto(path);
 

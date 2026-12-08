@@ -3,8 +3,9 @@ import { join } from 'node:path';
 import { ImageResponse } from 'next/og';
 import { colourToken } from '../../lib/design-tokens';
 import { socialCard } from '../../lib/seo';
-import { siteName } from '../../lib/site';
+import { siteName, siteTagline } from '../../lib/site';
 
+// shortcut: plain card in the default image font with the play mark drawn as SVG, until the brand name and design (B13) are decided
 export const dynamic = 'force-static';
 
 export async function GET(): Promise<ImageResponse> {
@@ -32,12 +33,7 @@ export async function GET(): Promise<ImageResponse> {
           <path d="M0 0L72 44L0 88Z" fill={colour('tomato')} />
         </svg>
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 20, marginTop: 24 }}>
-        <div style={{ width: 24, height: 24, borderRadius: 12, background: colour('sun') }} />
-        <div style={{ fontSize: 48, color: colour('soft') }}>
-          Free games, instant play. No sign-up.
-        </div>
-      </div>
+      <div style={{ marginTop: 24, fontSize: 48, color: colour('soft') }}>{siteTagline}</div>
     </div>,
     { width: socialCard.width, height: socialCard.height },
   );
