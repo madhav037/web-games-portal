@@ -16,7 +16,23 @@ The prototype code is throwaway. Delete it once a variant is chosen:
 - `apps/web/app/prototype/error-pages/`
 - `apps/web/app/game/prototype-not-found/`
 
-Both routes call `notFound()` in production builds. Start the web dev server, then open:
+Both routes call `notFound()` in production builds.
+
+The local database `wgp` is missing the `20261203180000_square_thumbnail` migration. Against `wgp`, every games call fails with INTERNAL_ERROR, and the 404 variants would quietly show their API-down fallbacks. The screenshots therefore come from a copy, `wgp_errorpages_proto`, with the migrations applied; `wgp` itself was only read. Run:
+
+```sh
+pnpm --filter @wgp/api... build
+cd apps/api && PORT=3401 DATABASE_URL=postgresql://wgp:wgp@localhost:5432/wgp_errorpages_proto REDIS_URL=redis://localhost:6379/8 WEB_ORIGIN=http://localhost:3400 node dist/main.js
+API_BASE_URL=http://localhost:3401 PORT=3400 pnpm --filter @wgp/web dev
+```
+
+Once a variant is picked, drop the copy:
+
+```sh
+docker exec web-games-portal-postgres-1 psql -U wgp -d postgres -c "DROP DATABASE wgp_errorpages_proto"
+```
+
+With both servers running, open these on port 3400:
 
 | Case     | URL                                                    |
 | -------- | ------------------------------------------------------ |
@@ -53,11 +69,11 @@ B uses the arcade-pop hero moment: one saturated band and one Play action. It is
 
 ### C · Find it: work out what the player wanted
 
-C reads words from the dead URL, searches for them, and shows the field already filled in. Category and mood "doors" are the second route. Neither Poki nor CrazyGames does this: they show the same page for every dead URL.
+C reads words from the dead URL, searches for them, and shows the field already filled in. Category and mood "doors" are the second route. CrazyGames does not do this: an unknown page and an unknown game both get the same "Game over" page. Poki's 404 was only checked for an unknown page.
 
 - **404:** "Let's find your game", with the search field filled in from the path and up to 6 "Closest matches". The Category blocks come after them. When the path has no usable words, big mood doors show instead of results.
 - **Game 404:** "Looking for Robot Battle 3D?", the filled-in search field, the closest matches, then the Category blocks.
-- **500:** "This page didn't load" with Try again and Home, six big mood doors, then a "Keep playing" rail.
+- **500:** "This page didn't load" with Try again and Home, six big mood doors, then a "Keep playing" rail. Its weakness: the mood doors are the main body, and every one of them fails while the API is down.
 
 ## What each variant shows when the API is down
 
@@ -69,7 +85,7 @@ C reads words from the dead URL, searches for them, and shows the field already 
 - this device's recent games, read from `localStorage`
 - the static mood list in `lib/moods.ts`
 
-The tiles and links still lead to pages that need the API. Until the API is back they land on the error page again, so **Try again is the real primary action**. The 500 screenshots were taken with the API on port 3401 stopped.
+The tiles and links still lead to pages that need the API. This was checked with the API stopped: `/`, a real `/game/robot-panic`, `/category/animals` and an unknown `/game/robot-battle-3d` all return 500. Until the API is back, every tile and link lands on the error page again, so **Try again is the real primary action**. The 500 screenshots were taken with the API on port 3401 stopped.
 
 | State                                      | A · Shelf                      | B · Band                                    | C · Find it                     |
 | ------------------------------------------ | ------------------------------ | ------------------------------------------- | ------------------------------- |
@@ -77,7 +93,7 @@ The tiles and links still lead to pages that need the API. Until the API is back
 | 500, API down, first visit (no recents)    | Notice and mood chips          | Dark band and mood chips                     | Mood doors                      |
 | 500, one page broke, API fine              | Same as above (client only)    | Same                                         | Same                            |
 | 404, API down                              | Notice, search, recents or moods | Band with no pick, search, moods           | Search, mood doors              |
-| Game 404, API down                         | Never happens: `getGame` throws first, so the player sees the 500 page | Same | Same |
+| Game 404, API down                         | Never happens: an unknown slug returns 500 while the API is down (tested) | Same | Same |
 
 ## Screenshots
 
@@ -107,7 +123,7 @@ The dead URLs used are `/games/robot-battle-3d` and `/game/robot-battle-3d`. The
 ## Notes for the build ticket
 
 1. **Neither `not-found.tsx` receives the URL.** C, and every game 404 that searches the slug, needs the dead path from somewhere. There are two ways to get it:
-   - a small client island that reads `usePathname()` and fetches the matches from the browser;
+   - a small client island that reads `usePathname()` and fetches the matches from the browser. No client code calls the API today, and `API_BASE_URL` is server-only, so this needs either a public API URL or a Next route handler. Either one is a decision of its own;
    - a `proxy.ts` that copies the path into a request header. This is new middleware, so it needs a decision.
 
    A and B's 404 need no path.
@@ -124,4 +140,4 @@ The dead URLs used are `/games/robot-battle-3d` and `/game/robot-battle-3d`. The
 1. Use one variant for all three cases, or the recommended mix (B for the 404 and 500, A plus C's slug search for the game 404)?
 2. Should the 404 get a Bangers sound word, such as a big "BONK!"? DESIGN.md currently limits Bangers to the loading word and the P1 / VS / P2 marks, so this would change a rule. Recommendation: no; keep the band's display heading.
 3. Should there be a Poki-style "Play a surprise game" button? It needs a random-game endpoint in the API, which is new.
-4. Is the slug search on the game 404 worth the plumbing in note 1? Recommendation: yes, through the client island, so no middleware is needed.
+4. Is the slug search on the game 404 worth the plumbing in note 1? Recommendation: yes, through a `proxy.ts` path header. The search then runs on the server like every other read, and no public API URL is needed.
