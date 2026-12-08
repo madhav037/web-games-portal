@@ -147,7 +147,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
 
 <header class="top">
   <div class="wrap">
-    <div class="eyebrow">Technical design · Updated 1 Dec 2026</div>
+    <div class="eyebrow">Technical design · Updated 9 Dec 2026</div>
     <h1>Web Games Portal: Technical Design</h1>
     <p class="lede">Architecture and every technical decision, with the reason behind it: the stack real game portals use, built for 1 million monthly users, cheap to run, and ready to move to Go later.</p>
     <div class="legend">
@@ -329,7 +329,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
       <ol class="seq">
         <li>Browser → Cloudflare. If cached, returned immediately.</li>
         <li>If not cached: <code>web</code> renders it, calling the API (Redis, then Postgres).</li>
-        <li>Cached at Cloudflare with <code>s-maxage</code> + <code>stale-while-revalidate</code>.</li>
+        <li>Cached at Cloudflare with <code>s-maxage</code> + <code>stale-while-revalidate</code>. Until the hosting decision, <code>web</code> caches the API's answers instead and pages are <code>private, no-store</code> (ADR 0010).</li>
         <li>Signed-in parts load in the browser afterwards, so pages stay cacheable.</li>
       </ol></div>
     <div class="panel"><h3>Playing a game</h3>
@@ -402,12 +402,12 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
     <table>
       <thead><tr><th>Topic</th><th>Decision</th></tr></thead>
       <tbody>
-        <tr><td>Rendering</td><td>Home / categories: static + background refresh (ISR, 5–15 min). Game pages: ISR, refreshed when the game changes. Search: server-rendered, short cache. Personal parts: in the browser.</td></tr>
+        <tr><td>Rendering</td><td>Server-rendered on each request. Public catalog reads use Next's data cache: fresh 10 min, refreshed in the background and right after a Feed sync changes a Game; last good data kept while the API is down. Search not cached. Replaces the planned page ISR (ADR 0010). Personal parts: in the browser.</td></tr>
         <tr><td>Data access</td><td><b>Only through the generated API client.</b> No database access from Next.js.</td></tr>
         <tr><td>Styling</td><td>Tailwind; our own brand tokens; components chosen by the developer. Design system: the spec 2 box below and <code>apps/web/DESIGN.md</code></td></tr>
-        <tr><td>PWA</td><td>Manifest, <b>hand-written</b> service worker, no library (site shell, icons, recent pages), offline page, install prompt after a second visit</td></tr>
+        <tr><td>PWA</td><td>Manifest, <b>hand-written</b> service worker, no library: caches the offline page, icons, manifest and hashed static files, <b>never HTML or API data</b>; offline page only on a network failure; registered after <code>load</code>. Install prompt after a second visit and after a game, once</td></tr>
         <tr><td>Images</td><td>Thumbnails pre-sized (WebP/AVIF, 1×/2×) by the worker, stored in R2, served via Cloudflare. No Next.js image optimization.</td></tr>
-        <tr><td>SEO</td><td>Metadata, canonical URLs, split sitemaps, robots.txt, <code>VideoGame</code> + <code>BreadcrumbList</code> structured data, preview cards; <code>hreflang</code> when languages arrive</td></tr>
+        <tr><td>SEO</td><td>Metadata, absolute canonical URLs (<code>SITE_URL</code>), split sitemaps, robots.txt behind an indexing switch (off until launch), <code>VideoGame</code>, <code>BreadcrumbList</code>, <code>ItemList</code>, <code>Organization</code>, <code>WebSite</code> structured data, preview cards, IndexNow; search, recent and thin Tag pages <code>noindex</code>; <code>hreflang</code> when languages arrive</td></tr>
         <tr><td>Game iframe</td><td><code>sandbox</code> (scripts, same-origin, popups, forms, adjusted per feed), <code>allow="fullscreen; autoplay; gamepad"</code>, lazy-loaded, fullscreen button</td></tr>
         <tr><td>Ads / ad blockers</td><td>Our ads load only after consent, in reserved space. Site stays fully playable with ad blockers; no walls.</td></tr>
         <tr><td>Performance budget</td><td>≤ 150 KB JavaScript on first load; self-hosted fonts with fallbacks</td></tr>
@@ -560,7 +560,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
   <div class="layers">
     <div class="layer"><b>Browser + service worker</b><span class="small">Site shell, JS, CSS, fonts, icons</span><span class="ttl">long · new file names per release</span></div>
     <div class="layer"><b>Cloudflare edge</b><span class="small">Pages, thumbnails, public JSON; purged when a game changes</span><span class="ttl">pages 5–15 min + SWR · images 30 d</span></div>
-    <div class="layer"><b>Next.js ISR</b><span class="small">Rendered pages, refreshed on demand</span><span class="ttl">5–15 min</span></div>
+    <div class="layer"><b>Next.js data cache</b><span class="small">API answers for public pages (not search); last good copy kept while the API is down; refreshed after a Feed sync (ADR 0010)</span><span class="ttl">10 min</span></div>
     <div class="layer"><b>Redis</b><span class="small">Trending, categories, game details, search, sessions, counters</span><span class="ttl">1–10 min</span></div>
     <div class="layer"><b>PostgreSQL</b><span class="small">Source of truth</span><span class="ttl">—</span></div>
   </div>
@@ -586,7 +586,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
         <tr><td><code>feed-sync</code></td><td>Nightly</td><td>Import or update games from each feed</td><td>Logged; alert</td></tr>
         <tr><td><code>health-check</code></td><td>Nightly + after sync</td><td>Check each game URL; mark <code>broken</code> after 2 failures</td><td>Broken games hidden</td></tr>
         <tr><td><code>stats-rollup</code></td><td>Every minute / nightly</td><td>Flush counters; rollups; delete old raw events</td><td>Idempotent</td></tr>
-        <tr><td><code>cache-purge</code></td><td>Game changed</td><td>Purge Cloudflare URLs</td><td>3 retries</td></tr>
+        <tr><td><code>cache-purge</code></td><td>Feed sync changed a Game</td><td>Mark <code>web</code>'s catalog data stale; IndexNow when indexing is on; later purge Cloudflare URLs</td><td>3 retries, dead-letter queue</td></tr>
       </tbody>
     </table>
   </div>
@@ -782,7 +782,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
       <tbody>
         <tr><td>PostgreSQL down</td><td>Cached pages work; login and favorites pause</td><td>Managed failover; friendly errors; alert</td></tr>
         <tr><td>Redis down</td><td>Slower pages; queues pause</td><td>API reads Postgres directly; non-critical events dropped; alert</td></tr>
-        <tr><td>API down</td><td>Cached pages work; personal features hidden</td><td>Health checks + auto-restart; second instance later</td></tr>
+        <tr><td>API down</td><td>Pages viewed before keep their last good data; others show the self-retrying error page; personal features hidden</td><td>Health checks + auto-restart; data cache on a volume; second instance later</td></tr>
         <tr><td>A feed is down</td><td>Its games don't load</td><td>Marked broken and hidden (GameDistribution: player reports unless it allows the check); other feeds unaffected</td></tr>
         <tr><td>Viral spike</td><td>Little change</td><td>Cloudflare absorbs pages; rate limits; add containers</td></tr>
         <tr><td>Bad deployment</td><td>Errors after release</td><td>Smoke test + automatic rollback</td></tr>
