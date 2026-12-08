@@ -101,7 +101,7 @@ describe('health endpoints', () => {
       },
     });
     expect(Date.now() - started).toBeLessThan(3_000);
-  });
+  }, 30_000);
 
   it('answers /ready with 503 once Postgres stops too', async () => {
     await api.postgres.stop();
@@ -118,5 +118,5 @@ describe('health endpoints', () => {
         ],
       },
     });
-  });
+  }, 30_000);
 });

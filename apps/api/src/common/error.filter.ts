@@ -10,22 +10,19 @@ import type { ServerResponse } from 'node:http';
 import { AppError, errorStatus } from './errors.js';
 import { requestIdHeader } from './request-context.js';
 
+const prismaUnreachableCodes = ['P1001', 'P1002', 'P1008', 'P1017'];
+const socketFailureCodes = ['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT'];
+const postgresShutdownCodes = ['57P01', '57P02', '57P03'];
 const databaseUnreachableCodes = new Set([
-  'P1001',
-  'P1002',
-  'P1017',
-  'P2024',
-  'ECONNREFUSED',
-  'ECONNRESET',
-  'ETIMEDOUT',
-  '57P01',
-  '57P02',
-  '57P03',
+  ...prismaUnreachableCodes,
+  ...socketFailureCodes,
+  ...postgresShutdownCodes,
 ]);
+const pgPoolLostConnectionMessage = 'Connection terminated';
 
 function isDatabaseUnreachable(exception: unknown): boolean {
   if (!(exception instanceof Error)) return false;
-  if (exception.message.startsWith('Connection terminated')) return true;
+  if (exception.message.startsWith(pgPoolLostConnectionMessage)) return true;
   return 'code' in exception && databaseUnreachableCodes.has(String(exception.code));
 }
 

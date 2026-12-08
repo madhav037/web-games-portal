@@ -2,8 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import { applyMigrations } from '@wgp/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
-import { loadEnv } from '../src/common/env.js';
-import { type StartedApi, startApi, webOrigin } from './start-api.js';
+import { type StartedApi, startApi, testEnv } from './start-api.js';
 
 const unavailable = {
   error: {
@@ -30,7 +29,7 @@ describe('the API while Postgres is in trouble', () => {
     await api?.stop();
   });
 
-  it('keeps answering 500 for a query error that is not an outage', async () => {
+  it('keeps answering 500 when a table is missing, which is not an outage', async () => {
     const response = await listGames(api.baseUrl);
 
     expect(response.status).toBe(500);
@@ -51,12 +50,7 @@ describe('the API while Postgres is in trouble', () => {
 
   it('answers 503 when Postgres was never reachable', async () => {
     unreachable = await createApp(
-      loadEnv({
-        PORT: '3001',
-        DATABASE_URL: 'postgresql://wgp:wgp@127.0.0.1:1/wgp',
-        REDIS_URL: api.redis.getConnectionUrl(),
-        WEB_ORIGIN: webOrigin,
-      }),
+      testEnv('postgresql://wgp:wgp@127.0.0.1:1/wgp', api.redis.getConnectionUrl()),
     );
     await unreachable.listen(0);
 

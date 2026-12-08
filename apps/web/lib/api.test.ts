@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apiClient } from './api';
 
-const hanging: Request[] = [];
+const requestsHeldOpenLikeASocket: Request[] = [];
 
 function serveNothing(): void {
   vi.stubEnv('API_BASE_URL', 'http://api.test');
   vi.stubGlobal('fetch', (request: Request) => {
-    hanging.push(request);
+    requestsHeldOpenLikeASocket.push(request);
     return new Promise((_, reject) => {
       request.signal.addEventListener('abort', () => reject(request.signal.reason));
     });
@@ -15,7 +15,7 @@ function serveNothing(): void {
 
 describe('apiClient', () => {
   afterEach(() => {
-    hanging.length = 0;
+    requestsHeldOpenLikeASocket.length = 0;
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });

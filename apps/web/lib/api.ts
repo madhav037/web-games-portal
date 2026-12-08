@@ -1,10 +1,10 @@
 import { type ApiClient, createApiClient } from '@wgp/api-contract';
 import { readApiBaseUrl } from './env';
 
-const requiredTimeoutMs = 5000;
+const defaultTimeoutMs = 5000;
 const optionalTimeoutMs = 3000;
 
-export function apiClient(signal = AbortSignal.timeout(requiredTimeoutMs)): ApiClient {
+export function apiClient(signal = AbortSignal.timeout(defaultTimeoutMs)): ApiClient {
   return createApiClient({ baseUrl: readApiBaseUrl(process.env.API_BASE_URL), signal });
 }
 
