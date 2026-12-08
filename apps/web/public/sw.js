@@ -28,7 +28,7 @@ async function cacheFirst(request) {
   return response;
 }
 
-async function cachedOr(request, options) {
+async function cachedOrNetworkError(request, options) {
   return (await caches.match(request, options)) ?? Response.error();
 }
 
@@ -52,10 +52,12 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
   if (request.mode === 'navigate') {
-    event.respondWith(fetch(request).catch(() => cachedOr(offlinePath)));
+    event.respondWith(fetch(request).catch(() => cachedOrNetworkError(offlinePath)));
   } else if (url.pathname.startsWith(staticPrefix)) {
     event.respondWith(cacheFirst(request));
   } else if (url.pathname === manifestPath || url.pathname.startsWith('/icon/')) {
-    event.respondWith(fetch(request).catch(() => cachedOr(request, { ignoreSearch: true })));
+    event.respondWith(
+      fetch(request).catch(() => cachedOrNetworkError(request, { ignoreSearch: true })),
+    );
   }
 });
