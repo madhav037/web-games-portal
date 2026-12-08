@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readApiBaseUrl, readCatalogRevalidateSeconds } from './env';
+import { readApiBaseUrl, readCatalogRevalidateSeconds, readSiteIndexing, readSiteUrl } from './env';
 
 describe('API base URL check', () => {
   it('accepts an http URL', () => {
@@ -29,5 +29,36 @@ describe('Catalog refresh time check', () => {
     for (const value of ['0', '-5', '1.5', 'ten', '', '5s']) {
       expect(() => readCatalogRevalidateSeconds(value)).toThrow(/CATALOG_REVALIDATE_SECONDS/);
     }
+  });
+});
+
+describe('site address check', () => {
+  it('accepts an https URL', () => {
+    expect(readSiteUrl('https://games.example.com')).toBe('https://games.example.com');
+  });
+
+  it('refuses a missing value', () => {
+    expect(() => readSiteUrl(undefined)).toThrow(/SITE_URL .* got: nothing/);
+  });
+
+  it('refuses a path or another scheme', () => {
+    expect(() => readSiteUrl('/games')).toThrow(/SITE_URL/);
+    expect(() => readSiteUrl('ftp://games.example.com')).toThrow(/SITE_URL/);
+  });
+});
+
+describe('indexing switch', () => {
+  it('is off unless set', () => {
+    expect(readSiteIndexing(undefined)).toBe(false);
+    expect(readSiteIndexing('')).toBe(false);
+  });
+
+  it('reads on and off', () => {
+    expect(readSiteIndexing('on')).toBe(true);
+    expect(readSiteIndexing('off')).toBe(false);
+  });
+
+  it('refuses anything else', () => {
+    expect(() => readSiteIndexing('true')).toThrow(/SITE_INDEXING must be on or off, got: "true"/);
   });
 });

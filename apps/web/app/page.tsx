@@ -1,4 +1,5 @@
 import { ApiError, type Game, type GameDetail } from '@wgp/api-contract';
+import type { Metadata } from 'next';
 import { MoreCategories } from '../components/discovery/more-categories';
 import { KeepPlayingSlot } from '../components/home/keep-playing';
 import { MoodChips } from '../components/home/mood-chips';
@@ -11,11 +12,20 @@ import { EmptyState } from '../components/ui/empty-state';
 import { apiClient, loadOptional } from '../lib/api';
 import { countGames } from '../lib/games';
 import { isAddedThisWeek } from '../lib/new-games';
+import { pageMetadata } from '../lib/seo';
 import { siteName } from '../lib/site';
 import { twoPlayerSlugs } from '../lib/two-player';
 
 // shortcut: rendered on every request so the build needs no running API (catalog reads are cached instead, ADR 0010), revisit page ISR or edge caching at the hosting decision (T9/T16)
 export const dynamic = 'force-dynamic';
+
+export function generateMetadata(): Metadata {
+  return pageMetadata({
+    path: '/',
+    title: `${siteName}: free online games, instant play`,
+    description: `Play free browser games instantly on ${siteName}: puzzle, racing, 2 player and more. No downloads, no sign-up.`,
+  });
+}
 
 const mosaicSize = 9;
 const fetchSize = 24;

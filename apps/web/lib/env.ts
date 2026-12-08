@@ -1,10 +1,24 @@
-export function readApiBaseUrl(value: string | undefined): string {
+function readHttpUrl(name: string, example: string, value: string | undefined): string {
   if (!value || !URL.canParse(value) || !/^https?:$/.test(new URL(value).protocol)) {
     throw new Error(
-      `API_BASE_URL must be an http(s) URL such as http://localhost:3001 (see apps/web/.env.example), got: ${value === undefined ? 'nothing' : JSON.stringify(value)}`,
+      `${name} must be an http(s) URL such as ${example} (see apps/web/.env.example), got: ${value === undefined ? 'nothing' : JSON.stringify(value)}`,
     );
   }
   return value;
+}
+
+export function readApiBaseUrl(value: string | undefined): string {
+  return readHttpUrl('API_BASE_URL', 'http://localhost:3001', value);
+}
+
+export function readSiteUrl(value: string | undefined): string {
+  return readHttpUrl('SITE_URL', 'http://localhost:3000', value);
+}
+
+export function readSiteIndexing(value: string | undefined): boolean {
+  if (value === undefined || value === '' || value === 'off') return false;
+  if (value === 'on') return true;
+  throw new Error(`SITE_INDEXING must be on or off, got: ${JSON.stringify(value)}`);
 }
 
 const defaultCatalogRevalidateSeconds = 600;

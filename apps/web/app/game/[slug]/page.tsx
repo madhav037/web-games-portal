@@ -11,10 +11,12 @@ import { GameTopBar } from '../../../components/game/game-top-bar';
 import { PlayNext } from '../../../components/game/play-next';
 import { RememberGame } from '../../../components/game/remember-game';
 import { ShareIconButton } from '../../../components/game/share-button';
+import { thumbnailAt } from '../../../components/ui/game-tile';
 import { GameGrid } from '../../../components/ui/game-grid';
 import { SectionHeading } from '../../../components/ui/section-heading';
 import { lookOf } from '../../../lib/category-looks';
 import { getGame, listSimilarGamesOrNone } from '../../../lib/games';
+import { pageMetadata } from '../../../lib/seo';
 import { siteName } from '../../../lib/site';
 import { soundFontVariable } from '../../../lib/sound-font';
 
@@ -36,10 +38,12 @@ async function loadGame(slug: string): Promise<GameDetail> {
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const game = await loadGame((await params).slug);
-  return {
+  return pageMetadata({
+    path: `/game/${game.slug}`,
     title: `${game.title}: play free on ${siteName}`,
     description: game.description ?? `Play ${game.title} free in your browser on ${siteName}.`,
-  };
+    image: thumbnailAt(game.thumbnailUrl, 1200),
+  });
 }
 
 export default async function GamePage({ params }: Params) {
