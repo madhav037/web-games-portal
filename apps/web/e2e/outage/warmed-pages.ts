@@ -12,12 +12,6 @@ export function catalogLinks(html: string): string[] {
   );
 }
 
-export function firstLink(html: string, kind: 'game' | 'category' | 'tag'): string {
-  const link = catalogLinks(html).find((href) => href.startsWith(`/${kind}/`));
-  if (!link) throw new Error(`the home page links no ${kind}`);
-  return link;
-}
-
 export function saveWarmedPages(pages: WarmedPages): Promise<void> {
   return writeFile(warmedPagesFile, JSON.stringify(pages));
 }

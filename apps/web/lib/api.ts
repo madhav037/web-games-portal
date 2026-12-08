@@ -13,8 +13,8 @@ export function apiClient(signal?: AbortSignal): ApiClient {
   });
 }
 
-export function uncachedApiClient(): ApiClient {
-  return createApiClient({ baseUrl: readApiBaseUrl(process.env.API_BASE_URL) });
+export function uncachedApiClient(signal?: AbortSignal): ApiClient {
+  return createApiClient({ baseUrl: readApiBaseUrl(process.env.API_BASE_URL), signal });
 }
 
 export async function loadOptional<T>(
