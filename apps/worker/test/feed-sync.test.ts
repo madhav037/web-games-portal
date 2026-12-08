@@ -1,8 +1,10 @@
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import type { INestApplicationContext } from '@nestjs/common';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redis';
 import { applyMigrations, createPrismaClient, type Prisma, type PrismaClient } from '@wgp/db';
-import { BullMqJobQueue } from '@wgp/jobs';
+import { BullMqJobQueue, type JobName, type JobPayloads } from '@wgp/jobs';
 import { Job, Queue, QueueEvents } from 'bullmq';
 import {
   afterAll,
@@ -47,6 +49,7 @@ describe('feed-sync job', () => {
   let prisma: PrismaClient;
   let feedSyncQueue: Queue;
   let feedSyncEvents: QueueEvents;
+  let cachePurgeQueue: Queue;
   let catalog: unknown[];
   let downloadError: Error | undefined;
   let stderr: MockInstance<typeof process.stderr.write>;
@@ -64,6 +67,7 @@ describe('feed-sync job', () => {
     prisma = createPrismaClient(databaseUrl);
     feedSyncQueue = new Queue('feed-sync', { connection });
     feedSyncEvents = new QueueEvents('feed-sync', { connection });
+    cachePurgeQueue = new Queue('cache-purge', { connection });
     await feedSyncEvents.waitUntilReady();
   });
 
@@ -72,12 +76,14 @@ describe('feed-sync job', () => {
     await jobQueue?.close();
     await feedSyncQueue?.close();
     await feedSyncEvents?.close();
+    await cachePurgeQueue?.close();
     await prisma?.$disconnect();
     await Promise.all([postgres?.stop(), redis?.stop()]);
   });
 
   beforeEach(async () => {
     await prisma.$executeRaw`TRUNCATE game_categories, game_tags, categories, tags, feed_sync_runs, games, feeds`;
+    await cachePurgeQueue.obliterate({ force: true });
     catalog = playgamaSample;
     downloadError = undefined;
     stderr = vi.spyOn(process.stderr, 'write');
@@ -107,12 +113,15 @@ describe('feed-sync job', () => {
     }
   }
 
-  async function deadLetterOf(feedName: string): Promise<unknown> {
-    const deadLetters = new Queue('feed-sync-dlq', {
+  async function deadLetterOf<N extends JobName>(
+    name: N,
+    payload: JobPayloads[N],
+  ): Promise<unknown> {
+    const deadLetters = new Queue(`${name}-dlq`, {
       connection: { url: redis.getConnectionUrl() },
     });
     try {
-      await jobQueue.add('feed-sync', { version: 1, feedName });
+      await jobQueue.add(name, payload);
       let deadLetter: unknown;
       await vi.waitFor(
         async () => {
@@ -128,13 +137,13 @@ describe('feed-sync job', () => {
     }
   }
 
-  async function startWorker(playgamaClid?: string): Promise<void> {
+  async function startWorker(extraEnv: Record<string, string> = {}): Promise<void> {
     await worker?.close();
     worker = await createWorker(
       loadEnv({
         DATABASE_URL: postgres.getConnectionUri(),
         REDIS_URL: redis.getConnectionUrl(),
-        PLAYGAMA_CLID: playgamaClid,
+        ...extraEnv,
       }),
       {
         Playgama: async () => {
@@ -872,7 +881,7 @@ describe('feed-sync job', () => {
     afterEach(() => startWorker());
 
     it('appends ?clid= to every embed URL', async () => {
-      await startWorker('test-clid-123');
+      await startWorker({ PLAYGAMA_CLID: 'test-clid-123' });
 
       await syncFeed('Playgama');
 
@@ -890,11 +899,11 @@ describe('feed-sync job', () => {
     });
 
     it('moves every Game to a changed partner ID on the next run', async () => {
-      await startWorker('test-clid-old');
+      await startWorker({ PLAYGAMA_CLID: 'test-clid-old' });
       await syncFeed('Playgama');
       const before = await prisma.game.findMany({ orderBy: { id: 'asc' } });
 
-      await startWorker('test-clid-new');
+      await startWorker({ PLAYGAMA_CLID: 'test-clid-new' });
       await syncFeed('Playgama');
 
       const after = await prisma.game.findMany({ orderBy: { id: 'asc' } });
@@ -1083,7 +1092,7 @@ describe('feed-sync job', () => {
   });
 
   it('moves a feed-sync job that keeps failing to the dead-letter queue with its payload', async () => {
-    expect(await deadLetterOf('Unknown Feed')).toEqual({
+    expect(await deadLetterOf('feed-sync', { version: 1, feedName: 'Unknown Feed' })).toEqual({
       payload: { version: 1, feedName: 'Unknown Feed' },
       lastError: 'No source for Feed "Unknown Feed"',
       attempts: 3,
@@ -1097,7 +1106,7 @@ describe('feed-sync job', () => {
     downloadError = new Error('Playgama export answered HTTP 503 at offset 0');
     const attemptsStart = new Date();
 
-    expect(await deadLetterOf('Playgama')).toEqual({
+    expect(await deadLetterOf('feed-sync', { version: 1, feedName: 'Playgama' })).toEqual({
       payload: { version: 1, feedName: 'Playgama' },
       lastError: 'Playgama export answered HTTP 503 at offset 0',
       attempts: 3,
@@ -1130,7 +1139,7 @@ describe('feed-sync job', () => {
     catalog = [...playgamaSample, playgamaEntry('1', { title: '' })];
 
     await refusingWrites('games', async () => {
-      expect(await deadLetterOf('Playgama')).toMatchObject({
+      expect(await deadLetterOf('feed-sync', { version: 1, feedName: 'Playgama' })).toMatchObject({
         lastError: expect.stringContaining('writes to games refused'),
       });
     });
@@ -1165,7 +1174,7 @@ describe('feed-sync job', () => {
     downloadError = new Error('Playgama export answered HTTP 503 at offset 0');
 
     await refusingWrites('feed_sync_runs', async () => {
-      expect(await deadLetterOf('Playgama')).toMatchObject({
+      expect(await deadLetterOf('feed-sync', { version: 1, feedName: 'Playgama' })).toMatchObject({
         lastError: 'Playgama export answered HTTP 503 at offset 0',
       });
     });
@@ -1180,4 +1189,132 @@ describe('feed-sync job', () => {
       }),
     );
   }, 20_000);
+
+  async function cachePurgePayloads(): Promise<unknown[]> {
+    const jobs = await cachePurgeQueue.getJobs([
+      'waiting',
+      'active',
+      'completed',
+      'failed',
+      'delayed',
+    ]);
+    return jobs.sort((a, b) => a.timestamp - b.timestamp).map((job): unknown => job.data);
+  }
+
+  it('queues one cache-purge naming the Games a sync added, updated or hid, and none when nothing changed', async () => {
+    await syncFeed('Playgama');
+    expect(await cachePurgePayloads()).toEqual([
+      {
+        version: 1,
+        gameSlugs: [
+          'backgammon',
+          'find-the-frog-hidden-objects',
+          'golf-orbit',
+          'mahjong-lines',
+          'master-chess',
+          'nuts-puzzle-sort-by-color',
+          'solitaire-the-collection',
+          'sudoku-online',
+          'tile-valley',
+          'word-finder',
+        ],
+      },
+    ]);
+
+    await syncFeed('Playgama');
+    expect(await cachePurgePayloads()).toHaveLength(1);
+
+    catalog = [
+      ...playgamaSample
+        .filter((entry) => entry.id !== '118432')
+        .map((entry) => (entry.id === '86262' ? { ...entry, title: 'Master Chess 2' } : entry)),
+      playgamaEntry('1'),
+    ];
+    await syncFeed('Playgama');
+    expect((await cachePurgePayloads())[1]).toEqual({
+      version: 1,
+      gameSlugs: ['game-1', 'mahjong-lines', 'master-chess'],
+    });
+  });
+
+  describe("calling web's revalidate endpoint", () => {
+    const revalidateSecret = 'test-revalidate-secret-0123456789abcdef';
+    const web = createServer((request, response) => {
+      webCalls.push({
+        method: request.method,
+        url: request.url,
+        authorization: request.headers.authorization,
+      });
+      response.writeHead(webStatus).end();
+    });
+    let webCalls: { method?: string; url?: string; authorization?: string }[];
+    let webStatus: number;
+    let stdout: MockInstance<typeof process.stdout.write>;
+
+    function webUrl(): string {
+      return `http://127.0.0.1:${(web.address() as AddressInfo).port}`;
+    }
+
+    function printed(): string {
+      return JSON.stringify([...stdout.mock.calls, ...stderr.mock.calls]);
+    }
+
+    beforeAll(() => new Promise<void>((resolve) => web.listen(0, '127.0.0.1', resolve)));
+
+    afterAll(() => new Promise<void>((resolve) => web.close(() => resolve())));
+
+    beforeEach(async () => {
+      webCalls = [];
+      webStatus = 200;
+      stdout = vi.spyOn(process.stdout, 'write');
+      await startWorker({ WEB_INTERNAL_URL: webUrl(), REVALIDATE_SECRET: revalidateSecret });
+    });
+
+    afterEach(async () => {
+      stdout.mockRestore();
+      await startWorker();
+    });
+
+    it('posts to /api/revalidate with the bearer secret after a sync that changed Games', async () => {
+      await syncFeed('Playgama');
+
+      await vi.waitFor(
+        () =>
+          expect(webCalls).toEqual([
+            {
+              method: 'POST',
+              url: '/api/revalidate',
+              authorization: `Bearer ${revalidateSecret}`,
+            },
+          ]),
+        { timeout: 10_000, interval: 100 },
+      );
+    }, 15_000);
+
+    it('retries a refused call 3 times, then dead-letters it without ever printing the secret', async () => {
+      webStatus = 401;
+
+      expect(
+        await deadLetterOf('cache-purge', { version: 1, gameSlugs: ['master-chess'] }),
+      ).toEqual({
+        payload: { version: 1, gameSlugs: ['master-chess'] },
+        lastError: 'web answered HTTP 401 to POST /api/revalidate',
+        attempts: 3,
+      });
+      expect(webCalls).toHaveLength(3);
+      expect(printed()).not.toContain(revalidateSecret);
+    }, 20_000);
+
+    it('skips the call and says so when REVALIDATE_SECRET is empty', async () => {
+      await startWorker({ WEB_INTERNAL_URL: webUrl(), REVALIDATE_SECRET: '' });
+
+      await jobQueue.add('cache-purge', { version: 1, gameSlugs: ['master-chess'] });
+
+      await vi.waitFor(() => expect(printed()).toContain('not refreshed'), {
+        timeout: 10_000,
+        interval: 100,
+      });
+      expect(webCalls).toEqual([]);
+    }, 15_000);
+  });
 });

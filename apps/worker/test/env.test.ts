@@ -36,4 +36,42 @@ describe('worker env schema', () => {
       'test-clid-123',
     );
   });
+
+  it('boots without WEB_INTERNAL_URL and REVALIDATE_SECRET, or with them empty', () => {
+    const required = {
+      DATABASE_URL: 'postgresql://wgp:wgp@localhost:5432/wgp',
+      REDIS_URL: 'redis://localhost:6379',
+    };
+
+    expect(loadEnv(required)).toMatchObject({
+      WEB_INTERNAL_URL: undefined,
+      REVALIDATE_SECRET: undefined,
+    });
+    expect(loadEnv({ ...required, WEB_INTERNAL_URL: '', REVALIDATE_SECRET: '' })).toMatchObject({
+      WEB_INTERNAL_URL: '',
+      REVALIDATE_SECRET: '',
+    });
+  });
+
+  it('refuses a REVALIDATE_SECRET under 32 characters without printing it', () => {
+    const load = () =>
+      loadEnv({
+        DATABASE_URL: 'postgresql://wgp:wgp@localhost:5432/wgp',
+        REDIS_URL: 'redis://localhost:6379',
+        REVALIDATE_SECRET: 'short-secret-value',
+      });
+
+    expect(load).toThrow(/^Invalid environment variables[^\n]*\n {2}REVALIDATE_SECRET: [^\n]*$/);
+    expect(load).not.toThrow(/short-secret-value/);
+  });
+
+  it('refuses a WEB_INTERNAL_URL that is not http(s)', () => {
+    expect(() =>
+      loadEnv({
+        DATABASE_URL: 'postgresql://wgp:wgp@localhost:5432/wgp',
+        REDIS_URL: 'redis://localhost:6379',
+        WEB_INTERNAL_URL: 'web:3000',
+      }),
+    ).toThrow(/^Invalid environment variables[^\n]*\n {2}WEB_INTERNAL_URL: [^\n]*$/);
+  });
 });

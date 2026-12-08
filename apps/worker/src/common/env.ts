@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { Expose, plainToInstance } from 'class-transformer';
-import { IsOptional, IsString, IsUrl, validateSync } from 'class-validator';
+import { IsOptional, IsString, IsUrl, MinLength, ValidateIf, validateSync } from 'class-validator';
 
 export class Env {
   @Expose()
@@ -20,6 +20,16 @@ export class Env {
   @IsOptional()
   @IsString()
   PLAYGAMA_CLID?: string;
+
+  @Expose()
+  @ValidateIf((env: Env) => Boolean(env.WEB_INTERNAL_URL))
+  @IsUrl({ protocols: ['http', 'https'], require_protocol: true, require_tld: false })
+  WEB_INTERNAL_URL?: string;
+
+  @Expose()
+  @ValidateIf((env: Env) => Boolean(env.REVALIDATE_SECRET))
+  @MinLength(32)
+  REVALIDATE_SECRET?: string;
 }
 
 export function loadEnv(source: Record<string, string | undefined>): Env {
