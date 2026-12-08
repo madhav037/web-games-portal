@@ -40,6 +40,7 @@ PORT=3001 WEB_ORIGIN=http://localhost:3000 node apps/api/dist/main.js >"$logs/ap
 echo $! >"$logs/api.pid"
 PLAYGAMA_EXPORT_URL=http://127.0.0.1:3002/ node apps/worker/dist/main.js >"$logs/worker.log" 2>&1 &
 cp -r apps/web/.next/static apps/web/.next/standalone/apps/web/.next/
+cp -r apps/web/public apps/web/.next/standalone/apps/web/
 bash infra/ci/start-web.sh
 
 wait_until "feed-sync to fill the Catalog with $sample_games Games" catalog_filled

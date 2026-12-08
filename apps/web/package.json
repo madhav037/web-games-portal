@@ -9,7 +9,7 @@
     "start": "next start",
     "typecheck": "next typegen && tsc -p tsconfig.json",
     "test": "vitest run",
-    "e2e": "playwright test --project=desktop --project=phone"
+    "e2e": "playwright test --project=desktop --project=phone --project=pwa"
   },
   "dependencies": {
     "@wgp/api-contract": "workspace:*",

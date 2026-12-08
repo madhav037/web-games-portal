@@ -1,12 +1,11 @@
-import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { iconNames } from '../components/ui/icon';
 import { listCategoriesOrNone } from './categories';
 import { categoryLooks } from './category-looks';
-import { colourToken } from './design-tokens';
+import { tokenColour, tokenStylesheet } from './tokens';
 
-const stylesheet = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
-const onBrand = colourToken(stylesheet, 'on-brand');
+const stylesheet = tokenStylesheet();
+const onBrand = tokenColour('on-brand');
 const tokenColours = [...stylesheet.matchAll(/--color-[a-z-]+:\s*(#[0-9a-f]{6});/gi)].map(
   ([, hex]) => hex?.toLowerCase(),
 );

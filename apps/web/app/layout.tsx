@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { RecentGamesFlag } from '../components/home/keep-playing';
 import { CategoryChipRow } from '../components/layout/category-chip-row';
 import { HiddenOnGamePage } from '../components/layout/hidden-on-game-page';
+import { ServiceWorkerScript } from '../components/layout/service-worker-script';
 import { SiteFooter } from '../components/layout/site-footer';
 import { SiteHeader } from '../components/layout/site-header';
 import { TabBar } from '../components/layout/tab-bar';
@@ -21,6 +22,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" className={fontVariables} suppressHydrationWarning>
       <body>
         <RecentGamesFlag />
+        <ServiceWorkerScript />
         <HiddenOnGamePage>
           <SiteHeader />
           <CategoryChipRow />
