@@ -130,6 +130,47 @@
         ]
       }
     },
+    "/v1/random-game": {
+      "get": {
+        "operationId": "CatalogController_getRandomGame",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "One active Game, picked anew on every call",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RandomGameResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "GAME_NOT_FOUND when the Catalog is empty",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Catalog"
+        ]
+      }
+    },
     "/v1/games/{slug}": {
       "get": {
         "operationId": "CatalogController_getGame",
@@ -710,6 +751,17 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/GameDetail"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "RandomGameResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Game"
           }
         },
         "required": [
