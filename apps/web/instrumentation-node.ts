@@ -1,8 +1,9 @@
-import { readApiBaseUrl } from './lib/env';
+import { readApiBaseUrl, readCatalogRevalidateSeconds } from './lib/env';
 
 export function exitOnInvalidConfig(): void {
   try {
     readApiBaseUrl(process.env.API_BASE_URL);
+    readCatalogRevalidateSeconds(process.env.CATALOG_REVALIDATE_SECONDS);
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);
     process.exit(1);

@@ -5,7 +5,7 @@ import { EmptyState } from '../../components/ui/empty-state';
 import { GameGrid } from '../../components/ui/game-grid';
 import { SectionHeading } from '../../components/ui/section-heading';
 import { countGames } from '../../lib/games';
-import { apiClient } from '../../lib/api';
+import { apiClient, uncachedApiClient } from '../../lib/api';
 import { siteName } from '../../lib/site';
 
 export const dynamic = 'force-dynamic';
@@ -24,7 +24,7 @@ type Props = { searchParams: Promise<{ q?: string | string[] }> };
 export default async function SearchPage({ searchParams }: Props) {
   const raw = (await searchParams).q;
   const q = (typeof raw === 'string' ? raw : '').trim().slice(0, maxQueryLength);
-  const games = q ? (await apiClient().searchGames({ q, limit: resultCount })).data : [];
+  const games = q ? (await uncachedApiClient().searchGames({ q, limit: resultCount })).data : [];
   const suggestions =
     q && games.length === 0 ? (await apiClient().listGames({ limit: suggestionCount })).data : [];
   return (
