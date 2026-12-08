@@ -1,9 +1,19 @@
 import { type ApiClient, createApiClient } from '@wgp/api-contract';
-import { readApiBaseUrl } from './env';
+import { readApiBaseUrl, readCatalogRevalidateSeconds } from './env';
 
 const optionalTimeoutMs = 3000;
 
 export function apiClient(signal?: AbortSignal): ApiClient {
+  const revalidate = readCatalogRevalidateSeconds(process.env.CATALOG_REVALIDATE_SECONDS);
+  return createApiClient({
+    baseUrl: readApiBaseUrl(process.env.API_BASE_URL),
+    signal,
+    // shortcut: during an outage each stale read retries in the background with no back-off (about 11 calls per home view), fine at Month 1 traffic, add a back-off or circuit breaker when traffic grows or the hosting decision (T9/T16) lands
+    fetch: (request) => fetch(request, { next: { revalidate, tags: ['catalog'] } }),
+  });
+}
+
+export function uncachedApiClient(signal?: AbortSignal): ApiClient {
   return createApiClient({ baseUrl: readApiBaseUrl(process.env.API_BASE_URL), signal });
 }
 

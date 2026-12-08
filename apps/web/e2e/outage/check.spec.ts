@@ -1,0 +1,23 @@
+import { expect, test } from '@playwright/test';
+import { catalogLinks, loadWarmedPages } from './warmed-pages';
+
+test('pages viewed before the outage keep answering with their full content', async ({
+  request,
+}) => {
+  for (const [url, links] of Object.entries(await loadWarmedPages())) {
+    for (const view of ['first', 'second']) {
+      const response = await request.get(url);
+      expect(response.status(), `${url}, ${view} view`).toBe(200);
+      expect(catalogLinks(await response.text()), `${url}, ${view} view`).toEqual(links);
+    }
+  }
+});
+
+for (const url of ['/game/never-viewed-before-the-outage', '/search?q=outage']) {
+  test(`${url} shows the error page`, async ({ page }) => {
+    const response = await page.goto(url);
+
+    expect(response?.status()).toBe(500);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Something went wrong');
+  });
+}
