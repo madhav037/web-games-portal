@@ -22,7 +22,7 @@ for (const { visit, canonical } of pages) {
     page,
     baseURL,
   }) => {
-    const expected = new URL(canonical, baseURL).href;
+    const expected = new URL(canonical, baseURL).href.replace(/\/$/, '');
 
     await page.goto(visit);
 

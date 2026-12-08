@@ -28,15 +28,9 @@ export async function GET(): Promise<ImageResponse> {
         <div style={{ fontSize: 132, fontWeight: 700, letterSpacing: -4 }}>
           {siteName.toLowerCase()}
         </div>
-        <div
-          style={{
-            width: 0,
-            height: 0,
-            borderTop: '44px solid transparent',
-            borderBottom: '44px solid transparent',
-            borderLeft: `72px solid ${colour('tomato')}`,
-          }}
-        />
+        <svg width="72" height="88" viewBox="0 0 72 88">
+          <path d="M0 0L72 44L0 88Z" fill={colour('tomato')} />
+        </svg>
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 20, marginTop: 24 }}>
         <div style={{ width: 24, height: 24, borderRadius: 12, background: colour('sun') }} />
