@@ -36,5 +36,6 @@ export default defineConfig(
   },
   { files: ['**/*.{js,mjs,cjs}'], languageOptions: { globals: globals.node } },
   { files: ['docs/diagrams/assets/**/*.js'], languageOptions: { globals: globals.browser } },
+  { files: ['apps/web/public/sw.js'], languageOptions: { globals: globals.serviceworker } },
   prettier,
 );
