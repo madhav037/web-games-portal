@@ -9,11 +9,13 @@ import { TodaysPick } from '../components/home/todays-pick';
 import { TwoPlayerPanel } from '../components/home/two-player-panel';
 import { Button } from '../components/ui/button';
 import { EmptyState } from '../components/ui/empty-state';
+import { JsonLd } from '../components/ui/json-ld';
 import { apiClient, loadOptional } from '../lib/api';
 import { countGames } from '../lib/games';
 import { isAddedThisWeek } from '../lib/new-games';
 import { pageMetadata } from '../lib/seo';
 import { siteName } from '../lib/site';
+import { homePageGraph } from '../lib/structured-data';
 import { twoPlayerSlugs } from '../lib/two-player';
 
 // shortcut: rendered on every request so the build needs no running API (catalog reads are cached instead, ADR 0010), revisit page ISR or edge caching at the hosting decision (T9/T16)
@@ -68,9 +70,11 @@ export default async function HomePage() {
     loadOptional('The Game count', async (api) => [(await api.getCatalogSummary()).gameCount]),
   ]);
 
+  const structuredData = <JsonLd items={homePageGraph()} />;
   if (!pick) {
     return (
       <main className="page-container py-6">
+        {structuredData}
         <h1 className="sr-only">{siteName}</h1>
         <EmptyState title="No games yet">New games are on their way. Check back soon.</EmptyState>
       </main>
@@ -89,6 +93,7 @@ export default async function HomePage() {
   const brainTeasers = takeUnseen(teasers, seen);
   return (
     <main className="pb-6">
+      {structuredData}
       <TodaysPick game={pick} now={now} />
       <div className="page-container">
         <div className="flex flex-wrap items-start gap-x-12 gap-y-6 pt-17 md:gap-y-7 md:pt-22">
