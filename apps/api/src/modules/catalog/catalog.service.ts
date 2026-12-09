@@ -37,6 +37,14 @@ const tagFields = {
   _count: { select: { games: { where: { game: { status: 'active' } } } } },
 } as const;
 
+type CountedTag = { slug: string; name: string; _count: { games: number } };
+
+const toTagDto = ({ slug, name, _count }: CountedTag): TagDto => ({
+  slug,
+  name,
+  gameCount: _count.games,
+});
+
 type SizedCategory = { category: { slug: string; name: string; _count: { games: number } } };
 
 function mostSpecificFirst(links: SizedCategory[]): CategoryDto[] {
@@ -245,7 +253,7 @@ export class CatalogService implements OnModuleDestroy {
     const tags = rows.slice(0, limit);
     const last = tags.at(-1);
     return new Page(
-      tags.map(({ slug, name, _count }) => ({ slug, name, gameCount: _count.games })),
+      tags.map(toTagDto),
       rows.length > limit && last ? encodeTagCursor(last.slug) : null,
     );
   }
@@ -253,7 +261,7 @@ export class CatalogService implements OnModuleDestroy {
   async getTag(slug: string): Promise<TagDto> {
     const tag = await this.prisma.tag.findUnique({ where: { slug }, select: tagFields });
     if (!tag) throw new AppError('TAG_NOT_FOUND', 'Tag not found');
-    return { slug: tag.slug, name: tag.name, gameCount: tag._count.games };
+    return toTagDto(tag);
   }
 
   async summarise(): Promise<CatalogSummaryDto> {
