@@ -66,10 +66,11 @@ test('other pages preview with the default card, which is a PNG', async ({ page,
 });
 
 test.describe('with indexing off', () => {
-  test('robots.txt shuts every crawler out', async ({ request }) => {
+  test('robots.txt shuts every crawler out and names no sitemap', async ({ request }) => {
     const robots = await (await request.get('/robots.txt')).text();
 
     expect(robots).toMatch(/User-Agent: \*\s+Disallow: \/\s*$/);
+    expect(robots).not.toContain('Sitemap');
   });
 
   for (const path of [
