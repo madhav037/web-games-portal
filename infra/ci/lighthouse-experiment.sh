@@ -13,9 +13,9 @@ serve() {
 }
 
 serve main main 3010
-serve after-46 57883f1 3011
-serve after-48 89e81f6 3012
-serve after-53 73699c9 3013
+serve after-46 57883f13ff99dd14289d77dac99af7b85365f083 3011
+serve after-48 89e81f6cc04d257b40cfb09095c96e79e3ea6a4c 3012
+serve after-53 73699c9280d0bfb19fa600eb505826774bf54c9c 3013
 
 measure() {
   local name=$1 port=$2
