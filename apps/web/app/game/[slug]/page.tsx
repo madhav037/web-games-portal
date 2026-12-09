@@ -13,12 +13,14 @@ import { RememberGame } from '../../../components/game/remember-game';
 import { ShareIconButton } from '../../../components/game/share-button';
 import { thumbnailAt } from '../../../components/ui/game-tile';
 import { GameGrid } from '../../../components/ui/game-grid';
+import { JsonLd } from '../../../components/ui/json-ld';
 import { SectionHeading } from '../../../components/ui/section-heading';
 import { lookOf } from '../../../lib/category-looks';
 import { getGame, listSimilarGamesOrNone } from '../../../lib/games';
 import { pageMetadata } from '../../../lib/seo';
 import { siteName } from '../../../lib/site';
 import { soundFontVariable } from '../../../lib/sound-font';
+import { gamePageGraph } from '../../../lib/structured-data';
 
 // shortcut: rendered on every request so the build needs no running API (catalog reads are cached instead, ADR 0010), revisit page ISR or edge caching at the hosting decision (T9/T16)
 export const dynamic = 'force-dynamic';
@@ -59,6 +61,7 @@ export default async function GamePage({ params }: Params) {
   return (
     <GameSessionProvider landscape={game.orientation === 'landscape' || game.orientation === null}>
       <main className={`page-container pb-12 ${soundFontVariable}`}>
+        <JsonLd items={gamePageGraph(game)} />
         <GameTopBar>
           <FullscreenButton />
           <ShareIconButton title={game.title} />

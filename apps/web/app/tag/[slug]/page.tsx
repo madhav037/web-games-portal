@@ -5,10 +5,12 @@ import { cache } from 'react';
 import { GameListing } from '../../../components/discovery/game-listing';
 import { ListingHeader } from '../../../components/discovery/listing-header';
 import { MoreCategories } from '../../../components/discovery/more-categories';
+import { JsonLd } from '../../../components/ui/json-ld';
 import { apiClient } from '../../../lib/api';
 import { listGamePages, listingPage } from '../../../lib/games';
 import { pageMetadata } from '../../../lib/seo';
 import { siteName } from '../../../lib/site';
+import { listingPageGraph } from '../../../lib/structured-data';
 
 // shortcut: rendered on every request so the build needs no running API (catalog reads are cached instead, ADR 0010), revisit page ISR or edge caching at the hosting decision (T9/T16)
 export const dynamic = 'force-dynamic';
@@ -45,6 +47,7 @@ export default async function TagPage({ params, searchParams }: Props) {
   const { games, more } = await listGamePages({ tag: tag.slug }, page);
   return (
     <main className="page-container py-4 md:py-6">
+      <JsonLd items={listingPageGraph({ name: titleOf(tag), path: `/tag/${tag.slug}` }, games)} />
       <ListingHeader title={titleOf(tag)} gameCount={tag.gameCount} />
       <GameListing games={games} more={more} nextHref={`/tag/${slug}?page=${page + 1}`} />
       <MoreCategories />
