@@ -1,0 +1,29 @@
+export const pathHeader = 'x-pathname';
+
+export type LostPath = { words: string; title: string | null };
+
+const fillerWords = new Set(['game', 'games', 'play', 'online', 'free']);
+const maxWords = 6;
+const maxWordLength = 20;
+
+export function isGamePath(path: string | null): boolean {
+  return path?.startsWith('/game/') ?? false;
+}
+
+function titleCase(word: string): string {
+  return /\d/.test(word) ? word.toUpperCase() : word[0]?.toUpperCase() + word.slice(1);
+}
+
+export function lostGameOf(path: string | null): LostPath {
+  const words = (path?.split('/')[2] ?? '')
+    .toLowerCase()
+    .replace(/%[0-9a-f]{2}/g, ' ')
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .slice(0, maxWords)
+    .map((word) => word.slice(0, maxWordLength));
+  return {
+    words: words.filter((word) => !fillerWords.has(word)).join(' '),
+    title: words.length > 0 ? words.map(titleCase).join(' ') : null,
+  };
+}

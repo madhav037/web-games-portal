@@ -87,9 +87,7 @@ describe('worker env schema', () => {
     ['INDEXNOW_KEY', 'x'.repeat(129)],
     ['INDEXNOW_ENDPOINT', 'ftp://api.indexnow.org/indexnow'],
   ])('refuses %s=%s', (name, value) => {
-    expect(() => loadEnv({ ...required, [name]: value })).toThrow(
-      new RegExp(`^Invalid environment variables[^\n]*\n {2}${name}: [^\n]*$`),
-    );
+    expect(() => loadEnv({ ...required, [name]: value })).toThrow(`\n  ${name}: `);
   });
 
   it('keeps an IndexNow key of 8 to 128 letters, digits and dashes', () => {

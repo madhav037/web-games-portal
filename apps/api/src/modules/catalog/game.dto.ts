@@ -85,6 +85,12 @@ export class GameResponse {
   data!: GameDetailDto;
 }
 
+@ApiSchema({ name: 'RandomGameResponse' })
+export class RandomGameResponse {
+  @ApiProperty()
+  data!: GameDto;
+}
+
 @ApiSchema({ name: 'SimilarGame' })
 export class SimilarGameDto extends GameDto {
   @ApiProperty({

@@ -1,8 +1,7 @@
 import { ApiError, type Game, type GameDetail } from '@wgp/api-contract';
 import type { Metadata } from 'next';
 import { MoreCategories } from '../components/discovery/more-categories';
-import { KeepPlayingSlot } from '../components/home/keep-playing';
-import { MoodChips } from '../components/home/mood-chips';
+import { KeepPlayingAndMoods } from '../components/home/keep-playing-and-moods';
 import { MosaicSection } from '../components/home/mosaic-section';
 import { NewThisWeek } from '../components/home/new-this-week';
 import { TodaysPick } from '../components/home/todays-pick';
@@ -96,12 +95,7 @@ export default async function HomePage() {
       {structuredData}
       <TodaysPick game={pick} now={now} />
       <div className="page-container">
-        <div className="flex flex-wrap items-start gap-x-12 gap-y-6 pt-17 md:gap-y-7 md:pt-22">
-          <KeepPlayingSlot className="min-w-0 flex-[999_1_520px]" />
-          <div className="min-w-0 flex-[1_1_340px]">
-            <MoodChips />
-          </div>
-        </div>
+        <KeepPlayingAndMoods className="pt-17 md:pt-22" />
         <div className="mt-10 md:mt-12">
           <NewThisWeek games={newThisWeek} now={now.getTime()} />
         </div>

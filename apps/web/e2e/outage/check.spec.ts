@@ -26,6 +26,6 @@ for (const url of ['/game/never-viewed-before-the-outage', '/search?q=outage']) 
     const response = await page.goto(url);
 
     expect(response?.status()).toBe(500);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Something went wrong');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hit a snag');
   });
 }
