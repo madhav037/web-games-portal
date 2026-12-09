@@ -1,6 +1,7 @@
 import {
   readApiBaseUrl,
   readCatalogRevalidateSeconds,
+  readIndexNowKey,
   readRevalidateSecret,
   readSiteIndexing,
   readSiteUrl,
@@ -12,6 +13,7 @@ export function exitOnInvalidConfig(): void {
     readCatalogRevalidateSeconds(process.env.CATALOG_REVALIDATE_SECONDS);
     readSiteUrl(process.env.SITE_URL);
     readSiteIndexing(process.env.SITE_INDEXING);
+    readIndexNowKey(process.env.INDEXNOW_KEY);
     if (!readRevalidateSecret(process.env.REVALIDATE_SECRET)) {
       console.warn(
         'REVALIDATE_SECRET is not set, so POST /api/revalidate refuses every call and pages refresh only every CATALOG_REVALIDATE_SECONDS',

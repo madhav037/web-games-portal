@@ -143,6 +143,7 @@ describe('feed-sync job', () => {
       loadEnv({
         DATABASE_URL: postgres.getConnectionUri(),
         REDIS_URL: redis.getConnectionUrl(),
+        INDEXNOW_ENDPOINT: 'http://127.0.0.1:9/indexnow',
         ...extraEnv,
       }),
       {
@@ -1316,5 +1317,176 @@ describe('feed-sync job', () => {
       });
       expect(webCalls).toEqual([]);
     }, 15_000);
+  });
+
+  describe('pinging IndexNow', () => {
+    const indexNowKey = 'test-indexnow-key-0123';
+    const siteUrl = 'https://playnest.test';
+    const fake = createServer((request, response) => {
+      let body = '';
+      request.on('data', (chunk: Buffer) => (body += chunk.toString()));
+      request.on('end', () => {
+        calls.push({
+          method: request.method,
+          url: request.url,
+          contentType: request.headers['content-type'],
+          body: body ? (JSON.parse(body) as unknown) : undefined,
+        });
+        response.writeHead(request.url === '/indexnow' ? indexNowStatus : webStatus).end();
+      });
+    });
+    let calls: { method?: string; url?: string; contentType?: string; body?: unknown }[];
+    let webStatus: number;
+    let indexNowStatus: number;
+    let stdout: MockInstance<typeof process.stdout.write>;
+
+    function fakeUrl(): string {
+      return `http://127.0.0.1:${(fake.address() as AddressInfo).port}`;
+    }
+
+    function printed(): string {
+      return JSON.stringify([...stdout.mock.calls, ...stderr.mock.calls]);
+    }
+
+    function indexingEnv(overrides: Record<string, string> = {}): Record<string, string> {
+      return {
+        WEB_INTERNAL_URL: fakeUrl(),
+        REVALIDATE_SECRET: 'test-revalidate-secret-0123456789abcdef',
+        SITE_URL: siteUrl,
+        SITE_INDEXING: 'on',
+        INDEXNOW_KEY: indexNowKey,
+        INDEXNOW_ENDPOINT: `${fakeUrl()}/indexnow`,
+        ...overrides,
+      };
+    }
+
+    async function cachePurgeCompleted(): Promise<void> {
+      await vi.waitFor(
+        async () => expect(await cachePurgeQueue.getJobs(['completed'])).toHaveLength(1),
+        { timeout: 10_000, interval: 100 },
+      );
+    }
+
+    beforeAll(() => new Promise<void>((resolve) => fake.listen(0, '127.0.0.1', resolve)));
+
+    afterAll(() => new Promise<void>((resolve) => fake.close(() => resolve())));
+
+    beforeEach(() => {
+      calls = [];
+      webStatus = 200;
+      indexNowStatus = 202;
+      stdout = vi.spyOn(process.stdout, 'write');
+      catalog = [
+        playgamaEntry('1', { genres: ['puzzle', 'sports'], tags: ['casual-games', 'golf-games'] }),
+        playgamaEntry('2', { genres: ['cooking'], tags: ['golf-games'] }),
+        playgamaEntry('3', { genres: ['puzzle'], tags: ['golf-games'] }),
+      ];
+    });
+
+    afterEach(async () => {
+      stdout.mockRestore();
+      await startWorker();
+    });
+
+    it.each([
+      ['indexing is off', { SITE_INDEXING: 'off' }],
+      ['indexing is unset', { SITE_INDEXING: '' }],
+      ['no IndexNow key is set', { INDEXNOW_KEY: '' }],
+      ['no SITE_URL is set', { SITE_URL: '' }],
+    ])(
+      'sends no ping when %s',
+      async (_, overrides) => {
+        await startWorker(indexingEnv(overrides));
+
+        await syncFeed('Playgama');
+        await cachePurgeCompleted();
+
+        expect(calls.map(({ url }) => url)).toEqual(['/api/revalidate']);
+      },
+      15_000,
+    );
+
+    it("posts the changed Games and their listings on SITE_URL once, after refreshing web's cache, leaving out thin Tags", async () => {
+      await startWorker(indexingEnv());
+
+      await syncFeed('Playgama');
+      await cachePurgeCompleted();
+
+      expect(calls).toEqual([
+        expect.objectContaining({ method: 'POST', url: '/api/revalidate' }),
+        {
+          method: 'POST',
+          url: '/indexnow',
+          contentType: 'application/json; charset=utf-8',
+          body: {
+            host: 'playnest.test',
+            key: indexNowKey,
+            urlList: [
+              'https://playnest.test',
+              'https://playnest.test/browse',
+              'https://playnest.test/game/game-1',
+              'https://playnest.test/game/game-2',
+              'https://playnest.test/game/game-3',
+              'https://playnest.test/category/cooking',
+              'https://playnest.test/category/puzzle',
+              'https://playnest.test/category/sports',
+              'https://playnest.test/tag/golf',
+            ],
+          },
+        },
+      ]);
+      expect(printed()).not.toContain(indexNowKey);
+    }, 15_000);
+
+    it('still pings when web is not configured for refresh calls', async () => {
+      await startWorker(indexingEnv({ WEB_INTERNAL_URL: '' }));
+
+      await syncFeed('Playgama');
+      await cachePurgeCompleted();
+
+      expect(calls.map(({ url }) => url)).toEqual(['/indexnow']);
+    }, 15_000);
+
+    it('logs a refused ping without the key and completes the job without retrying', async () => {
+      indexNowStatus = 403;
+      await startWorker(indexingEnv());
+
+      await syncFeed('Playgama');
+      await cachePurgeCompleted();
+
+      expect(calls.map(({ url }) => url)).toEqual(['/api/revalidate', '/indexnow']);
+      await vi.waitFor(() => expect(printed()).toContain('IndexNow answered HTTP 403'), {
+        timeout: 5_000,
+        interval: 100,
+      });
+      expect(printed()).not.toContain(indexNowKey);
+    }, 15_000);
+
+    it('logs an unreachable IndexNow endpoint without the key and completes the job', async () => {
+      await startWorker(indexingEnv({ INDEXNOW_ENDPOINT: 'http://127.0.0.1:9/indexnow' }));
+
+      await syncFeed('Playgama');
+      await cachePurgeCompleted();
+
+      await vi.waitFor(() => expect(printed()).toContain('IndexNow ping failed'), {
+        timeout: 5_000,
+        interval: 100,
+      });
+      expect(printed()).not.toContain(indexNowKey);
+    }, 15_000);
+
+    it('sends no ping while the web refresh fails, and dead-letters the job', async () => {
+      webStatus = 500;
+      await startWorker(indexingEnv());
+
+      expect(
+        await deadLetterOf('cache-purge', { version: 1, gameSlugs: ['game-1'] }),
+      ).toMatchObject({ attempts: 3 });
+      expect(calls.map(({ url }) => url)).toEqual([
+        '/api/revalidate',
+        '/api/revalidate',
+        '/api/revalidate',
+      ]);
+    }, 20_000);
   });
 });

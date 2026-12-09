@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   readApiBaseUrl,
   readCatalogRevalidateSeconds,
+  readIndexNowKey,
   readRevalidateSecret,
   readSiteIndexing,
   readSiteUrl,
@@ -82,5 +83,24 @@ describe('refresh secret check', () => {
   it('refuses a shorter secret without printing it', () => {
     expect(() => readRevalidateSecret('short-secret-value')).toThrow(/REVALIDATE_SECRET/);
     expect(() => readRevalidateSecret('short-secret-value')).not.toThrow(/short-secret-value/);
+  });
+});
+
+describe('IndexNow key check', () => {
+  it('is unset when missing or empty', () => {
+    expect(readIndexNowKey(undefined)).toBeUndefined();
+    expect(readIndexNowKey('')).toBeUndefined();
+  });
+
+  it('accepts 8 to 128 letters, digits and dashes', () => {
+    expect(readIndexNowKey('abcd-123')).toBe('abcd-123');
+    expect(readIndexNowKey('A'.repeat(128))).toBe('A'.repeat(128));
+  });
+
+  it('refuses any other key without printing it', () => {
+    for (const key of ['short', 'has_underscore_0123', 'x'.repeat(129), 'dots.in.key']) {
+      expect(() => readIndexNowKey(key)).toThrow(/INDEXNOW_KEY/);
+      expect(() => readIndexNowKey(key)).not.toThrow(key);
+    }
   });
 });
