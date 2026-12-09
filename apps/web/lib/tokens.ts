@@ -6,9 +6,13 @@ export function tokenStylesheet(): string {
 }
 
 export function tokenColour(name: string): string {
-  const colour = new RegExp(`--color-${name}:\\s*(#[0-9a-f]{6});`, 'i').exec(
-    tokenStylesheet(),
-  )?.[1];
+  const colours = new Map<string, string>();
+  for (const [, token, hex] of tokenStylesheet().matchAll(
+    /--color-([a-z-]+):\s*(#[0-9a-f]{6});/gi,
+  )) {
+    if (token && hex && !colours.has(token)) colours.set(token, hex);
+  }
+  const colour = colours.get(name);
   if (!colour) throw new Error(`No colour token named ${name} in globals.css`);
   return colour;
 }
