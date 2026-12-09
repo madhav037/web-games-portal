@@ -1,4 +1,4 @@
-import type { Tag } from '@wgp/api-contract';
+import type { Game, Tag } from '@wgp/api-contract';
 import type { Metadata, MetadataRoute } from 'next';
 import { readSiteIndexing, readSiteUrl } from './env';
 import { siteName, siteTagline } from './site';
@@ -25,13 +25,14 @@ const aiSearchCrawlers = [
 
 const indexingSwitch = () => readSiteIndexing(process.env.SITE_INDEXING);
 
-export function robotsRules(indexing = indexingSwitch()): MetadataRoute.Robots {
+export function robotsRules(indexing = indexingSwitch(), siteUrl?: string): MetadataRoute.Robots {
   if (!indexing) return { rules: [{ userAgent: '*', disallow: '/' }] };
   return {
     rules: [
       { userAgent: '*', allow: '/' },
       { userAgent: aiSearchCrawlers, allow: '/' },
     ],
+    sitemap: absoluteUrl('/sitemap.xml', siteUrl),
   };
 }
 
@@ -79,4 +80,40 @@ export function pageMetadata(
 
 export function absoluteUrl(path: string, siteUrl = readSiteUrl(process.env.SITE_URL)): string {
   return new URL(path, siteUrl).href.replace(/\/$/, '');
+}
+
+export function gameSitemap(
+  games: Pick<Game, 'slug' | 'updatedAt'>[],
+  siteUrl?: string,
+): MetadataRoute.Sitemap {
+  return games.map(({ slug, updatedAt }) => ({
+    url: absoluteUrl(`/game/${slug}`, siteUrl),
+    lastModified: updatedAt,
+  }));
+}
+
+export function pageSitemap(
+  categories: { slug: string }[],
+  tags: Pick<Tag, 'slug' | 'gameCount'>[],
+  siteUrl?: string,
+): MetadataRoute.Sitemap {
+  return [
+    '/',
+    '/browse',
+    ...categories.map(({ slug }) => `/category/${slug}`),
+    ...tags.filter(isIndexableTag).map(({ slug }) => `/tag/${slug}`),
+  ].map((path) => ({ url: absoluteUrl(path, siteUrl) }));
+}
+
+export const sitemapIds = ['games', 'pages'] as const;
+
+export function sitemapIndex(siteUrl?: string): string {
+  const entries = sitemapIds.map(
+    (id) =>
+      `<sitemap><loc>${absoluteUrl(`/sitemaps/${id}/sitemap.xml`, siteUrl)}</loc></sitemap>\n`,
+  );
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${entries.join('')}</sitemapindex>
+`;
 }

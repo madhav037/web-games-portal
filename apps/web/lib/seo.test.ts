@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { isIndexableTag, pageMetadata, robotsRules, siteMetadata } from './seo';
+import {
+  gameSitemap,
+  pageSitemap,
+  isIndexableTag,
+  pageMetadata,
+  robotsRules,
+  siteMetadata,
+  sitemapIndex,
+} from './seo';
 
 const listing = {
   path: '/category/puzzle',
@@ -12,8 +20,8 @@ describe('robots.txt rules', () => {
     expect(robotsRules(false)).toEqual({ rules: [{ userAgent: '*', disallow: '/' }] });
   });
 
-  it('lets every crawler in and names the AI search crawlers while indexing is on', () => {
-    expect(robotsRules(true)).toEqual({
+  it('lets every crawler in, names the AI search crawlers and points at the sitemap while indexing is on', () => {
+    expect(robotsRules(true, 'https://games.example.com')).toEqual({
       rules: [
         { userAgent: '*', allow: '/' },
         {
@@ -21,6 +29,7 @@ describe('robots.txt rules', () => {
           allow: '/',
         },
       ],
+      sitemap: 'https://games.example.com/sitemap.xml',
     });
   });
 });
@@ -116,5 +125,54 @@ describe('Tag pages', () => {
   it('lets a Tag with 3 or more active Games be indexed', () => {
     expect(isIndexableTag({ gameCount: 3 })).toBe(true);
     expect(isIndexableTag({ gameCount: 40 })).toBe(true);
+  });
+});
+
+describe('sitemaps', () => {
+  const siteUrl = 'https://games.example.com';
+
+  it('lists each Game the API returned at its absolute URL with its last change', () => {
+    const games = [
+      { slug: 'master-chess', updatedAt: '2026-12-01T08:00:00.000Z' },
+      { slug: 'bubble-pop', updatedAt: '2026-11-20T10:30:00.000Z' },
+    ];
+
+    expect(gameSitemap(games, siteUrl)).toEqual([
+      {
+        url: 'https://games.example.com/game/master-chess',
+        lastModified: '2026-12-01T08:00:00.000Z',
+      },
+      {
+        url: 'https://games.example.com/game/bubble-pop',
+        lastModified: '2026-11-20T10:30:00.000Z',
+      },
+    ]);
+  });
+
+  it('lists home, browse, every Category and only the Tags with enough Games', () => {
+    const categories = [{ slug: 'puzzle' }, { slug: 'action' }];
+    const tags = [
+      { slug: 'casual', gameCount: 4 },
+      { slug: 'relaxing', gameCount: 2 },
+      { slug: 'chess', gameCount: 3 },
+    ];
+
+    expect(pageSitemap(categories, tags, siteUrl).map(({ url }) => url)).toEqual([
+      'https://games.example.com',
+      'https://games.example.com/browse',
+      'https://games.example.com/category/puzzle',
+      'https://games.example.com/category/action',
+      'https://games.example.com/tag/casual',
+      'https://games.example.com/tag/chess',
+    ]);
+  });
+
+  it('points one index at the Games sitemap and the pages sitemap', () => {
+    expect(sitemapIndex(siteUrl)).toBe(`<?xml version="1.0" encoding="UTF-8"?>
+<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<sitemap><loc>https://games.example.com/sitemaps/games/sitemap.xml</loc></sitemap>
+<sitemap><loc>https://games.example.com/sitemaps/pages/sitemap.xml</loc></sitemap>
+</sitemapindex>
+`);
   });
 });

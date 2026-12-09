@@ -31,3 +31,18 @@ export async function loadOptional<T>(
     return [];
   }
 }
+
+type ListPage<T> = { data: T[]; meta: { nextCursor: string | null } };
+
+export async function readAllPages<T>(
+  load: (cursor: string | undefined) => Promise<ListPage<T>>,
+): Promise<T[]> {
+  const items: T[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await load(cursor);
+    items.push(...page.data);
+    cursor = page.meta.nextCursor ?? undefined;
+  } while (cursor !== undefined);
+  return items;
+}

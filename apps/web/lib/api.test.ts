@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { apiClient, uncachedApiClient } from './api';
+import { apiClient, readAllPages, uncachedApiClient } from './api';
 
 const emptyList = JSON.stringify({ data: [], meta: { nextCursor: null } });
 
@@ -92,5 +92,24 @@ describe('apiClient', () => {
     caller.abort(new Error('caller gave up'));
 
     await call;
+  });
+});
+
+describe('reading every page of a list', () => {
+  it('follows the cursor until the API says there is no next page', async () => {
+    const pages: Record<string, { data: string[]; meta: { nextCursor: string | null } }> = {
+      first: { data: ['a', 'b'], meta: { nextCursor: 'c1' } },
+      c1: { data: ['c'], meta: { nextCursor: 'c2' } },
+      c2: { data: ['d'], meta: { nextCursor: null } },
+    };
+    const asked: (string | undefined)[] = [];
+
+    const items = await readAllPages(async (cursor) => {
+      asked.push(cursor);
+      return pages[cursor ?? 'first'] ?? { data: [], meta: { nextCursor: null } };
+    });
+
+    expect(items).toEqual(['a', 'b', 'c', 'd']);
+    expect(asked).toEqual([undefined, 'c1', 'c2']);
   });
 });
