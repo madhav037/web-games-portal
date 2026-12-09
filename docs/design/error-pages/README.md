@@ -2,7 +2,7 @@
 
 The prototype asks one question: what should a player see when they hit a dead end, and how fast does it put them back in a game? It offers three variants (A, B, C), and each variant covers all three dead ends:
 
-- **404:** an unknown URL, served by `app/global-not-found.tsx`, and an unknown Category or Tag, served by their own `not-found.tsx` (ADR 0011).
+- **404:** an unknown URL, served by `app/global-not-found.tsx`, and an unknown Category or Tag, served by their own `not-found.tsx` (ADR 0015).
 - **Game 404:** an unknown game slug, served by `app/game/[slug]/not-found.tsx`. It keeps the slim Game top bar.
 - **500:** a server or API failure, served by `app/error.tsx` and reused by `app/global-error.tsx`.
 
@@ -14,7 +14,7 @@ On 2026-12-09 the owner picked **variant B, "Band", for all three cases**. It wa
 2. The game 404 uses B's dark stage, fed by searching the words of the dead slug. Because one "closest match" is often wrong, the stage shows the top match plus a short "Also close" row of the next matches.
 3. No Bangers sound word. `DESIGN.md` stays as it is.
 4. A "Surprise me" button opens a random Game (new endpoint `GET /v1/random-game`). It sits in the 404 band next to the search field, and on the game 404 stage next to "Play it now". The 500 page leaves it out, because it needs the API.
-5. The dead path reaches the game 404 through `proxy.ts` (ADR 0010). The search API itself falls back to matching any word, ranked by the title words, when no Game matches every word.
+5. The dead path reaches the game 404 through `proxy.ts` (ADR 0014). The search API itself falls back to matching any word, ranked by the title words, when no Game matches every word.
 6. The 500 page offers this device's Keep playing rail, keeps the Game top bar on `/game/*` and in `global-error`, and retries by itself with a growing delay. Try again stays the one sun action.
 
 What changed from the prototype in the build:

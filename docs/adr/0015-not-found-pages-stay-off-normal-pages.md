@@ -6,7 +6,7 @@ We keep the variant B pages exactly as they look, but change where they live so 
 
 - **Unknown URLs** render from `app/global-not-found.tsx`, which wraps the Wrong turn page in the root layout. Next.js renders this file only when no route matches. It needs the `experimental.globalNotFound` flag in `next.config.ts`.
 - **There is no root `app/not-found.tsx`.** Unknown Categories and Tags get the Wrong turn page from their own `not-found.tsx`. Those two are still sent with every Category and Tag page; that cost stays where it was before this change and can get the same existence check as the Game page if those pages ever need it.
-- **The Game not-found page renders nothing when the Game exists.** It reads the path from `proxy.ts` (ADR 0010) and checks the Game through the cached `getGame` call the Game page already makes.
+- **The Game not-found page renders nothing when the Game exists.** It reads the path from `proxy.ts` (ADR 0014) and checks the Game through the cached `getGame` call the Game page already makes.
 - **`error.tsx` and `global-error.tsx` load the 500 page on demand** through `next/dynamic`. Next.js also loads both error boundaries on every page, and each one had bundled its own copy of the 500 page with the Game top bar, mood chips and auto-retry.
 
 We considered a catch-all route `app/[...missing]/page.tsx` that calls `notFound()`. It kept the Wrong turn page off other pages without an experimental flag, but an unknown URL then answered with Next.js's client-rendered error shell instead of server-rendered HTML. We also considered telling the root not-found page apart from the not-found route by the props Next.js passes to it, which the documentation says do not exist. We rejected both.

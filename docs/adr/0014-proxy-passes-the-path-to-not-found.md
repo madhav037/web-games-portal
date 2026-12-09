@@ -8,4 +8,4 @@ We considered a client island that reads `usePathname()` and searches from the b
 
 The proxy runs before every `/game/<slug>` request, including real Games. It only copies a header, so its cost is negligible; if the web app later moves to a CDN with ISR (spec 6), the matcher keeps it off every other route.
 
-Next.js renders the Game not-found page with every Game page, not only when the Game is missing (ADR 0011). The page therefore also uses the path to ask whether the Game exists, through the same cached `getGame` call the Game page makes, and renders nothing when it does. A real Game page makes no extra API call for it.
+Next.js renders the Game not-found page with every Game page, not only when the Game is missing (ADR 0015). The page therefore also uses the path to ask whether the Game exists, through the same cached `getGame` call the Game page makes, and renders nothing when it does. A real Game page makes no extra API call for it.
