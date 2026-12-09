@@ -151,6 +151,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: bash infra/ci/start-stack.sh
       - run: npx --yes @lhci/cli@0.16.1 autorun
+      - name: Temporary diagnostic, home with and without the service worker and the manifest and icons
+        if: always()
+        run: bash infra/ci/lighthouse-experiment.sh
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
