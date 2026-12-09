@@ -22,3 +22,11 @@ test('a route that does not exist returns 404 inside the site shell with a way b
   await main.getByRole('link', { name: 'Surprise me' }).click();
   await expect(page).toHaveURL(/\/game\/[a-z0-9-]+$/);
 });
+
+test('pages that exist do not carry the not-found pages with them', async ({ request }) => {
+  const home = await (await request.get('/')).text();
+  const game = await (await request.get('/game/master-chess')).text();
+
+  expect(home).not.toContain('Wrong turn');
+  expect(game).not.toContain('has left the arcade');
+});

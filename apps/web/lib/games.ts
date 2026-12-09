@@ -10,6 +10,13 @@ import { apiClient, loadOptional } from './api';
 
 export const getGame = cache((slug: string): Promise<GameDetail> => apiClient().getGame(slug));
 
+export function gameExists(slug: string): Promise<boolean> {
+  return getGame(slug).then(
+    () => true,
+    () => false,
+  );
+}
+
 export function listSimilarGamesOrNone(slug: string, limit: number): Promise<SimilarGame[]> {
   return loadOptional('Similar games', async (api) => {
     try {

@@ -2,7 +2,7 @@
 
 The prototype asks one question: what should a player see when they hit a dead end, and how fast does it put them back in a game? It offers three variants (A, B, C), and each variant covers all three dead ends:
 
-- **404:** an unknown URL, served by `app/not-found.tsx`.
+- **404:** an unknown URL, served by `app/global-not-found.tsx`, and an unknown Category or Tag, served by their own `not-found.tsx` (ADR 0011).
 - **Game 404:** an unknown game slug, served by `app/game/[slug]/not-found.tsx`. It keeps the slim Game top bar.
 - **500:** a server or API failure, served by `app/error.tsx` and reused by `app/global-error.tsx`.
 
