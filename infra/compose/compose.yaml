@@ -64,6 +64,8 @@ services:
       REDIS_URL: redis://redis:6379
       PLAYGAMA_CLID: ${PLAYGAMA_CLID:-}
       PLAYGAMA_EXPORT_URL: ${PLAYGAMA_EXPORT_URL:-http://fake-playgama:3002/}
+      WEB_INTERNAL_URL: http://web:3000
+      REVALIDATE_SECRET: ${REVALIDATE_SECRET:-}
     depends_on:
       postgres:
         condition: service_healthy
@@ -89,6 +91,7 @@ services:
       API_BASE_URL: http://api:3001
       SITE_URL: ${SITE_URL:-http://localhost:3000}
       SITE_INDEXING: ${SITE_INDEXING:-off}
+      REVALIDATE_SECRET: ${REVALIDATE_SECRET:-}
     volumes:
       - web-next-cache:/app/apps/web/.next/cache
     ports:

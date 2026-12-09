@@ -3,8 +3,14 @@ export interface FeedSyncPayloadV1 {
   feedName: string;
 }
 
+export interface CachePurgePayloadV1 {
+  version: 1;
+  gameSlugs: string[];
+}
+
 export interface JobPayloads {
   'feed-sync': FeedSyncPayloadV1;
+  'cache-purge': CachePurgePayloadV1;
 }
 
 export type JobName = keyof JobPayloads;

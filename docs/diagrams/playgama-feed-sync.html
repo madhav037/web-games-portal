@@ -186,6 +186,12 @@
             run's 80% check reads this row. A failed run (download error, write error or safety
             stop) also writes one JSON log line with its cause and counts.
           </li>
+          <li>
+            <b>When the run added, updated or hid at least one Game</b>, the worker queues one
+            <code>cache-purge</code> job with the changed Games' slugs, so <code>web</code> marks its
+            cached catalog data stale at once (see <code>page-caching-and-offline.html</code>). A run
+            that changed nothing queues none.
+          </li>
         </ol>
       </figure>
 

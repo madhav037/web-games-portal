@@ -32,3 +32,15 @@ export function readCatalogRevalidateSeconds(value: string | undefined): number 
   }
   return Number(value);
 }
+
+const minRevalidateSecretLength = 32;
+
+export function readRevalidateSecret(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  if (value.length < minRevalidateSecretLength) {
+    throw new Error(
+      `REVALIDATE_SECRET must be at least ${minRevalidateSecretLength} characters (see apps/web/.env.example)`,
+    );
+  }
+  return value;
+}

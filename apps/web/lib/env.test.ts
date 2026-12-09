@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { readApiBaseUrl, readCatalogRevalidateSeconds, readSiteIndexing, readSiteUrl } from './env';
+import {
+  readApiBaseUrl,
+  readCatalogRevalidateSeconds,
+  readRevalidateSecret,
+  readSiteIndexing,
+  readSiteUrl,
+} from './env';
 
 describe('API base URL check', () => {
   it('accepts an http URL', () => {
@@ -60,5 +66,21 @@ describe('indexing switch', () => {
 
   it('refuses anything else', () => {
     expect(() => readSiteIndexing('true')).toThrow(/SITE_INDEXING must be on or off, got: "true"/);
+  });
+});
+
+describe('refresh secret check', () => {
+  it('is unset when missing or empty', () => {
+    expect(readRevalidateSecret(undefined)).toBeUndefined();
+    expect(readRevalidateSecret('')).toBeUndefined();
+  });
+
+  it('accepts a secret of at least 32 characters', () => {
+    expect(readRevalidateSecret('a'.repeat(32))).toBe('a'.repeat(32));
+  });
+
+  it('refuses a shorter secret without printing it', () => {
+    expect(() => readRevalidateSecret('short-secret-value')).toThrow(/REVALIDATE_SECRET/);
+    expect(() => readRevalidateSecret('short-secret-value')).not.toThrow(/short-secret-value/);
   });
 });

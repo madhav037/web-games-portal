@@ -38,7 +38,7 @@ export async function syncFeed(
   feedName: string,
   source: CatalogSource,
   playgamaClid?: string,
-): Promise<void> {
+): Promise<string[]> {
   await prisma.feed.createMany({ data: [{ name: feedName }], skipDuplicates: true });
   const feed = await prisma.feed.findUniqueOrThrow({ where: { name: feedName } });
   let run: RunFields = { feedId: feed.id, startedAt: new Date() };
@@ -53,7 +53,7 @@ export async function syncFeed(
       failed: download.length - entries.length,
       warning: playgamaClid ? null : missingClidWarning,
     };
-    await syncDownload(prisma, run, download, entries, playgamaClid);
+    return await syncDownload(prisma, run, download, entries, playgamaClid);
   } catch (error) {
     await recordFailedRun(prisma, run, {
       cause: run.entries === undefined ? 'download error' : 'write error',
@@ -75,7 +75,7 @@ async function syncDownload(
   download: readonly unknown[],
   entries: readonly PlaygamaEntry[],
   playgamaClid: string | undefined,
-): Promise<void> {
+): Promise<string[]> {
   const { feedId, startedAt } = run;
   const lastOkRun = await prisma.feedSyncRun.findFirst({
     where: { feedId, status: 'ok' },
@@ -84,7 +84,7 @@ async function syncDownload(
   const lastOkEntries = lastOkRun?.entries ?? 0;
   if (entries.length === 0 || entries.length * 100 < lastOkEntries * safetyStopPercent) {
     await recordFailedRun(prisma, run, { cause: 'safety stop', lastOkEntries });
-    return;
+    return [];
   }
   const firstRun = !lastOkRun;
   const seenAt = startedAt.getTime();
@@ -143,13 +143,14 @@ async function syncDownload(
     updatedIds.add(gameId);
   }
 
-  const removed = await prisma.game.updateMany({
+  const removed = await prisma.game.updateManyAndReturn({
     where: {
       feedId,
       feedGameId: { notIn: download.flatMap((raw) => feedEntryId(raw) ?? []) },
       OR: [{ status: 'active' }, { hiddenReason: { in: [...filterReasons] } }],
     },
     data: { status: 'hidden', hiddenReason: 'removedFromFeed' },
+    select: { slug: true },
   });
 
   const hidden = await prisma.game.count({
@@ -163,11 +164,15 @@ async function syncDownload(
       finishedAt: new Date(),
       status: 'ok',
       added: addedIds.size,
-      updated: [...updatedIds].filter((id) => !addedIds.has(id)).length + removed.count,
+      updated: [...updatedIds].filter((id) => !addedIds.has(id)).length + removed.length,
       hidden,
       uncategorised,
     },
   });
+
+  const changedIds = new Set([...addedIds, ...updatedIds]);
+  const changedGames = [...games.values()].filter((game) => changedIds.has(game.id));
+  return [...changedGames, ...removed].map((game) => game.slug).sort();
 }
 
 async function recordFailedRun(

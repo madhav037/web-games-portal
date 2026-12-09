@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { loadEnv } from '../src/common/env.js';
 
 describe('worker env schema', () => {
+  const required = {
+    DATABASE_URL: 'postgresql://wgp:wgp@localhost:5432/wgp',
+    REDIS_URL: 'redis://localhost:6379',
+  };
+
   it('refuses to boot naming every missing value', () => {
     expect(() => loadEnv({})).toThrow(/DATABASE_URL[\s\S]*REDIS_URL/);
   });
@@ -26,14 +31,33 @@ describe('worker env schema', () => {
   });
 
   it('boots without a Playgama partner ID and keeps one when set', () => {
-    const required = {
-      DATABASE_URL: 'postgresql://wgp:wgp@localhost:5432/wgp',
-      REDIS_URL: 'redis://localhost:6379',
-    };
-
     expect(loadEnv(required).PLAYGAMA_CLID).toBeUndefined();
     expect(loadEnv({ ...required, PLAYGAMA_CLID: 'test-clid-123' }).PLAYGAMA_CLID).toBe(
       'test-clid-123',
+    );
+  });
+
+  it('boots without WEB_INTERNAL_URL and REVALIDATE_SECRET, or with them empty', () => {
+    expect(loadEnv(required)).toMatchObject({
+      WEB_INTERNAL_URL: undefined,
+      REVALIDATE_SECRET: undefined,
+    });
+    expect(loadEnv({ ...required, WEB_INTERNAL_URL: '', REVALIDATE_SECRET: '' })).toMatchObject({
+      WEB_INTERNAL_URL: '',
+      REVALIDATE_SECRET: '',
+    });
+  });
+
+  it('refuses a REVALIDATE_SECRET under 32 characters without printing it', () => {
+    const load = () => loadEnv({ ...required, REVALIDATE_SECRET: 'short-secret-value' });
+
+    expect(load).toThrow(/^Invalid environment variables[^\n]*\n {2}REVALIDATE_SECRET: [^\n]*$/);
+    expect(load).not.toThrow(/short-secret-value/);
+  });
+
+  it('refuses a WEB_INTERNAL_URL that is not http(s)', () => {
+    expect(() => loadEnv({ ...required, WEB_INTERNAL_URL: 'web:3000' })).toThrow(
+      /^Invalid environment variables[^\n]*\n {2}WEB_INTERNAL_URL: [^\n]*$/,
     );
   });
 });
