@@ -3,7 +3,7 @@ set -uo pipefail
 
 serve() {
   local name=$1 ref=$2 port=$3 change=${4:-true} dir=/tmp/$1
-  git fetch --depth=1 origin "$ref"
+  git fetch --depth=1 origin "$ref" || exit 1
   git worktree add "$dir" FETCH_HEAD
   (cd "$dir" && bash -c "$change" && pnpm install --frozen-lockfile --filter @wgp/web... >/dev/null && pnpm --filter @wgp/web build >/dev/null)
   cp -r "$dir/apps/web/.next/static" "$dir/apps/web/.next/standalone/apps/web/.next/"
@@ -12,7 +12,7 @@ serve() {
   for _ in $(seq 1 60); do curl -sf -o /dev/null "http://localhost:$port/" && break; sleep 1; done
 }
 
-head=$(git rev-parse HEAD^2 2>/dev/null || git rev-parse HEAD)
+head=45-pwa-seo
 serve main main 3010
 serve no-manifest "$head" 3011 'rm apps/web/app/manifest.ts'
 serve no-icons "$head" 3012 'rm apps/web/app/icon.tsx apps/web/app/apple-icon.tsx'
