@@ -341,7 +341,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
       </ol></div>
     <div class="panel"><h3>Login</h3>
       <ol class="seq">
-        <li>Age screen once per device ("What year were you born?"); under 13 gets no Account; only "13+ confirmed" is stored.</li>
+        <li>Age screen once per device ("What year were you born?"); under 13 gets no Account; only "13+ confirmed" is stored. Diagrams: <code>docs/diagrams/accounts.html</code>.</li>
         <li>Google: <code>/v1/auth/google</code> on the site's own origin → Google → callback (Passport). A matching verified email links to the same Account.</li>
         <li>Email link: always "Check your email"; random token, hash in Redis 15 min; the link opens a confirm page and a button POSTs it (ADR 0013). Sent by Resend through a queued job.</li>
         <li>Session: only the token's hash stored; host-only <code>__Host-session</code> cookie, <code>HttpOnly; Secure; SameSite=Lax</code>; 90-day sliding expiry; new token every sign-in (ADR 0011).</li>

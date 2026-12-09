@@ -174,7 +174,7 @@ The browser reaches the API on the site's own origin under `/v1` (ADR 0011): `we
 3. The browser sends `game_start`, a heartbeat, and `game_stop` events in batches (`navigator.sendBeacon`).
 
 **7.3 Login**
-Decided in the accounts grilling (2026-12-10, month 2 spec 9). Sign-up and sign-in are one flow; play never waits on it.
+Decided in the accounts grilling (2026-12-10, month 2 spec 9). Sign-up and sign-in are one flow; play never waits on it. Diagrams: `docs/diagrams/accounts.html` (sign-in sequence, the device merge and sign-out, the new tables).
 1. **Age screen.** The sign-in sheet first asks "What year were you born?" once per device, with no hint at the cutoff. Under 13: no Account, and the refusal is remembered on the device. 13 or older: the answer is remembered on the device and sent with the sign-in; a new Account stores only "13+ confirmed", never the year.
 2. **Google:** "Sign in with Google" → `/v1/auth/google` on the site's origin → Google → `/v1/auth/google/callback` (Passport). A verified Google email that matches an Account links to it; one Account per email.
 3. **Email link (ADR 0013):** the Player enters an email and always sees "Check your email". The API stores the hash of a random 256-bit token in Redis for 15 minutes and emails the link through a queued job (Resend, ADR 0012; the job's data is removed once sent). The link opens `/sign-in/confirm?token=…`, and a "Sign in" button POSTs the token, which is deleted when redeemed. A new email creates the Account at this step.

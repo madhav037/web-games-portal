@@ -7,3 +7,5 @@ So the browser calls `/v1/*` on the site's own origin. `web` forwards those requ
 Personal answers never touch shared caches: the browser uses its own same-origin client with `cache: 'no-store'`, never the cached server-side `apiClient` of ADR 0010; server components never read the cookie, so public HTML stays identical for everyone; the API sends `Cache-Control: private, no-store` on `/v1/auth`, `/v1/me`, `/v1/library` and a Player's own Ratings; the service worker caches nothing under `/v1`.
 
 Considered and rejected: an `api` subdomain with a parent-domain cookie (breaks on quick tunnels, needs CORS); Next.js `rewrites()` in `next.config` (evaluated at build time in a standalone build, so the API address would be fixed at build).
+
+Diagram: `docs/diagrams/accounts.html` (open it from a local checkout; GitHub shows HTML as source).
