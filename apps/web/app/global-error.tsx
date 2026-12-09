@@ -1,9 +1,13 @@
 'use client';
 
-import { ServerError } from '../components/errors/server-error';
+import dynamic from 'next/dynamic';
 import { fontVariables } from '../lib/fonts';
 import { siteName } from '../lib/site';
 import './globals.css';
+
+const ServerError = dynamic(() =>
+  import('../components/errors/server-error').then((module) => module.ServerError),
+);
 
 export default function GlobalError({ retry }: { error: unknown; retry: () => void }) {
   return (
