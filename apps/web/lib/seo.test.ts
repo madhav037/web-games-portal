@@ -170,8 +170,8 @@ describe('sitemaps', () => {
   it('points one index at the Games sitemap and the pages sitemap', () => {
     expect(sitemapIndex(siteUrl)).toBe(`<?xml version="1.0" encoding="UTF-8"?>
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-<sitemap><loc>https://games.example.com/sitemap/games.xml</loc></sitemap>
-<sitemap><loc>https://games.example.com/sitemap/pages.xml</loc></sitemap>
+<sitemap><loc>https://games.example.com/sitemaps/games/sitemap.xml</loc></sitemap>
+<sitemap><loc>https://games.example.com/sitemaps/pages/sitemap.xml</loc></sitemap>
 </sitemapindex>
 `);
   });

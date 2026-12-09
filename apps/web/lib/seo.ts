@@ -109,7 +109,8 @@ export const sitemapIds = ['games', 'pages'] as const;
 
 export function sitemapIndex(siteUrl?: string): string {
   const entries = sitemapIds.map(
-    (id) => `<sitemap><loc>${absoluteUrl(`/sitemap/${id}.xml`, siteUrl)}</loc></sitemap>\n`,
+    (id) =>
+      `<sitemap><loc>${absoluteUrl(`/sitemaps/${id}/sitemap.xml`, siteUrl)}</loc></sitemap>\n`,
   );
   return `<?xml version="1.0" encoding="UTF-8"?>
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

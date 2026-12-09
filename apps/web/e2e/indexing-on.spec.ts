@@ -57,8 +57,8 @@ test('robots.txt points at a sitemap index of the Games and pages sitemaps', asy
   baseURL,
 }) => {
   expect(await sitemapsFromRobots(request)).toEqual([
-    new URL('/sitemap/games.xml', baseURL).href,
-    new URL('/sitemap/pages.xml', baseURL).href,
+    new URL('/sitemaps/games/sitemap.xml', baseURL).href,
+    new URL('/sitemaps/pages/sitemap.xml', baseURL).href,
   ]);
 });
 
