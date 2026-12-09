@@ -10,7 +10,7 @@ import type { Page } from '../../common/page.js';
 import { CatalogService } from './catalog.service.js';
 import { type CatalogSummaryDto, CatalogSummaryResponse } from './catalog-summary.dto.js';
 import { CategoryList, type CategorySummaryDto } from './category.dto.js';
-import { type TagDto, TagResponse } from './tag.dto.js';
+import { ListTagsQuery, type TagDto, TagList, TagResponse } from './tag.dto.js';
 import {
   type GameDetailDto,
   type GameDto,
@@ -95,6 +95,17 @@ export class CatalogController {
   @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
   searchGames(@Query() query: SearchGamesQuery): Promise<Page<GameDto>> {
     return this.catalog.searchGames(query);
+  }
+
+  @Get('tags')
+  @Header('Cache-Control', catalogCacheControl)
+  @ApiOkResponse({
+    description: 'Every Tag, sorted by slug, with its active Game count (0 when it has none)',
+    type: TagList,
+  })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
+  listTags(@Query() query: ListTagsQuery): Promise<Page<TagDto>> {
+    return this.catalog.listTags(query);
   }
 
   @Get('tags/:slug')

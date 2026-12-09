@@ -102,6 +102,7 @@ describe('the Catalog over HTTP', () => {
       squareThumbnailUrl:
         'https://static.playgama.com/p-img/pg/backfill/game-86262/icon/f565a4e4737045152e0e5800694d608304b9e28d3f23ea052257e6699fd3a27c?width=448',
       publishedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/),
+      updatedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/),
       featured: false,
     });
     for (const game of body.data) {
@@ -113,6 +114,7 @@ describe('the Catalog over HTTP', () => {
         'squareThumbnailUrl',
         'thumbnailUrl',
         'title',
+        'updatedAt',
       ]);
     }
   });
@@ -307,6 +309,96 @@ describe('the Catalog over HTTP', () => {
       expect(response.status).toBe(404);
       expect(await response.json()).toEqual({
         error: { code: 'TAG_NOT_FOUND', message: 'Tag not found', requestId: 'tag-missing' },
+      });
+    });
+  });
+
+  describe('GET /v1/tags', () => {
+    interface TagList {
+      data: { slug: string; name: string; gameCount: number }[];
+      meta: { nextCursor: string | null };
+    }
+
+    async function listTags(query = ''): Promise<TagList> {
+      const response = await fetch(`${api.baseUrl}/v1/tags${query}`);
+      expect(response.status).toBe(200);
+      return (await response.json()) as TagList;
+    }
+
+    async function walkTags(limit: number): Promise<TagList[]> {
+      const pages: TagList[] = [];
+      let cursor: string | null = null;
+      do {
+        pages.push(await listTags(`?limit=${limit}${cursor === null ? '' : `&cursor=${cursor}`}`));
+        cursor = pages.at(-1)?.meta.nextCursor ?? null;
+      } while (cursor !== null && pages.length < 100);
+      return pages;
+    }
+
+    it('names every Tag and counts only its active Games', async () => {
+      const response = await fetch(`${api.baseUrl}/v1/tags?limit=500`);
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toBe(catalogCacheControl);
+      const body = (await response.json()) as TagList;
+      expect(body.meta).toEqual({ nextCursor: null });
+      const bySlug = new Map(body.data.map((tag) => [tag.slug, tag]));
+      expect(bySlug.get('mind')).toEqual({ slug: 'mind', name: 'mind', gameCount: 3 });
+      expect(bySlug.get('brain-training')).toEqual({
+        slug: 'brain-training',
+        name: 'brain training',
+        gameCount: 2,
+      });
+      expect(bySlug.get('relaxing')?.gameCount).toBe(1);
+      expect(bySlug.get('tiles')?.gameCount).toBe(0);
+    });
+
+    it('walks every Tag in cursor pages with no gaps or repeats', async () => {
+      const [all] = await walkTags(500);
+      const pages = await walkTags(4);
+      const slugs = pages.flatMap((page) => page.data.map((tag) => tag.slug));
+
+      expect(pages.length).toBe(Math.ceil((all?.data.length ?? 0) / 4));
+      expect(pages.slice(0, -1).every((page) => page.data.length === 4)).toBe(true);
+      expect(slugs).toEqual(all?.data.map((tag) => tag.slug));
+      expect(new Set(slugs).size).toBe(slugs.length);
+    });
+
+    it('returns 100 Tags per page by default', async () => {
+      await prisma.tag.createMany({
+        data: Array.from({ length: 120 }, (_, index) => ({
+          slug: `extra-tag-${index}`,
+          name: `extra tag ${index}`,
+        })),
+      });
+      try {
+        const body = await listTags();
+
+        expect(body.data).toHaveLength(100);
+        expect(body.meta.nextCursor).toEqual(expect.any(String));
+      } finally {
+        await prisma.tag.deleteMany({ where: { slug: { startsWith: 'extra-tag-' } } });
+      }
+    });
+
+    it.each(['0', '501', 'abc'])('rejects limit=%s as VALIDATION_FAILED', async (limit) => {
+      const response = await fetch(`${api.baseUrl}/v1/tags?limit=${limit}`);
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({
+        error: { code: 'VALIDATION_FAILED', details: [{ field: 'limit' }] },
+      });
+    });
+
+    it.each([
+      ['not base64url', '!!!'],
+      ['not a Tag slug', Buffer.from('Brain Training!').toString('base64url')],
+    ])('rejects a cursor that is %s as VALIDATION_FAILED', async (_case, cursor) => {
+      const response = await fetch(`${api.baseUrl}/v1/tags?cursor=${cursor}`);
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({
+        error: { code: 'VALIDATION_FAILED', details: [{ field: 'cursor' }] },
       });
     });
   });
