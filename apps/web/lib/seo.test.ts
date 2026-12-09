@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pageMetadata, robotsRules, siteMetadata } from './seo';
+import { isIndexableTag, pageMetadata, robotsRules, siteMetadata } from './seo';
 
 const listing = {
   path: '/category/puzzle',
@@ -104,5 +104,17 @@ describe('page metadata', () => {
       index: false,
       follow: false,
     });
+  });
+});
+
+describe('Tag pages', () => {
+  it('keeps a Tag with fewer than 3 active Games out of the index', () => {
+    expect(isIndexableTag({ gameCount: 0 })).toBe(false);
+    expect(isIndexableTag({ gameCount: 2 })).toBe(false);
+  });
+
+  it('lets a Tag with 3 or more active Games be indexed', () => {
+    expect(isIndexableTag({ gameCount: 3 })).toBe(true);
+    expect(isIndexableTag({ gameCount: 40 })).toBe(true);
   });
 });
