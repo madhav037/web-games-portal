@@ -60,4 +60,41 @@ describe('worker env schema', () => {
       /^Invalid environment variables[^\n]*\n {2}WEB_INTERNAL_URL: [^\n]*$/,
     );
   });
+
+  it('boots without the IndexNow values, or with them empty', () => {
+    expect(loadEnv(required)).toMatchObject({
+      SITE_URL: undefined,
+      SITE_INDEXING: undefined,
+      INDEXNOW_KEY: undefined,
+      INDEXNOW_ENDPOINT: undefined,
+    });
+    expect(
+      loadEnv({
+        ...required,
+        SITE_URL: '',
+        SITE_INDEXING: '',
+        INDEXNOW_KEY: '',
+        INDEXNOW_ENDPOINT: '',
+      }),
+    ).toMatchObject({ SITE_URL: '', SITE_INDEXING: '', INDEXNOW_KEY: '', INDEXNOW_ENDPOINT: '' });
+  });
+
+  it.each([
+    ['SITE_URL', 'localhost:3000'],
+    ['SITE_INDEXING', 'yes'],
+    ['INDEXNOW_KEY', 'short'],
+    ['INDEXNOW_KEY', 'has_underscore_0123'],
+    ['INDEXNOW_KEY', 'x'.repeat(129)],
+    ['INDEXNOW_ENDPOINT', 'ftp://api.indexnow.org/indexnow'],
+  ])('refuses %s=%s', (name, value) => {
+    expect(() => loadEnv({ ...required, [name]: value })).toThrow(
+      new RegExp(`^Invalid environment variables[^\n]*\n {2}${name}: [^\n]*$`),
+    );
+  });
+
+  it('keeps an IndexNow key of 8 to 128 letters, digits and dashes', () => {
+    for (const key of ['abcd-123', 'A'.repeat(128)]) {
+      expect(loadEnv({ ...required, INDEXNOW_KEY: key }).INDEXNOW_KEY).toBe(key);
+    }
+  });
 });

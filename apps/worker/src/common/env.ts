@@ -1,6 +1,15 @@
 import 'reflect-metadata';
 import { Expose, plainToInstance } from 'class-transformer';
-import { IsOptional, IsString, IsUrl, MinLength, ValidateIf, validateSync } from 'class-validator';
+import {
+  IsIn,
+  IsOptional,
+  IsString,
+  IsUrl,
+  Matches,
+  MinLength,
+  ValidateIf,
+  validateSync,
+} from 'class-validator';
 
 export class Env {
   @Expose()
@@ -30,6 +39,28 @@ export class Env {
   @ValidateIf((env: Env) => Boolean(env.REVALIDATE_SECRET))
   @MinLength(32)
   REVALIDATE_SECRET?: string;
+
+  @Expose()
+  @ValidateIf((env: Env) => Boolean(env.SITE_URL))
+  @IsUrl({ protocols: ['http', 'https'], require_protocol: true, require_tld: false })
+  SITE_URL?: string;
+
+  @Expose()
+  @ValidateIf((env: Env) => Boolean(env.SITE_INDEXING))
+  @IsIn(['on', 'off'])
+  SITE_INDEXING?: string;
+
+  @Expose()
+  @ValidateIf((env: Env) => Boolean(env.INDEXNOW_KEY))
+  @Matches(/^[a-zA-Z0-9-]{8,128}$/, {
+    message: 'INDEXNOW_KEY must be 8 to 128 letters, digits or dashes',
+  })
+  INDEXNOW_KEY?: string;
+
+  @Expose()
+  @ValidateIf((env: Env) => Boolean(env.INDEXNOW_ENDPOINT))
+  @IsUrl({ protocols: ['http', 'https'], require_protocol: true, require_tld: false })
+  INDEXNOW_ENDPOINT?: string;
 }
 
 export function loadEnv(source: Record<string, string | undefined>): Env {
