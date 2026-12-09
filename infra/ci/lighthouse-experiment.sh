@@ -2,20 +2,21 @@
 set -uo pipefail
 
 serve() {
-  local name=$1 ref=$2 port=$3 dir=/tmp/$1
-  git fetch --depth=1 origin "$ref"
+  local name=$1 ref=$2 port=$3 change=${4:-true} dir=/tmp/$1
+  git fetch --depth=1 origin "$ref" || return 1
   git worktree add "$dir" FETCH_HEAD
-  (cd "$dir" && pnpm install --frozen-lockfile --filter @wgp/web... >/dev/null && pnpm --filter @wgp/web build >/dev/null)
+  (cd "$dir" && bash -c "$change" && pnpm install --frozen-lockfile --filter @wgp/web... >/dev/null && pnpm --filter @wgp/web build >/dev/null)
   cp -r "$dir/apps/web/.next/static" "$dir/apps/web/.next/standalone/apps/web/.next/"
   cp -r "$dir/apps/web/public" "$dir/apps/web/.next/standalone/apps/web/" 2>/dev/null || true
   API_BASE_URL=http://localhost:3001 SITE_URL=http://localhost:3000 HOSTNAME=0.0.0.0 PORT=$port     nohup node "$dir/apps/web/.next/standalone/apps/web/server.js" >"stack-logs/web-$name.log" 2>&1 &
   for _ in $(seq 1 60); do curl -sf -o /dev/null "http://localhost:$port/" && break; sleep 1; done
 }
 
+head=45-pwa-seo
 serve main main 3010
-serve after-46 57883f1 3011
-serve after-48 89e81f6 3012
-serve after-53 73699c9 3013
+serve no-manifest "$head" 3011 'rm apps/web/app/manifest.ts'
+serve no-icons "$head" 3012 'rm apps/web/app/icon.tsx apps/web/app/apple-icon.tsx'
+serve no-sw-script "$head" 3013 'sed -i "/<ServiceWorkerScript \/>/d; /service-worker-script/d" apps/web/app/layout.tsx'
 
 measure() {
   local name=$1 port=$2
@@ -41,8 +42,8 @@ JSON
 
 for round in 1 2; do
   measure "main-$round" 3010
-  measure "after-46-$round" 3011
-  measure "after-48-$round" 3012
-  measure "after-53-$round" 3013
+  measure "no-manifest-$round" 3011
+  measure "no-icons-$round" 3012
+  measure "no-sw-script-$round" 3013
   measure "head-$round" 3000
 done
