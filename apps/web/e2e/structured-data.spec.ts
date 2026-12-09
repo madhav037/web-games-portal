@@ -82,7 +82,10 @@ for (const path of ['/category/puzzle', '/tag/relaxing']) {
     expect(games.length).toBeGreaterThan(0);
     games.forEach((game, index) => {
       expect(game.position).toBe(index + 1);
-      expect(game.url).toMatch(new RegExp(`^${origin}/game/[a-z0-9-]+$`));
+      const gamePath = `${origin}/game/`;
+      const url = String(game.url);
+      expect(url.startsWith(gamePath)).toBe(true);
+      expect(url.slice(gamePath.length)).toMatch(/^[a-z0-9-]+$/);
     });
   });
 }

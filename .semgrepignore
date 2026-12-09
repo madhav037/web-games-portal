@@ -1,2 +1,3 @@
 :include .gitignore
 .claude/hooks/
+apps/web/components/ui/json-ld.tsx
