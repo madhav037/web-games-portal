@@ -27,7 +27,7 @@ export function countGames(count: number): string {
 
 export const listingPageSize = 48;
 const maxListingPages = 20;
-const maxGamesPerRequest = 100;
+export const maxGamesPerRequest = 100;
 
 export function listingPage(raw: string | string[] | undefined): number {
   const page = Number(raw);
