@@ -66,6 +66,9 @@ services:
       PLAYGAMA_EXPORT_URL: ${PLAYGAMA_EXPORT_URL:-http://fake-playgama:3002/}
       WEB_INTERNAL_URL: http://web:3000
       REVALIDATE_SECRET: ${REVALIDATE_SECRET:-}
+      SITE_URL: ${SITE_URL:-http://localhost:3000}
+      SITE_INDEXING: ${SITE_INDEXING:-off}
+      INDEXNOW_KEY: ${INDEXNOW_KEY:-}
     depends_on:
       postgres:
         condition: service_healthy
@@ -92,6 +95,7 @@ services:
       SITE_URL: ${SITE_URL:-http://localhost:3000}
       SITE_INDEXING: ${SITE_INDEXING:-off}
       REVALIDATE_SECRET: ${REVALIDATE_SECRET:-}
+      INDEXNOW_KEY: ${INDEXNOW_KEY:-}
     volumes:
       - web-next-cache:/app/apps/web/.next/cache
     ports:
