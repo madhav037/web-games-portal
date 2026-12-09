@@ -44,3 +44,13 @@ export function readRevalidateSecret(value: string | undefined): string | undefi
   }
   return value;
 }
+
+export function readIndexNowKey(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  if (!/^[a-zA-Z0-9-]{8,128}$/.test(value)) {
+    throw new Error(
+      'INDEXNOW_KEY must be 8 to 128 letters, digits or dashes (see apps/web/.env.example)',
+    );
+  }
+  return value;
+}
