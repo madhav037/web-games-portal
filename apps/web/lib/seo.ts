@@ -70,3 +70,7 @@ export function pageMetadata(
     twitter: { card: 'summary_large_image', title, description, images },
   };
 }
+
+export function absoluteUrl(path: string, siteUrl = readSiteUrl(process.env.SITE_URL)): string {
+  return new URL(path, siteUrl).href.replace(/\/$/, '');
+}
