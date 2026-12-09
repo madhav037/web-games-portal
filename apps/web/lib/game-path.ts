@@ -10,12 +10,16 @@ export function isGamePath(path: string | null): boolean {
   return path?.startsWith('/game/') ?? false;
 }
 
+export function slugOf(path: string | null): string {
+  return path?.split('/')[2] ?? '';
+}
+
 function titleCase(word: string): string {
   return /\d/.test(word) ? word.toUpperCase() : word[0]?.toUpperCase() + word.slice(1);
 }
 
 export function lostGameOf(path: string | null): LostPath {
-  const words = (path?.split('/')[2] ?? '')
+  const words = slugOf(path)
     .toLowerCase()
     .replace(/%[0-9a-f]{2}/g, ' ')
     .split(/[^a-z0-9]+/)

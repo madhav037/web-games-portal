@@ -10,10 +10,10 @@ import { apiClient, loadOptional } from './api';
 
 export const getGame = cache((slug: string): Promise<GameDetail> => apiClient().getGame(slug));
 
-export function gameExists(slug: string): Promise<boolean> {
+export function isGameMissing(slug: string): Promise<boolean> {
   return getGame(slug).then(
-    () => true,
     () => false,
+    (error: unknown) => error instanceof ApiError && error.code === 'GAME_NOT_FOUND',
   );
 }
 

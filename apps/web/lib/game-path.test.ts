@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isGamePath, lostGameOf } from './game-path';
+import { isGamePath, lostGameOf, slugOf } from './game-path';
 
 describe('isGamePath', () => {
   it.each([
@@ -9,6 +9,16 @@ describe('isGamePath', () => {
     [null, false],
   ])('%s is a Game page: %s', (path, expected) => {
     expect(isGamePath(path)).toBe(expected);
+  });
+});
+
+describe('slugOf', () => {
+  it.each([
+    ['/game/master-chess', 'master-chess'],
+    ['/game/', ''],
+    [null, ''],
+  ])('%s has the slug %j', (path, expected) => {
+    expect(slugOf(path)).toBe(expected);
   });
 });
 

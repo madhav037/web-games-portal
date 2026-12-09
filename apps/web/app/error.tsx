@@ -1,13 +1,9 @@
 'use client';
 
-import dynamic from 'next/dynamic';
+import { LazyServerError } from '../components/errors/lazy-server-error';
 import { usePathname } from 'next/navigation';
 import { isGamePath } from '../lib/game-path';
 
-const ServerError = dynamic(() =>
-  import('../components/errors/server-error').then((module) => module.ServerError),
-);
-
 export default function ErrorPage({ retry }: { error: unknown; retry: () => void }) {
-  return <ServerError retry={retry} gameBar={isGamePath(usePathname())} />;
+  return <LazyServerError retry={retry} gameBar={isGamePath(usePathname())} />;
 }
