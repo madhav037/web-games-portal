@@ -3,7 +3,7 @@ set -uo pipefail
 
 serve() {
   local name=$1 ref=$2 port=$3 change=${4:-true} dir=/tmp/$1
-  git fetch --depth=1 origin "$ref" || exit 1
+  git fetch --depth=1 origin "$ref" || return 1
   git worktree add "$dir" FETCH_HEAD
   (cd "$dir" && bash -c "$change" && pnpm install --frozen-lockfile --filter @wgp/web... >/dev/null && pnpm --filter @wgp/web build >/dev/null)
   cp -r "$dir/apps/web/.next/static" "$dir/apps/web/.next/standalone/apps/web/.next/"
