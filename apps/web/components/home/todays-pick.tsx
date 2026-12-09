@@ -43,7 +43,6 @@ export function TodaysPick({ game, now }: { game: GameDetail; now: Date }) {
                 width={1280}
                 height={720}
                 fetchPriority="high"
-                decoding="async"
                 className="aspect-[16/10] w-full object-cover motion-safe:animate-drift md:aspect-video"
               />
             </picture>
