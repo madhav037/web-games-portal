@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { blockGameHosts } from './block-game-hosts';
+import { playThenLeaveFullscreen } from './what-next';
 
 const gameHosts = /^https:\/\/([a-z0-9-]+\.)?playgama\.com\//;
 
@@ -99,12 +100,6 @@ test.describe('on desktop', () => {
 
 test.describe('the What next sheet', () => {
   test.skip(({ isMobile }) => isMobile, 'desktop layout only');
-
-  async function playThenLeaveFullscreen(page: Page) {
-    await page.getByRole('button', { name: 'Fullscreen', exact: true }).click();
-    await page.getByRole('button', { name: 'Exit fullscreen' }).click();
-    await expect(page.getByRole('button', { name: 'Exit fullscreen' })).toBeHidden();
-  }
 
   test('shows once after a minute of play, never sooner, with equal ways back', async ({
     page,

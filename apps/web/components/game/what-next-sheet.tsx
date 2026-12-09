@@ -1,8 +1,11 @@
 import type { SimilarGame } from '@wgp/api-contract';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { browserInstallState, type InstallOfferKind, installOffer } from '../../lib/install-offer';
+import { deviceStorage } from '../../lib/recent-games';
 import { Button } from '../ui/button';
 import { GameTile } from '../ui/game-tile';
 import { Icon } from '../ui/icon';
+import type { InstallOffer } from './install-offer';
 
 const pickSizes = '(min-width: 768px) 180px, 30vw';
 
@@ -14,9 +17,18 @@ export function WhatNextSheet({
   onBackToGame: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const [offer, setOffer] = useState<{ Offer: typeof InstallOffer; kind: InstallOfferKind }>();
 
   useEffect(() => {
     dialog.current?.showModal();
+  }, []);
+
+  useEffect(() => {
+    const kind = installOffer(deviceStorage(), browserInstallState());
+    if (!kind) return;
+    import('./install-offer')
+      .then(({ InstallOffer: Offer }) => setOffer({ Offer, kind }))
+      .catch((error: unknown) => console.warn('The install offer did not load', error));
   }, []);
 
   return (
@@ -57,6 +69,7 @@ export function WhatNextSheet({
             Home
           </Button>
         </div>
+        {offer ? <offer.Offer kind={offer.kind} /> : null}
       </div>
     </dialog>
   );
