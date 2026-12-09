@@ -11,7 +11,11 @@ export type InstallPromptEvent = Event & { prompt: () => Promise<unknown> };
 type Browser = { standalone: boolean; promptReady: boolean; userAgent: string };
 
 function isIphoneSafari(userAgent: string): boolean {
-  return /iPhone|iPod/.test(userAgent) && !/CriOS|FxiOS|EdgiOS/.test(userAgent);
+  return (
+    /iPhone|iPod/.test(userAgent) &&
+    /Safari\//.test(userAgent) &&
+    !/CriOS|FxiOS|EdgiOS|OPiOS|GSA\/|Ddg\//.test(userAgent)
+  );
 }
 
 export function installOffer(
@@ -36,8 +40,14 @@ export function markInstallOffered(storage: Storage | undefined): void {
   }
 }
 
+type InstallWindow = Window & { installPrompt?: InstallPromptEvent };
+
 export function installPrompt(): InstallPromptEvent | undefined {
-  return (window as Window & { installPrompt?: InstallPromptEvent }).installPrompt;
+  return (window as InstallWindow).installPrompt;
+}
+
+export function clearInstallPrompt(): void {
+  delete (window as InstallWindow).installPrompt;
 }
 
 export function browserInstallState(): Browser {

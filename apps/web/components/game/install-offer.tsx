@@ -1,5 +1,10 @@
-import { useEffect, useState } from 'react';
-import { type InstallOfferKind, installPrompt, markInstallOffered } from '../../lib/install-offer';
+import { type MouseEvent, useEffect, useState } from 'react';
+import {
+  clearInstallPrompt,
+  type InstallOfferKind,
+  installPrompt,
+  markInstallOffered,
+} from '../../lib/install-offer';
 import { deviceStorage } from '../../lib/recent-games';
 import { siteName } from '../../lib/site';
 import { Button } from '../ui/button';
@@ -12,11 +17,18 @@ export function InstallOffer({ kind }: { kind: InstallOfferKind }) {
 
   if (!open) return null;
 
-  const install = () => {
-    installPrompt()
+  const close = (event: MouseEvent<HTMLButtonElement>) => {
+    event.currentTarget.closest('dialog')?.querySelector('button')?.focus();
+    setOpen(false);
+  };
+
+  const install = (event: MouseEvent<HTMLButtonElement>) => {
+    const prompt = installPrompt();
+    clearInstallPrompt();
+    prompt
       ?.prompt()
       .catch((error: unknown) => console.warn('The install prompt did not open', error));
-    setOpen(false);
+    close(event);
   };
 
   return (
@@ -26,7 +38,7 @@ export function InstallOffer({ kind }: { kind: InstallOfferKind }) {
     >
       <Icon name="phone" size={24} className="mt-0.5 shrink-0" />
       <div className="min-w-0 flex-1">
-        <h3 id="install-offer-title" className="font-display text-display-sm">
+        <h3 id="install-offer-title" className="display-title">
           Play from your home screen
         </h3>
         <p className="mt-1 text-sm font-bold text-soft">
@@ -40,7 +52,7 @@ export function InstallOffer({ kind }: { kind: InstallOfferKind }) {
               Install
             </Button>
           ) : null}
-          <Button variant="text" onClick={() => setOpen(false)}>
+          <Button variant="text" onClick={close}>
             {kind === 'hint' ? 'Got it' : 'Not now'}
           </Button>
         </div>

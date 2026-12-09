@@ -75,7 +75,7 @@ test.describe('with a browser install prompt', () => {
     expect(await loadedScriptsMention(page, offerCopy)).toBe(false);
   });
 
-  test('a second visit offers it once after a Game, and Not now is remembered', async ({
+  test('a second visit offers it once after a Game, and after Not now it stays away', async ({
     context,
   }) => {
     const page = await secondSessionOnAGame(context, 'golf-orbit');
@@ -86,7 +86,7 @@ test.describe('with a browser install prompt', () => {
     expect(await loadedScriptsMention(page, offerCopy)).toBe(true);
     await offer.getByRole('button', { name: 'Not now' }).click();
     await expect(offer).toBeHidden();
-    await expect(whatNextSheet(page)).toBeVisible();
+    await expect(whatNextSheet(page).getByRole('button', { name: 'Close' })).toBeFocused();
 
     await page.goto('/game/master-chess');
     await playAMinuteThenLeaveFullscreen(page);
