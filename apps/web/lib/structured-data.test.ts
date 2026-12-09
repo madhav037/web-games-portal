@@ -1,13 +1,6 @@
 import type { GameDetail } from '@wgp/api-contract';
 import { describe, expect, it } from 'vitest';
-import {
-  breadcrumbs,
-  gameList,
-  gamePageGraph,
-  listingPageGraph,
-  siteIdentity,
-  videoGame,
-} from './structured-data';
+import { gamePageGraph, homePageGraph, listingPageGraph } from './structured-data';
 
 const site = 'https://games.example.com';
 
@@ -31,9 +24,23 @@ const chess: GameDetail = {
   ],
 };
 
-describe('a Game described as a VideoGame', () => {
-  it('names, describes, links and pictures the Game on the site address, free to play', () => {
-    expect(videoGame(chess, site)).toEqual({
+describe('personal data', () => {
+  it('stays out: each page graph holds only the nodes below, built from catalog data alone', () => {
+    const types = (graph: { '@type': string }[]) => graph.map((node) => node['@type']);
+
+    expect(types(gamePageGraph(chess, site))).toEqual(['VideoGame', 'BreadcrumbList']);
+    expect(types(listingPageGraph({ name: 'Puzzle', path: '/category/puzzle' }, [], site))).toEqual(
+      ['BreadcrumbList', 'ItemList'],
+    );
+    expect(types(homePageGraph(site))).toEqual(['Organization', 'WebSite']);
+  });
+});
+
+const home = { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://games.example.com' };
+
+describe('the Game page graph', () => {
+  it('describes the Game as a free VideoGame on the site address, with its Categories as genres', () => {
+    expect(gamePageGraph(chess, site)).toContainEqual({
       '@type': 'VideoGame',
       name: 'Master Chess',
       description: 'Classic chess against the computer.',
@@ -41,30 +48,22 @@ describe('a Game described as a VideoGame', () => {
       image: 'https://static.playgama.com/master-chess/preview.webp',
       genre: ['Strategy', 'Puzzle'],
       gamePlatform: 'Web browser',
-      applicationCategory: 'Game',
+      applicationCategory: 'GameApplication',
       isAccessibleForFree: true,
     });
   });
 
   it('leaves the description out when the Game has none', () => {
-    expect(videoGame({ ...chess, description: null }, site)).not.toHaveProperty('description');
-  });
-});
+    const [game] = gamePageGraph({ ...chess, description: null }, site);
 
-describe('the breadcrumb trail', () => {
-  it('lists each step from home with its position and absolute URL', () => {
-    expect(
-      breadcrumbs(
-        [
-          { name: 'Strategy', path: '/category/strategy' },
-          { name: 'Master Chess', path: '/game/master-chess' },
-        ],
-        site,
-      ),
-    ).toEqual({
+    expect(game).not.toHaveProperty('description');
+  });
+
+  it('trails Home, the most specific Category, then the Game', () => {
+    expect(gamePageGraph(chess, site)).toContainEqual({
       '@type': 'BreadcrumbList',
       itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://games.example.com' },
+        home,
         {
           '@type': 'ListItem',
           position: 2,
@@ -80,13 +79,45 @@ describe('the breadcrumb trail', () => {
       ],
     });
   });
+
+  it('trails Home then the Game when the Game has no Category', () => {
+    expect(gamePageGraph({ ...chess, categories: [] }, site)).toContainEqual({
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        home,
+        {
+          '@type': 'ListItem',
+          position: 2,
+          name: 'Master Chess',
+          item: 'https://games.example.com/game/master-chess',
+        },
+      ],
+    });
+  });
 });
 
-describe('the listed Games as an ItemList', () => {
-  it('lists each Game by position, name and absolute URL', () => {
-    const tile = { ...chess, slug: 'tile-valley', title: 'Tile Valley' };
+describe('the Category or Tag page graph', () => {
+  const puzzle = { name: 'Puzzle', path: '/category/puzzle' };
 
-    expect(gameList([chess, tile], site)).toEqual({
+  it('trails Home then the listing', () => {
+    expect(listingPageGraph(puzzle, [], site)).toContainEqual({
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        home,
+        {
+          '@type': 'ListItem',
+          position: 2,
+          name: 'Puzzle',
+          item: 'https://games.example.com/category/puzzle',
+        },
+      ],
+    });
+  });
+
+  it('lists each Game by position, name and absolute URL', () => {
+    const tile = { slug: 'tile-valley', title: 'Tile Valley' };
+
+    expect(listingPageGraph(puzzle, [chess, tile], site)).toContainEqual({
       '@type': 'ItemList',
       itemListElement: [
         {
@@ -104,11 +135,22 @@ describe('the listed Games as an ItemList', () => {
       ],
     });
   });
+
+  it('lists only the first 48 Games, as the canonical listing shows them', () => {
+    const games = Array.from({ length: 60 }, (_, index) => ({
+      slug: `game-${index + 1}`,
+      title: `Game ${index + 1}`,
+    }));
+    const [, list] = listingPageGraph(puzzle, games, site);
+
+    expect(list?.itemListElement).toHaveLength(48);
+    expect(list?.itemListElement.at(-1)).toMatchObject({ position: 48, name: 'Game 48' });
+  });
 });
 
-describe('the site described on home', () => {
+describe('the home page graph', () => {
   it('names the Organization behind the site with its URL and icon as the logo', () => {
-    expect(siteIdentity(site)).toContainEqual({
+    expect(homePageGraph(site)).toContainEqual({
       '@type': 'Organization',
       name: 'Playnest',
       url: 'https://games.example.com',
@@ -117,7 +159,7 @@ describe('the site described on home', () => {
   });
 
   it('names the WebSite and how to search it, keeping the search placeholder intact', () => {
-    expect(siteIdentity(site)).toContainEqual({
+    expect(homePageGraph(site)).toContainEqual({
       '@type': 'WebSite',
       name: 'Playnest',
       url: 'https://games.example.com',
@@ -127,47 +169,5 @@ describe('the site described on home', () => {
         'query-input': 'required name=search_term_string',
       },
     });
-  });
-});
-
-const trailOf = (graph: { '@type': string }[]) =>
-  graph.find((node) => node['@type'] === 'BreadcrumbList');
-
-describe('a Game page graph', () => {
-  it('describes the Game and trails Home, its most specific Category, then the Game', () => {
-    const graph = gamePageGraph(chess, site);
-
-    expect(graph).toContainEqual(videoGame(chess, site));
-    expect(trailOf(graph)).toEqual(
-      breadcrumbs(
-        [
-          { name: 'Strategy', path: '/category/strategy' },
-          { name: 'Master Chess', path: '/game/master-chess' },
-        ],
-        site,
-      ),
-    );
-  });
-
-  it('trails Home then the Game when the Game has no Category', () => {
-    expect(trailOf(gamePageGraph({ ...chess, categories: [] }, site))).toEqual(
-      breadcrumbs([{ name: 'Master Chess', path: '/game/master-chess' }], site),
-    );
-  });
-});
-
-describe('a Category or Tag page graph', () => {
-  const games = Array.from({ length: 60 }, (_, index) => ({
-    slug: `game-${index + 1}`,
-    title: `Game ${index + 1}`,
-  }));
-
-  it('trails Home then the listing, and lists only the first page of Games like the canonical listing', () => {
-    const graph = listingPageGraph({ name: 'Puzzle', path: '/category/puzzle' }, games, site);
-
-    expect(trailOf(graph)).toEqual(
-      breadcrumbs([{ name: 'Puzzle', path: '/category/puzzle' }], site),
-    );
-    expect(graph).toContainEqual(gameList(games.slice(0, 48), site));
   });
 });

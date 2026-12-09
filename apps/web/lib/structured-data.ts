@@ -9,7 +9,7 @@ type ListedGame = Pick<Game, 'slug' | 'title'>;
 
 const gamePath = (slug: string) => `/game/${slug}`;
 
-export function videoGame(game: GameDetail, siteUrl?: string) {
+function videoGame(game: GameDetail, siteUrl?: string) {
   return {
     '@type': 'VideoGame',
     name: game.title,
@@ -18,12 +18,12 @@ export function videoGame(game: GameDetail, siteUrl?: string) {
     image: game.thumbnailUrl,
     genre: game.categories.map(({ name }) => name),
     gamePlatform: 'Web browser',
-    applicationCategory: 'Game',
+    applicationCategory: 'GameApplication',
     isAccessibleForFree: true,
   };
 }
 
-export function breadcrumbs(steps: Step[], siteUrl?: string) {
+function breadcrumbs(steps: Step[], siteUrl?: string) {
   return {
     '@type': 'BreadcrumbList',
     itemListElement: [{ name: 'Home', path: '/' }, ...steps].map(({ name, path }, index) => ({
@@ -35,7 +35,7 @@ export function breadcrumbs(steps: Step[], siteUrl?: string) {
   };
 }
 
-export function gameList(games: ListedGame[], siteUrl?: string) {
+function gameList(games: ListedGame[], siteUrl?: string) {
   return {
     '@type': 'ItemList',
     itemListElement: games.map(({ slug, title }, index) => ({
@@ -62,7 +62,7 @@ export function listingPageGraph(listing: Step, games: ListedGame[], siteUrl?: s
   return [breadcrumbs([listing], siteUrl), gameList(games.slice(0, listingPageSize), siteUrl)];
 }
 
-export function siteIdentity(siteUrl?: string) {
+export function homePageGraph(siteUrl?: string) {
   const url = absoluteUrl('/', siteUrl);
   return [
     {
