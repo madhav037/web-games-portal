@@ -142,6 +142,7 @@ jobs:
     env:
       DATABASE_URL: postgresql://wgp:wgp@localhost:5432/wgp
       REDIS_URL: redis://localhost:6379
+      SITE_INDEXING: 'on'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
