@@ -1,16 +1,16 @@
 'use client';
 
+import { ServerError } from '../components/errors/server-error';
 import { fontVariables } from '../lib/fonts';
 import { siteName } from '../lib/site';
-import ErrorPage from './error';
 import './globals.css';
 
-export default function GlobalError(props: { error: unknown; retry: () => void }) {
+export default function GlobalError({ retry }: { error: unknown; retry: () => void }) {
   return (
     <html lang="en" className={fontVariables}>
       <body>
         <title>{siteName}</title>
-        <ErrorPage {...props} />
+        <ServerError retry={retry} gameBar />
       </body>
     </html>
   );

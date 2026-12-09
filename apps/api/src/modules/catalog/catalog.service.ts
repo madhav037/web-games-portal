@@ -1,5 +1,5 @@
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
-import { isCategorySlug, PrismaClient } from '@wgp/db';
+import { isCategorySlug, Prisma, PrismaClient } from '@wgp/db';
 import { AppError } from '../../common/errors.js';
 import { Page } from '../../common/page.js';
 import { decodeGameCursor, encodeGameCursor } from './game-cursor.js';
@@ -28,6 +28,11 @@ const gameFields = {
 const categoriesBySize = {
   select: { category: { select: { slug: true, name: true, _count: { select: { games: true } } } } },
 } as const;
+
+const gameColumns = Prisma.sql`g.slug, g.title, g.embed_url as "embedUrl", g.thumbnail_url as "thumbnailUrl",
+  g.square_thumbnail_url as "squareThumbnailUrl", g.published_at as "publishedAt", g.featured`;
+
+const searchDocument = Prisma.sql`to_tsvector('english', g.title || ' ' || coalesce(g.description, ''))`;
 
 type SizedCategory = { category: { slug: string; name: string; _count: { games: number } } };
 
@@ -201,17 +206,40 @@ export class CatalogService implements OnModuleDestroy {
 
   async searchGames({ q, limit }: SearchGamesQuery): Promise<Page<GameDto>> {
     const rows = await this.prisma.$queryRaw<GameDto[]>`
-      select g.slug, g.title, g.embed_url as "embedUrl", g.thumbnail_url as "thumbnailUrl",
-        g.square_thumbnail_url as "squareThumbnailUrl", g.published_at as "publishedAt", g.featured
+      select ${gameColumns}
       from games g, websearch_to_tsquery('english', ${q}) query
-      where g.status = 'active'
-        and (to_tsvector('english', g.title || ' ' || coalesce(g.description, '')) @@ query
-          or ${q} <% g.title)
-      order by word_similarity(${q}, g.title) desc,
-        ts_rank(to_tsvector('english', g.title || ' ' || coalesce(g.description, '')), query) desc,
+      where g.status = 'active' and (${searchDocument} @@ query or ${q} <% g.title)
+      order by word_similarity(${q}, g.title) desc, ts_rank(${searchDocument}, query) desc,
         g.published_at desc, g.id desc
       limit ${limit}`;
-    return new Page(rows, null);
+    return new Page(rows.length > 0 ? rows : await this.searchAnyWord(q, limit), null);
+  }
+
+  private async searchAnyWord(q: string, limit: number): Promise<GameDto[]> {
+    const words = q.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+    if (words.length < 2) return [];
+    const titleScore = Prisma.join(
+      words.map(
+        (word, index) =>
+          Prisma.sql`case when to_tsvector('english', g.title) @@ plainto_tsquery('english', ${word}) then ${2 ** (words.length - index)} else 0 end`,
+      ),
+      ' + ',
+    );
+    return this.prisma.$queryRaw<GameDto[]>`
+      select ${gameColumns}
+      from games g, websearch_to_tsquery('english', ${words.join(' or ')}) query
+      where g.status = 'active' and ${searchDocument} @@ query
+      order by ${titleScore} desc, ts_rank(${searchDocument}, query) desc,
+        g.published_at desc, g.id desc
+      limit ${limit}`;
+  }
+
+  async getRandomGame(): Promise<GameDto> {
+    // shortcut: order by random() sorts every active Game, switch to a sampled pick past about 100k Games
+    const [game] = await this.prisma.$queryRaw<GameDto[]>`
+      select ${gameColumns} from games g where g.status = 'active' order by random() limit 1`;
+    if (!game) throw new AppError('GAME_NOT_FOUND', 'Game not found');
+    return game;
   }
 
   async getTag(slug: string): Promise<TagDto> {

@@ -25,9 +25,7 @@ test('an unknown Category is a 404', async ({ page }) => {
   const response = await page.goto('/category/horror');
 
   expect(response?.status()).toBe(404);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    'This page is not in the arcade',
-  );
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wrong turn');
 });
 
 test('a desktop Category chip opens its Category page', async ({ page, isMobile }) => {

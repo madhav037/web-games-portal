@@ -79,6 +79,34 @@ describe('GET /v1/search', () => {
     expect(await slugsFor('zzzzqqqq')).toEqual([]);
   });
 
+  describe('when no Game matches every word', () => {
+    it('finds the Games matching any word, title matches on the first word first', async () => {
+      const slugs = await slugsFor('chess puzzle 3d');
+
+      expect(slugs[0]).toBe('master-chess');
+      expect(slugs).toContain('nuts-puzzle-sort-by-color');
+    });
+
+    it('lets the word order decide between two title matches', async () => {
+      const slugs = await slugsFor('puzzle chess 3d');
+
+      expect(slugs.indexOf('nuts-puzzle-sort-by-color')).toBeLessThan(
+        slugs.indexOf('master-chess'),
+      );
+    });
+
+    it('lets an earlier title word outweigh two later ones', async () => {
+      expect((await slugsFor('chess sort color zzz'))[0]).toBe('master-chess');
+    });
+
+    it('still never returns a hidden Game', async () => {
+      const slugs = await slugsFor('sudoku chess 3d');
+
+      expect(slugs).toContain('master-chess');
+      expect(slugs).not.toContain('sudoku-online');
+    });
+  });
+
   it('returns each Game with its square art', async () => {
     const { data } = await search('q=golf');
 
