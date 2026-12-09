@@ -1,5 +1,6 @@
 import { type APIRequestContext, expect, test } from '@playwright/test';
-import type { Game } from '@wgp/api-contract';
+import { createApiClient } from '@wgp/api-contract';
+import { readAllPages } from '../lib/api';
 import { blockGameHosts } from './block-game-hosts';
 import { apiBaseUrl } from './site';
 
@@ -51,21 +52,6 @@ async function sitemapsFromRobots(request: APIRequestContext): Promise<string[]>
   return locs(await sitemapAt(request, index));
 }
 
-async function activeGames(request: APIRequestContext): Promise<Game[]> {
-  const games: Game[] = [];
-  let cursor: string | null = null;
-  do {
-    const query: string = cursor ? `&cursor=${encodeURIComponent(cursor)}` : '';
-    const page = (await (await request.get(`${apiBaseUrl}/v1/games?limit=100${query}`)).json()) as {
-      data: Game[];
-      meta: { nextCursor: string | null };
-    };
-    games.push(...page.data);
-    cursor = page.meta.nextCursor;
-  } while (cursor);
-  return games;
-}
-
 test('robots.txt points at a sitemap index of the Games and pages sitemaps', async ({
   request,
   baseURL,
@@ -89,10 +75,11 @@ test('the Games sitemap lists every active Game with its last change', async ({
   );
 
   const expected = Object.fromEntries(
-    (await activeGames(request)).map(({ slug, updatedAt }) => [
-      new URL(`/game/${slug}`, baseURL).href,
-      updatedAt,
-    ]),
+    (
+      await readAllPages((cursor) =>
+        createApiClient({ baseUrl: apiBaseUrl }).listGames({ cursor, limit: 100 }),
+      )
+    ).map(({ slug, updatedAt }) => [new URL(`/game/${slug}`, baseURL).href, updatedAt]),
   );
   expect(listed).toEqual(expected);
   expect(locs(xml)).toHaveLength(Object.keys(expected).length);

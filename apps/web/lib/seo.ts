@@ -105,7 +105,7 @@ export function pageSitemap(
   ].map((path) => ({ url: absoluteUrl(path, siteUrl) }));
 }
 
-export const sitemapIds = ['games', 'pages'];
+export const sitemapIds = ['games', 'pages'] as const;
 
 export function sitemapIndex(siteUrl?: string): string {
   const entries = sitemapIds.map(
