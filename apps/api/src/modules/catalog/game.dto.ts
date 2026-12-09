@@ -15,6 +15,7 @@ import {
 } from 'class-validator';
 import { PageMeta } from '../../common/api-schemas.js';
 import { CategoryDto } from './category.dto.js';
+import { tagSlugPattern } from './tag.dto.js';
 
 @ApiSchema({ name: 'Game' })
 export class GameDto {
@@ -40,6 +41,13 @@ export class GameDto {
 
   @ApiProperty({ type: String, format: 'date-time' })
   publishedAt!: Date;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    description: 'When the Feed last changed the Game',
+  })
+  updatedAt!: Date;
 
   @ApiProperty({ description: 'Hand-picked for the home page' })
   featured!: boolean;
@@ -134,7 +142,7 @@ export class ListGamesQuery {
 
   @ApiPropertyOptional({ description: 'A Tag slug' })
   @IsOptional()
-  @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, { message: 'tag must be a Tag slug' })
+  @Matches(tagSlugPattern, { message: 'tag must be a Tag slug' })
   tag?: string;
 
   @ApiPropertyOptional({ type: Boolean, description: 'Only Featured Games' })

@@ -78,6 +78,7 @@ describe('the Game page data over HTTP', () => {
         thumbnailUrl: expect.stringContaining('golf-orbit'),
         squareThumbnailUrl: expect.stringContaining('/icon/'),
         publishedAt: expect.any(String),
+        updatedAt: expect.any(String),
         description: expect.stringContaining('golf'),
         howToPlay: expect.stringContaining('shot'),
         orientation: 'landscape',
@@ -132,6 +133,7 @@ describe('the Game page data over HTTP', () => {
         'squareThumbnailUrl',
         'thumbnailUrl',
         'title',
+        'updatedAt',
       ]);
     });
 

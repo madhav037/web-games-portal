@@ -1,3 +1,4 @@
+import type { Tag } from '@wgp/api-contract';
 import type { Metadata, MetadataRoute } from 'next';
 import { readSiteIndexing, readSiteUrl } from './env';
 import { siteName, siteTagline } from './site';
@@ -8,6 +9,11 @@ export const socialCard = {
   height: 630,
   alt: `${siteName}: ${siteTagline}`,
 };
+
+export const minIndexableTagGames = 3;
+
+export const isIndexableTag = ({ gameCount }: Pick<Tag, 'gameCount'>) =>
+  gameCount >= minIndexableTagGames;
 
 const aiSearchCrawlers = [
   'OAI-SearchBot',

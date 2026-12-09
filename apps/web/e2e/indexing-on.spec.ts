@@ -19,7 +19,7 @@ test('robots.txt lets every crawler in and names the AI search crawlers', async 
   }
 });
 
-for (const path of ['/', '/game/master-chess', '/category/puzzle', '/tag/relaxing', '/browse']) {
+for (const path of ['/', '/game/master-chess', '/category/puzzle', '/tag/casual', '/browse']) {
   test(`${path} may be indexed`, async ({ page }) => {
     await page.goto(path);
 
@@ -27,7 +27,7 @@ for (const path of ['/', '/game/master-chess', '/category/puzzle', '/tag/relaxin
   });
 }
 
-for (const path of ['/search', '/search?q=chess', '/recent']) {
+for (const path of ['/search', '/search?q=chess', '/recent', '/tag/relaxing']) {
   test(`${path} stays out of the index but its links are followed`, async ({ page }) => {
     await page.goto(path);
 
