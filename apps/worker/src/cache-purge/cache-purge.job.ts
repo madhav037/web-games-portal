@@ -10,7 +10,7 @@ const defaultIndexNowEndpoint = 'https://api.indexnow.org/indexnow';
 const maxUrlsPerPing = 10_000;
 const minActiveGamesOfIndexableTag = 3;
 
-function linkedTo(gameSlugs: string[]) {
+function linkedToGames(gameSlugs: string[]) {
   return { games: { some: { game: { slug: { in: gameSlugs } } } } };
 }
 
@@ -86,12 +86,12 @@ export class CachePurgeJob implements OnApplicationBootstrap {
   private async changedPaths(gameSlugs: string[]): Promise<string[]> {
     const [categories, tags] = await Promise.all([
       this.prisma.category.findMany({
-        where: linkedTo(gameSlugs),
+        where: linkedToGames(gameSlugs),
         select: { slug: true },
         orderBy: { slug: 'asc' },
       }),
       this.prisma.tag.findMany({
-        where: linkedTo(gameSlugs),
+        where: linkedToGames(gameSlugs),
         select: {
           slug: true,
           _count: { select: { games: { where: { game: { status: 'active' } } } } },
