@@ -17,6 +17,7 @@ import {
   GameList,
   GameResponse,
   ListGamesQuery,
+  RandomGameResponse,
   SearchGamesQuery,
   type SimilarGameDto,
   SimilarGameList,
@@ -51,6 +52,20 @@ export class CatalogController {
   })
   getTodaysPick(): Promise<GameDetailDto> {
     return this.catalog.getTodaysPick();
+  }
+
+  @Get('random-game')
+  @Header('Cache-Control', 'no-store')
+  @ApiOkResponse({
+    description: 'One active Game, picked anew on every call',
+    type: RandomGameResponse,
+  })
+  @ApiNotFoundResponse({
+    description: 'GAME_NOT_FOUND when the Catalog is empty',
+    type: ErrorResponse,
+  })
+  getRandomGame(): Promise<GameDto> {
+    return this.catalog.getRandomGame();
   }
 
   @Get('games/:slug')
