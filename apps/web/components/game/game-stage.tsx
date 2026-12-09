@@ -77,9 +77,11 @@ export function GameStage({
       const seenKey = `what-next:${game.slug}`;
       const playedLongEnough = loadedAt !== undefined && Date.now() - loadedAt >= whatNextAfterMs;
       if (!playedLongEnough || picks.length === 0 || sessionStorage.getItem(seenKey)) return;
-      sessionStorage.setItem(seenKey, '1');
       import('./what-next-sheet')
-        .then((sheet) => setSheet(() => sheet.WhatNextSheet))
+        .then((sheet) => {
+          sessionStorage.setItem(seenKey, '1');
+          setSheet(() => sheet.WhatNextSheet);
+        })
         .catch((error: unknown) => console.warn('The What next sheet did not load', error));
     };
     return () => {
