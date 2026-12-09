@@ -11,6 +11,7 @@ const chess: GameDetail = {
   thumbnailUrl: 'https://static.playgama.com/master-chess/preview.webp',
   squareThumbnailUrl: null,
   publishedAt: '2026-11-01T00:00:00.000Z',
+  updatedAt: '2026-11-02T00:00:00.000Z',
   featured: false,
   description: 'Classic chess against the computer.',
   howToPlay: 'Move the pieces.',
