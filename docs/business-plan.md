@@ -3,7 +3,7 @@
 > **Purpose of this file:** the single source of truth for the business side of the project: market understanding, what we build, how we make money, how we grow, and the month-by-month plan for the first 6 months.
 > **Audience:** humans (project owner and developer) and AI agents working on the project.
 > **Companion file:** `technical-design.md` (architecture and every technical decision).
-> **Last updated:** 2026-12-09 (spec 6 widened: on-demand refresh, sitemap, structured data and IndexNow pulled forward) · **Project working name:** TBD (placeholder: "the portal")
+> **Last updated:** 2026-12-10 (accounts grilled: month 2 deliverable 1 split into specs 8–10; spec 7 deferred until there is a server; earlier: spec 6 widened) · **Project working name:** TBD (placeholder: "the portal")
 
 ---
 
@@ -191,7 +191,7 @@ Checked on 2026-11-28:
 | Game page | Game plays in a frame, fullscreen, description, how to play, controls, rating, similar games, report a broken game |
 | Play with friends | "Challenge a friend" share link on every game (WhatsApp, copy link, native share); a 2-player and multiplayer section |
 | Mobile | Installable PWA, phone-first layout, portrait and landscape support |
-| Accounts (optional) | Sign in with Google or an email link. Favorites, play history and ratings sync across devices. Guests keep the same data on their device. |
+| Accounts (optional) | Sign in with Google or an email link. Favorites, play history and ratings sync across devices. Guests keep their recently played games and their ratings on their device; favorites need an account (decided 2026-12-10). |
 | Personal | Recently played, favorites, continue playing |
 | SEO | Server-rendered pages, a page per game, category and "games like X" pages, sitemap, structured data |
 | Trust and legal | Privacy policy, terms, cookie consent, contact page, account deletion |
@@ -425,7 +425,7 @@ Running costs stay very low because most traffic is served from Cloudflare's cac
 | 4 | Discovery pages | Home page with **new**, **featured** (a hand-set flag) and **category** rows; category pages; tag pages; search with typo tolerance (Postgres full-text + trigram). No trending or popular rows yet: they need play counts, which arrive with the events pipeline in month 2. | 1, 2, 3 |
 | 5 | Game page | Iframe play, fullscreen button, orientation hint on phones; description, how to play and controls from the feed's data; a "similar games" row. | 1, 2, 3 |
 | 6 | PWA + SEO foundation | Installable manifest, icons, a hand-written service worker that caches the site shell, an offline page, an install prompt on the second visit. Fully server-rendered pages with title, meta description, canonical URL and Open Graph card; clean URLs; `robots.txt` behind an indexing switch that stays off until launch. Public pages are cached and keep serving their last good copy while the API is down; they refresh every 10 minutes and as soon as a feed sync changes a game. Pulled forward from month 2 (2026-12-09): `sitemap.xml`, structured data, IndexNow pings, and `noindex` on thin tag pages. | 4, 5 |
-| 7 | Test deployment | The full container stack on the developer's machine, shared through a Cloudflare quick tunnel (no account or domain needed; the URL changes each run). 10 internal testers check the pass mark. | 6 |
+| 7 | Test deployment | The full container stack on the developer's machine, shared through a Cloudflare quick tunnel (no account or domain needed; the URL changes each run). 10 internal testers check the pass mark. **Deferred (2026-12-10)** until there is a server to deploy to; month 2 specs 8–10 go first. | 6 |
 
 **URL shape** (refined in B11 before launch; free to change until month 3 because nothing is public yet): `/game/<slug>`, `/category/<slug>`, `/tag/<slug>`, `/search?q=`. Slugs come from the title, never change once set, and get `-2` on a clash. `/c/…` is reserved for challenge links and `/r/…` for friend rooms. No language prefix for English.
 
@@ -458,6 +458,16 @@ Running costs stay very low because most traffic is served from Cloudflare's cac
 | 5b | Moved from month 1: GamePix import (if its terms are acceptable), thumbnails in R2, trending rows from play events, hosting chosen (T9/T16) before the beta | Developer |
 | 6 | Private beta with friends and local communities; collect feedback | Project owner |
 | 7 | First 20–30 short videos ready to post at launch | Project owner |
+
+**Developer specs for deliverable 1, in build order** (grilled 2026-12-10; details in technical design §7.3–7.5 and §9.3, ADRs 0011–0013)
+
+| # | Spec | What it delivers | Blocked by |
+|---|---|---|---|
+| 8 | Challenge links + 2-player section | "Play this with me" creates a short `/c/<code>` link that anyone can make, that never expires and that carries one preset line (no free text); the link opens the Game page with a challenge ribbon and its own preview card. A hand-picked Same-screen 2-player flag set by the Feed sync, a `/two-player` page, and the home panel reading it. Starts with a design ticket. | Spec 6 merged |
+| 9 | Sign-in + Library | Google and email-link sign-in (one flow for sign-up and sign-in, no passwords), a neutral age screen (13+), sessions, sign-out and "sign out everywhere", account deletion, Favorites (accounts only), server-side Recently played, the guest-to-account merge, `/recent` becoming `/library`. Built and tested on localhost until a domain is bought with hosting; Resend sends the emails. Starts with a design ticket. | 8 |
+| 10 | Ratings | Like and Dislike on the Game page. Only signed-in ratings count; a guest's rating waits on the device until sign-in. "N% liked" appears once a game has 20 ratings. Starts with a design ticket. | 9 |
+
+**Sign-in for beta testers needs a domain.** Google sign-in cannot run on a quick-tunnel address, and every email service needs our own verified domain before it mails real people [V 2026-12-10]. Sign-in therefore switches on for outside testers when a domain is bought together with the hosting decision (T9/T16, deliverable 5b); a working-name domain is enough. Google's "Testing" mode allows only 100 test users, so the 100–300 person beta needs the sign-in app in production status, which needs that domain, a homepage and the privacy policy (deliverable 4).
 
 **Targets**
 

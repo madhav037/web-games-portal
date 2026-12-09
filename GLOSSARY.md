@@ -45,3 +45,47 @@ _Avoid_: Promoted, pinned
 **Partner ID**:
 The identifier a Feed gives us so plays of its games are attributed to us for revenue share (Playgama calls it `clid`).
 _Avoid_: Affiliate code, publisher key
+
+### Players and their games
+
+**Player**:
+Anyone using the site, signed in or not.
+_Avoid_: User (a code and table word only), visitor, gamer
+
+**Guest**:
+A Player who is not signed in. A Guest plays everything and keeps Recently played and their Ratings on their own device.
+_Avoid_: Anonymous user, logged-out user
+
+**Account**:
+A signed-in Player's identity on the site, proven by Google or by an email link; one Account per email address.
+_Avoid_: User, profile, login
+
+**Library**:
+A Player's own collection of Games: their Favorites and Recently played.
+_Avoid_: Collection, my games
+
+**Favorite**:
+A Game an Account has saved to come back to. Only Accounts have Favorites.
+_Avoid_: Bookmark, like (a Like is a Rating)
+
+**Recently played**:
+The list of Games a Player opened most recently, newest first.
+_Avoid_: History (that is the stored record behind it), recents
+
+**Keep playing**:
+The home page row that shows the start of Recently played.
+_Avoid_: Continue playing
+
+**Rating**:
+A Player's Like or Dislike of a Game. Only an Account's Ratings count in a Game's totals; a Guest's Rating waits on the device until they sign in.
+_Avoid_: Vote, score, stars, review
+
+### Play with friends
+
+**Challenge link**:
+A short link that invites a friend to play a Game, with one of a few preset lines from the sender (no free text). It never expires.
+_Avoid_: Invite, referral, share link
+
+**Same-screen 2-player Game**:
+A Game two people play together on one device. It is picked by hand, because no Feed field tells it apart from games against the computer.
+_Avoid_: Local multiplayer, versus game, 2-player (the Category mixes in games against the computer)
