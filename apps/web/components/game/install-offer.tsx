@@ -34,7 +34,7 @@ export function InstallOffer({ kind }: { kind: InstallOfferKind }) {
   return (
     <section
       aria-labelledby="install-offer-title"
-      className="mt-3.5 flex gap-3 rounded-lg border-line border-ink bg-panel p-3.5 md:mt-4 md:gap-4 md:p-4"
+      className="mt-3.5 flex gap-3 rounded-lg border-line border-ink p-3.5 md:mt-4 md:gap-4 md:p-4"
     >
       <Icon name="phone" size={24} className="mt-0.5 shrink-0" />
       <div className="min-w-0 flex-1">
