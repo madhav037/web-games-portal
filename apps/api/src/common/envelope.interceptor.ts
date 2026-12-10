@@ -9,15 +9,14 @@ import { Page } from './page.js';
 
 @Injectable()
 export class EnvelopeInterceptor implements NestInterceptor {
-  intercept(_context: ExecutionContext, next: CallHandler): Observable<object> {
-    return next
-      .handle()
-      .pipe(
-        map((value: unknown) =>
-          value instanceof Page
-            ? { data: value.items, meta: { nextCursor: value.nextCursor } }
-            : { data: value },
-        ),
-      );
+  intercept(_context: ExecutionContext, next: CallHandler): Observable<object | undefined> {
+    return next.handle().pipe(
+      map((value: unknown) => {
+        if (value === undefined) return undefined;
+        return value instanceof Page
+          ? { data: value.items, meta: { nextCursor: value.nextCursor } }
+          : { data: value };
+      }),
+    );
   }
 }

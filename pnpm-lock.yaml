@@ -227,6 +227,9 @@ importers:
       '@wgp/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@wgp/jobs':
+        specifier: workspace:*
+        version: link:../../packages/jobs
       class-transformer:
         specifier: ^0.5.1
         version: 0.5.1

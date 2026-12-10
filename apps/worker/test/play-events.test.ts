@@ -1,0 +1,236 @@
+import { randomUUID } from 'node:crypto';
+import type { INestApplicationContext } from '@nestjs/common';
+import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redis';
+import { applyMigrations, createPrismaClient, type PrismaClient } from '@wgp/db';
+import {
+  BullMqJobQueue,
+  type JobName,
+  type JobPayloads,
+  type PlayEvent,
+  type PlayEventsPayloadV1,
+} from '@wgp/jobs';
+import { Job, Queue, QueueEvents } from 'bullmq';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { loadEnv } from '../src/common/env.js';
+import { PLAYGAMA, syncFeed } from '../src/feed-sync/sync-feed.js';
+import { rollUpStats } from '../src/stats-rollup/roll-up-stats.js';
+import { createWorker } from '../src/worker.js';
+import playgamaSample from './fixtures/playgama-sample.json' with { type: 'json' };
+
+const playStart = (gameSlug: string, viewId = randomUUID(), seq = 0): PlayEvent => ({
+  type: 'play_start',
+  gameSlug,
+  viewId,
+  seq,
+});
+
+describe('play events and the stats rollup', () => {
+  let postgres: StartedPostgreSqlContainer;
+  let redis: StartedRedisContainer;
+  let worker: INestApplicationContext;
+  let jobQueue: BullMqJobQueue;
+  let prisma: PrismaClient;
+  const queues: Queue[] = [];
+  const queueEvents = new Map<JobName, QueueEvents>();
+
+  beforeAll(async () => {
+    [postgres, redis] = await Promise.all([
+      new PostgreSqlContainer('postgres:18-alpine').start(),
+      new RedisContainer('redis:8-alpine').start(),
+    ]);
+    const databaseUrl = postgres.getConnectionUri();
+    applyMigrations(databaseUrl);
+    prisma = createPrismaClient(databaseUrl);
+    await syncFeed(prisma, PLAYGAMA, async () => playgamaSample);
+    worker = await createWorker(
+      loadEnv({ DATABASE_URL: databaseUrl, REDIS_URL: redis.getConnectionUrl() }),
+      { [PLAYGAMA]: async () => playgamaSample },
+    );
+    jobQueue = new BullMqJobQueue(redis.getConnectionUrl(), () => undefined);
+    for (const name of ['play-events', 'stats-rollup'] as const) {
+      const connection = { url: redis.getConnectionUrl() };
+      const events = new QueueEvents(name, { connection });
+      await events.waitUntilReady();
+      queueEvents.set(name, events);
+      queues.push(new Queue(name, { connection }));
+    }
+  });
+
+  afterAll(async () => {
+    await worker?.close();
+    await jobQueue?.close();
+    await Promise.all([...queues, ...queueEvents.values()].map((closable) => closable.close()));
+    await prisma?.$disconnect();
+    await Promise.all([postgres?.stop(), redis?.stop()]);
+  });
+
+  beforeEach(async () => {
+    await prisma.$executeRaw`TRUNCATE play_events, game_stats_daily`;
+  });
+
+  async function run<N extends 'play-events' | 'stats-rollup'>(
+    name: N,
+    payload: JobPayloads[N],
+  ): Promise<void> {
+    const jobId = await jobQueue.add(name, payload);
+    const queue = queues.find((candidate) => candidate.name === name);
+    const events = queueEvents.get(name);
+    if (!queue || !events) throw new Error(`No test queue for ${name}`);
+    const job = await Job.fromId(queue, jobId);
+    await job?.waitUntilFinished(events, 10_000);
+  }
+
+  const storedEvents = () =>
+    prisma.playEvent.findMany({
+      select: { ts: true, type: true, viewId: true, seq: true, durationMs: true, game: true },
+      orderBy: [{ viewId: 'asc' }, { seq: 'asc' }],
+    });
+
+  const statsRows = () =>
+    prisma.gameStatsDaily.findMany({
+      select: { game: { select: { slug: true } }, date: true, plays: true, updatedAt: true },
+      orderBy: [{ date: 'asc' }, { game: { slug: 'asc' } }],
+    });
+
+  const summary = async () =>
+    (await statsRows()).map(({ game, date, plays }) => ({
+      slug: game.slug,
+      date: date.toISOString().slice(0, 10),
+      plays: Number(plays),
+    }));
+
+  async function insertEvents(receivedAt: string, events: PlayEvent[]): Promise<void> {
+    await run('play-events', { version: 1, receivedAt, events });
+  }
+
+  describe('the play-events job', () => {
+    it('stores its events at the time the API received them and drops unknown slugs', async () => {
+      const viewId = randomUUID();
+      const payload: PlayEventsPayloadV1 = {
+        version: 1,
+        receivedAt: '2026-12-10T08:00:00.000Z',
+        events: [
+          playStart('golf-orbit', viewId),
+          { type: 'play_time', gameSlug: 'golf-orbit', viewId, seq: 1, durationMs: 60_000 },
+          playStart('no-such-game'),
+        ],
+      };
+
+      await run('play-events', payload);
+
+      const stored = await storedEvents();
+      expect(
+        stored.map(({ ts, type, seq, durationMs, game, viewId: storedView }) => ({
+          ts: ts.toISOString(),
+          type,
+          slug: game.slug,
+          viewId: storedView,
+          seq: Number(seq),
+          durationMs: durationMs === null ? null : Number(durationMs),
+        })),
+      ).toEqual([
+        {
+          ts: payload.receivedAt,
+          type: 'play_start',
+          slug: 'golf-orbit',
+          viewId,
+          seq: 0,
+          durationMs: null,
+        },
+        {
+          ts: payload.receivedAt,
+          type: 'play_time',
+          slug: 'golf-orbit',
+          viewId,
+          seq: 1,
+          durationMs: 60_000,
+        },
+      ]);
+    });
+
+    it('inserts nothing new when the same job runs twice', async () => {
+      const payload: PlayEventsPayloadV1 = {
+        version: 1,
+        receivedAt: '2026-12-10T08:00:00.000Z',
+        events: [playStart('golf-orbit'), playStart('master-chess')],
+      };
+
+      await run('play-events', payload);
+      const first = await storedEvents();
+      await run('play-events', payload);
+
+      expect(await storedEvents()).toEqual(first);
+      expect(first).toHaveLength(2);
+    });
+
+    it('stores nothing for a batch of unknown slugs', async () => {
+      await insertEvents('2026-12-10T08:00:00.000Z', [playStart('no-such-game')]);
+
+      expect(await storedEvents()).toEqual([]);
+    });
+  });
+
+  describe('the stats-rollup job', () => {
+    it('counts plays per Game per UTC day', async () => {
+      await insertEvents(new Date().toISOString(), [
+        playStart('golf-orbit'),
+        playStart('golf-orbit'),
+        playStart('master-chess'),
+      ]);
+
+      await run('stats-rollup', { version: 1 });
+
+      const today = new Date().toISOString().slice(0, 10);
+      expect(await summary()).toEqual([
+        { slug: 'golf-orbit', date: today, plays: 2 },
+        { slug: 'master-chess', date: today, plays: 1 },
+      ]);
+    });
+
+    it('changes nothing when it runs twice', async () => {
+      await insertEvents('2026-03-01T12:00:00.000Z', [playStart('golf-orbit')]);
+      const now = new Date('2026-03-01T12:30:00.000Z');
+
+      await rollUpStats(prisma, now);
+      const first = await statsRows();
+      await rollUpStats(prisma, now);
+
+      expect(await statsRows()).toEqual(first);
+      expect(first).toHaveLength(1);
+    });
+
+    it('sets the absolute count, so late events correct the day', async () => {
+      const now = new Date('2026-03-01T12:30:00.000Z');
+      await insertEvents('2026-03-01T12:00:00.000Z', [playStart('golf-orbit')]);
+      await rollUpStats(prisma, now);
+      await insertEvents('2026-03-01T12:10:00.000Z', [playStart('golf-orbit')]);
+
+      await rollUpStats(prisma, now);
+
+      expect(await summary()).toEqual([{ slug: 'golf-orbit', date: '2026-03-01', plays: 2 }]);
+    });
+
+    it('also fixes yesterday during the first 10 minutes after midnight UTC, and only then', async () => {
+      await insertEvents('2026-02-28T23:58:00.000Z', [playStart('golf-orbit')]);
+      await insertEvents('2026-03-01T00:01:00.000Z', [playStart('master-chess')]);
+      await rollUpStats(prisma, new Date('2026-02-28T23:59:00.000Z'));
+      await insertEvents('2026-02-28T23:59:30.000Z', [playStart('golf-orbit')]);
+
+      await rollUpStats(prisma, new Date('2026-03-01T00:05:00.000Z'));
+
+      expect(await summary()).toEqual([
+        { slug: 'golf-orbit', date: '2026-02-28', plays: 2 },
+        { slug: 'master-chess', date: '2026-03-01', plays: 1 },
+      ]);
+
+      await insertEvents('2026-02-28T23:59:50.000Z', [playStart('golf-orbit')]);
+      await rollUpStats(prisma, new Date('2026-03-01T00:10:00.000Z'));
+
+      expect(await summary()).toEqual([
+        { slug: 'golf-orbit', date: '2026-02-28', plays: 2 },
+        { slug: 'master-chess', date: '2026-03-01', plays: 1 },
+      ]);
+    });
+  });
+});

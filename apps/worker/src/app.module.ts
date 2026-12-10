@@ -13,6 +13,8 @@ import { CATALOG_SOURCES, JOB_QUEUE } from './common/tokens.js';
 import { FeedSyncJob } from './feed-sync/feed-sync.job.js';
 import { type CatalogSource, playgamaCatalogSource } from './feed-sync/playgama-source.js';
 import { PLAYGAMA } from './feed-sync/sync-feed.js';
+import { PlayEventsJob } from './play-events/play-events.job.js';
+import { StatsRollupJob } from './stats-rollup/stats-rollup.job.js';
 
 @Module({})
 export class AppModule implements OnApplicationShutdown {
@@ -42,6 +44,8 @@ export class AppModule implements OnApplicationShutdown {
         { provide: CATALOG_SOURCES, useValue: catalogSources },
         FeedSyncJob,
         CachePurgeJob,
+        PlayEventsJob,
+        StatsRollupJob,
       ],
     };
   }
