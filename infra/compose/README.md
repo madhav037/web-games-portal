@@ -50,6 +50,40 @@ Run from the repo root after `pnpm install`. Migrations and `feed-sync` run from
 
 5. From a phone on the same Wi-Fi, open `http://<this machine's LAN IP>:3000` (find the IP with `ipconfig` on Windows, `ip addr` on Linux). If it does not load, allow Docker Desktop through the Windows firewall for private networks.
 
+## Open the admin panel
+
+The admin panel lives at `/admin` (technical design §15, ADR 0022, picture in `docs/diagrams/admin.html`). It needs one more API setting and one command; nothing links to it from the public pages.
+
+1. Give the api a key for the two-factor secrets before starting the stack: 32 random bytes in base64. Keep it out of git and keep the same value afterwards, because a new key makes every stored secret unreadable (then run `pnpm admin:reset-2fa` for each admin). In production it comes from the host's secret store.
+
+   ```sh
+   export ADMIN_TOTP_KEY="$(openssl rand -base64 32)"
+   pnpm dev:full
+   ```
+
+   Without `ADMIN_TOTP_KEY` the site and the rest of the API run as usual and every admin call answers 503 `ADMIN_NOT_CONFIGURED`.
+
+2. Sign in once on the site (Google or an email link) with the Account that should become an admin.
+
+3. Grant the admin role from the repo root. The commands connect to Postgres directly and validate the api's env schema, so the shell needs these four values (for the full stack above):
+
+   ```sh
+   export DATABASE_URL=postgresql://wgp:wgp@localhost:5432/wgp REDIS_URL=redis://localhost:6379 PORT=3001 WEB_ORIGIN=http://localhost:3000
+   pnpm admin:grant <email>
+   ```
+
+   | Command                        | What it does                                                                                 |
+   | ------------------------------ | -------------------------------------------------------------------------------------------- |
+   | `pnpm admin:grant <email>`     | Makes an existing Account an admin                                                           |
+   | `pnpm admin:revoke <email>`    | Makes it a Player again, deletes its two-factor set-up and signs it out everywhere           |
+   | `pnpm admin:reset-2fa <email>` | Deletes its two-factor set-up (a lost phone); the next visit to `/admin` starts set-up again |
+
+   Each exits with 0 and logs one line with the Account ID (never the email), or exits with 1 and "No Account has that email; sign in once on the site first".
+
+4. Open <http://localhost:3000/admin>. The first visit asks you to set up an authenticator app (scan the QR code, tap the link on a phone, or type the key) and to confirm one code; after that it asks for a code every 12 hours and after every sign-out.
+
+Every admin change is written to the `admin_actions` table; technical design §10 has the SQL query that reads it.
+
 ## How the containers talk
 
 The web container renders every page on the server and calls the api over the compose network at `http://api:3001` (`API_BASE_URL`). The browser only talks to web, so the api port is not published. The api's `WEB_ORIGIN` (`http://localhost:3000`) only sets the CORS origin for future browser calls; nothing in the walking skeleton calls the api from the browser, so opening the site from a phone's LAN address works without changing it. Web's `SITE_URL` (default `http://localhost:3000`) is the public address used in canonical URLs and preview cards, and `SITE_INDEXING` (default `off`) keeps search engines out; `CONTACT_EMAIL` (empty by default) is the Contact address on the Legal pages and must be set before `SITE_INDEXING=on`, or web refuses to start; set either in the shell before `docker compose up` to override. `REVALIDATE_SECRET` (at least 32 characters, empty by default) is passed to both web and the worker, which calls web at `http://web:3000` after a Feed sync changes Games; left empty, web refuses refresh calls, the worker skips them, and pages refresh every 10 minutes instead. Web reports errors to Sentry when `WEB_SENTRY_DSN` (server, read at start) and `NEXT_PUBLIC_SENTRY_DSN` (browser, built into the image) are set; `SENTRY_ENVIRONMENT` and `SENTRY_RELEASE` (the git SHA) tag the reports. All are empty by default, which keeps Sentry off.

@@ -322,6 +322,26 @@ describe('feed-sync job', () => {
     ]);
   });
 
+  it("keeps an admin's own text and still refreshes the Feed's text", async () => {
+    catalog = [playgamaEntry('1')];
+    await syncFeed('Playgama');
+    await prisma.game.updateMany({
+      data: { descriptionOverride: 'Our words', howToPlayOverride: 'Our rules' },
+    });
+
+    catalog = [playgamaEntry('1', { description: 'New description', howToPlayText: 'New rules' })];
+    await syncFeed('Playgama');
+
+    expect(await prisma.game.findMany()).toEqual([
+      expect.objectContaining({
+        description: 'New description',
+        howToPlay: 'New rules',
+        descriptionOverride: 'Our words',
+        howToPlayOverride: 'Our rules',
+      }),
+    ]);
+  });
+
   it('picks the square and 16:9 art by the /icon/ path wherever they sit in the list, and stores null without square art', async () => {
     catalog = [
       playgamaEntry('1'),
@@ -613,6 +633,36 @@ describe('feed-sync job', () => {
     await syncFeed('Playgama');
 
     expect(await flagged()).toEqual(['86262', '98051']);
+    expect(await prisma.game.findMany({ orderBy: { id: 'asc' } })).toEqual(afterFirstRun);
+    expect(
+      await prisma.feedSyncRun.findFirstOrThrow({ orderBy: { startedAt: 'desc' } }),
+    ).toMatchObject({ status: 'ok', added: 0, updated: 0 });
+  });
+
+  it("keeps an admin's Same-screen 2-player mark and unmark over the hand list and changes nothing on a second run", async () => {
+    await syncFeed('Playgama');
+    await prisma.game.update({
+      where: { slug: 'golf-orbit' },
+      data: { sameScreenTwoPlayer: false, sameScreenTwoPlayerOverride: true },
+    });
+    await prisma.game.update({
+      where: { slug: 'master-chess' },
+      data: { sameScreenTwoPlayer: true, sameScreenTwoPlayerOverride: false },
+    });
+    const flagged = async () =>
+      (
+        await prisma.game.findMany({
+          where: { sameScreenTwoPlayer: true },
+          orderBy: { slug: 'asc' },
+          select: { slug: true },
+        })
+      ).map(({ slug }) => slug);
+
+    await syncFeed('Playgama');
+    const afterFirstRun = await prisma.game.findMany({ orderBy: { id: 'asc' } });
+    await syncFeed('Playgama');
+
+    expect(await flagged()).toEqual(['backgammon', 'golf-orbit']);
     expect(await prisma.game.findMany({ orderBy: { id: 'asc' } })).toEqual(afterFirstRun);
     expect(
       await prisma.feedSyncRun.findFirstOrThrow({ orderBy: { startedAt: 'desc' } }),

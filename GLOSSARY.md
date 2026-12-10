@@ -27,7 +27,7 @@ A finer descriptor of a Game taken from its Feed (e.g. "mahjong solitaire"); a G
 _Avoid_: Keyword, label
 
 **Hidden**:
-A Game kept in the Catalog but not shown to players, always with a reason: it uses another company's brand, it is not Family-safe, it is hosted somewhere its Feed's revenue share may not cover, its Feed removed it, or a person hid it. A Game hidden by a person stays hidden whatever its Feed does.
+A Game kept in the Catalog but not shown to players, always with a reason: it uses another company's brand, it is not Family-safe, it is hosted somewhere its Feed's revenue share may not cover, its Feed removed it, or an Admin hid it. A Game an Admin hid stays hidden whatever its Feed does.
 _Avoid_: Deleted, blocked, removed
 
 **Family-safe**:
@@ -115,7 +115,7 @@ A short link that invites a friend to play a Game, with one of a few preset line
 _Avoid_: Invite, referral, share link
 
 **Same-screen 2-player Game**:
-A Game two people play together on one device. It is picked by hand, because no Feed field tells it apart from games against the computer.
+A Game two people play together on one device. It is picked by hand, because no Feed field tells it apart from games against the computer: first from a hand list in the Feed sync's filter file, and an Admin's choice wins over that list.
 _Avoid_: Local multiplayer, versus game, 2-player (the Category mixes in games against the computer)
 
 ### Trust and legal
@@ -131,3 +131,13 @@ _Avoid_: Disclaimer, banner
 **Contact address**:
 The one email address Players, parents and rights holders write to, set per environment in the web app's `CONTACT_EMAIL` value and shown as a link. There is no contact form.
 _Avoid_: Support email, contact form, inbox
+
+### Running the site
+
+**Admin**:
+An Account the owner has given the admin role from the server, which may open the admin panel after a second check with an authenticator app. An Admin can hide and show Games, feature them, mark Same-screen 2-player Games, replace a Game's description and how-to-play text with our own, and resolve Reports; every change is recorded in the action log.
+_Avoid_: Moderator, editor, staff, superuser
+
+**Action log**:
+The record of every change an Admin made: which Admin, what they did, to which Game, and when. It holds no text, email or before-and-after copy.
+_Avoid_: Audit trail, history (that is a Player's Recently played)

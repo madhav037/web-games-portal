@@ -409,6 +409,53 @@ describe('API client', () => {
     await admin.hideGame('golf-orbit');
     expect(requests[1]?.method).toBe('POST');
     expect(requests[1]?.url).toBe('http://api.test/v1/admin/games/golf-orbit/hide');
+
+    await admin.setGameText('golf-orbit', { description: 'Our words', howToPlay: null });
+    expect(requests[2]?.method).toBe('PUT');
+    expect(requests[2]?.url).toBe('http://api.test/v1/admin/games/golf-orbit/text');
+    expect(await requests[2]?.json()).toEqual({ description: 'Our words', howToPlay: null });
+  });
+
+  it('reads the reports queue and resolves a Game through the admin client', async () => {
+    const requests: Request[] = [];
+    const admin = createAdminApiClient({
+      baseUrl: 'http://api.test',
+      fetch: async (request) => {
+        requests.push(request);
+        return new Response(JSON.stringify({ data: [], meta: { nextCursor: null } }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      },
+    });
+    expect(await admin.listAdminReports({ cursor: 'next' })).toEqual({
+      data: [],
+      meta: { nextCursor: null },
+    });
+    expect(requests[0]?.url).toBe('http://api.test/v1/admin/reports?cursor=next');
+
+    await admin.resolveReports('golf-orbit');
+    expect(requests[1]?.method).toBe('POST');
+    expect(requests[1]?.url).toBe('http://api.test/v1/admin/games/golf-orbit/reports/resolve');
+  });
+
+  it('marks and unmarks a Same-screen 2-player Game through the admin client', async () => {
+    const requests: Request[] = [];
+    const admin = createAdminApiClient({
+      baseUrl: 'http://api.test',
+      fetch: async (request) => {
+        requests.push(request);
+        return Response.json({ data: { slug: 'golf-orbit' } });
+      },
+    });
+
+    await admin.markSameScreen('golf-orbit');
+    await admin.unmarkSameScreen('golf-orbit');
+
+    expect(requests.map(({ method, url }) => `${method} ${url}`)).toEqual([
+      'POST http://api.test/v1/admin/games/golf-orbit/same-screen',
+      'DELETE http://api.test/v1/admin/games/golf-orbit/same-screen',
+    ]);
   });
 
   it('sends a report and throws RATE_LIMITED when it is refused', async () => {
