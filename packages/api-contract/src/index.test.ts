@@ -7,6 +7,7 @@ const game = {
   embedUrl: 'https://playgama.com/export/game/master-chess',
   thumbnailUrl: 'https://static.playgama.com/master-chess.png',
   publishedAt: '2026-11-29T10:00:00.000Z',
+  updatedAt: '2026-11-30T10:00:00.000Z',
   featured: false,
 };
 
@@ -55,6 +56,15 @@ describe('API client', () => {
     expect(requests[0]?.url).toBe('http://api.test/v1/todays-pick');
   });
 
+  it('returns a random Game', async () => {
+    const { client, requests } = respondWith(200, JSON.stringify({ data: game }), {
+      'content-type': 'application/json',
+    });
+
+    expect(await client.getRandomGame()).toEqual(game);
+    expect(requests[0]?.url).toBe('http://api.test/v1/random-game');
+  });
+
   it('searches with the query and returns the found Games', async () => {
     const { client, requests } = respondWith(
       200,
@@ -77,6 +87,19 @@ describe('API client', () => {
 
     expect(await client.getTag('brain-training')).toEqual(tag);
     expect(requests[0]?.url).toBe('http://api.test/v1/tags/brain-training');
+  });
+
+  it('lists Tags with the cursor and limit and returns their data and meta', async () => {
+    const list = {
+      data: [{ slug: 'brain-training', name: 'brain training', gameCount: 4 }],
+      meta: { nextCursor: null },
+    };
+    const { client, requests } = respondWith(200, JSON.stringify(list), {
+      'content-type': 'application/json',
+    });
+
+    expect(await client.listTags({ cursor: 'abc', limit: 500 })).toEqual(list);
+    expect(requests[0]?.url).toBe('http://api.test/v1/tags?cursor=abc&limit=500');
   });
 
   it('throws an ApiError carrying the code, requestId and status from the error envelope', async () => {

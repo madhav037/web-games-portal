@@ -330,7 +330,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
       <ol class="seq">
         <li>Browser → Cloudflare. If cached, returned immediately.</li>
         <li>If not cached: <code>web</code> renders it, calling the API (Redis, then Postgres).</li>
-        <li>Cached at Cloudflare with <code>s-maxage</code> + <code>stale-while-revalidate</code>. Until the hosting decision, <code>web</code> caches the API's answers instead and pages are <code>private, no-store</code> (ADR 0010).</li>
+        <li>Cached at Cloudflare with <code>s-maxage</code> + <code>stale-while-revalidate</code>. Until the hosting decision, <code>web</code> caches the API's answers instead and pages are <code>private, no-store</code> (ADR 0011).</li>
         <li>Signed-in parts load in the browser afterwards, so pages stay cacheable.</li>
       </ol></div>
     <div class="panel"><h3>Playing a game</h3>
@@ -344,7 +344,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
         <li>Age screen once per device ("What year were you born?"); under 13 gets no Account; only "13+ confirmed" is stored. Diagrams: <code>docs/diagrams/accounts.html</code>.</li>
         <li>Google: <code>/v1/auth/google</code> on the site's own origin → Google → callback (Passport); OAuth <code>state</code> in a 10-minute <code>__Host-oauth-state</code> cookie. A matching verified email links to the same Account.</li>
         <li>Email link: always "Check your email"; random token, hash in Redis 15 min; the link opens a confirm page and a button POSTs it (ADR 0013). The API sends it through Resend during the request (no queue). On another device the year is asked only if a new Account would be created.</li>
-        <li>Session: only the token's hash stored; host-only <code>__Host-session</code> cookie, <code>HttpOnly; Secure; SameSite=Lax</code>; 90-day sliding expiry; new token every sign-in (ADR 0011).</li>
+        <li>Session: only the token's hash stored; host-only <code>__Host-session</code> cookie, <code>HttpOnly; Secure; SameSite=Lax</code>; 90-day sliding expiry; new token every sign-in (ADR 0016).</li>
         <li>Every sign-in merges the device's Recently played and Guest Ratings (the Account's own Rating wins); sign-out clears the device lists.</li>
         <li>Header: same "Sign in" slot in every page's HTML; a client island swaps in a first-letter avatar, so no LCP cost. Sign-up is asked only in context (heart, Rating, Library), never during or right after play.</li>
       </ol></div>
@@ -412,7 +412,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
     <table>
       <thead><tr><th>Topic</th><th>Decision</th></tr></thead>
       <tbody>
-        <tr><td>Rendering</td><td>Server-rendered on each request. Public catalog reads use Next's data cache: fresh 10 min, refreshed in the background and right after a Feed sync changes a Game; last good data kept while the API is down. Search not cached. Replaces the planned page ISR (ADR 0010). Personal parts: in the browser.</td></tr>
+        <tr><td>Rendering</td><td>Server-rendered on each request. Public catalog reads use Next's data cache: fresh 10 min, refreshed in the background and right after a Feed sync changes a Game; last good data kept while the API is down. Search not cached. Replaces the planned page ISR (ADR 0011). Personal parts: in the browser.</td></tr>
         <tr><td>Data access</td><td><b>Only through the generated API client.</b> No database access from Next.js.</td></tr>
         <tr><td>Styling</td><td>Tailwind; our own brand tokens; components chosen by the developer. Design system: the spec 2 box below and <code>apps/web/DESIGN.md</code></td></tr>
         <tr><td>PWA</td><td>Manifest, <b>hand-written</b> service worker, no library: caches the offline page, icons, manifest and hashed static files, <b>never HTML or API data</b>; offline page only on a network failure; registered after <code>load</code>. Install prompt after a second visit and after a game, once</td></tr>
@@ -510,7 +510,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
       <div class="panel"><code>events</code><p class="small">Play events → queue</p></div>
       <div class="panel"><code>reports</code><p class="small">Broken or content reports</p></div>
       <div class="panel"><code>admin</code><p class="small">Hide/feature games; role + 2FA</p></div>
-      <div class="panel"><code>health</code><p class="small"><code>/health</code>, <code>/ready</code></p></div>
+      <div class="panel"><code>health</code><p class="small"><code>/health</code>, <code>/ready</code> (database, migrations, Redis)</p></div>
     </div>
     <div class="grid2">
       <div class="panel"><h3>API conventions</h3>
@@ -525,7 +525,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
       <div class="panel"><h3>Login details</h3>
         <ul class="clean small">
           <li>Passport for Google; email link as a plain service: random token, hash in Redis 15 min, redeemed by a POST (ADR 0013); Resend sends it (ADR 0012)</li>
-          <li>One origin: browser calls <code>/v1</code> on the site; host-only <code>__Host-session</code> cookie; <code>Origin</code> check on writes, no CSRF token (ADR 0011)</li>
+          <li>One origin: browser calls <code>/v1</code> on the site; host-only <code>__Host-session</code> cookie; <code>Origin</code> check on writes, no CSRF token (ADR 0016)</li>
           <li>Random 256-bit session token; DB stores <code>sha256</code> only; Redis cache 5 min, evicted at sign-out; 90-day sliding expiry</li>
           <li><b>No passwords stored.</b> Data kept: email and "13+ confirmed".</li>
           <li>Rate limits in Redis: email link 3 / address / 15 min and 10 / IP / hour; confirm 10 / IP / 15 min; Challenge links 20 / IP / hour; writes 60 / Account / min</li>
@@ -573,7 +573,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
   <div class="layers">
     <div class="layer"><b>Browser + service worker</b><span class="small">Site shell, JS, CSS, fonts, icons</span><span class="ttl">long · new file names per release</span></div>
     <div class="layer"><b>Cloudflare edge</b><span class="small">Pages, thumbnails, public JSON; purged when a game changes</span><span class="ttl">pages 5–15 min + SWR · images 30 d</span></div>
-    <div class="layer"><b>Next.js data cache</b><span class="small">API answers for public pages (not search); last good copy kept while the API is down; refreshed after a Feed sync (ADR 0010)</span><span class="ttl">10 min</span></div>
+    <div class="layer"><b>Next.js data cache</b><span class="small">API answers for public pages (not search); last good copy kept while the API is down; refreshed after a Feed sync (ADR 0011)</span><span class="ttl">10 min</span></div>
     <div class="layer"><b>Redis</b><span class="small">Trending, categories, game details, search, sessions, counters</span><span class="ttl">1–10 min</span></div>
     <div class="layer"><b>PostgreSQL</b><span class="small">Source of truth</span><span class="ttl">—</span></div>
   </div>

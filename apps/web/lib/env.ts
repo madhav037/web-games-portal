@@ -1,7 +1,55 @@
-export function readApiBaseUrl(value: string | undefined): string {
+function readHttpUrl(name: string, example: string, value: string | undefined): string {
   if (!value || !URL.canParse(value) || !/^https?:$/.test(new URL(value).protocol)) {
     throw new Error(
-      `API_BASE_URL must be an http(s) URL such as http://localhost:3001 (see apps/web/.env.example), got: ${value === undefined ? 'nothing' : JSON.stringify(value)}`,
+      `${name} must be an http(s) URL such as ${example} (see apps/web/.env.example), got: ${value === undefined ? 'nothing' : JSON.stringify(value)}`,
+    );
+  }
+  return value;
+}
+
+export function readApiBaseUrl(value: string | undefined): string {
+  return readHttpUrl('API_BASE_URL', 'http://localhost:3001', value);
+}
+
+export function readSiteUrl(value: string | undefined): string {
+  return readHttpUrl('SITE_URL', 'http://localhost:3000', value);
+}
+
+export function readSiteIndexing(value: string | undefined): boolean {
+  if (value === undefined || value === '' || value === 'off') return false;
+  if (value === 'on') return true;
+  throw new Error(`SITE_INDEXING must be on or off, got: ${JSON.stringify(value)}`);
+}
+
+const defaultCatalogRevalidateSeconds = 600;
+
+export function readCatalogRevalidateSeconds(value: string | undefined): number {
+  if (value === undefined) return defaultCatalogRevalidateSeconds;
+  if (!/^[1-9]\d*$/.test(value)) {
+    throw new Error(
+      `CATALOG_REVALIDATE_SECONDS must be a whole number of seconds, at least 1 (default ${defaultCatalogRevalidateSeconds}), got: ${JSON.stringify(value)}`,
+    );
+  }
+  return Number(value);
+}
+
+const minRevalidateSecretLength = 32;
+
+export function readRevalidateSecret(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  if (value.length < minRevalidateSecretLength) {
+    throw new Error(
+      `REVALIDATE_SECRET must be at least ${minRevalidateSecretLength} characters (see apps/web/.env.example)`,
+    );
+  }
+  return value;
+}
+
+export function readIndexNowKey(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  if (!/^[a-zA-Z0-9-]{8,128}$/.test(value)) {
+    throw new Error(
+      'INDEXNOW_KEY must be 8 to 128 letters, digits or dashes (see apps/web/.env.example)',
     );
   }
   return value;

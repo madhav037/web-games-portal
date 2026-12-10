@@ -23,7 +23,10 @@ export class FeedSyncJob implements OnApplicationBootstrap {
       if (!source) {
         throw new Error(`No source for Feed "${feedName}"`);
       }
-      await syncFeed(this.prisma, feedName, source, this.env.PLAYGAMA_CLID);
+      const gameSlugs = await syncFeed(this.prisma, feedName, source, this.env.PLAYGAMA_CLID);
+      if (gameSlugs.length > 0) {
+        await this.jobQueue.add('cache-purge', { version: 1, gameSlugs });
+      }
     });
     await this.jobQueue.schedule('feed-sync', { version: 1, feedName: PLAYGAMA }, nightlyAt3Utc);
   }

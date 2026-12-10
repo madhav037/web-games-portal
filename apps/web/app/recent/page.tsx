@@ -1,11 +1,16 @@
 import type { Metadata } from 'next';
 import { RecentGamesGrid } from '../../components/discovery/recent-games-grid';
+import { pageMetadata } from '../../lib/seo';
 import { siteName } from '../../lib/site';
 
-export const metadata: Metadata = {
-  title: `Recently played: ${siteName}`,
-  robots: { index: false },
-};
+export function generateMetadata(): Metadata {
+  return pageMetadata({
+    path: '/recent',
+    title: `Recently played: ${siteName}`,
+    description: `The games you played lately on ${siteName}, kept on this device.`,
+    indexable: false,
+  });
+}
 
 export default function RecentPage() {
   return (

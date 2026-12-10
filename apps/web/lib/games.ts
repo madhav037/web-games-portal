@@ -21,13 +21,33 @@ export function listSimilarGamesOrNone(slug: string, limit: number): Promise<Sim
   });
 }
 
+export async function listPicksOrNone(limit: number): Promise<Game[]> {
+  const [featured, newest] = await Promise.all([
+    loadOptional('Our picks', async (api) => (await api.listGames({ featured: true, limit })).data),
+    loadOptional('The newest Games', async (api) => (await api.listGames({ limit })).data),
+  ]);
+  return featured.length > 0 ? featured : newest;
+}
+
+export function searchGamesOrNone(words: string, limit: number): Promise<Game[]> {
+  if (!words) return Promise.resolve([]);
+  return loadOptional(
+    'Close matches',
+    async (api) => (await api.searchGames({ q: words, limit })).data,
+  );
+}
+
+export async function randomGameOrNone(): Promise<Game | undefined> {
+  return (await loadOptional('A random Game', async (api) => [await api.getRandomGame()]))[0];
+}
+
 export function countGames(count: number): string {
   return `${count.toLocaleString('en-US')} ${count === 1 ? 'game' : 'games'}`;
 }
 
 export const listingPageSize = 48;
 const maxListingPages = 20;
-const maxGamesPerRequest = 100;
+export const maxGamesPerRequest = 100;
 
 export function listingPage(raw: string | string[] | undefined): number {
   const page = Number(raw);

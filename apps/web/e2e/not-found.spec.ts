@@ -1,20 +1,24 @@
 import { expect, test } from '@playwright/test';
+import { blockGameHosts } from './block-game-hosts';
 
-test('a route that does not exist yet returns 404 inside the site shell with a way home', async ({
+test.beforeEach(blockGameHosts);
+
+test('a route that does not exist returns 404 inside the site shell with a way back to games', async ({
   page,
   isMobile,
 }) => {
   const response = await page.goto('/no-such-page');
 
   expect(response?.status()).toBe(404);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    'This page is not in the arcade',
-  );
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wrong turn');
   await expect(page.getByRole('banner').getByRole('link', { name: 'Playnest' })).toBeVisible();
   if (!isMobile) {
     await expect(page.getByRole('navigation', { name: 'Categories' })).toBeVisible();
   }
+  const main = page.getByRole('main');
+  await expect(main.getByRole('searchbox', { name: 'Search games' })).toBeVisible();
+  await expect(main.getByRole('link', { name: /^Play / })).toBeVisible();
 
-  await page.getByRole('main').getByRole('link', { name: 'Back to games' }).click();
-  await expect(page).toHaveURL('/');
+  await main.getByRole('link', { name: 'Surprise me' }).click();
+  await expect(page).toHaveURL(/\/game\/[a-z0-9-]+$/);
 });

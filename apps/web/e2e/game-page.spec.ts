@@ -43,13 +43,32 @@ test('an unknown Game shows the not-found page with a 404 status', async ({ page
   const response = await page.goto('/game/no-such-game');
 
   expect(response?.status()).toBe(404);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Game not found');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'No Such Game has left the arcade',
+  );
 });
 
-test('the not-found page explains what happened and offers a way home', async ({ page }) => {
+test('an unknown Game offers the closest Game by the words of its address', async ({ page }) => {
+  await page.goto('/game/master-chess-online');
+
+  await page.getByRole('link', { name: 'Play it now' }).click();
+  await expect(page).toHaveURL('/game/master-chess');
+});
+
+test('an unknown Game whose words match no single Game still offers the closest ones', async ({
+  page,
+}) => {
+  await page.goto('/game/chess-puzzle-3d');
+
+  const alsoClose = page.getByRole('region', { name: 'Also close' });
+  await expect(alsoClose.getByRole('link', { name: /Nuts Puzzle/ })).toBeVisible();
+  await page.getByRole('link', { name: 'Play it now' }).click();
+  await expect(page).toHaveURL('/game/master-chess');
+});
+
+test('the not-found page keeps the way home', async ({ page }) => {
   await page.goto('/game/no-such-game');
 
-  await expect(page.getByText('This game does not exist or is no longer available.')).toBeVisible();
   await page.getByRole('link', { name: 'Back to games' }).click();
   await expect(page).toHaveURL('/');
 });

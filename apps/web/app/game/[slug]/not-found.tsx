@@ -1,15 +1,14 @@
-import { GameTopBar } from '../../../components/game/game-top-bar';
-import { EmptyState } from '../../../components/ui/empty-state';
+import { headers } from 'next/headers';
+import { closeMatchCount, LostGame, pickCount } from '../../../components/errors/lost-game';
+import { lostGameOf, pathHeader } from '../../../lib/game-path';
+import { listPicksOrNone, randomGameOrNone, searchGamesOrNone } from '../../../lib/games';
 
-export default function GameNotFound() {
-  return (
-    <main className="page-container">
-      <GameTopBar heading="Game not found" />
-      <div className="mt-2">
-        <EmptyState title="This game has left the arcade">
-          This game does not exist or is no longer available.
-        </EmptyState>
-      </div>
-    </main>
-  );
+export default async function GameNotFound() {
+  const lost = lostGameOf((await headers()).get(pathHeader));
+  const [matches, picks, surprise] = await Promise.all([
+    searchGamesOrNone(lost.words, closeMatchCount),
+    listPicksOrNone(pickCount),
+    randomGameOrNone(),
+  ]);
+  return <LostGame lost={lost} matches={matches} picks={picks} surprise={surprise} />;
 }

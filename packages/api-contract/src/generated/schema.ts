@@ -36,6 +36,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/random-game": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CatalogController_getRandomGame"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/games/{slug}": {
         parameters: {
             query?: never;
@@ -92,6 +108,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["CatalogController_searchGames"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CatalogController_listTags"];
         put?: never;
         post?: never;
         delete?: never;
@@ -167,6 +199,11 @@ export interface components {
             squareThumbnailUrl?: string | null;
             /** Format: date-time */
             publishedAt: string;
+            /**
+             * Format: date-time
+             * @description When the Feed last changed the Game
+             */
+            updatedAt: string;
             /** @description Hand-picked for the home page */
             featured: boolean;
         };
@@ -198,6 +235,11 @@ export interface components {
             squareThumbnailUrl?: string | null;
             /** Format: date-time */
             publishedAt: string;
+            /**
+             * Format: date-time
+             * @description When the Feed last changed the Game
+             */
+            updatedAt: string;
             /** @description Hand-picked for the home page */
             featured: boolean;
             description: string | null;
@@ -211,6 +253,9 @@ export interface components {
         };
         GameResponse: {
             data: components["schemas"]["GameDetail"];
+        };
+        RandomGameResponse: {
+            data: components["schemas"]["Game"];
         };
         SimilarGame: {
             slug: string;
@@ -226,6 +271,11 @@ export interface components {
             squareThumbnailUrl?: string | null;
             /** Format: date-time */
             publishedAt: string;
+            /**
+             * Format: date-time
+             * @description When the Feed last changed the Game
+             */
+            updatedAt: string;
             /** @description Hand-picked for the home page */
             featured: boolean;
             /** @description The Game’s most specific Category */
@@ -255,6 +305,10 @@ export interface components {
             name: string;
             /** @description Active Games with this Tag */
             gameCount: number;
+        };
+        TagList: {
+            data: components["schemas"]["Tag"][];
+            meta: components["schemas"]["PageMeta"];
         };
         TagResponse: {
             data: components["schemas"]["Tag"];
@@ -338,6 +392,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GameResponse"];
+                };
+            };
+            /** @description GAME_NOT_FOUND when the Catalog is empty */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CatalogController_getRandomGame: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One active Game, picked anew on every call */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RandomGameResponse"];
                 };
             };
             /** @description GAME_NOT_FOUND when the Catalog is empty */
@@ -500,6 +592,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GameList"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CatalogController_listTags: {
+        parameters: {
+            query?: {
+                /** @description `meta.nextCursor` from the previous page */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every Tag, sorted by slug, with its active Game count (0 when it has none) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagList"];
                 };
             };
             /** @description VALIDATION_FAILED */

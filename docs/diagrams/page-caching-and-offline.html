@@ -11,7 +11,7 @@
       <h1>Page caching, outages and offline (spec 6)</h1>
       <p class="meta">
         UML sequence and activity diagrams · updated 2026-12-09 · source:
-        <code>docs/adr/0010-cache-api-reads-not-pages.md</code>, <code>docs/technical-design.md</code>
+        <code>docs/adr/0011-cache-api-reads-not-pages.md</code>, <code>docs/technical-design.md</code>
         §8, §11, §12, §21
       </p>
 
@@ -150,14 +150,16 @@
           <li>
             <b><code>web</code> returns the full page with a 200.</b> It goes out as
             <code>private, no-store</code>, so no CDN keeps the HTML yet; edge caching of pages is
-            decided with the hosting decision (T9/T16, ADR 0010).
+            decided with the hosting decision (T9/T16, ADR 0011).
           </li>
           <li>
             <b>After a Feed sync that changed at least one Game, the worker's
             <code>cache-purge</code> job calls <code>web</code>.</b> The endpoint takes nothing but
             the bearer secret. On failure the job retries 3 times and then lands in its dead-letter
-            queue; pages still catch up within 10 minutes. When indexing is on, the same job pings
-            IndexNow with the changed URLs.
+            queue; pages still catch up within 10 minutes. When indexing is on and an IndexNow key
+            is set, the same job then pings IndexNow once with the changed Games' URLs, home,
+            <code>/browse</code> and their Category and indexable Tag pages; only after a
+            successful refresh, and a failed ping is logged, never retried.
           </li>
           <li>
             <b><code>web</code> marks every <code>catalog</code> entry stale without dropping it.</b>

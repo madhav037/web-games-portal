@@ -459,7 +459,7 @@ Running costs stay very low because most traffic is served from Cloudflare's cac
 | 6 | Private beta with friends and local communities; collect feedback | Project owner |
 | 7 | First 20–30 short videos ready to post at launch | Project owner |
 
-**Developer specs for deliverable 1, in build order** (grilled 2026-12-10; details in technical design §7.3–7.5 and §9.3, ADRs 0011–0013)
+**Developer specs for deliverable 1, in build order** (grilled 2026-12-10; details in technical design §7.3–7.5 and §9.3, ADRs 0012, 0013 and 0016)
 
 | # | Spec | What it delivers | Blocked by |
 |---|---|---|---|

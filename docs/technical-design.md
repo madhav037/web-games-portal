@@ -3,7 +3,7 @@
 > **Purpose of this file:** the single source of truth for the technical side: architecture, every technical decision with its reason, load estimates, caching, queues, failure handling, monitoring, security, a rough deployment sketch, costs and the scaling path.
 > **Audience:** the developer and AI agents building the project.
 > **Companion file:** `business-plan.md` (goals, product scope, monthly plan).
-> **Last updated:** 2026-12-10 (accounts grilling: sign-in, Library, Ratings, Challenge links and the 2-player section for month 2 specs 8–10, ADRs 0011–0013; earlier: spec 6: page caching through API outages (ADR 0010), service worker scope, SEO foundation; earlier: spec 3 Feed sync, spec 2 design system)
+> **Last updated:** 2026-12-10 (accounts grilling: sign-in, Library, Ratings, Challenge links and the 2-player section for month 2 specs 8–10, ADRs 0012, 0013 and 0016; earlier: spec 6: page caching through API outages (ADR 0011), service worker scope, SEO foundation; earlier: spec 3 Feed sync, spec 2 design system)
 
 ---
 
@@ -156,7 +156,7 @@ Assumptions are typical for casual web games [E]:
 | `example.com` | `web` (via Cloudflare) |
 | `cdn.example.com` | R2 bucket (thumbnails, our own games) |
 
-The browser reaches the API on the site's own origin under `/v1` (ADR 0011): `web` forwards those requests to the API for now, and Cloudflare or a reverse proxy routes `/v1` straight to the API once hosting is decided. There is no `api` subdomain. The session cookie is host-only (`__Host-session`) and only the browser sends it; `web`'s server never reads it.
+The browser reaches the API on the site's own origin under `/v1` (ADR 0016): `web` forwards those requests to the API for now, and Cloudflare or a reverse proxy routes `/v1` straight to the API once hosting is decided. There is no `api` subdomain. The session cookie is host-only (`__Host-session`) and only the browser sends it; `web`'s server never reads it.
 
 ---
 
@@ -165,7 +165,7 @@ The browser reaches the API on the site's own origin under `/v1` (ADR 0011): `we
 **7.1 Page view (most traffic)**
 1. Browser → Cloudflare. **If the page is cached → returned immediately** (most requests).
 2. If not cached → `web` renders it, calling the API for data, which reads Redis and then Postgres.
-3. The response is cached at Cloudflare with `s-maxage` + `stale-while-revalidate`, so later visitors never wait. **Until the hosting decision (T9/T16)** pages leave `web` with `private, no-store` and `web` caches the API's answers instead (ADR 0010); edge caching of HTML is set up with the hosting decision.
+3. The response is cached at Cloudflare with `s-maxage` + `stale-while-revalidate`, so later visitors never wait. **Until the hosting decision (T9/T16)** pages leave `web` with `private, no-store` and `web` caches the API's answers instead (ADR 0011); edge caching of HTML is set up with the hosting decision.
 4. Signed-in parts (favorites, "continue playing") load in the browser from the API after the page loads, so the page itself stays cacheable for everyone.
 
 **7.2 Playing a game**
@@ -243,7 +243,7 @@ Feed order (business B6, work in progress): **Playgama** first, plus **GamePix**
 
 | Topic | Decision |
 |---|---|
-| Rendering | Every page is server-rendered on each request (`force-dynamic`). Public catalog reads go through Next's data cache: fresh for 10 minutes, refreshed in the background, and refreshed on demand after a Feed sync changes a Game (`revalidateTag('catalog', 'max')`). While the API is down, pages viewed before keep serving their last good data. Search reads are not cached. Page ISR was planned here and replaced by ADR 0010 (spec 6, 2026-12-09). Personal parts: loaded in the browser. |
+| Rendering | Every page is server-rendered on each request (`force-dynamic`). Public catalog reads go through Next's data cache: fresh for 10 minutes, refreshed in the background, and refreshed on demand after a Feed sync changes a Game (`revalidateTag('catalog', 'max')`). While the API is down, pages viewed before keep serving their last good data. Search reads are not cached. Page ISR was planned here and replaced by ADR 0011 (spec 6, 2026-12-09). Personal parts: loaded in the browser. |
 | Data access | **Only through the generated API client** (from the OpenAPI contract). No database access from Next.js. |
 | Styling | Tailwind CSS; component choices owned by the developer. Our own brand tokens (colors, type, spacing) defined once. The brand and design system are in section 8.2 and `apps/web/DESIGN.md`. |
 | PWA | Web app manifest (`app/manifest.ts`) and a **hand-written** `public/sw.js` (no library, decided 2026-11-29). It caches the offline page, icons, the manifest and Next's content-hashed files (`/_next/static/*`, fonts), cache-first, and **never caches HTML pages or API data** (recent pages dropped in spec 6: cached HTML points at old JS after a deploy, and games need the network anyway). Navigations go to the network; only a network failure shows the offline page, and 5xx answers pass through. Registered after `load`. Install prompt after a second visit and after a game, once (research §15). Serwist only if caching needs outgrow it. |
@@ -391,7 +391,7 @@ Display sizes are 20, 26, 32, 44 and 72 px. Big headings scale between the phone
 | `events` | Ingests play events → queue |
 | `reports` | Broken-game and content reports |
 | `admin` | Hide or feature games, edit descriptions, see reports (admin role + 2FA) |
-| `health` | `/health` (alive) and `/ready` (database + Redis reachable) |
+| `health` | `/health` (alive) and `/ready` (database reachable with every shipped migration applied, Redis reachable) |
 
 ### 9.2 API conventions
 - REST + JSON under `/v1/...`. The **OpenAPI spec is the contract**: written or generated from code, checked in CI, and used to generate the TypeScript client for `web`.
@@ -405,7 +405,7 @@ Display sizes are 20, 26, 32, 44 and 72 px. Big headings scale between the phone
 ### 9.3 Login details (T10)
 Updated in the accounts grilling (2026-12-10); the flow is in §7.3.
 - **Google** through Passport (`passport-google-oauth20`), with the OAuth `state` in a 10-minute `__Host-oauth-state` cookie. **Email link** as a plain auth service: a random 256-bit token, its hash in Redis for 15 minutes, redeemed by a POST from a confirm page (ADR 0013). The API sends the email itself through Resend during the request (ADR 0012).
-- **Browser and API share one origin** (`/v1`), with a host-only `__Host-session` cookie (`HttpOnly; Secure; SameSite=Lax`) and an `Origin` / `Sec-Fetch-Site` check on every write instead of a CSRF token (ADR 0011).
+- **Browser and API share one origin** (`/v1`), with a host-only `__Host-session` cookie (`HttpOnly; Secure; SameSite=Lax`) and an `Origin` / `Sec-Fetch-Site` check on every write instead of a CSRF token (ADR 0016).
 - **Sessions:** a random 256-bit token in the cookie; the `sessions` table stores `sha256(token)`, the Account, expiry and last seen. Cached in Redis for 5 minutes and evicted at sign-out. 90-day sliding expiry; a new token on every sign-in; "Sign out everywhere".
 - **No passwords stored.** Minimal personal data: email only, plus "13+ confirmed". The header shows the email's first letter.
 - **Rate limits** (a small `INCR` + `EXPIRE` helper on the existing Redis client; over the limit answers 429 `RATE_LIMITED`): email-link requests 3 per address per 15 minutes and 10 per IP per hour; confirm POSTs 10 per IP per 15 minutes; the Google callback 20 per IP per 15 minutes; Challenge link creation 20 per IP per hour; Favorite and Rating writes 60 per Account per minute.
@@ -450,8 +450,8 @@ Conventions (ADR 0006): snake_case plural tables mapped from singular Prisma mod
 | Layer | What | Time to live | How it's refreshed |
 |---|---|---|---|
 | Browser + service worker | Site shell, JS, CSS, fonts, icons | Long (content-hashed files) | New file names on every release |
-| Cloudflare edge | Pages (HTML), thumbnails, public JSON | Pages: 5–15 min + stale-while-revalidate 1 day. Images: 30 days. | Purge by URL or tag when a game changes. HTML caching is set up with the hosting decision (ADR 0010) |
-| Next.js data cache | API answers for public catalog reads (not search) | 10 min; last good answer kept while the API is down | Background refresh; `revalidateTag('catalog', 'max')` after a Feed sync changes a Game (ADR 0010). Kept on a Docker volume across restarts |
+| Cloudflare edge | Pages (HTML), thumbnails, public JSON | Pages: 5–15 min + stale-while-revalidate 1 day. Images: 30 days. | Purge by URL or tag when a game changes. HTML caching is set up with the hosting decision (ADR 0011) |
+| Next.js data cache | API answers for public catalog reads (not search) | 10 min; last good answer kept while the API is down | Background refresh; `revalidateTag('catalog', 'max')` after a Feed sync changes a Game (ADR 0011). Kept on a Docker volume across restarts |
 | Redis | Trending lists, categories, game details, search results, sessions | 1–10 min | Overwritten on change; short time limits |
 | PostgreSQL | Source of truth | — | — |
 
@@ -671,7 +671,7 @@ Income = MAU × sessions per user (3–6 a month) × $0.6–3 per 1,000 sessions
 |---|---|---|
 | PostgreSQL down | Cached pages still work; login and favorites pause. Signed-in Players see Keep playing and the Library from the device copy, read-only; the heart, Ratings and sign-in answer "Couldn't save right now, try again" (no offline write queue) | Managed failover; API returns friendly errors (503); alert |
 | Redis down | Slower pages; queues pause | API reads Postgres directly; events buffered or dropped (non-critical); alert |
-| API down | Pages viewed before keep their last good data; never-viewed pages, search and unknown Games show the error page, which retries by itself; signed-in parts show the device copy, read-only, and taps answer "couldn't save" | Health checks + auto-restart; second instance at growth stage. Data cache on a volume (ADR 0010) |
+| API down | Pages viewed before keep their last good data; never-viewed pages, search and unknown Games show the error page, which retries by itself; signed-in parts show the device copy, read-only, and taps answer "couldn't save" | Health checks + auto-restart; second instance at growth stage. Data cache on a volume (ADR 0011) |
 | A feed is down | Its games don't load | Health check marks them broken and hides them (GameDistribution: player reports unless it allows the check); other feeds unaffected |
 | Viral traffic spike | Little change for players | Cloudflare absorbs page traffic; rate limits protect the API; add containers |
 | Bad deployment | Errors after release | Smoke test + automatic rollback; manual one-command rollback |

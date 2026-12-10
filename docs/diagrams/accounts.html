@@ -11,7 +11,7 @@
       <h1>Accounts: sign-in, the guest merge and the new tables (month 2 specs 8–10)</h1>
       <p class="meta">
         UML sequence, activity and ER diagrams · updated 2026-12-10 · source:
-        <code>docs/adr/0011-api-on-the-site-origin.md</code>,
+        <code>docs/adr/0016-api-on-the-site-origin.md</code>,
         <code>docs/adr/0012-resend-for-sign-in-email.md</code>,
         <code>docs/adr/0013-email-link-as-a-stored-token.md</code>,
         <code>docs/technical-design.md</code> §7.3–7.5, §9.3, §10
@@ -154,7 +154,7 @@
             <b>Before the first sign-in on this device, the sign-in sheet asks "What year were you born?"</b> with no hint at the cutoff. Under 13 gets no Account and the refusal is remembered on the device; 13 or older is remembered too and travels with the sign-in, so a new Account stores only "13+ confirmed", never the year.
           </li>
           <li>
-            <b>Google: the browser opens <code>/v1/auth/google</code> on the site's own origin.</b> There is no <code>api</code> subdomain: two quick-tunnel hostnames would be different sites and the cookie would never travel between them (ADR 0011).
+            <b>Google: the browser opens <code>/v1/auth/google</code> on the site's own origin.</b> There is no <code>api</code> subdomain: two quick-tunnel hostnames would be different sites and the cookie would never travel between them (ADR 0016).
           </li>
           <li>
             <b><code>web</code> forwards every <code>/v1</code> request to the API unchanged</b>, reading the API's address at runtime. It is drawn once here; every later browser call takes the same path. Once hosting is decided, Cloudflare or a reverse proxy routes <code>/v1</code> straight to the API.
@@ -199,7 +199,7 @@
             <b>The header island asks who is signed in.</b> Every page's HTML carries the same "Sign in" slot; the island swaps in a first-letter avatar from a device hint at once and confirms here, so the header never costs LCP.
           </li>
           <li>
-            <b>Personal answers are <code>private, no-store</code></b> and go through the browser's own client, never the server's cached client (ADR 0010); the service worker caches nothing under <code>/v1</code>. Next comes the merge in figure 2.
+            <b>Personal answers are <code>private, no-store</code></b> and go through the browser's own client, never the server's cached client (ADR 0011); the service worker caches nothing under <code>/v1</code>. Next comes the merge in figure 2.
           </li>
         </ol>
       </figure>
