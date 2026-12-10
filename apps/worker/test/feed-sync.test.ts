@@ -1596,7 +1596,7 @@ describe('feed-sync job', () => {
           entries: 12,
           failed: 1,
           added: 12,
-          uncategorised: 12,
+          uncategorised: 2,
           warning: null,
         }),
       ]);
@@ -1625,6 +1625,54 @@ describe('feed-sync job', () => {
         ['midnight-manor', 'notFamilySafe'],
         ['skibidi-tower-jump', 'brand'],
       ]);
+    });
+
+    async function gamepixCategories(): Promise<[string, string[]][]> {
+      const games = await prisma.game.findMany({
+        where: { feed: { name: 'GamePix' } },
+        orderBy: { slug: 'asc' },
+        select: { slug: true, categories: { select: { category: { select: { slug: true } } } } },
+      });
+      return games.map((game) => [game.slug, game.categories.map((link) => link.category.slug)]);
+    }
+
+    it('links each sample Game to the Category its GamePix category maps to, leaving unmapped ones without one', async () => {
+      await syncFeed('GamePix');
+
+      expect(await gamepixCategories()).toEqual([
+        ['backgammon', ['board-card']],
+        ['box-stacker', ['arcade']],
+        ['cupcake-corner', ['cooking']],
+        ['jelly-jump', ['arcade']],
+        ['marble-garden', ['puzzle']],
+        ['midnight-manor', []],
+        ['paper-plane-drift', []],
+        ['penalty-heroes', ['sports']],
+        ['pixel-pirates-run', ['arcade']],
+        ['rocket-rally', ['racing-driving']],
+        ['skibidi-tower-jump', ['arcade']],
+        ['tower-of-tiles', ['puzzle']],
+      ]);
+      expect(
+        await prisma.game.findUniqueOrThrow({ where: { slug: 'paper-plane-drift' } }),
+      ).toMatchObject({ status: 'active' });
+    });
+
+    it('relinks a GamePix Game whose category changes and names it in the cache-purge, and relinks nothing on an unchanged download', async () => {
+      await syncFeed('GamePix');
+      await syncFeed('GamePix');
+      expect(await cachePurgePayloads()).toHaveLength(1);
+
+      gamepixItems = gamepixSample.map((item) =>
+        item.namespace === 'rocket-rally' ? { ...item, category: 'sports' } : item,
+      );
+      await syncFeed('GamePix');
+
+      expect(await categoriesOf('40102')).toEqual(['sports']);
+      expect((await cachePurgePayloads())[1]).toEqual({ version: 1, gameSlugs: ['rocket-rally'] });
+      expect(
+        await prisma.feedSyncRun.findFirstOrThrow({ orderBy: { startedAt: 'desc' } }),
+      ).toMatchObject({ status: 'ok', added: 0, updated: 1, uncategorised: 2 });
     });
 
     it('moves every GamePix embed URL to a changed sid on the next run', async () => {
