@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
 import { applyMigrations, createPrismaClient, type PrismaClient } from '@wgp/db';
 import { Redis } from 'ioredis';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type FakeResend, startFakeResend } from '../../../infra/ci/fake-resend.mjs';
+import { captureLogs } from './capture-logs.js';
 import { type StartedApi, startApi, webOrigin } from './start-api.js';
 
 const day = 24 * 60 * 60 * 1000;
@@ -334,31 +335,27 @@ describe('Email-link sign-in over HTTP', () => {
     expect(await response.json()).toMatchObject({ error: { code: 'EMAIL_NOT_SENT' } });
   });
 
-  it('writes no email, token or cookie to the logs', async () => {
-    const written: string[] = [];
-    const capture = (chunk: string | Uint8Array) => {
-      written.push(String(chunk));
-      return true;
-    };
-    const stdout = vi.spyOn(process.stdout, 'write').mockImplementation(capture);
-    const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(capture);
+  it('writes no email, token, cookie or IP to the logs', async () => {
     const email = freshEmail();
-    try {
+    const ip = freshIp();
+    let token = '';
+    let cookie = '';
+    const lines = await captureLogs(async () => {
       resend.failNext();
-      await requestLink(email);
-      await requestLink(email);
-      const token = lastToken(email);
-      const cookie = sessionOf(await confirm(token));
+      await requestLink(email, undefined, ip);
+      await requestLink(email, {}, ip);
+      token = lastToken(email);
+      expect((await confirm(token, {}, ip)).status).toBe(403);
+      cookie = sessionOf(await confirm(token, { ageConfirmed: true }, ip));
       await me(cookie);
-      await post('/v1/auth/sign-out', {}, { cookie });
-      await confirm(token);
-      const logs = written.join('');
-      for (const secret of [email, token, cookie.split('=')[1] ?? '', 're_test_fake']) {
-        expect(logs).not.toContain(secret);
-      }
-    } finally {
-      stdout.mockRestore();
-      stderr.mockRestore();
+      await post('/v1/auth/sign-out', {}, { cookie, 'x-forwarded-for': ip });
+      await confirm(token, {}, ip);
+    });
+
+    const logged = JSON.stringify(lines);
+    expect(lines.length).toBeGreaterThan(0);
+    for (const secret of [email, token, cookie.split('=')[1] ?? '', ip, 're_test_fake']) {
+      expect(logged).not.toContain(secret);
     }
   });
 
