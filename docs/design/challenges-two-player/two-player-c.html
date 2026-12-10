@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>/two-player C: Panel hero</title>
+<link rel="stylesheet" href="base.css">
+<style>.more-row{display:flex;justify-content:center;margin:32px 0}.lede{margin-top:6px;font-weight:700}.h{font-size:var(--text-display-xl);margin-top:8px}.lede{margin:6px 0 14px}
+.panel{position:relative;display:grid;grid-template-columns:1fr 1fr;height:214px;border:var(--heavy) solid var(--color-ink);border-radius:var(--radius-lg);overflow:hidden;background:var(--color-stage)}
+.side{position:relative;overflow:hidden;color:var(--color-on-brand);text-decoration:none}
+.side img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.side.p1{margin-right:-22px;clip-path:polygon(0 0,100% 0,calc(100% - 44px) 100%,0 100%)}
+.side.p2{margin-left:-22px;clip-path:polygon(44px 0,100% 0,100% 100%,0 100%)}
+.side .mark{position:absolute;top:10px;font-size:1.5rem}.side.p1 .mark{left:10px}.side.p2 .mark{right:10px}
+.lbl{position:absolute;bottom:10px;max-width:70%;padding:4px 10px 2px;border-radius:var(--radius-sm);background:var(--color-white);font:700 1rem/1.1 var(--font-display)}
+.p1 .lbl{left:10px}.p2 .lbl{right:10px}
+.panel>.vs{position:absolute;left:50%;top:50%;translate:-50% -50%;font-size:2rem;box-shadow:var(--shadow-press)}
+@media(min-width:768px){.panel{height:360px}.lbl{font-size:1.25rem}.panel>.vs{font-size:2.5rem}}</style>
+</head>
+<body>
+<div class="page"><header class="site-head"><span class="wordmark">playnest</span><span class="search">Search 2,928 games</span><span class="trust">Free · No sign-up · Family-safe games</span></header>
+<h1 class="h">Two players, one screen</h1>
+<p class="lede soft">12 games for two people side by side. Grab a friend.</p>
+<div class="panel"><a class="side p1" href="#"><img src="../canvas/assets/35496db3efdaa87ab1399354f09b7246.webp" alt=""><span class="mark p1" aria-hidden="true">P1</span><span class="lbl">Fireboy & Watergirl</span></a><a class="side p2" href="#"><img src="../canvas/assets/734925d828a877fc14f424c83f9d6de0.webp" alt=""><span class="mark p2" aria-hidden="true">P2</span><span class="lbl">Air Hockey</span></a><span class="mark vs" aria-hidden="true">VS</span></div>
+<h2 class="section-h">All 12 games</h2>
+<main><div class="grid"><a class="tile" href="#"><img src="../canvas/assets/38952b3929c00b28f4a284f7d3359328.webp" alt="">Basket Champs</a><a class="tile" href="#"><img src="../canvas/assets/48dffd16451942956f46b827a2c9cd85.webp" alt="">Snake Duel</a><a class="tile" href="#"><img src="../canvas/assets/4ff6d2687904e45f37fb61cdf861bea9.webp" alt="">Tank Trouble</a><a class="tile" href="#"><img src="../canvas/assets/690a9e58a0b3f2fa47ca355f1d682eb9.webp" alt="">Sushi Rush</a><a class="tile" href="#"><img src="../canvas/assets/691286e0c410b1022d9ed1b3ff0dd7c3.webp" alt="">Pool Party 2P</a><a class="tile" href="#"><img src="../canvas/assets/734925d828a877fc14f424c83f9d6de0.webp" alt="">Air Hockey</a><a class="tile" href="#"><img src="../canvas/assets/91739e962a86a791f606673343ed8699.webp" alt="">Stickman Fight</a><a class="tile" href="#"><img src="../canvas/assets/93c9a5318440763158b7121563091292.webp" alt="">Bubble Match</a><a class="tile" href="#"><img src="../canvas/assets/957a6fe2cbbd3bf5b1adade5ba6ba0e2.webp" alt="">Penguin Race</a><a class="tile" href="#"><img src="../canvas/assets/0662d6d5b3e7f5f0f8481614cd74ac52.webp" alt="">Moto X3M</a><a class="tile" href="#"><img src="../canvas/assets/067ae3d25502e034db97dcbf9513410b.webp" alt="">Robot Panic</a><a class="tile" href="#"><img src="../canvas/assets/35496db3efdaa87ab1399354f09b7246.webp" alt="">Fireboy & Watergirl</a></div><div class="more-row"><a class="btn btn-ink" href="#">Next page</a></div></main>
+<p class="note"><b>C · Panel hero.</b> The home page's P1-vs-P2 panel, at full width, shows the first two Games as the one big thing on the page; the grid lists all of them under it. It reuses TwoPlayerPanel (with an h1 above it) and GameGrid, and matches what the home panel's "See all" leads to.</p></div>
+<nav class="tabbar" aria-label="Main"><span>Home</span><span>Browse</span><span>Search</span><span>Recent</span></nav>
+
+</body>
+</html>

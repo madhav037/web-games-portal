@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Picker C: Split button</title>
+<link rel="stylesheet" href="base.css">
+<style>.split-wrap{position:relative}
+.split{display:inline-flex;filter:drop-shadow(0 6px 0 var(--color-on-brand))}
+.split .btn{box-shadow:none}
+.split .main{border-radius:999px 0 0 999px;border-right-width:1.5px}
+.split .more{border-radius:0 999px 999px 0;border-left-width:1.5px;padding:0 14px}
+.split-wrap>.small{margin-top:12px}
+.menu{position:absolute;z-index:4;top:calc(100% - 20px);right:0;min-width:260px;padding:6px;border-radius:var(--radius-lg);background:var(--color-panel);border:var(--line) solid var(--color-ink);box-shadow:var(--shadow-float);display:grid}
+.it{display:flex;align-items:center;gap:10px;min-height:48px;padding:0 12px;border:0;background:none;border-radius:var(--radius-md);text-align:left;font:700 1.0625rem/1.1 var(--font-display)}
+.it[aria-checked=false] svg{visibility:hidden}
+.it:hover{background:var(--color-skeleton)}
+@media(max-width:767px){.menu{position:fixed;inset:auto 0 0;top:auto;min-width:0;border-radius:var(--radius-xl) var(--radius-xl) 0 0;border:0;padding:16px 16px 24px;box-shadow:0 -12px 30px -12px rgb(0 0 0/.5)}}</style>
+</head>
+<body>
+<div class="page">
+
+<header class="topbar">
+  <a class="icon-btn sun" href="#" aria-label="Back to games"><svg class="i" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+  <div class="wm"><span class="wordmark">playnest</span></div>
+  <h1 class="title">Fireboy &amp; Watergirl</h1>
+  <div class="acts"><button class="icon-btn outline" aria-label="Fullscreen"><svg class="i" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><button class="icon-btn outline" aria-label="Share this game"><svg class="i" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg></button></div>
+</header>
+
+<div class="layout"><div class="main-col"><div class="stage"><img src="../canvas/assets/35496db3efdaa87ab1399354f09b7246.webp" alt=""><span class="disc">Play</span></div><div class="heading-row">
+  <div><div class="meta"><a class="chip sm" style="--cat:var(--cat-2p)" href="#">2 Player &amp; Multiplayer</a><span class="small soft">Phone and PC · 2 players on one keyboard</span></div></div>
+  <div class="split-wrap">
+  <div class="split">
+    <button class="btn btn-sun main" data-share><svg class="i" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5a5 5 0 0 1 5.5 5"/></svg>Play this with me</button>
+    <button class="btn btn-sun more" aria-label="Change the message" aria-haspopup="menu" aria-expanded="true"><svg class="i" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+  </div>
+  <div class="menu" role="menu" aria-label="Message"><button class="it" role="menuitemradio" aria-checked="true"><svg class="i" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg><span>Play this with me</span></button><button class="it" role="menuitemradio" aria-checked="false"><svg class="i" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg><span>You have to try this one</span></button><button class="it" role="menuitemradio" aria-checked="false"><svg class="i" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg><span>Your turn next!</span></button><button class="it" role="menuitemradio" aria-checked="false"><svg class="i" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg><span>Think you can beat me?</span></button></div>
+  <p class="small soft">Sends a friend a link straight to this game.</p>
+  <span id="status" role="status" class="sr-only"></span>
+</div>
+</div><p class="note"><b>C · Split button.</b> The sun button shares at once with the chosen line (default "Play this with me"). The chevron opens a short menu of lines; on phones the same list opens as a bottom sheet. Picking a line changes the button label to that line, so what goes out is always visible. One tap when you don't care, two when you do.</p></div><aside class="side-col"><h2 class="section-h">Play next</h2><div class="grid"><a class="tile wide" href="#"><img src="../canvas/assets/38952b3929c00b28f4a284f7d3359328.webp" alt="">Basket Champs</a><a class="tile wide" href="#"><img src="../canvas/assets/48dffd16451942956f46b827a2c9cd85.webp" alt="">Snake Duel</a><a class="tile wide" href="#"><img src="../canvas/assets/4ff6d2687904e45f37fb61cdf861bea9.webp" alt="">Tank Trouble</a><a class="tile wide" href="#"><img src="../canvas/assets/690a9e58a0b3f2fa47ca355f1d682eb9.webp" alt="">Sushi Rush</a><a class="tile wide" href="#"><img src="../canvas/assets/691286e0c410b1022d9ed1b3ff0dd7c3.webp" alt="">Pool Party 2P</a><a class="tile wide" href="#"><img src="../canvas/assets/734925d828a877fc14f424c83f9d6de0.webp" alt="">Air Hockey</a></div></aside></div>
+</div>
+<nav class="tabbar" aria-label="Main"><span>Home</span><span>Browse</span><span>Search</span><span>Recent</span></nav>
+<script>
+const live=document.getElementById('status');
+function done(){live.textContent='Link copied';document.querySelectorAll('[data-share]').forEach(b=>{b.dataset.label??=b.innerHTML;b.innerHTML='Link copied!';setTimeout(()=>b.innerHTML=b.dataset.label,2000)})}
+document.querySelectorAll('[data-share]').forEach(b=>b.addEventListener('click',done));
+</script>
+</body>
+</html>
