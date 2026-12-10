@@ -1385,7 +1385,7 @@
         },
         "responses": {
           "200": {
-            "description": "The device's Recently played is merged; the answer is the Library to mirror",
+            "description": "The device's Recently played and Guest Ratings are merged; the answer is the Library to mirror",
             "content": {
               "application/json": {
                 "schema": {
@@ -1447,6 +1447,222 @@
         },
         "tags": [
           "Library"
+        ]
+      }
+    },
+    "/v1/ratings/{slug}": {
+      "put": {
+        "operationId": "RatingsController_rate",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RateGame"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The Game carries the Account's Rating"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN_ORIGIN for a write from another site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "GAME_NOT_FOUND for an unknown or Hidden Game",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED above 60 Rating writes per Account per minute",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Ratings"
+        ]
+      },
+      "delete": {
+        "operationId": "RatingsController_unrate",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The Game carries no Rating from the Account"
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN_ORIGIN for a write from another site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED above 60 Rating writes per Account per minute",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Ratings"
+        ]
+      }
+    },
+    "/v1/me/ratings": {
+      "get": {
+        "operationId": "RatingsController_own",
+        "parameters": [
+          {
+            "name": "slugs",
+            "required": true,
+            "in": "query",
+            "description": "Comma-separated slugs of the Games on screen, at most 48",
+            "schema": {
+              "example": "golf-orbit,master-chess",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Account's own Ratings of the asked Games; unrated and Hidden ones are left out",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnRatingList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Ratings"
         ]
       }
     }
@@ -1728,6 +1944,13 @@
             "items": {
               "$ref": "#/components/schemas/Category"
             }
+          },
+          "likedPercent": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 100,
+            "description": "The whole-number share of Likes among Ratings; null below 20 Ratings"
           }
         },
         "required": [
@@ -1744,7 +1967,8 @@
           "playsOnPhone",
           "playsOnPc",
           "hasInGamePurchases",
-          "categories"
+          "categories",
+          "likedPercent"
         ]
       },
       "GameResponse": {
@@ -2191,6 +2415,26 @@
           "data"
         ]
       },
+      "OwnRating": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number",
+            "enum": [
+              1,
+              -1
+            ],
+            "description": "1 is a Like, -1 a Dislike"
+          }
+        },
+        "required": [
+          "slug",
+          "value"
+        ]
+      },
       "MergeLibrary": {
         "type": "object",
         "properties": {
@@ -2201,10 +2445,48 @@
             "items": {
               "type": "string"
             }
+          },
+          "ratings": {
+            "maxItems": 100,
+            "description": "The device's Guest Ratings. Each fills only a Game the Account has not rated; unknown or Hidden slugs are skipped",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OwnRating"
+            }
           }
         },
         "required": [
           "recentlyPlayed"
+        ]
+      },
+      "RateGame": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number",
+            "enum": [
+              1,
+              -1
+            ],
+            "description": "1 is a Like, -1 a Dislike"
+          }
+        },
+        "required": [
+          "value"
+        ]
+      },
+      "OwnRatingList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OwnRating"
+            }
+          }
+        },
+        "required": [
+          "data"
         ]
       }
     }

@@ -9,6 +9,7 @@ import {
   saveAgeAnswer,
 } from './account';
 import { memoryStorage } from './memory-storage';
+import { readGuestRatings, setGuestRating } from './guest-ratings';
 import { readRecentGames, rememberGame } from './recent-games';
 
 describe('age answer on this device', () => {
@@ -64,6 +65,16 @@ describe('signed-in hint on this device', () => {
     forgetSignedIn(storage);
 
     expect(readRecentGames(storage)).toEqual([]);
+  });
+
+  it("clears the device's Guest Ratings when a signed-in device forgets the Account", () => {
+    const storage = memoryStorage();
+    setGuestRating(storage, 'golf-orbit', 1);
+    rememberSignedIn(storage, 'sam@example.com');
+
+    forgetSignedIn(storage);
+
+    expect(readGuestRatings(storage)).toEqual([]);
   });
 
   it("keeps a Guest's Recently played when there was no Account to forget", () => {

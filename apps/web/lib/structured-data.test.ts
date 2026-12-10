@@ -23,6 +23,7 @@ const chess: GameDetail = {
     { slug: 'strategy', name: 'Strategy' },
     { slug: 'puzzle', name: 'Puzzle' },
   ],
+  likedPercent: null,
 };
 
 describe('personal data', () => {

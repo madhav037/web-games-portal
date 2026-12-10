@@ -4,6 +4,8 @@ import { Clock } from '../../common/clock.js';
 import { RateLimiter } from '../../common/rate-limiter.js';
 import type { ActiveSession } from '../auth/sessions.service.js';
 import { CatalogService } from '../catalog/catalog.service.js';
+import type { OwnRatingDto } from '../ratings/ratings.dto.js';
+import { RatingsService } from '../ratings/ratings.service.js';
 import type { LibraryDto } from './library.dto.js';
 
 const libraryWrites = { name: 'library-writes', max: 60, windowSeconds: 60 };
@@ -16,6 +18,7 @@ export class LibraryService implements OnModuleDestroy {
     private readonly catalog: CatalogService,
     private readonly rateLimiter: RateLimiter,
     private readonly clock: Clock,
+    private readonly ratings: RatingsService,
   ) {}
 
   async read(userId: string): Promise<LibraryDto> {
@@ -49,7 +52,11 @@ export class LibraryService implements OnModuleDestroy {
     });
   }
 
-  async merge({ userId, startedAt }: ActiveSession, recentlyPlayed: string[]): Promise<LibraryDto> {
+  async merge(
+    { userId, startedAt }: ActiveSession,
+    recentlyPlayed: string[],
+    guestRatings: OwnRatingDto[] = [],
+  ): Promise<LibraryDto> {
     await this.rateLimiter.hit(libraryWrites, userId);
     const gameIds = await this.catalog.activeGameIds(recentlyPlayed);
     const playedAt = gameIds.map((_, order) => new Date(startedAt.getTime() - order));
@@ -60,6 +67,7 @@ export class LibraryService implements OnModuleDestroy {
       on conflict (user_id, game_id) do update
         set last_played_at = excluded.last_played_at, updated_at = now()
         where play_history.last_played_at < excluded.last_played_at`;
+    await this.ratings.fillUnrated(userId, guestRatings);
     return this.read(userId);
   }
 

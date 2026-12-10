@@ -114,7 +114,8 @@ export class LibraryController {
   @HttpCode(200)
   @Header('Cache-Control', 'private, no-store')
   @ApiOkResponse({
-    description: "The device's Recently played is merged; the answer is the Library to mirror",
+    description:
+      "The device's Recently played and Guest Ratings are merged; the answer is the Library to mirror",
     type: LibraryResponse,
   })
   @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
@@ -126,6 +127,6 @@ export class LibraryController {
     @Res({ passthrough: true }) response: ServerResponse,
   ): Promise<LibraryDto> {
     const session = await signedInAccount(this.sessions, request, response);
-    return this.library.merge(session, body.recentlyPlayed);
+    return this.library.merge(session, body.recentlyPlayed, body.ratings);
   }
 }

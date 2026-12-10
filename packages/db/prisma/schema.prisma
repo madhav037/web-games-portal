@@ -80,6 +80,7 @@ model Game {
   challenges          Challenge[]
   favorites           Favorite[]
   playHistory         PlayHistory[]
+  ratings             Rating[]
 
   @@unique([feedId, feedGameId])
   @@index([status, publishedAt])
@@ -194,6 +195,7 @@ model User {
   sessions         Session[]
   favorites        Favorite[]
   playHistory      PlayHistory[]
+  ratings          Rating[]
   challenges       Challenge[]
 
   @@map("users")
@@ -251,4 +253,18 @@ model PlayHistory {
   @@index([userId, lastPlayedAt(sort: Desc)])
   @@index([gameId])
   @@map("play_history")
+}
+
+model Rating {
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gameId    String   @map("game_id") @db.Uuid
+  game      Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  value     Int      @db.SmallInt
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@id([userId, gameId])
+  @@index([gameId, value])
+  @@map("ratings")
 }

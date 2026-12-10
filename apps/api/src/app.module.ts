@@ -10,6 +10,7 @@ import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { ChallengesModule } from './modules/challenges/challenges.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { LibraryModule } from './modules/library/library.module.js';
+import { RatingsModule } from './modules/ratings/ratings.module.js';
 
 @Module({})
 export class AppModule {
@@ -27,6 +28,7 @@ export class AppModule {
         ChallengesModule,
         AuthModule,
         LibraryModule,
+        RatingsModule,
         ...imports,
       ],
       providers: [
