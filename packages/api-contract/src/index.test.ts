@@ -243,4 +243,110 @@ describe('API client', () => {
     const failure = await unknown.client.countChallengeOpen('zzzz2345').catch((e: unknown) => e);
     expect(failure).toMatchObject({ status: 404, code: 'CHALLENGE_NOT_FOUND' });
   });
+
+  it('asks for an email link with an empty 202 and throws RATE_LIMITED when refused', async () => {
+    const accepted = respondWith(202, '');
+    await accepted.client.requestEmailLink({ email: 'sam@example.com', ageConfirmed: true });
+    expect(accepted.requests[0]?.url).toBe('http://api.test/v1/auth/email-link');
+    expect(await accepted.requests[0]?.json()).toEqual({
+      email: 'sam@example.com',
+      ageConfirmed: true,
+    });
+
+    const limited = respondWith(
+      429,
+      JSON.stringify({ error: { code: 'RATE_LIMITED', message: 'x', requestId: 'req-5' } }),
+      { 'content-type': 'application/json' },
+    );
+    const failure = await limited.client
+      .requestEmailLink({ email: 'sam@example.com' })
+      .catch((e: unknown) => e);
+    expect(failure).toMatchObject({ status: 429, code: 'RATE_LIMITED' });
+  });
+
+  it('reads the signed-in Account and throws NOT_SIGNED_IN for a Guest', async () => {
+    const signedIn = respondWith(200, JSON.stringify({ data: { email: 'sam@example.com' } }), {
+      'content-type': 'application/json',
+    });
+    expect(await signedIn.client.getMe()).toEqual({ email: 'sam@example.com' });
+
+    const guest = respondWith(
+      401,
+      JSON.stringify({ error: { code: 'NOT_SIGNED_IN', message: 'x', requestId: 'req-6' } }),
+      { 'content-type': 'application/json' },
+    );
+    expect(await guest.client.getMe().catch((e: unknown) => e)).toMatchObject({
+      status: 401,
+      code: 'NOT_SIGNED_IN',
+    });
+  });
+  it('signs out everywhere and deletes the Account, throwing NOT_SIGNED_IN for a Guest', async () => {
+    const everywhere = respondWith(204, '');
+    await everywhere.client.signOutEverywhere();
+    expect(everywhere.requests[0]?.method).toBe('POST');
+    expect(everywhere.requests[0]?.url).toBe('http://api.test/v1/auth/sign-out-everywhere');
+
+    const deleted = respondWith(204, '');
+    await deleted.client.deleteAccount();
+    expect(deleted.requests[0]?.method).toBe('DELETE');
+    expect(deleted.requests[0]?.url).toBe('http://api.test/v1/me');
+
+    const guest = respondWith(
+      401,
+      JSON.stringify({ error: { code: 'NOT_SIGNED_IN', message: 'x', requestId: 'req-7' } }),
+      { 'content-type': 'application/json' },
+    );
+    expect(await guest.client.deleteAccount().catch((e: unknown) => e)).toMatchObject({
+      status: 401,
+      code: 'NOT_SIGNED_IN',
+    });
+  });
+
+  it('reads the Library and saves or removes a Favorite by slug', async () => {
+    const tile = {
+      slug: 'golf-orbit',
+      title: 'Golf Orbit',
+      thumbnailUrl: 'https://img.test/g.png',
+    };
+    const read = respondWith(
+      200,
+      JSON.stringify({ data: { favorites: [tile], recentlyPlayed: [tile] } }),
+      { 'content-type': 'application/json' },
+    );
+    expect(await read.client.getLibrary()).toEqual({ favorites: [tile], recentlyPlayed: [tile] });
+    expect(read.requests[0]?.url).toBe('http://api.test/v1/library');
+
+    const saved = respondWith(204, '');
+    await saved.client.addFavorite('golf-orbit');
+    expect(saved.requests[0]?.method).toBe('PUT');
+    expect(saved.requests[0]?.url).toBe('http://api.test/v1/library/favorites/golf-orbit');
+
+    const removed = respondWith(204, '');
+    await removed.client.removeFavorite('golf-orbit');
+    expect(removed.requests[0]?.method).toBe('DELETE');
+    expect(removed.requests[0]?.url).toBe('http://api.test/v1/library/favorites/golf-orbit');
+
+    const guest = respondWith(
+      401,
+      JSON.stringify({ error: { code: 'NOT_SIGNED_IN', message: 'x', requestId: 'req-7' } }),
+      { 'content-type': 'application/json' },
+    );
+    const failure = await guest.client.addFavorite('golf-orbit').catch((e: unknown) => e);
+    expect(failure).toMatchObject({ status: 401, code: 'NOT_SIGNED_IN' });
+  });
+  it('marks a Game played and merges the device list into the Library', async () => {
+    const played = respondWith(204, '');
+    await played.client.markPlayed('golf-orbit');
+    expect(played.requests[0]?.method).toBe('PUT');
+    expect(played.requests[0]?.url).toBe('http://api.test/v1/library/history/golf-orbit');
+
+    const library = { favorites: [], recentlyPlayed: [] };
+    const merged = respondWith(200, JSON.stringify({ data: library }), {
+      'content-type': 'application/json',
+    });
+    expect(await merged.client.mergeLibrary({ recentlyPlayed: ['golf-orbit'] })).toEqual(library);
+    expect(merged.requests[0]?.method).toBe('POST');
+    expect(merged.requests[0]?.url).toBe('http://api.test/v1/library/merge');
+    expect(await merged.requests[0]?.json()).toEqual({ recentlyPlayed: ['golf-orbit'] });
+  });
 });

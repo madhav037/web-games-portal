@@ -28,7 +28,7 @@ test.describe('on a phone', () => {
     await page.goto('/');
     const tabBar = page.getByRole('navigation', { name: 'Main' });
 
-    await expect(tabBar.getByRole('link')).toHaveText(['Home', 'Browse', 'Search', 'Recent']);
+    await expect(tabBar.getByRole('link')).toHaveText(['Home', 'Browse', 'Search', 'Library']);
     await expect(tabBar.getByRole('link', { name: 'Home' })).toHaveAttribute(
       'aria-current',
       'page',

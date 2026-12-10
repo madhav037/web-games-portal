@@ -7,6 +7,7 @@ import { gamePath } from '../../lib/seo';
 import { siteName } from '../../lib/site';
 import { Button } from '../ui/button';
 import { Icon } from '../ui/icon';
+import { StatusBubble } from '../ui/status-bubble';
 
 type ShareState = 'idle' | 'copied' | 'failed';
 
@@ -90,15 +91,7 @@ export function ShareIconButton({ title, slug }: ShareProps) {
       >
         <Icon name={state === 'copied' ? 'check' : 'share'} size={20} />
       </Button>
-      {state !== 'idle' ? (
-        <span
-          aria-hidden="true"
-          className="absolute top-full right-0 z-10 mt-2 rounded-sm bg-bar px-2.5 py-1 text-xs font-extrabold whitespace-nowrap text-white motion-safe:animate-fade-in"
-        >
-          {statusText[state]}
-        </span>
-      ) : null}
-      <ShareStatus state={state} />
+      <StatusBubble text={statusText[state]} />
     </span>
   );
 }

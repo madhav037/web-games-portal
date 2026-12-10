@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { blockGameHosts } from '../block-game-hosts';
+import { playOnThisDevice, signInFromHeader, uniqueEmail } from '../sign-in-steps';
 import { apiBaseUrl } from '../site';
-import { catalogLinks, saveWarmedPages } from './warmed-pages';
+import { catalogLinks, saveWarmedPages, signedInDeviceFile } from './warmed-pages';
 
 const pagesToWarm = [
   '/',
@@ -29,4 +31,19 @@ test('viewing pages with the API up stores their data for an outage', async ({ r
   }
   expect((await request.get('/search?q=outage')).status()).toBe(200);
   await saveWarmedPages(warmed);
+});
+
+test("a signed-in device keeps a copy of the Account's Recently played", async ({
+  page,
+  request,
+}) => {
+  await blockGameHosts({ page });
+  await page.goto('/');
+  await signInFromHeader(page, request, uniqueEmail('outage'));
+  await playOnThisDevice(page, 'master-chess');
+  await page.goto('/');
+  await expect(page.getByRole('region', { name: 'Keep playing' }).getByRole('link')).toHaveText([
+    'Master Chess',
+  ]);
+  await page.context().storageState({ path: signedInDeviceFile });
 });

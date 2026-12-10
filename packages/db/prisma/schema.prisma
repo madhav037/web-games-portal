@@ -78,6 +78,8 @@ model Game {
   categories          GameCategory[]
   tags                GameTag[]
   challenges          Challenge[]
+  favorites           Favorite[]
+  playHistory         PlayHistory[]
 
   @@unique([feedId, feedGameId])
   @@index([status, publishedAt])
@@ -131,15 +133,18 @@ model GameTag {
 }
 
 model Challenge {
-  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  code       String   @unique
-  gameId     String   @map("game_id") @db.Uuid
-  game       Game     @relation(fields: [gameId], references: [id], onDelete: Restrict)
-  messageKey String   @map("message_key")
-  opens      BigInt   @default(0)
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  id            String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  code          String   @unique
+  gameId        String   @map("game_id") @db.Uuid
+  game          Game     @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  creatorUserId String?  @map("creator_user_id") @db.Uuid
+  creator       User?    @relation(fields: [creatorUserId], references: [id], onDelete: SetNull)
+  messageKey    String   @map("message_key")
+  opens         BigInt   @default(0)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   @@index([gameId])
+  @@index([creatorUserId])
   @@map("challenges")
 }
 
@@ -161,4 +166,89 @@ model FeedSyncRun {
 
   @@index([feedId, status, startedAt])
   @@map("feed_sync_runs")
+}
+
+enum UserRole {
+  player
+  admin
+
+  @@map("user_role")
+}
+
+enum AuthProvider {
+  email
+  google
+
+  @@map("auth_provider")
+}
+
+model User {
+  id               String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  email            String?        @unique
+  adultConfirmedAt DateTime       @map("adult_confirmed_at") @db.Timestamptz
+  role             UserRole       @default(player)
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt        DateTime?      @map("deleted_at") @db.Timestamptz
+  identities       AuthIdentity[]
+  sessions         Session[]
+  favorites        Favorite[]
+  playHistory      PlayHistory[]
+  challenges       Challenge[]
+
+  @@map("users")
+}
+
+model AuthIdentity {
+  id             String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId         String       @map("user_id") @db.Uuid
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider       AuthProvider
+  providerUserId String       @map("provider_user_id")
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz
+
+  @@unique([provider, providerUserId])
+  @@index([userId])
+  @@map("auth_identities")
+}
+
+model Session {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String   @unique @map("token_hash")
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz
+  lastSeenAt DateTime @map("last_seen_at") @db.Timestamptz
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model Favorite {
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gameId    String   @map("game_id") @db.Uuid
+  game      Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@id([userId, gameId])
+  @@index([gameId])
+  @@map("favorites")
+}
+
+model PlayHistory {
+  userId       String   @map("user_id") @db.Uuid
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gameId       String   @map("game_id") @db.Uuid
+  game         Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  lastPlayedAt DateTime @map("last_played_at") @db.Timestamptz
+  playCount    BigInt   @map("play_count")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@id([userId, gameId])
+  @@index([userId, lastPlayedAt(sort: Desc)])
+  @@index([gameId])
+  @@map("play_history")
 }

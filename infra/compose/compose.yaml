@@ -37,6 +37,10 @@ services:
       DATABASE_URL: postgresql://wgp:wgp@postgres:5432/wgp
       REDIS_URL: redis://redis:6379
       WEB_ORIGIN: http://localhost:3000
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      RESEND_FROM: ${RESEND_FROM:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
     depends_on:
       postgres:
         condition: service_healthy

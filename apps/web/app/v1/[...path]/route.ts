@@ -1,8 +1,15 @@
 import { readApiBaseUrl } from '../../../lib/env';
 
 const timeoutMs = 5000;
-const requestHeaders = ['accept', 'content-type', 'x-request-id'];
-const responseHeaders = ['cache-control', 'content-type', 'x-request-id'];
+const requestHeaders = [
+  'accept',
+  'content-type',
+  'cookie',
+  'origin',
+  'sec-fetch-site',
+  'x-request-id',
+];
+const responseHeaders = ['cache-control', 'content-type', 'location', 'x-request-id'];
 
 function pick(from: Headers, names: string[]): Headers {
   const picked = new Headers();
@@ -32,13 +39,14 @@ async function forward(request: Request): Promise<Response> {
         headers,
         body: hasBody ? await request.arrayBuffer() : undefined,
         cache: 'no-store',
+        redirect: 'manual',
         signal: AbortSignal.timeout(timeoutMs),
       },
     );
-    return new Response(response.body, {
-      status: response.status,
-      headers: pick(response.headers, responseHeaders),
-    });
+    const answerHeaders = pick(response.headers, responseHeaders);
+    for (const cookie of response.headers.getSetCookie())
+      answerHeaders.append('set-cookie', cookie);
+    return new Response(response.body, { status: response.status, headers: answerHeaders });
   } catch (error) {
     console.error('Forwarding %s %s to the API failed', request.method, pathname, error);
     return Response.json(

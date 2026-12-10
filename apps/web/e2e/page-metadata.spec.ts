@@ -48,7 +48,7 @@ test('every page carries a title and description of its own', async ({ page }) =
     '/category/puzzle',
     '/tag/relaxing',
     '/search',
-    '/recent',
+    '/library',
   ];
   for (const path of paths) {
     await page.goto(path);
@@ -90,7 +90,7 @@ test.describe('with indexing off', () => {
     '/tag/relaxing',
     '/browse',
     '/search',
-    '/recent',
+    '/library',
   ]) {
     test(`${path} is noindex`, async ({ page }) => {
       await page.goto(path);

@@ -30,7 +30,7 @@ for (const path of ['/', '/game/master-chess', '/category/puzzle', '/tag/casual'
   });
 }
 
-for (const path of ['/search', '/search?q=chess', '/recent', '/tag/relaxing']) {
+for (const path of ['/search', '/search?q=chess', '/library', '/tag/relaxing']) {
   test(`${path} stays out of the index but its links are followed`, async ({ page }) => {
     await page.goto(path);
 
@@ -103,7 +103,7 @@ test('the pages sitemap lists home, browse, the two-player page, Categories and 
       at('/tag/casual'),
     ]),
   );
-  for (const path of ['/tag/relaxing', '/offline', '/search', '/recent']) {
+  for (const path of ['/tag/relaxing', '/offline', '/search', '/library']) {
     expect(urls).not.toContain(at(path));
   }
 });

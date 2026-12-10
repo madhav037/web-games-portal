@@ -28,10 +28,11 @@ export class ChallengesService implements OnModuleDestroy {
   async create(
     { gameSlug, messageKey }: CreateChallengeBody,
     clientIp: string,
+    creatorUserId: string | null,
   ): Promise<CreatedChallengeDto> {
     await this.rateLimiter.hit(creationLimit, clientIp);
     const gameId = await this.catalog.activeGameId(gameSlug);
-    const code = await this.insertWithFreshCode(gameId, messageKey);
+    const code = await this.insertWithFreshCode({ gameId, messageKey, creatorUserId });
     return {
       code,
       url: new URL(`/c/${code}`, this.env.WEB_ORIGIN).href,
@@ -72,11 +73,15 @@ export class ChallengesService implements OnModuleDestroy {
     await this.prisma.$disconnect();
   }
 
-  private async insertWithFreshCode(gameId: string, messageKey: ChallengeLineKey): Promise<string> {
+  private async insertWithFreshCode(challenge: {
+    gameId: string;
+    messageKey: ChallengeLineKey;
+    creatorUserId: string | null;
+  }): Promise<string> {
     for (let attempt = 1; ; attempt += 1) {
       const code = newChallengeCode();
       try {
-        await this.prisma.challenge.create({ data: { code, gameId, messageKey } });
+        await this.prisma.challenge.create({ data: { code, ...challenge } });
         return code;
       } catch (error) {
         if (!isCodeClash(error) || attempt === codeAttempts) throw error;
