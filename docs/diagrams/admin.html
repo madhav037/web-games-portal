@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Admin panel: two-factor, admin actions and cache-purge · Web Games Portal</title>
+    <link rel="stylesheet" href="assets/diagram.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Admin panel: sign-in, two-factor, an admin action and cache-purge (month 2 spec 14)</h1>
+      <p class="meta">
+        UML sequence, state machine and ER diagrams · updated 2026-12-10 · source:
+        <code>docs/adr/0022-admin-two-factor-and-overrides-over-the-feed-sync.md</code>,
+        <code>docs/adr/0020-qrcode-for-admin-two-factor-setup.md</code>,
+        <code>docs/technical-design.md</code> §7.7, §9.1, §10, §15, spec #105
+      </p>
+
+      <p>
+        An admin is an ordinary Account whose role the owner set on the server. The first figure
+        follows an admin from the empty <code>/admin</code> page through two-factor sign-in to
+        hiding a Game, and on to the <code>cache-purge</code> job that makes Players see the change.
+        The second shows the states an admin's two-factor moves through. The third shows the tables
+        and columns the panel added. Press <b>Play</b> to walk the animated figures, or click any
+        step.
+      </p>
+
+      <h2>1. From <code>/admin</code> to a hidden Game</h2>
+      <figure class="diagram" data-animated>
+        <svg viewBox="0 0 1020 938" role="img" aria-label="Sequence diagram: the admin's browser loads an empty /admin frame from web, asks the admin API for its two-factor state, sets up or verifies a TOTP code that the API checks against a sealed secret in Postgres with a Redis rate limit, then hides a Game in one transaction that also writes the action log and queues a cache-purge job, which the worker runs to mark web's cached catalog stale.">
+<defs><marker id="arrow-ad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor" /></marker></defs>
+<g class="participants">
+<rect class="object" x="10" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+<text class="name" x="80" y="29" text-anchor="middle">Admin&#x27;s browser</text>
+<text class="sub" x="80" y="45" text-anchor="middle">phone or PC</text>
+<line class="lane" x1="80" y1="54" x2="80" y2="928" stroke="#d6d3cb" stroke-dasharray="6 4" />
+<rect class="object" x="180" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+<text class="name" x="250" y="29" text-anchor="middle">web</text>
+<text class="sub" x="250" y="45" text-anchor="middle">/admin frame, /v1</text>
+<line class="lane" x1="250" y1="54" x2="250" y2="928" stroke="#d6d3cb" stroke-dasharray="6 4" />
+<rect class="object" x="350" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+<text class="name" x="420" y="29" text-anchor="middle">api</text>
+<text class="sub" x="420" y="45" text-anchor="middle">admin module</text>
+<line class="lane" x1="420" y1="54" x2="420" y2="928" stroke="#d6d3cb" stroke-dasharray="6 4" />
+<rect class="object" x="520" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+<text class="name" x="590" y="29" text-anchor="middle">Postgres</text>
+<text class="sub" x="590" y="45" text-anchor="middle">sessions, games</text>
+<line class="lane" x1="590" y1="54" x2="590" y2="928" stroke="#d6d3cb" stroke-dasharray="6 4" />
+<rect class="object" x="690" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+<text class="name" x="760" y="29" text-anchor="middle">Redis</text>
+<text class="sub" x="760" y="45" text-anchor="middle">limits, BullMQ</text>
+<line class="lane" x1="760" y1="54" x2="760" y2="928" stroke="#d6d3cb" stroke-dasharray="6 4" />
+<rect class="object" x="860" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+<text class="name" x="930" y="29" text-anchor="middle">worker</text>
+<text class="sub" x="930" y="45" text-anchor="middle">cache-purge</text>
+<line class="lane" x1="930" y1="54" x2="930" y2="928" stroke="#d6d3cb" stroke-dasharray="6 4" />
+<rect class="lane" x="30" y="250" width="960" height="380" fill="none" stroke="#d6d3cb" />
+<text class="label" x="38" y="266">alt [no two-factor yet]</text>
+<line class="lane" x1="30" y1="530" x2="990" y2="530" stroke="#d6d3cb" stroke-dasharray="6 4" />
+<text class="label" x="38" y="546">[check missing or older than 12 h]</text>
+</g>
+<g data-step="1">
+<path class="flow" d="M80 90 H248" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-ad)" />
+<text class="label" x="165" y="83" text-anchor="middle">GET /admin/games · frame only, noindex</text>
+</g>
+<g data-step="2">
+<path class="flow" d="M80 130 H418" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-ad)" />
+<text class="label" x="250" y="123" text-anchor="middle">GET /v1/admin/me (through web&#x27;s /v1)</text>
+</g>
+<g data-step="3">
+<path class="flow" d="M420 170 H588" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-ad)" />
+<text class="label" x="505" y="163" text-anchor="middle">role · set-up · check time</text>
+</g>
+<g data-step="4">
+<path class="flow dashed" d="M420 210 H82" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-ad)" />
+<text class="label" x="250" y="203" text-anchor="middle">200 { secondFactor } · 404 if not admin</text>
+</g>
+<g data-step="5">
+<path class="flow" d="M80 290 H418" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-ad)" />
+<text class="label" x="250" y="283" text-anchor="middle">POST /v1/admin/second-factor/setup</text>
+</g>
+<g data-step="6">
+<path class="flow" d="M420 330 H588" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-ad)" />
+<text class="label" x="505" y="323" text-anchor="middle">UPSERT sealed secret</text>
+</g>
+<g data-step="7">
+<path class="flow dashed" d="M420 370 H82" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-ad)" />
+<text class="label" x="250" y="363" text-anchor="middle">200 { key, otpauth:// link } → QR</text>
+</g>
+<g data-step="8">
+<path class="flow" d="M80 410 H418" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-ad)" />
+<text class="label" x="250" y="403" text-anchor="middle">POST …/enable { code }</text>
+</g>
+<g data-step="9">
+<path class="flow" d="M420 450 H758" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-ad)" />
+<text class="label" x="590" y="443" text-anchor="middle">INCR · 5 tries per 15 min</text>
+</g>
+<g data-step="10">
+<path class="flow" d="M420 490 H588" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-ad)" />
+<text class="label" x="505" y="483" text-anchor="middle">enabled_at · check time</text>
+</g>
+<g data-step="11">
+<path class="flow" d="M80 574 H418" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-ad)" />
+<text class="label" x="250" y="567" text-anchor="middle">POST …/verify { code }</text>
+</g>
+<g data-step="12">
+<path class="flow" d="M420 614 H588" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-ad)" />
+<text class="label" x="505" y="607" text-anchor="middle">newer step · check time</text>
+</g>
+<g data-step="13">
+<path class="flow" d="M80 688 H418" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-ad)" />
+<text class="label" x="250" y="681" text-anchor="middle">POST /v1/admin/games/:slug/hide</text>
+</g>
+<g data-step="14">
+<path class="flow" d="M420 728 H588" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-ad)" />
+<text class="label" x="505" y="721" text-anchor="middle">hide + admin_actions row</text>
+</g>
+<g data-step="15">
+<path class="flow" d="M420 768 H758" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-ad)" />
+<text class="label" x="590" y="761" text-anchor="middle">queue cache-purge { gameSlugs: [slug] }</text>
+</g>
+<g data-step="16">
+<path class="flow dashed" d="M420 808 H82" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-ad)" />
+<text class="label" x="250" y="801" text-anchor="middle">200 game · private, no-store</text>
+</g>
+<g data-step="17">
+<path class="flow dashed" d="M760 848 H928" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-ad)" />
+<text class="label" x="845" y="841" text-anchor="middle">job picked up</text>
+</g>
+<g data-step="18">
+<path class="flow" d="M930 888 H252" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-ad)" />
+<text class="label" x="590" y="881" text-anchor="middle">POST /api/revalidate · IndexNow if on</text>
+</g>
+</svg>
+
+        <figcaption>
+          Boxes across the top are the participants; dashed vertical lines are their lifelines.
+          Solid arrows are calls, dashed arrows are answers or a job being picked up, and time runs
+          top to bottom. The <code>alt</code> frame holds the two two-factor paths, split by the
+          dashed line: set-up on the first visit, a code when the last check is missing or older
+          than 12 hours. With a fresh check, both are skipped. Every browser call to
+          <code>/v1</code> goes through <code>web</code>'s forwarding (ADR 0016), drawn once as the
+          direct arrow.
+        </figcaption>
+        <ol class="steps">
+          <li>
+            <b>The admin types or bookmarks <code>/admin</code>; <code>web</code> renders only the page frame.</b> No admin data and nothing personal is in the server-rendered HTML, and server components never read the session cookie. The page is <code>noindex, nofollow</code>, disallowed in <code>robots.txt</code>, absent from the sitemap, and the service worker never caches it. No public page links to it.
+          </li>
+          <li>
+            <b>A client component asks the admin API which screen to show.</b> Every admin call goes through the browser-side <code>no-store</code> client generated from the OpenAPI contract (ADR 0001).
+          </li>
+          <li>
+            <b>The guard checks, in order:</b> signed in (else 401 <code>NOT_SIGNED_IN</code>), role <code>admin</code> (else 404 <code>NOT_FOUND</code>), <code>ADMIN_TOTP_KEY</code> set (else 503 <code>ADMIN_NOT_CONFIGURED</code>), an enabled second factor, and a <code>sessions.second_factor_at</code> younger than 12 hours. The session row is read from Postgres, not the Redis session cache, so a fresh verify counts at once.
+          </li>
+          <li>
+            <b>The answer is <code>setup-required</code>, <code>required</code> or <code>verified</code></b>, always <code>Cache-Control: private, no-store</code>. A Guest or a Player sees the ordinary not-found page, so the site gives nothing away.
+          </li>
+          <li>
+            <b>First visit: the set-up screen asks for a new key.</b> Calling set-up again before enabling replaces the pending key.
+          </li>
+          <li>
+            <b>The API makes a 160-bit random secret and stores it sealed with AES-256-GCM</b> under <code>ADMIN_TOTP_KEY</code>, in <code>admin_second_factors</code> with <code>enabled_at</code> still empty. A database leak alone gives away no codes.
+          </li>
+          <li>
+            <b>The browser gets the base32 key and an <code>otpauth://totp/…:admin</code> link</b> (the label is <code>admin</code>, never the email). It draws a QR code of the link itself with the <code>qrcode</code> package loaded only on this page (ADR 0020), so the secret never goes to a third party; the link and the typed key stay as fallbacks.
+          </li>
+          <li>
+            <b>The admin types one code from the authenticator app</b>, so a mistyped key never locks anyone out.
+          </li>
+          <li>
+            <b>Each try counts against 5 per Account per 15 minutes</b> in Redis through the shared <code>RateLimiter</code>; the sixth answers 429 <code>RATE_LIMITED</code> ("Too many tries, wait a few minutes").
+          </li>
+          <li>
+            <b>A right code switches two-factor on.</b> The API accepts the current 30-second step and one either side, compares in constant time, and in one transaction sets <code>enabled_at</code>, stores the step in <code>last_used_step</code> and writes a <code>second-factor-enabled</code> action; then it stamps this session's <code>second_factor_at</code>. A wrong code answers 400 <code>SECOND_FACTOR_INVALID</code> ("That code didn't work").
+          </li>
+          <li>
+            <b>Later visits: when the check is missing or 12 hours old, the code screen asks for a code.</b> Signing out deletes the session row, so the next sign-in always asks again.
+          </li>
+          <li>
+            <b>Only a code from a step newer than <code>last_used_step</code> passes</b>, checked again in the conditional update, so a code someone watched being typed, or two racing requests with one code, never pass twice. The session's <code>second_factor_at</code> becomes now.
+          </li>
+          <li>
+            <b>With a fresh check, the admin hides a Game from its admin page</b>, after confirming in a sheet. The write passes the same <code>Origin</code> / <code>Sec-Fetch-Site</code> check as every API write (<code>FORBIDDEN_ORIGIN</code> otherwise).
+          </li>
+          <li>
+            <b>One transaction changes the Game and writes the action log.</b> The <code>catalog</code> service sets <code>status = hidden</code>, <code>hidden_reason = manual</code> and unfeatures it; the <code>admin</code> module adds one <code>admin_actions</code> row (who, what, which Game, when) and one log line with the request ID, Account ID, action and slug. Show, feature, Same-screen 2-player, our text and resolving reports take the same path. A repeat that changes nothing writes and queues nothing.
+          </li>
+          <li>
+            <b>The API queues one <code>cache-purge</code> job with the Game's slug</b> through BullMQ, the same job a Feed sync or health check queues.
+          </li>
+          <li>
+            <b>The admin page shows the Game as it is now.</b> Show on a filter-hidden or broken Game, and feature on a Game that is not active, answer 409 <code>GAME_STATUS_LOCKED</code> instead, so the screen never fights the Feed sync or the health check.
+          </li>
+          <li>
+            <b>The worker picks the job up</b>, with 3 retries and a dead-letter queue like every job.
+          </li>
+          <li>
+            <b>The worker marks <code>web</code>'s cached catalog data stale</b> with <code>POST /api/revalidate</code> (bearer <code>REVALIDATE_SECRET</code>) and pings IndexNow when indexing is on. The Game leaves lists, search and the Library within minutes; its page shows not-found once the API answers 404 for it (the stale-page gap of #57 still applies to a page cached before).
+          </li>
+        </ol>
+      </figure>
+
+      <h2>2. An admin's two-factor states</h2>
+      <figure class="diagram" data-animated>
+        <svg
+          viewBox="0 0 1000 280"
+          role="img"
+          aria-label="State machine: admin:grant leads to No set-up; POST setup to Key pending; enable with a right code to Verified; after 12 hours or a sign-out to Code needed; verify with a right unused code back to Verified; admin:reset-2fa back to No set-up; admin:revoke ends it."
+        >
+          <defs>
+            <marker id="arrow-st" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="currentColor" />
+            </marker>
+          </defs>
+          <g class="states">
+            <circle class="solid" cx="40" cy="110" r="8" fill="#1d1d1f" />
+            <rect class="box" x="110" y="88" width="150" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="185" y="107" text-anchor="middle">No set-up</text>
+            <text class="sub" x="185" y="123" text-anchor="middle">setup-required</text>
+            <rect class="box" x="330" y="88" width="150" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="405" y="107" text-anchor="middle">Key pending</text>
+            <text class="sub" x="405" y="123" text-anchor="middle">setup-required</text>
+            <rect class="box" x="550" y="88" width="150" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="625" y="107" text-anchor="middle">Verified</text>
+            <text class="sub" x="625" y="123" text-anchor="middle">verified · 12 h</text>
+            <rect class="box" x="770" y="88" width="150" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="845" y="107" text-anchor="middle">Code needed</text>
+            <text class="sub" x="845" y="123" text-anchor="middle">required</text>
+            <circle class="box" cx="972" cy="110" r="11" fill="#fff" stroke="#1d1d1f" />
+            <circle class="solid" cx="972" cy="110" r="6" fill="#1d1d1f" />
+          </g>
+          <g data-step="1">
+            <path class="flow" d="M48 110 H108" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-st)" />
+            <text class="label" x="74" y="70" text-anchor="middle">admin:grant</text>
+          </g>
+          <g data-step="2">
+            <path class="flow" d="M260 110 H328" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-st)" />
+            <text class="label" x="294" y="80" text-anchor="middle">setup</text>
+          </g>
+          <g data-step="3">
+            <path class="flow" d="M480 110 H548" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-st)" />
+            <text class="label" x="514" y="80" text-anchor="middle">enable</text>
+            <text class="label" x="514" y="152" text-anchor="middle">[right code]</text>
+          </g>
+          <g data-step="4">
+            <path class="flow" d="M700 110 H768" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-st)" />
+            <text class="label" x="734" y="70" text-anchor="middle">12 h pass</text>
+            <text class="label" x="734" y="82" text-anchor="middle">or sign-out</text>
+          </g>
+          <g data-step="5">
+            <path class="flow" d="M820 132 V190 H650 V134" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-st)" />
+            <text class="label" x="735" y="208" text-anchor="middle">verify [right, unused code]</text>
+          </g>
+          <g data-step="6">
+            <path class="flow" d="M880 132 V250 H160 V134" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-st)" />
+            <text class="label" x="520" y="268" text-anchor="middle">admin:reset-2fa (lost phone)</text>
+          </g>
+          <g data-step="7">
+            <path class="flow" d="M920 110 H959" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-st)" />
+            <text class="label" x="940" y="70" text-anchor="middle">admin:revoke</text>
+          </g>
+        </svg>
+        <figcaption>
+          Rounded boxes are states, each with the <code>secondFactor</code> value
+          <code>GET /v1/admin/me</code> returns; the filled circle is the start and the bull's-eye
+          the end. Arrows are labelled <code>event [guard]</code>. "Verified" and "Code needed" are
+          per session: the same admin can be verified in one browser and asked for a code in another.
+        </figcaption>
+        <ol class="steps">
+          <li><b>The owner runs <code>pnpm admin:grant &lt;email&gt;</code> on the server</b> for an Account that has signed in once. There is no screen that grants the role. The admin has no second factor yet, and every admin endpoint except set-up answers <code>SECOND_FACTOR_SETUP_REQUIRED</code>.</li>
+          <li><b>Set-up stores a pending, sealed secret.</b> Calling it again replaces the key and stays in this state; only set-up and enable pass the guard.</li>
+          <li><b>A right code enables two-factor and verifies the current session.</b> A wrong code stays here with <code>SECOND_FACTOR_INVALID</code>.</li>
+          <li><b>The check lasts 12 hours on the session it was made on.</b> After that, or on a new session after signing out or "Sign out everywhere", every admin endpoint except verify answers <code>SECOND_FACTOR_REQUIRED</code>.</li>
+          <li><b>A right code from a step not used before verifies the session again</b> for 12 hours. 5 tries per Account per 15 minutes cover enable and verify together.</li>
+          <li><b>The owner runs <code>pnpm admin:reset-2fa &lt;email&gt;</code></b> when an admin loses their phone; it deletes the set-up from any state, so the next visit starts set-up again. There are no recovery codes.</li>
+          <li><b><code>pnpm admin:revoke &lt;email&gt;</code> ends it from any state:</b> the role goes back to <code>player</code>, the set-up is deleted and every session of the Account ends. Deleting the Account also sets the role back to <code>player</code> and deletes the set-up row in the same transaction. Each command logs one line with the Account ID, never the email.</li>
+        </ol>
+      </figure>
+
+      <h2>3. The tables and columns the admin panel added</h2>
+      <figure class="diagram">
+        <svg viewBox="0 0 990 445" role="img" aria-label="ER diagram: users has zero or one admin_second_factors row and many sessions, each with second_factor_at; users did many admin_actions, each about zero or one Game; games carries featured and the three override columns.">
+<rect class="object" x="10" y="20" width="250" height="128" fill="#fff" stroke="#1d1d1f" />
+<line class="lane" x1="10" y1="50" x2="260" y2="50" stroke="#d6d3cb" />
+<text class="name" x="135" y="40" text-anchor="middle">admin_second_factors</text>
+<text class="sub" x="22" y="70">PK, FK user_id (cascade)</text>
+<text class="sub" x="22" y="92">secret_ciphertext (AES-256-GCM)</text>
+<text class="sub" x="22" y="114">enabled_at (null until confirmed)</text>
+<text class="sub" x="22" y="136">last_used_step (each code once)</text>
+<rect class="object" x="10" y="240" width="250" height="128" fill="#fff" stroke="#1d1d1f" />
+<line class="lane" x1="10" y1="270" x2="260" y2="270" stroke="#d6d3cb" />
+<text class="name" x="135" y="260" text-anchor="middle">sessions</text>
+<text class="sub" x="22" y="290">PK id uuid v7</text>
+<text class="sub" x="22" y="312">FK user_id</text>
+<text class="sub" x="22" y="334">token_hash (sha256)</text>
+<text class="sub" x="22" y="356">second_factor_at (12 h)</text>
+<rect class="object" x="350" y="130" width="200" height="106" fill="#fff" stroke="#1d1d1f" />
+<line class="lane" x1="350" y1="160" x2="550" y2="160" stroke="#d6d3cb" />
+<text class="name" x="450" y="150" text-anchor="middle">users</text>
+<text class="sub" x="362" y="180">PK id uuid v7</text>
+<text class="sub" x="362" y="202">email (never logged)</text>
+<text class="sub" x="362" y="224">role (player / admin)</text>
+<rect class="object" x="640" y="20" width="260" height="150" fill="#fff" stroke="#1d1d1f" />
+<line class="lane" x1="640" y1="50" x2="900" y2="50" stroke="#d6d3cb" />
+<text class="name" x="770" y="40" text-anchor="middle">admin_actions</text>
+<text class="sub" x="652" y="70">PK id uuid v7</text>
+<text class="sub" x="652" y="92">FK user_id</text>
+<text class="sub" x="652" y="114">action (admin_action enum)</text>
+<text class="sub" x="652" y="136">FK game_id (nullable)</text>
+<text class="sub" x="652" y="158">created_at (indexed)</text>
+<rect class="object" x="640" y="260" width="340" height="172" fill="#fff" stroke="#1d1d1f" />
+<line class="lane" x1="640" y1="290" x2="980" y2="290" stroke="#d6d3cb" />
+<text class="name" x="810" y="280" text-anchor="middle">games</text>
+<text class="sub" x="652" y="310">PK id uuid v7</text>
+<text class="sub" x="652" y="332">status · hidden_reason (manual)</text>
+<text class="sub" x="652" y="354">featured</text>
+<text class="sub" x="652" y="376">same_screen_two_player_override</text>
+<text class="sub" x="652" y="398">description_override</text>
+<text class="sub" x="652" y="420">how_to_play_override</text>
+<path class="flow" d="M350 160 H305 V94 H260" stroke="#1d1d1f" fill="none" />
+<line class="flow" x1="344" y1="167" x2="344" y2="153" stroke="#1d1d1f" />
+<line class="flow" x1="338" y1="167" x2="338" y2="153" stroke="#1d1d1f" />
+<line class="flow" x1="268" y1="87" x2="268" y2="101" stroke="#1d1d1f" />
+<circle class="box" cx="280" cy="94" r="5" fill="#fff" stroke="#1d1d1f" />
+<text class="label" x="305" y="84" text-anchor="middle">has</text>
+<path class="flow" d="M350 210 H305 V314 H260" stroke="#1d1d1f" fill="none" />
+<line class="flow" x1="344" y1="217" x2="344" y2="203" stroke="#1d1d1f" />
+<line class="flow" x1="338" y1="217" x2="338" y2="203" stroke="#1d1d1f" />
+<line class="flow" x1="274" y1="314" x2="260" y2="322" stroke="#1d1d1f" />
+<line class="flow" x1="274" y1="314" x2="260" y2="314" stroke="#1d1d1f" />
+<line class="flow" x1="274" y1="314" x2="260" y2="306" stroke="#1d1d1f" />
+<circle class="box" cx="284" cy="314" r="5" fill="#fff" stroke="#1d1d1f" />
+<text class="label" x="305" y="330" text-anchor="middle">signs in with</text>
+<path class="flow" d="M550 160 H595 V86 H640" stroke="#1d1d1f" fill="none" />
+<line class="flow" x1="556" y1="153" x2="556" y2="167" stroke="#1d1d1f" />
+<line class="flow" x1="562" y1="153" x2="562" y2="167" stroke="#1d1d1f" />
+<line class="flow" x1="626" y1="86" x2="640" y2="78" stroke="#1d1d1f" />
+<line class="flow" x1="626" y1="86" x2="640" y2="86" stroke="#1d1d1f" />
+<line class="flow" x1="626" y1="86" x2="640" y2="94" stroke="#1d1d1f" />
+<circle class="box" cx="616" cy="86" r="5" fill="#fff" stroke="#1d1d1f" />
+<text class="label" x="595" y="180" text-anchor="middle">did</text>
+<path class="flow" d="M770 260 V170" stroke="#1d1d1f" fill="none" />
+<line class="flow" x1="763" y1="252" x2="777" y2="252" stroke="#1d1d1f" />
+<circle class="box" cx="770" cy="240" r="5" fill="#fff" stroke="#1d1d1f" />
+<line class="flow" x1="770" y1="184" x2="762" y2="170" stroke="#1d1d1f" />
+<line class="flow" x1="770" y1="184" x2="770" y2="170" stroke="#1d1d1f" />
+<line class="flow" x1="770" y1="184" x2="778" y2="170" stroke="#1d1d1f" />
+<circle class="box" cx="770" cy="194" r="5" fill="#fff" stroke="#1d1d1f" />
+<text class="label" x="800" y="220" text-anchor="middle">to</text>
+</svg>
+
+        <figcaption>
+          Crow's-foot notation. Two bars mean exactly one; a bar and a circle mean zero or one; the
+          circle and three-pronged foot mean zero or many. Only key columns and the columns the
+          admin panel added or uses are shown.
+        </figcaption>
+      </figure>
+      <ul>
+        <li>
+          <code>admin_second_factors</code> and <code>admin_actions</code> are owned by the
+          <code>admin</code> module. The set-up row has <code>ON DELETE CASCADE</code>, but Accounts
+          are never deleted, only made tombstones, so Account deletion deletes it in its own
+          transaction; the action log keeps its rows.
+        </li>
+        <li>
+          <code>sessions.second_factor_at</code> is owned by <code>auth</code>; the admin module
+          sets it through the sessions service.
+        </li>
+        <li>
+          <code>admin_actions.action</code> is one of <code>hide</code>, <code>show</code>,
+          <code>feature</code>, <code>unfeature</code>, <code>mark-same-screen</code>,
+          <code>unmark-same-screen</code>, <code>edit-text</code>, <code>clear-text</code>,
+          <code>resolve-reports</code> and <code>second-factor-enabled</code>. There is no screen
+          for it; <code>docs/technical-design.md</code> §10 has the SQL query.
+        </li>
+        <li>
+          The three <code>games</code> overrides are owned by <code>catalog</code> and written only
+          by the admin panel. The Feed sync writes
+          <code>same_screen_two_player = coalesce(override, on the hand list)</code> and never
+          touches the text overrides; the public reads return <code>coalesce(override, Feed
+          text)</code>. Search still matches the Feed's description (ADR 0022).
+        </li>
+        <li>
+          The reports queue reads spec 12's <code>reports</code> table through the
+          <code>reports</code> module's service, grouped by Game; resolving sets a Game's open
+          reports to <code>resolved</code>, and a new report brings the Game back.
+        </li>
+        <li>All of it was added in add-only migrations checked by Squawk (ADR 0006).</li>
+      </ul>
+    </main>
+    <script src="assets/player.js"></script>
+  </body>
+</html>

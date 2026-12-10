@@ -3,7 +3,12 @@ import { isCategorySlug, Prisma, PrismaClient } from '@wgp/db';
 import { AppError } from '../../common/errors.js';
 import { Page } from '../../common/page.js';
 import { RatingTotals } from '../ratings/rating-totals.js';
-import type { AdminGameDetailDto, AdminGameDto, ListAdminGamesQuery } from './admin-game.dto.js';
+import type {
+  AdminGameDetailDto,
+  AdminGameDto,
+  GameTextBody,
+  ListAdminGamesQuery,
+} from './admin-game.dto.js';
 import { decodeGameCursor, encodeGameCursor } from './game-cursor.js';
 import type { CatalogSummaryDto } from './catalog-summary.dto.js';
 import type { CategoryDto, CategorySummaryDto } from './category.dto.js';
@@ -162,6 +167,8 @@ export class CatalogService implements OnModuleDestroy {
         ...gameFields,
         description: true,
         howToPlay: true,
+        descriptionOverride: true,
+        howToPlayOverride: true,
         orientation: true,
         playsOnPhone: true,
         playsOnPc: true,
@@ -170,9 +177,11 @@ export class CatalogService implements OnModuleDestroy {
       },
     });
     if (!game) throw new AppError('GAME_NOT_FOUND', 'Game not found');
-    const { id, categories, ...details } = game;
+    const { id, categories, descriptionOverride, howToPlayOverride, ...details } = game;
     return {
       ...details,
+      description: descriptionOverride ?? details.description,
+      howToPlay: howToPlayOverride ?? details.howToPlay,
       categories: mostSpecificFirst(categories),
       likedPercent: await this.ratingTotals.likedPercent(id),
     };
@@ -365,11 +374,15 @@ export class CatalogService implements OnModuleDestroy {
     limit,
     q,
     status,
+    featured,
+    sameScreen,
   }: ListAdminGamesQuery): Promise<Page<AdminGameDto>> {
     const after = cursor === undefined ? undefined : decodeGameCursor(cursor);
     const rows = await this.prisma.game.findMany({
       where: {
         ...(status && { status }),
+        ...(featured !== undefined && { featured }),
+        ...(sameScreen !== undefined && { sameScreenTwoPlayer: sameScreen }),
         ...(q && {
           OR: [
             { title: { contains: q, mode: 'insensitive' } },
@@ -417,10 +430,25 @@ export class CatalogService implements OnModuleDestroy {
     );
   }
 
+  async gamesForAdmin(ids: string[]): Promise<Map<string, AdminGameDto>> {
+    const rows = await this.prisma.game.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, ...adminGameFields },
+    });
+    return new Map(rows.map(({ id, ...game }) => [id, game]));
+  }
+
   async anyGame(slug: string): Promise<Omit<AdminGameDetailDto, 'publicUrl'>> {
     const game = await this.prisma.game.findUnique({
       where: { slug },
-      select: { ...adminGameFields, description: true, howToPlay: true, feed: true },
+      select: {
+        ...adminGameFields,
+        description: true,
+        howToPlay: true,
+        descriptionOverride: true,
+        howToPlayOverride: true,
+        feed: true,
+      },
     });
     if (!game) throw new AppError('GAME_NOT_FOUND', 'Game not found');
     const { feed, ...details } = game;
@@ -446,20 +474,84 @@ export class CatalogService implements OnModuleDestroy {
       data: { status: 'active', hiddenReason: null },
     });
     if (count > 0) return { gameId, changed: true };
+    await this.requireActive(db, gameId, 'Only a Game hidden by an admin can be shown again here');
+    return { gameId, changed: false };
+  }
+
+  async featureGame(db: Prisma.TransactionClient, slug: string): Promise<GameChange> {
+    const gameId = await this.gameIdOf(db, slug);
+    const { count } = await db.game.updateMany({
+      where: { id: gameId, status: 'active', featured: false },
+      data: { featured: true },
+    });
+    if (count > 0) return { gameId, changed: true };
+    await this.requireActive(db, gameId, 'Only an active Game can be featured');
+    return { gameId, changed: false };
+  }
+
+  async unfeatureGame(db: Prisma.TransactionClient, slug: string): Promise<GameChange> {
+    const gameId = await this.gameIdOf(db, slug);
+    const { count } = await db.game.updateMany({
+      where: { id: gameId, featured: true },
+      data: { featured: false },
+    });
+    return { gameId, changed: count > 0 };
+  }
+
+  private async requireActive(
+    db: Prisma.TransactionClient,
+    gameId: string,
+    message: string,
+  ): Promise<void> {
     const { status } = await db.game.findUniqueOrThrow({
       where: { id: gameId },
       select: { status: true },
     });
-    if (status !== 'active') {
-      throw new AppError(
-        'GAME_STATUS_LOCKED',
-        'Only a Game hidden by an admin can be shown again here',
-      );
-    }
-    return { gameId, changed: false };
+    if (status !== 'active') throw new AppError('GAME_STATUS_LOCKED', message);
   }
 
-  private async gameIdOf(db: Prisma.TransactionClient, slug: string): Promise<string> {
+  async setGameText(
+    db: Prisma.TransactionClient,
+    slug: string,
+    { description, howToPlay }: GameTextBody,
+  ): Promise<GameChange> {
+    const game = await db.game.findUnique({
+      where: { slug },
+      select: { id: true, descriptionOverride: true, howToPlayOverride: true },
+    });
+    if (!game) throw new AppError('GAME_NOT_FOUND', 'Game not found');
+    const changed =
+      game.descriptionOverride !== description || game.howToPlayOverride !== howToPlay;
+    if (changed) {
+      await db.game.update({
+        where: { id: game.id },
+        data: { descriptionOverride: description, howToPlayOverride: howToPlay },
+      });
+    }
+    return { gameId: game.id, changed };
+  }
+
+  async setSameScreenTwoPlayer(
+    db: Prisma.TransactionClient,
+    slug: string,
+    sameScreen: boolean,
+  ): Promise<GameChange> {
+    const gameId = await this.gameIdOf(db, slug);
+    const { count } = await db.game.updateMany({
+      where: {
+        id: gameId,
+        OR: [
+          { sameScreenTwoPlayer: !sameScreen },
+          { sameScreenTwoPlayerOverride: { not: sameScreen } },
+          { sameScreenTwoPlayerOverride: null },
+        ],
+      },
+      data: { sameScreenTwoPlayer: sameScreen, sameScreenTwoPlayerOverride: sameScreen },
+    });
+    return { gameId, changed: count > 0 };
+  }
+
+  async gameIdOf(db: Prisma.TransactionClient, slug: string): Promise<string> {
     const game = await db.game.findUnique({ where: { slug }, select: { id: true } });
     if (!game) throw new AppError('GAME_NOT_FOUND', 'Game not found');
     return game.id;

@@ -102,6 +102,10 @@ export class SessionsService implements OnModuleDestroy {
     });
   }
 
+  async forgetSecondFactors(userId: string): Promise<void> {
+    await this.prisma.session.updateMany({ where: { userId }, data: { secondFactorAt: null } });
+  }
+
   async onModuleDestroy(): Promise<void> {
     this.redis.disconnect();
     await this.prisma.$disconnect();

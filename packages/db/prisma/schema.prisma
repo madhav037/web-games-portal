@@ -100,12 +100,15 @@ model Game {
   title               String
   description         String?
   howToPlay           String?          @map("how_to_play")
+  descriptionOverride String?          @map("description_override")
+  howToPlayOverride   String?          @map("how_to_play_override")
   orientation         GameOrientation?
   playsOnPhone        Boolean          @default(false) @map("plays_on_phone")
   playsOnPc           Boolean          @default(false) @map("plays_on_pc")
   hasInGamePurchases  Boolean          @default(false) @map("has_in_game_purchases")
   featured            Boolean          @default(false)
   sameScreenTwoPlayer Boolean          @default(false) @map("same_screen_two_player")
+  sameScreenTwoPlayerOverride Boolean? @map("same_screen_two_player_override")
   embedUrl            String           @map("embed_url")
   thumbnailUrl        String           @map("thumbnail_url")
   squareThumbnailUrl  String?          @map("square_thumbnail_url")

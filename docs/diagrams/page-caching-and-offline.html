@@ -143,6 +143,10 @@
             <b>Only a 200 answer replaces the cached one.</b> A network error, a 5xx or a time-out is
             ignored, so during an outage the last good answer stays for as long as the API is down.
             The cache folder sits on a Docker volume, so a restart or a new image keeps it.
+            Because a 404 never replaces a cached Game, a Game page also reads a cached
+            <code>true</code>/<code>false</code> "has this Game left the catalog" answer, kept only
+            for slugs that returned a Game; a Hidden or broken Game's page answers 404 with the
+            lost-game page within one refresh time.
           </li>
           <li>
             <b>The data cache hands <code>web</code> the last good answer</b>, fresh or stale.
@@ -169,7 +173,7 @@
           </li>
           <li>
             <b>The one case that still fails:</b> a page with nothing cached (never viewed, an
-            unknown Game whose 404 is never cached, a search) while the API is down.
+            unknown Game, a search) while the API is down.
           </li>
           <li>
             <b><code>web</code> answers with the error page</b> (variant B): it retries by itself on
