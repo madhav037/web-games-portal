@@ -102,6 +102,8 @@ jobs:
       - run: pnpm e2e
       - run: SITE_INDEXING=on bash infra/ci/restart-web.sh
       - run: pnpm --filter @wgp/web exec playwright test --project=indexing-on
+      - name: Break a sample Game in the fake Playgama and run the health check, before the outage steps stop the API
+        run: pnpm --filter @wgp/web exec playwright test --project=health-check
       - name: Outage 1/3, last because it stops the API, warm pages with the API up
         run: pnpm --filter @wgp/web exec playwright test --project=outage-warm
       - name: Outage 2/3, stop the API and wait past the 5 second catalog refresh time

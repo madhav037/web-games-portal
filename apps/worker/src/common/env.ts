@@ -29,6 +29,11 @@ export class Env {
 
   @Expose()
   @IsOptional()
+  @IsUrl(httpUrl)
+  PLAYGAMA_GAME_ORIGIN?: string;
+
+  @Expose()
+  @IsOptional()
   @IsString()
   PLAYGAMA_CLID?: string;
 

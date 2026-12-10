@@ -30,7 +30,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
-    "feed-sync": "tsc -p tsconfig.build.json && node dist/queue-feed-sync.js",
+    "feed-sync": "tsc -p tsconfig.build.json && node dist/queue-feed-job.js feed-sync",
+    "health-check": "tsc -p tsconfig.build.json && node dist/queue-feed-job.js health-check",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   }

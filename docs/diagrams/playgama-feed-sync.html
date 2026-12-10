@@ -190,7 +190,9 @@
             <b>When the run added, updated or hid at least one Game</b>, the worker queues one
             <code>cache-purge</code> job with the changed Games' slugs, so <code>web</code> marks its
             cached catalog data stale at once (see <code>page-caching-and-offline.html</code>). A run
-            that changed nothing queues none.
+            that changed nothing queues none. Every run, ok or failed, also queues one
+            <code>health-check</code> job for the Feed, which probes each active Game's page and marks
+            a Game that fails twice <code>broken</code>.
           </li>
         </ol>
       </figure>

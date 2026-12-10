@@ -8,9 +8,15 @@ export interface CachePurgePayloadV1 {
   gameSlugs: string[];
 }
 
+export interface HealthCheckPayloadV1 {
+  version: 1;
+  feedName: string;
+}
+
 export interface JobPayloads {
   'feed-sync': FeedSyncPayloadV1;
   'cache-purge': CachePurgePayloadV1;
+  'health-check': HealthCheckPayloadV1;
 }
 
 export type JobName = keyof JobPayloads;

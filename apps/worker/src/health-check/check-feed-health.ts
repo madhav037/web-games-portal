@@ -1,0 +1,156 @@
+import { Logger } from '@nestjs/common';
+import type { PrismaClient } from '@wgp/db';
+import { PLAYGAMA } from '../feed-sync/sync-feed.js';
+
+export const PLAYGAMA_GAME_ORIGIN = 'https://playgama.com';
+
+const probeTimeoutMs = 15_000;
+const probesAtATime = 4;
+const userAgent = 'Mozilla/5.0 (compatible; GameHealthCheck/1.0)';
+
+const logger = new Logger('HealthCheck');
+
+interface ProbeResult {
+  passed: boolean;
+  status: number | null;
+  error: string | null;
+}
+
+interface CheckedGame {
+  id: string;
+  slug: string;
+  embedUrl: string;
+}
+
+interface GameResult {
+  game: CheckedGame;
+  failedProbes: number;
+  last: ProbeResult;
+}
+
+export async function checkFeedHealth(
+  prisma: PrismaClient,
+  feedName: string,
+  gameOrigin = PLAYGAMA_GAME_ORIGIN,
+): Promise<string[]> {
+  if (feedName !== PLAYGAMA) {
+    logger.warn(`The health check covers only the ${PLAYGAMA} Feed, so "${feedName}" is skipped`);
+    return [];
+  }
+  const feed = await prisma.feed.findUnique({ where: { name: feedName } });
+  if (!feed) {
+    return [];
+  }
+  const startedAt = new Date();
+  try {
+    const games = await prisma.game.findMany({
+      where: { feedId: feed.id, status: 'active' },
+      select: { id: true, slug: true, embedUrl: true },
+      orderBy: { slug: 'asc' },
+    });
+    const results = await checkGames(games, gameOrigin);
+    const failed = results.filter(({ failedProbes }) => failedProbes === 2);
+    const checkedAt = new Date();
+    const broken = await prisma.game.updateManyAndReturn({
+      where: { id: { in: failed.map(({ game }) => game.id) }, status: 'active' },
+      data: { status: 'broken' },
+      select: { id: true, slug: true },
+    });
+    const brokenIds = new Set(broken.map(({ id }) => id));
+    for (const { game, failedProbes, last } of results) {
+      const fields = {
+        checkedAt,
+        passed: failedProbes < 2,
+        failedProbes,
+        lastStatus: last.status,
+        lastError: last.error,
+        ...(brokenIds.has(game.id) ? { brokenAt: checkedAt } : {}),
+      };
+      await prisma.gameHealthCheck.upsert({
+        where: { gameId: game.id },
+        create: { gameId: game.id, ...fields },
+        update: fields,
+      });
+    }
+    const counts = {
+      checked: results.length,
+      failed: failed.length,
+      newlyBroken: broken.length,
+      recovered: 0,
+    };
+    await prisma.healthCheckRun.create({
+      data: { feedId: feed.id, startedAt, finishedAt: new Date(), status: 'ok', ...counts },
+    });
+    logger.log({ message: 'Health check run finished', feed: feedName, status: 'ok', ...counts });
+    return broken.map(({ slug }) => slug).sort();
+  } catch (error) {
+    const cause = error instanceof Error ? error.message : String(error);
+    logger.error({ message: 'Health check run failed', feed: feedName, status: 'failed', cause });
+    await prisma.healthCheckRun
+      .create({
+        data: { feedId: feed.id, startedAt, finishedAt: new Date(), status: 'failed', cause },
+      })
+      .catch(() => undefined);
+    throw error;
+  }
+}
+
+async function checkGames(games: CheckedGame[], gameOrigin: string): Promise<GameResult[]> {
+  const firstProbes = await inBatches(games, (game) => probe(game.embedUrl, gameOrigin));
+  const failedOnce = games.filter((_, index) => !firstProbes[index]?.passed);
+  const secondProbes = new Map(
+    (await inBatches(failedOnce, (game) => probe(game.embedUrl, gameOrigin))).map(
+      (result, index) => [failedOnce[index]?.id, result],
+    ),
+  );
+  return games.map((game, index) => {
+    const first = firstProbes[index] ?? { passed: false, status: null, error: 'not probed' };
+    const second = secondProbes.get(game.id);
+    if (!second) {
+      return { game, failedProbes: 0, last: first };
+    }
+    return { game, failedProbes: second.passed ? 1 : 2, last: second };
+  });
+}
+
+async function inBatches<T, R>(items: T[], run: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = [];
+  let next = 0;
+  const lane = async () => {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await run(items[index] as T);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(probesAtATime, items.length) }, lane));
+  return results;
+}
+
+async function probe(embedUrl: string, gameOrigin: string): Promise<ProbeResult> {
+  const url = new URL(embedUrl);
+  const origin = new URL(gameOrigin);
+  url.protocol = origin.protocol;
+  url.host = origin.host;
+  try {
+    const response = await fetch(url, {
+      redirect: 'follow',
+      headers: { 'user-agent': userAgent },
+      signal: AbortSignal.timeout(probeTimeoutMs),
+    });
+    await response.body?.cancel();
+    return { passed: response.ok, status: response.status, error: null };
+  } catch (error) {
+    return { passed: false, status: null, error: errorName(error) };
+  }
+}
+
+function errorName(error: unknown): string {
+  if (!(error instanceof Error)) {
+    return String(error);
+  }
+  const { cause } = error;
+  if (typeof cause === 'object' && cause !== null && 'code' in cause) {
+    return String(cause.code);
+  }
+  return error.name;
+}
