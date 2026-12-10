@@ -610,6 +610,37 @@
         ]
       }
     },
+    "/v1/challenges/lines": {
+      "get": {
+        "operationId": "ChallengesController_listLines",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Every preset line, the default first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChallengeLineListResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Challenges"
+        ]
+      }
+    },
     "/v1/challenges/{code}": {
       "get": {
         "operationId": "ChallengesController_read",
@@ -1270,6 +1301,40 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/CreatedChallenge"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ChallengeLine": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChallengeLineKey"
+              }
+            ]
+          },
+          "text": {
+            "type": "string",
+            "description": "The text shown and shared for this line"
+          }
+        },
+        "required": [
+          "key",
+          "text"
+        ]
+      },
+      "ChallengeLineListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChallengeLine"
+            }
           }
         },
         "required": [

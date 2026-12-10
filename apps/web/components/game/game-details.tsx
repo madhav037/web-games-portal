@@ -1,5 +1,6 @@
 import type { GameDetail } from '@wgp/api-contract';
 import { lookOf } from '../../lib/category-looks';
+import { listChallengeLinesOrNone } from '../../lib/games';
 import { Chip } from '../ui/chip';
 import { ClampedText } from '../ui/clamped-text';
 import { PlayWithMeButton } from './share-button';
@@ -18,8 +19,9 @@ function platformLine(game: GameDetail): string {
   return facts.join(' · ');
 }
 
-export function GameHeading({ game }: { game: GameDetail }) {
+export async function GameHeading({ game }: { game: GameDetail }) {
   const category = game.categories[0];
+  const lines = await listChallengeLinesOrNone();
   return (
     <div className="mt-3.5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 md:mt-5">
       <div className="min-w-0">
@@ -33,7 +35,7 @@ export function GameHeading({ game }: { game: GameDetail }) {
           <span className="text-sm font-bold text-soft">{platformLine(game)}</span>
         </div>
       </div>
-      <PlayWithMeButton title={game.title} slug={game.slug} />
+      <PlayWithMeButton title={game.title} slug={game.slug} lines={lines} />
     </div>
   );
 }

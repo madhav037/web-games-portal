@@ -204,6 +204,16 @@ describe('API client', () => {
     });
   });
 
+  it('lists the preset lines unwrapped', async () => {
+    const lines = [{ key: 'play-with-me', text: 'Play this with me' }];
+    const { client, requests } = respondWith(200, JSON.stringify({ data: lines }), {
+      'content-type': 'application/json',
+    });
+
+    expect(await client.listChallengeLines()).toEqual(lines);
+    expect(requests[0]?.url).toBe('http://api.test/v1/challenges/lines');
+  });
+
   it('gets a Challenge link by code and returns it unwrapped', async () => {
     const challenge = {
       code: 'abcd2345',
