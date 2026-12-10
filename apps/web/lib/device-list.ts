@@ -48,7 +48,7 @@ export function deviceList<T>({
       if (items.length === 0) storage?.removeItem(key);
       else storage?.setItem(key, JSON.stringify(items));
     } catch (error) {
-      console.warn(`This browser would not keep ${key}`, error);
+      console.warn('This browser would not keep a device list', key, error);
     }
     listeners.forEach((listener) => listener());
   };
