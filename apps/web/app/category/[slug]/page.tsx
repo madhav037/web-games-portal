@@ -4,12 +4,15 @@ import { notFound } from 'next/navigation';
 import { GameListing } from '../../../components/discovery/game-listing';
 import { ListingHeader } from '../../../components/discovery/listing-header';
 import { MoreCategories } from '../../../components/discovery/more-categories';
+import { JsonLd } from '../../../components/ui/json-ld';
 import { listCategories } from '../../../lib/categories';
 import { categoryLooks } from '../../../lib/category-looks';
 import { listGamePages, listingPage } from '../../../lib/games';
+import { pageMetadata } from '../../../lib/seo';
 import { siteName } from '../../../lib/site';
+import { listingPageGraph } from '../../../lib/structured-data';
 
-// shortcut: rendered on every request so the build needs no running API, spec 6 switches to ISR
+// shortcut: rendered on every request so the build needs no running API (catalog reads are cached instead, ADR 0011), revisit page ISR or edge caching at the hosting decision (T9/T16)
 export const dynamic = 'force-dynamic';
 
 type Props = {
@@ -22,11 +25,12 @@ async function findCategory(slug: string): Promise<CategorySummary> {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { name } = await findCategory((await params).slug);
-  return {
+  const { slug, name } = await findCategory((await params).slug);
+  return pageMetadata({
+    path: `/category/${slug}`,
     title: `${name} games: play free on ${siteName}`,
     description: `Play ${name.toLowerCase()} games free in your browser on ${siteName}. No downloads, no sign-up.`,
-  };
+  });
 }
 
 export default async function CategoryPage({ params, searchParams }: Props) {
@@ -36,6 +40,9 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   const { games, more } = await listGamePages({ category: category.slug }, page);
   return (
     <main className="page-container py-4 md:py-6">
+      <JsonLd
+        items={listingPageGraph({ name: category.name, path: `/category/${category.slug}` }, games)}
+      />
       <ListingHeader
         title={category.name}
         gameCount={category.gameCount}

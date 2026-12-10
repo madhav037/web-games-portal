@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { createPrismaClient, PrismaClient } from '@wgp/db';
 import { BullMqJobQueue, type JobQueue } from '@wgp/jobs';
+import { CachePurgeJob } from './cache-purge/cache-purge.job.js';
 import { Env } from './common/env.js';
 import { CATALOG_SOURCES, JOB_QUEUE } from './common/tokens.js';
 import { FeedSyncJob } from './feed-sync/feed-sync.job.js';
@@ -40,6 +41,7 @@ export class AppModule implements OnApplicationShutdown {
         { provide: PrismaClient, useFactory: () => createPrismaClient(env.DATABASE_URL) },
         { provide: CATALOG_SOURCES, useValue: catalogSources },
         FeedSyncJob,
+        CachePurgeJob,
       ],
     };
   }

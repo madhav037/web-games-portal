@@ -5,7 +5,8 @@ import { Page } from '../../common/page.js';
 import { decodeGameCursor, encodeGameCursor } from './game-cursor.js';
 import type { CatalogSummaryDto } from './catalog-summary.dto.js';
 import type { CategoryDto, CategorySummaryDto } from './category.dto.js';
-import type { TagDto } from './tag.dto.js';
+import type { ListTagsQuery, TagDto } from './tag.dto.js';
+import { decodeTagCursor, encodeTagCursor } from './tag-cursor.js';
 import type {
   GameDetailDto,
   GameDto,
@@ -22,6 +23,7 @@ const gameFields = {
   thumbnailUrl: true,
   squareThumbnailUrl: true,
   publishedAt: true,
+  updatedAt: true,
   featured: true,
 } as const;
 
@@ -29,8 +31,22 @@ const categoriesBySize = {
   select: { category: { select: { slug: true, name: true, _count: { select: { games: true } } } } },
 } as const;
 
+const tagFields = {
+  slug: true,
+  name: true,
+  _count: { select: { games: { where: { game: { status: 'active' } } } } },
+} as const;
+
+type CountedTag = { slug: string; name: string; _count: { games: number } };
+
+const toTagDto = ({ slug, name, _count }: CountedTag): TagDto => ({
+  slug,
+  name,
+  gameCount: _count.games,
+});
+
 const gameColumns = Prisma.sql`g.slug, g.title, g.embed_url as "embedUrl", g.thumbnail_url as "thumbnailUrl",
-  g.square_thumbnail_url as "squareThumbnailUrl", g.published_at as "publishedAt", g.featured`;
+  g.square_thumbnail_url as "squareThumbnailUrl", g.published_at as "publishedAt", g.updated_at as "updatedAt", g.featured`;
 
 const searchDocument = Prisma.sql`to_tsvector('english', g.title || ' ' || coalesce(g.description, ''))`;
 
@@ -76,13 +92,23 @@ export class CatalogService implements OnModuleDestroy {
     const last = games.at(-1);
     return new Page(
       games.map(
-        ({ slug, title, embedUrl, thumbnailUrl, squareThumbnailUrl, publishedAt, featured }) => ({
+        ({
           slug,
           title,
           embedUrl,
           thumbnailUrl,
           squareThumbnailUrl,
           publishedAt,
+          updatedAt,
+          featured,
+        }) => ({
+          slug,
+          title,
+          embedUrl,
+          thumbnailUrl,
+          squareThumbnailUrl,
+          publishedAt,
+          updatedAt,
           featured,
         }),
       ),
@@ -166,6 +192,7 @@ export class CatalogService implements OnModuleDestroy {
           thumbnailUrl,
           squareThumbnailUrl,
           publishedAt,
+          updatedAt,
           featured,
           categories,
         } = row;
@@ -177,6 +204,7 @@ export class CatalogService implements OnModuleDestroy {
             thumbnailUrl,
             squareThumbnailUrl,
             publishedAt,
+            updatedAt,
             featured,
             category: mostSpecificFirst(categories)[0] ?? null,
           },
@@ -242,17 +270,26 @@ export class CatalogService implements OnModuleDestroy {
     return game;
   }
 
-  async getTag(slug: string): Promise<TagDto> {
-    const tag = await this.prisma.tag.findUnique({
-      where: { slug },
-      select: {
-        slug: true,
-        name: true,
-        _count: { select: { games: { where: { game: { status: 'active' } } } } },
-      },
+  async listTags({ cursor, limit }: ListTagsQuery): Promise<Page<TagDto>> {
+    const after = cursor === undefined ? undefined : decodeTagCursor(cursor);
+    const rows = await this.prisma.tag.findMany({
+      where: after === undefined ? {} : { slug: { gt: after } },
+      orderBy: { slug: 'asc' },
+      take: limit + 1,
+      select: tagFields,
     });
+    const tags = rows.slice(0, limit);
+    const last = tags.at(-1);
+    return new Page(
+      tags.map(toTagDto),
+      rows.length > limit && last ? encodeTagCursor(last.slug) : null,
+    );
+  }
+
+  async getTag(slug: string): Promise<TagDto> {
+    const tag = await this.prisma.tag.findUnique({ where: { slug }, select: tagFields });
     if (!tag) throw new AppError('TAG_NOT_FOUND', 'Tag not found');
-    return { slug: tag.slug, name: tag.name, gameCount: tag._count.games };
+    return toTagDto(tag);
   }
 
   async summarise(): Promise<CatalogSummaryDto> {

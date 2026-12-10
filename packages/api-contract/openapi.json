@@ -387,6 +387,68 @@
         ]
       }
     },
+    "/v1/tags": {
+      "get": {
+        "operationId": "CatalogController_listTags",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "`meta.nextCursor` from the previous page",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Every Tag, sorted by slug, with its active Game count (0 when it has none)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Catalog"
+        ]
+      }
+    },
     "/v1/tags/{slug}": {
       "get": {
         "operationId": "CatalogController_getTag",
@@ -594,6 +656,11 @@
             "type": "string",
             "format": "date-time"
           },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the Feed last changed the Game"
+          },
           "featured": {
             "type": "boolean",
             "description": "Hand-picked for the home page"
@@ -605,6 +672,7 @@
           "embedUrl",
           "thumbnailUrl",
           "publishedAt",
+          "updatedAt",
           "featured"
         ]
       },
@@ -693,6 +761,11 @@
             "type": "string",
             "format": "date-time"
           },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the Feed last changed the Game"
+          },
           "featured": {
             "type": "boolean",
             "description": "Hand-picked for the home page"
@@ -736,6 +809,7 @@
           "embedUrl",
           "thumbnailUrl",
           "publishedAt",
+          "updatedAt",
           "featured",
           "description",
           "howToPlay",
@@ -795,6 +869,11 @@
             "type": "string",
             "format": "date-time"
           },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the Feed last changed the Game"
+          },
           "featured": {
             "type": "boolean",
             "description": "Hand-picked for the home page"
@@ -816,6 +895,7 @@
           "embedUrl",
           "thumbnailUrl",
           "publishedAt",
+          "updatedAt",
           "featured",
           "category"
         ]
@@ -905,6 +985,24 @@
           "slug",
           "name",
           "gameCount"
+        ]
+      },
+      "TagList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Tag"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ]
       },
       "TagResponse": {

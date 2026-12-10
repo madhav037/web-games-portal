@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { listGamePages, listingPage, listingPageSize } from './games';
+import {
+  listGamePages,
+  listingPage,
+  listingPageSize,
+  randomGameOrNone,
+  searchGamesOrNone,
+} from './games';
 
 function game(index: number) {
   return {
@@ -84,5 +90,27 @@ describe('listGamePages', () => {
 
     expect(games).toHaveLength(60);
     expect(more).toBe(false);
+  });
+});
+
+describe('reads that must not be cached', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it('asks the API afresh for close matches and a random Game', async () => {
+    const inits: unknown[] = [];
+    vi.stubEnv('API_BASE_URL', 'http://api.test');
+    vi.stubGlobal('fetch', async (request: Request, init?: unknown) => {
+      inits.push(init);
+      const data = new URL(request.url).pathname === '/v1/random-game' ? game(1) : [game(1)];
+      return Response.json({ data, meta: { nextCursor: null } });
+    });
+
+    await searchGamesOrNone('robot battle', 3);
+    await randomGameOrNone();
+
+    expect(inits).toEqual([undefined, undefined]);
   });
 });
