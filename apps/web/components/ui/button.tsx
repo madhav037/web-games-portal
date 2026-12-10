@@ -57,14 +57,30 @@ type Target =
 
 type ButtonProps = Look & Target;
 
-export function Button({ variant, size = 'md', tone = 'clear', segment, ...target }: ButtonProps) {
-  const className = [
+interface ButtonLook {
+  variant: keyof typeof variants;
+  size?: keyof typeof sizes;
+  tone?: keyof typeof iconTones;
+  segment?: keyof typeof segments;
+}
+
+export function buttonClassName({
+  variant,
+  size = 'md',
+  tone = 'clear',
+  segment,
+}: ButtonLook): string {
+  return [
     'inline-flex items-center justify-center gap-2 rounded-full font-bold motion-press motion-safe:hover:-translate-y-0.5',
     variants[variant],
     variant === 'ink' || variant === 'sun' || variant === 'outline' ? sizes[size] : '',
     variant === 'icon' ? iconTones[tone] : '',
     segment ? segments[segment] : '',
   ].join(' ');
+}
+
+export function Button({ variant, size, tone, segment, ...target }: ButtonProps) {
+  const className = buttonClassName({ variant, size, tone, segment });
 
   if (target.href === undefined) return <button type="button" {...target} className={className} />;
   return <Link {...target} className={className} />;

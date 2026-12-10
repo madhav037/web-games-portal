@@ -9,7 +9,7 @@ const requestHeaders = [
   'sec-fetch-site',
   'x-request-id',
 ];
-const responseHeaders = ['cache-control', 'content-type', 'x-request-id'];
+const responseHeaders = ['cache-control', 'content-type', 'location', 'x-request-id'];
 
 function pick(from: Headers, names: string[]): Headers {
   const picked = new Headers();
@@ -39,6 +39,7 @@ async function forward(request: Request): Promise<Response> {
         headers,
         body: hasBody ? await request.arrayBuffer() : undefined,
         cache: 'no-store',
+        redirect: 'manual',
         signal: AbortSignal.timeout(timeoutMs),
       },
     );

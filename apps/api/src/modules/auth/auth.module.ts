@@ -6,6 +6,7 @@ import { redisProvider } from '../../common/redis.js';
 import { UsersModule } from '../users/users.module.js';
 import { AuthController } from './auth.controller.js';
 import { EmailLinkService } from './email-link.service.js';
+import { GoogleSignInService } from './google-sign-in.service.js';
 import { SessionsService } from './sessions.service.js';
 
 @Module({
@@ -13,6 +14,7 @@ import { SessionsService } from './sessions.service.js';
   controllers: [AuthController],
   providers: [
     EmailLinkService,
+    GoogleSignInService,
     SessionsService,
     Mailer,
     RateLimiter,

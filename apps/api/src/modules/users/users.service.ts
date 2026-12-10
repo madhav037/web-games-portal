@@ -1,6 +1,14 @@
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { PrismaClient } from '@wgp/db';
 
+export interface GoogleAccount {
+  subject: string;
+  email: string | undefined;
+  emailVerified: boolean;
+}
+
+export type GoogleSignIn = { userId: string } | { refused: 'email-unverified' | 'age-required' };
+
 @Injectable()
 export class UsersService implements OnModuleDestroy {
   constructor(private readonly prisma: PrismaClient) {}
@@ -27,6 +35,35 @@ export class UsersService implements OnModuleDestroy {
       update: {},
     });
     return id;
+  }
+
+  async signInWithGoogle(
+    { subject, email, emailVerified }: GoogleAccount,
+    adultConfirmedAt: Date | null,
+  ): Promise<GoogleSignIn> {
+    const identity = { provider: 'google', providerUserId: subject } as const;
+    const known = await this.prisma.authIdentity.findUnique({
+      where: { provider_providerUserId: identity },
+      select: { userId: true },
+    });
+    if (known) return { userId: known.userId };
+    if (!email || !emailVerified) return { refused: 'email-unverified' };
+    const address = email.toLowerCase();
+    const existing = await this.prisma.user.findUnique({
+      where: { email: address },
+      select: { id: true },
+    });
+    const userId =
+      existing?.id ??
+      (adultConfirmedAt &&
+        (await this.prisma.user.create({ data: { email: address, adultConfirmedAt } })).id);
+    if (!userId) return { refused: 'age-required' };
+    await this.prisma.authIdentity.upsert({
+      where: { provider_providerUserId: identity },
+      create: { userId, ...identity },
+      update: {},
+    });
+    return { userId };
   }
 
   async onModuleDestroy(): Promise<void> {
