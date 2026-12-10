@@ -1,6 +1,12 @@
 import { ApiProperty, ApiPropertyOptional, ApiSchema } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
-import { type CategorySlug, categorySlugList, type GameOrientation } from '@wgp/db';
+import {
+  type CategorySlug,
+  categorySlugList,
+  type GameOrientation,
+  gamesLikeLimit,
+  sharedTagLimit,
+} from '@wgp/db';
 import {
   IsBoolean,
   IsIn,
@@ -15,6 +21,7 @@ import {
 } from 'class-validator';
 import { PageMeta } from '../../common/api-schemas.js';
 import { CategoryDto } from './category.dto.js';
+import { TagNameDto } from './tag.dto.js';
 import { slugPattern } from '../../common/slug.js';
 import { BooleanQuery } from '../../common/boolean-query.js';
 
@@ -127,6 +134,75 @@ export class SimilarGamesQuery {
   @Min(1)
   @Max(48)
   limit: number = 12;
+}
+
+@ApiSchema({ name: 'GamesLikeItem' })
+export class GamesLikeItemDto extends SimilarGameDto {
+  @ApiProperty({
+    type: [CategoryDto],
+    description: 'Categories shared with the Game, most specific first',
+  })
+  sharedCategories!: CategoryDto[];
+
+  @ApiProperty({
+    type: [TagNameDto],
+    maxItems: sharedTagLimit,
+    description: 'Tags shared with the Game, most specific first',
+  })
+  sharedTags!: TagNameDto[];
+
+  @ApiProperty()
+  playsOnPhone!: boolean;
+
+  @ApiProperty()
+  playsOnPc!: boolean;
+}
+
+@ApiSchema({ name: 'GamesLikeGame' })
+export class GamesLikeGameDto {
+  @ApiProperty()
+  slug!: string;
+
+  @ApiProperty()
+  title!: string;
+
+  @ApiProperty({ format: 'uri' })
+  thumbnailUrl!: string;
+
+  @ApiProperty({ type: [CategoryDto], description: 'Most specific Category first' })
+  categories!: CategoryDto[];
+
+  @ApiProperty({ type: [TagNameDto], description: 'Most specific Tag first' })
+  tags!: TagNameDto[];
+}
+
+@ApiSchema({ name: 'GamesLike' })
+export class GamesLikeDto {
+  @ApiProperty()
+  game!: GamesLikeGameDto;
+
+  @ApiProperty({
+    type: 'integer',
+    minimum: 1,
+    description: 'Close matches in the Catalog, before the list is capped',
+  })
+  matchCount!: number;
+
+  @ApiProperty({ description: 'Whether the Game has enough close matches for an indexable page' })
+  indexable!: boolean;
+
+  @ApiProperty({
+    type: [GamesLikeItemDto],
+    maxItems: gamesLikeLimit,
+    description: 'Closest matches first',
+  })
+  games!: GamesLikeItemDto[];
+}
+
+@ApiSchema({ name: 'GamesLikeResponse' })
+export class GamesLikeResponse {
+  @ApiProperty()
+  data!: GamesLikeDto;
 }
 
 @ApiSchema({ name: 'GameList' })

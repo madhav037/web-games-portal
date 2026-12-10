@@ -9,10 +9,12 @@
     "pg": "^8.23.1"
   },
   "devDependencies": {
+    "@testcontainers/postgresql": "^12.2.2",
     "@types/node": "^26.6.11",
     "@types/pg": "^8.23.1",
     "@wgp/config": "workspace:*",
-    "prisma": "7.10.1"
+    "prisma": "7.10.1",
+    "vitest": "^5.1.2"
   },
   "exports": {
     ".": {
@@ -23,8 +25,8 @@
   "scripts": {
     "build": "prisma generate && tsc -p tsconfig.json",
     "postinstall": "pnpm run build",
-    "typecheck": "pnpm run build",
-    "test": "node --test",
+    "typecheck": "pnpm run build && tsc -p tsconfig.test.json",
+    "test": "vitest run",
     "migrate:deploy": "prisma migrate deploy"
   }
 }

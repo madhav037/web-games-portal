@@ -137,6 +137,27 @@ describe('API client', () => {
     expect(requests[0]?.url).toBe('http://api.test/v1/games/golf-orbit/similar?limit=3');
   });
 
+  it('reads the close matches of one Game for its games-like page', async () => {
+    const gamesLike = {
+      game: {
+        slug: 'golf-orbit',
+        title: 'Golf Orbit',
+        thumbnailUrl: game.thumbnailUrl,
+        categories: [],
+        tags: [],
+      },
+      matchCount: 1,
+      indexable: false,
+      games: [],
+    };
+    const { client, requests } = respondWith(200, JSON.stringify({ data: gamesLike }), {
+      'content-type': 'application/json',
+    });
+
+    expect(await client.getGamesLike('golf-orbit')).toEqual(gamesLike);
+    expect(requests[0]?.url).toBe('http://api.test/v1/games/golf-orbit/games-like');
+  });
+
   it.each([
     ['listPopularGames', 'popular-games'],
     ['listTrendingGames', 'trending-games'],
