@@ -104,7 +104,7 @@ export function RatingButtons({ slug, likedPercent }: Props) {
       {likedPercent === null ? null : (
         <p className="font-display font-bold">{`${likedPercent}% liked`}</p>
       )}
-      <p role="status" className="basis-full text-sm text-soft empty:hidden">
+      <p role="status" className="basis-full text-sm text-soft">
         {guestLine && !signedIn ? (
           <>
             <button
