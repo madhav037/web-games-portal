@@ -433,6 +433,40 @@ describe('Admin API over HTTP', () => {
       expect((await purgedSlugs()).slice(jobsBefore)).toHaveLength(2);
     });
 
+    it('keeps a committed change when queueing its purge fails, logging the requestId', async () => {
+      const { cookie } = await enrolledAdmin();
+      const slug = 'tile-valley';
+      const actionsBefore = (await actionsFor(slug)).length;
+      const jobsBefore = (await purgedSlugs()).length;
+      let response = new Response();
+
+      await redis.config('SET', 'maxmemory', '1');
+      const lines = await captureLogs(async () => {
+        response = await call('POST', `/v1/admin/games/${slug}/hide`, cookie, undefined, {
+          'x-request-id': 'purge-fails-141',
+        });
+      }).finally(() => redis.config('SET', 'maxmemory', '0'));
+
+      expect(response.status).toBe(200);
+      expect(((await response.json()) as Envelope<AdminGame>).data).toMatchObject({
+        slug,
+        status: 'hidden',
+      });
+      expect(await prisma.game.findUniqueOrThrow({ where: { slug } })).toMatchObject({
+        status: 'hidden',
+      });
+      expect((await actionsFor(slug)).slice(actionsBefore).map(({ action }) => action)).toEqual([
+        'hide',
+      ]);
+      expect((await purgedSlugs()).slice(jobsBefore)).toHaveLength(0);
+      expect(lines).toContainEqual(
+        expect.objectContaining({ event: 'cache-purge-failed', requestId: 'purge-fails-141' }),
+      );
+
+      expect((await call('POST', `/v1/admin/games/${slug}/show`, cookie)).status).toBe(200);
+      expect((await purgedSlugs()).slice(jobsBefore)).toEqual([[slug]]);
+    });
+
     it.each([
       ['hidden', 'brand'],
       ['broken', null],
