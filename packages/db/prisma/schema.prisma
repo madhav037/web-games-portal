@@ -135,7 +135,7 @@ model Challenge {
   gameId     String   @map("game_id") @db.Uuid
   game       Game     @relation(fields: [gameId], references: [id], onDelete: Restrict)
   messageKey String   @map("message_key")
-  opens      Int      @default(0)
+  opens      BigInt   @default(0)
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   @@index([gameId])

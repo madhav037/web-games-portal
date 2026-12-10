@@ -132,7 +132,7 @@ describe('Challenge links over HTTP', () => {
     }
 
     const stored = await prisma.challenge.findUniqueOrThrow({ where: { code } });
-    expect(stored.opens).toBe(2);
+    expect(stored.opens).toBe(2n);
   });
 
   it('answers CHALLENGE_NOT_FOUND when opening an unknown code', async () => {
