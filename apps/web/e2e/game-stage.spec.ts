@@ -33,6 +33,7 @@ test('after 10 seconds of loading it offers three other Games', async ({ page })
   await page.route(gameHosts, () => undefined);
   await page.goto('/game/master-chess');
   await expect(page.getByText('Loading Master Chess')).toBeVisible();
+  await expect(page.locator('iframe')).toHaveAttribute('src', /^https?:\/\//);
 
   await page.clock.fastForward(10_000);
 
