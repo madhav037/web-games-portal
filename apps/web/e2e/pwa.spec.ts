@@ -54,10 +54,13 @@ test('the service worker is active after the first visit and stores no page or A
   await visitUnderServiceWorker(page);
   await page.goto('/browse');
   await page.goto('/game/golf-orbit');
+  await page.goto('/admin/games');
   await page.goto('/search?q=golf');
   await page.getByRole('link', { name: siteName }).first().click();
   await expect(page).toHaveURL('/');
-  await page.evaluate(() => Promise.all(['/v1/me', '/v1/games'].map((path) => fetch(path))));
+  await page.evaluate(() =>
+    Promise.all(['/v1/me', '/v1/games', '/v1/admin/me'].map((path) => fetch(path))),
+  );
 
   const stored = await page.evaluate(async () => {
     const entries: { url: string; type: string }[] = [];
@@ -75,7 +78,7 @@ test('the service worker is active after the first visit and stores no page or A
 
   expect(stored.every(({ url }) => url.startsWith(origin))).toBe(true);
   expect(paths.some((path) => path.startsWith('/_next/static/'))).toBe(true);
-  expect(paths.filter((path) => path.startsWith('/v1/'))).toEqual([]);
+  expect(paths.filter((path) => path.startsWith('/v1/') || path.startsWith('/admin'))).toEqual([]);
   expect(paths).toContain('/manifest.webmanifest');
   expect(paths).toContain('/icon/512');
   expect(

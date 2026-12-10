@@ -1,0 +1,151 @@
+'use client';
+
+import type { AdminGame, GameStatus, ListAdminGamesQuery } from '@wgp/api-contract/admin';
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { adminApi } from '../../lib/admin';
+import { Button } from '../ui/button';
+import { fieldClassName } from '../ui/field';
+import { AdminSkeleton, ErrorLine, Retry } from './admin-states';
+import { useAdminRefusal } from './admin-shell';
+import { StatusPill } from './status-pill';
+
+const statusFilters: { label: string; status?: GameStatus }[] = [
+  { label: 'All' },
+  { label: 'Active', status: 'active' },
+  { label: 'Hidden', status: 'hidden' },
+  { label: 'Broken', status: 'broken' },
+];
+
+type Listing = { games: AdminGame[]; nextCursor: string | null };
+
+export function AdminGamesList() {
+  const refused = useAdminRefusal();
+  const [q, setQ] = useState('');
+  const [status, setStatus] = useState<GameStatus>();
+  const [listing, setListing] = useState<Listing | 'loading' | 'failed'>('loading');
+  const [moreFailed, setMoreFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      setListing('loading');
+      adminApi(controller.signal)
+        .listAdminGames({ q: q.trim() || undefined, status })
+        .then(({ data, meta }) => setListing({ games: data, nextCursor: meta.nextCursor }))
+        .catch((error: unknown) => {
+          if (!controller.signal.aborted && !refused(error)) setListing('failed');
+        });
+    }, 250);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [q, status, attempt, refused]);
+
+  const loadMore = async (current: Listing) => {
+    if (!current.nextCursor) return;
+    setMoreFailed(false);
+    const query: ListAdminGamesQuery = {
+      q: q.trim() || undefined,
+      status,
+      cursor: current.nextCursor,
+    };
+    try {
+      const { data, meta } = await adminApi().listAdminGames(query);
+      setListing({ games: [...current.games, ...data], nextCursor: meta.nextCursor });
+    } catch (error) {
+      if (!refused(error)) setMoreFailed(true);
+    }
+  };
+
+  return (
+    <main>
+      <h1 className="mb-3 text-display-lg">Games</h1>
+      <div role="search" className="mb-4 flex flex-wrap items-center gap-2.5">
+        <label htmlFor="admin-games-q" className="sr-only">
+          Search by title or slug
+        </label>
+        <input
+          id="admin-games-q"
+          type="search"
+          placeholder="Search title or slug"
+          className={`${fieldClassName} max-w-90 flex-[1_1_220px]`}
+          value={q}
+          onChange={(event) => setQ(event.target.value)}
+        />
+        <div role="group" aria-label="Status" className="flex flex-wrap gap-1.5">
+          {statusFilters.map((filter) => (
+            <Button
+              key={filter.label}
+              variant={status === filter.status ? 'ink' : 'outline'}
+              size="sm"
+              aria-pressed={status === filter.status}
+              onClick={() => setStatus(filter.status)}
+            >
+              {filter.label}
+            </Button>
+          ))}
+        </div>
+      </div>
+      {listing === 'loading' ? (
+        <AdminSkeleton />
+      ) : listing === 'failed' ? (
+        <Retry onRetry={() => setAttempt(attempt + 1)} />
+      ) : listing.games.length === 0 ? (
+        <p className="font-bold">No Games match. Try another title or slug, or another status.</p>
+      ) : (
+        <>
+          <table className="w-full border-collapse text-sm">
+            <thead className="max-md:sr-only">
+              <tr className="border-b-line border-ink text-left text-xs font-extrabold text-soft">
+                <th className="p-2">
+                  <span className="sr-only">Thumbnail</span>
+                </th>
+                <th className="p-2">Game</th>
+                <th className="p-2">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {listing.games.map((game) => (
+                <tr key={game.slug} className="border-b border-skeleton hover:bg-panel">
+                  <td className="w-18 p-2">
+                    <img
+                      src={game.thumbnailUrl}
+                      alt=""
+                      width={56}
+                      height={35}
+                      loading="lazy"
+                      className="aspect-16/10 w-14 rounded-sm bg-skeleton object-cover"
+                    />
+                  </td>
+                  <td className="p-2">
+                    <Link
+                      href={`/admin/games/${game.slug}`}
+                      className="font-extrabold underline-offset-2 hover:underline"
+                    >
+                      {game.title}
+                    </Link>
+                    <span className="block text-xs text-soft">{game.slug}</span>
+                  </td>
+                  <td className="p-2">
+                    <StatusPill status={game.status} hiddenReason={game.hiddenReason} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {listing.nextCursor ? (
+            <div className="mt-4 grid justify-items-start gap-2">
+              <Button variant="outline" size="sm" onClick={() => loadMore(listing)}>
+                Load more
+              </Button>
+              {moreFailed ? <ErrorLine>Couldn't load more, try again.</ErrorLine> : null}
+            </div>
+          ) : null}
+        </>
+      )}
+    </main>
+  );
+}

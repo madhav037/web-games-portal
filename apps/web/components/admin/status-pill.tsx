@@ -1,0 +1,32 @@
+import type { GameStatus, HiddenReason } from '@wgp/api-contract/admin';
+import { statusReason } from '../../lib/admin';
+import { Icon } from '../ui/icon';
+
+const looks: Record<GameStatus, string> = {
+  active: 'border-ink bg-panel text-ink',
+  hidden: 'border-bar bg-bar text-white',
+  broken: 'border-on-brand bg-tomato text-on-brand',
+};
+
+const labels: Record<GameStatus, string> = { active: 'Active', hidden: 'Hidden', broken: 'Broken' };
+
+export function StatusPill({
+  status,
+  hiddenReason,
+}: {
+  status: GameStatus;
+  hiddenReason: HiddenReason | null;
+}) {
+  const reason = statusReason(status, hiddenReason);
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span
+        className={`inline-flex min-h-6.5 items-center gap-1 rounded-full border-2 px-2.5 text-xs font-extrabold whitespace-nowrap ${looks[status]}`}
+      >
+        {status === 'active' ? <Icon name="check" size={16} className="text-safe" /> : null}
+        {labels[status]}
+      </span>
+      {reason ? <span className="text-xs font-bold text-soft">{reason}</span> : null}
+    </span>
+  );
+}

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { SignedInFlag } from '../components/account/account-slot';
 import { RecentGamesFlag } from '../components/home/keep-playing';
 import { CategoryChipRow } from '../components/layout/category-chip-row';
-import { HiddenOnGamePage } from '../components/layout/hidden-on-game-page';
+import { PublicChrome } from '../components/layout/public-chrome';
 import { InstallScript } from '../components/layout/install-script';
 import { ServiceWorkerScript } from '../components/layout/service-worker-script';
 import { SiteFooter } from '../components/layout/site-footer';
@@ -27,15 +27,15 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <SignedInFlag />
         <ServiceWorkerScript />
         <InstallScript />
-        <HiddenOnGamePage>
+        <PublicChrome>
           <SiteHeader />
           <CategoryChipRow />
-        </HiddenOnGamePage>
+        </PublicChrome>
         {children}
         <SiteFooter />
-        <HiddenOnGamePage>
+        <PublicChrome>
           <TabBar />
-        </HiddenOnGamePage>
+        </PublicChrome>
       </body>
     </html>
   );
