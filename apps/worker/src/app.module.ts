@@ -7,8 +7,10 @@ import {
 } from '@nestjs/common';
 import { createPrismaClient, PrismaClient } from '@wgp/db';
 import { BullMqJobQueue, type JobQueue } from '@wgp/jobs';
+import { MetricsEndpoint } from '@wgp/observability';
 import { CachePurgeJob } from './cache-purge/cache-purge.job.js';
 import { Env } from './common/env.js';
+import { WorkerMetrics } from './common/metrics.js';
 import { CATALOG_SOURCES, JOB_QUEUE } from './common/tokens.js';
 import { FeedSyncJob } from './feed-sync/feed-sync.job.js';
 import { type CatalogSource, playgamaCatalogSource } from './feed-sync/playgama-source.js';
@@ -31,11 +33,25 @@ export class AppModule implements OnApplicationShutdown {
       module: AppModule,
       providers: [
         { provide: Env, useValue: env },
+        WorkerMetrics,
         {
           provide: JOB_QUEUE,
-          useFactory: () => {
+          inject: [WorkerMetrics],
+          useFactory: (metrics: WorkerMetrics) => {
             const logger = new Logger('JobQueue');
-            return new BullMqJobQueue(env.REDIS_URL, (error) => logger.error(error));
+            return new BullMqJobQueue(
+              env.REDIS_URL,
+              (error) => logger.error(error),
+              (job, outcome) => metrics.countJob(job, outcome),
+            );
+          },
+        },
+        {
+          provide: MetricsEndpoint,
+          inject: [WorkerMetrics, JOB_QUEUE],
+          useFactory: (metrics: WorkerMetrics, jobQueue: JobQueue) => {
+            metrics.watchQueues(jobQueue);
+            return new MetricsEndpoint(env.METRICS_PORT, metrics.registry, new Logger('Metrics'));
           },
         },
         { provide: PrismaClient, useFactory: () => createPrismaClient(env.DATABASE_URL) },

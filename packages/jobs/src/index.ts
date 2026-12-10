@@ -4,7 +4,9 @@ export type {
   DeadLetter,
   FeedSyncPayloadV1,
   JobName,
+  JobOutcome,
   JobPayloads,
   JobProcessor,
   JobQueue,
+  QueueCounts,
 } from './job-queue.js';

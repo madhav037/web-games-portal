@@ -27,6 +27,13 @@ interface RunFields {
   warning?: string | null;
 }
 
+export type FeedSyncRunStatus = 'ok' | 'failed';
+
+export interface SyncOptions {
+  playgamaClid?: string;
+  onRunRecorded?: (status: FeedSyncRunStatus) => void;
+}
+
 interface FailureReason {
   cause: 'download error' | 'write error' | 'safety stop';
   error?: string;
@@ -37,7 +44,7 @@ export async function syncFeed(
   prisma: PrismaClient,
   feedName: string,
   source: CatalogSource,
-  playgamaClid?: string,
+  options: SyncOptions = {},
 ): Promise<string[]> {
   await prisma.feed.createMany({ data: [{ name: feedName }], skipDuplicates: true });
   const feed = await prisma.feed.findUniqueOrThrow({ where: { name: feedName } });
@@ -51,11 +58,11 @@ export async function syncFeed(
       ...run,
       entries: entries.length,
       failed: download.length - entries.length,
-      warning: playgamaClid ? null : missingClidWarning,
+      warning: options.playgamaClid ? null : missingClidWarning,
     };
-    return await syncDownload(prisma, run, download, entries, playgamaClid);
+    return await syncDownload(prisma, run, download, entries, options);
   } catch (error) {
-    await recordFailedRun(prisma, run, {
+    await recordFailedRun(prisma, run, options, {
       cause: run.entries === undefined ? 'download error' : 'write error',
       error: messageOf(error),
     }).catch((writeError: unknown) =>
@@ -74,7 +81,7 @@ async function syncDownload(
   run: RunFields,
   download: readonly unknown[],
   entries: readonly PlaygamaEntry[],
-  playgamaClid: string | undefined,
+  options: SyncOptions,
 ): Promise<string[]> {
   const { feedId, startedAt } = run;
   const lastOkRun = await prisma.feedSyncRun.findFirst({
@@ -83,7 +90,7 @@ async function syncDownload(
   });
   const lastOkEntries = lastOkRun?.entries ?? 0;
   if (entries.length === 0 || entries.length * 100 < lastOkEntries * safetyStopPercent) {
-    await recordFailedRun(prisma, run, { cause: 'safety stop', lastOkEntries });
+    await recordFailedRun(prisma, run, options, { cause: 'safety stop', lastOkEntries });
     return [];
   }
   const firstRun = !lastOkRun;
@@ -96,7 +103,7 @@ async function syncDownload(
   const synced: [string, PlaygamaEntry][] = [];
 
   for (const [index, entry] of entries.entries()) {
-    const fields = feedOwnedFields(entry, playgamaClid);
+    const fields = feedOwnedFields(entry, options.playgamaClid);
     const existing = games.get(entry.id);
     if (existing) {
       const data = { ...fields, ...(keepsStatus(existing) ? {} : filteredStatus(entry)) };
@@ -169,6 +176,7 @@ async function syncDownload(
       uncategorised,
     },
   });
+  options.onRunRecorded?.('ok');
 
   const changedIds = new Set([...addedIds, ...updatedIds]);
   const changedGames = [...games.values()].filter((game) => changedIds.has(game.id));
@@ -178,6 +186,7 @@ async function syncDownload(
 async function recordFailedRun(
   prisma: PrismaClient,
   run: RunFields,
+  { onRunRecorded }: SyncOptions,
   reason: FailureReason,
 ): Promise<void> {
   logger.error({
@@ -188,6 +197,7 @@ async function recordFailedRun(
     ...reason,
   });
   await prisma.feedSyncRun.create({ data: { ...run, finishedAt: new Date(), status: 'failed' } });
+  onRunRecorded?.('failed');
 }
 
 function messageOf(error: unknown): string {

@@ -52,6 +52,14 @@ export class Env {
   @Min(0)
   @Max(1)
   SENTRY_TRACES_SAMPLE_RATE!: number;
+
+  @Expose()
+  @Transform(({ value }: { value: unknown }) => (value ? Number(value) : undefined))
+  @ValidateIf((env: Env) => env.METRICS_PORT !== undefined)
+  @IsInt()
+  @Min(1)
+  @Max(65535)
+  METRICS_PORT?: number;
 }
 
 export function loadEnv(source: Record<string, string | undefined>): Env {

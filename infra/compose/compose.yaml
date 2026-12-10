@@ -37,6 +37,7 @@ services:
       DATABASE_URL: postgresql://wgp:wgp@postgres:5432/wgp
       REDIS_URL: redis://redis:6379
       WEB_ORIGIN: http://localhost:3000
+      METRICS_PORT: '9464'
     depends_on:
       postgres:
         condition: service_healthy
@@ -69,6 +70,7 @@ services:
       SITE_URL: ${SITE_URL:-http://localhost:3000}
       SITE_INDEXING: ${SITE_INDEXING:-off}
       INDEXNOW_KEY: ${INDEXNOW_KEY:-}
+      METRICS_PORT: '9464'
     depends_on:
       postgres:
         condition: service_healthy
@@ -76,6 +78,17 @@ services:
         condition: service_healthy
       fake-playgama:
         condition: service_started
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:9464/metrics').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 20
 
   fake-playgama:
     profiles: [full]

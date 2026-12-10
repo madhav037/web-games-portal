@@ -86,6 +86,9 @@ describe('worker env schema', () => {
     ['INDEXNOW_KEY', 'has_underscore_0123'],
     ['INDEXNOW_KEY', 'x'.repeat(129)],
     ['INDEXNOW_ENDPOINT', 'ftp://api.indexnow.org/indexnow'],
+    ['METRICS_PORT', '0'],
+    ['METRICS_PORT', '65536'],
+    ['METRICS_PORT', 'nine'],
   ])('refuses %s=%s', (name, value) => {
     expect(() => loadEnv({ ...required, [name]: value })).toThrow(`\n  ${name}: `);
   });
@@ -94,5 +97,11 @@ describe('worker env schema', () => {
     for (const key of ['abcd-123', 'A'.repeat(128)]) {
       expect(loadEnv({ ...required, INDEXNOW_KEY: key }).INDEXNOW_KEY).toBe(key);
     }
+  });
+
+  it('leaves metrics off without METRICS_PORT or with it empty, and keeps a port when set', () => {
+    expect(loadEnv(required).METRICS_PORT).toBeUndefined();
+    expect(loadEnv({ ...required, METRICS_PORT: '' }).METRICS_PORT).toBeUndefined();
+    expect(loadEnv({ ...required, METRICS_PORT: '9464' }).METRICS_PORT).toBe(9464);
   });
 });
