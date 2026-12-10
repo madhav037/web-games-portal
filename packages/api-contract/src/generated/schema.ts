@@ -180,6 +180,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/challenges/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ChallengesController_listLines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/challenges/{code}": {
         parameters: {
             query?: never;
@@ -387,6 +403,14 @@ export interface components {
         };
         CreatedChallengeResponse: {
             data: components["schemas"]["CreatedChallenge"];
+        };
+        ChallengeLine: {
+            key: components["schemas"]["ChallengeLineKey"];
+            /** @description The text shown and shared for this line */
+            text: string;
+        };
+        ChallengeLineListResponse: {
+            data: components["schemas"]["ChallengeLine"][];
         };
         Challenge: {
             code: string;
@@ -850,6 +874,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ChallengesController_listLines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every preset line, the default first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChallengeLineListResponse"];
                 };
             };
             /** @description Error */

@@ -8,3 +8,8 @@ export const challengeLines = {
 export type ChallengeLineKey = keyof typeof challengeLines;
 
 export const challengeLineKeys = Object.keys(challengeLines) as ChallengeLineKey[];
+
+export const challengeLineList = challengeLineKeys.map((key) => ({
+  key,
+  text: challengeLines[key],
+}));
