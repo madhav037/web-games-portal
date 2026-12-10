@@ -38,3 +38,25 @@ test('a GamePix sample Game is listed on its Category page beside Playgama Games
   const listed = await grid.getByRole('listitem').count();
   await expect(page.getByText(`${listed} games, every one free`)).toBeVisible();
 });
+
+test('the low-quality GamePix sample Game is on no page and its Game URL is not found', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.getByRole('main').getByText('Marble Garden').first()).toBeVisible();
+  await expect(page.getByRole('main').getByText('Box Stacker')).toHaveCount(0);
+
+  await page.goto('/category/arcade');
+  await expect(page.getByRole('main').getByText('Box Stacker')).toHaveCount(0);
+
+  await page.goto('/search?q=box%20stacker');
+  await expect(
+    page.getByRole('region', { name: 'Results' }).getByRole('link', { name: 'Box Stacker' }),
+  ).toHaveCount(0);
+
+  const response = await page.goto('/game/box-stacker');
+  expect(response?.status()).toBe(404);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Box Stacker has left the arcade',
+  );
+});
