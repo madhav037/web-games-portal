@@ -12,7 +12,7 @@ export class SentryEnv {
 
   @Expose()
   @Transform(({ value }: { value: unknown }) => value || 'development')
-  SENTRY_ENVIRONMENT!: string;
+  SENTRY_ENVIRONMENT: string = 'development';
 
   @Expose()
   @Transform(({ value }: { value: unknown }) => value || undefined)
@@ -23,5 +23,5 @@ export class SentryEnv {
   @IsNumber()
   @Min(0)
   @Max(1)
-  SENTRY_TRACES_SAMPLE_RATE!: number;
+  SENTRY_TRACES_SAMPLE_RATE: number = 0;
 }

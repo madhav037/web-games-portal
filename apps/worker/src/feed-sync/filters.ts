@@ -128,6 +128,7 @@ export const filterReasons = [
   'notFamilySafe',
   'unsupportedHost',
   'lowQuality',
+  'duplicate',
 ] as const satisfies readonly HiddenReason[];
 
 function normalisedPadded(text: string): string {

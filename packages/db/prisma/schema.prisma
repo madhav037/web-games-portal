@@ -23,6 +23,7 @@ enum HiddenReason {
   removedFromFeed @map("removed-from-feed")
   manual
   lowQuality      @map("low-quality")
+  duplicate
 
   @@map("hidden_reason")
 }

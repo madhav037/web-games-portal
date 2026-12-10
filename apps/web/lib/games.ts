@@ -34,11 +34,14 @@ export const listChallengeLinesOrNone = cache((): Promise<ChallengeLine[]> =>
 );
 
 export function isGameMissing(slug: string): Promise<boolean> {
-  return getGame(slug).then(
-    () => false,
-    (error: unknown) => error instanceof ApiError && error.code === 'GAME_NOT_FOUND',
-  );
+  return apiClient()
+    .getGame(slug)
+    .then(
+      () => false,
+      (error: unknown) => error instanceof ApiError && error.code === 'GAME_NOT_FOUND',
+    );
 }
+
 export const listReportReasonsOrNone = cache((): Promise<ReportReason[]> =>
   loadOptional('Report reasons', (api) => api.listReportReasons()),
 );
