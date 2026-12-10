@@ -170,7 +170,9 @@ jobs:
         app: [web, api, worker]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - run: docker build --file infra/docker/${{ matrix.app }}.Dockerfile .
+      - run: >-
+          docker build --file infra/docker/${{ matrix.app }}.Dockerfile
+          --build-arg SENTRY_RELEASE=${{ github.sha }} .
 
   semgrep:
     runs-on: ubuntu-latest
