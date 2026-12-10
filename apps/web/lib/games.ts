@@ -6,7 +6,7 @@ import {
   type SimilarGame,
 } from '@wgp/api-contract';
 import { cache } from 'react';
-import { apiClient, loadOptional } from './api';
+import { apiClient, loadOptional, uncachedApiClient } from './api';
 
 export const getGame = cache((slug: string): Promise<GameDetail> => apiClient().getGame(slug));
 
@@ -34,11 +34,18 @@ export function searchGamesOrNone(words: string, limit: number): Promise<Game[]>
   return loadOptional(
     'Close matches',
     async (api) => (await api.searchGames({ q: words, limit })).data,
+    uncachedApiClient,
   );
 }
 
 export async function randomGameOrNone(): Promise<Game | undefined> {
-  return (await loadOptional('A random Game', async (api) => [await api.getRandomGame()]))[0];
+  return (
+    await loadOptional(
+      'A random Game',
+      async (api) => [await api.getRandomGame()],
+      uncachedApiClient,
+    )
+  )[0];
 }
 
 export function countGames(count: number): string {
