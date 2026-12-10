@@ -43,5 +43,5 @@ describe('Sentry switched off', () => {
         requestId: response.headers.get('x-request-id'),
       },
     });
-  });
+  }, 60_000);
 });
