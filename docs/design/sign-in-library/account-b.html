@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Account B: Settings rows</title>
+<link rel="stylesheet" href="base.css">
+</head>
+<body>
+<div class="page"><header class="site-head">
+  <span class="wordmark">playnest</span>
+  <div class="search" aria-hidden="true">Search 2,900+ free games</div>
+  <span class="trust">✓ Free · No sign-up · Family-safe games</span>
+  <div class="acts"><a class="icon-btn search-btn" href="#" aria-label="Search games"><svg class="i" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></a><div class="slot" data-show="default delete"><a class="avatar" href="#" aria-label="Your account, signed in as sam@example.com">S</a></div><div class="slot" data-show="gone"><a class="btn btn-outline btn-sm" href="#">Sign in</a></div></div>
+</header><main style="max-width:720px"><h1 class="display title-xl" style="margin:8px 0 16px" data-show="default delete">Account</h1><div class="card rows" data-show="default delete">
+<div><div><p class="label">Email</p><p class="soft">sam@example.com</p></div></div>
+<div><div><p class="label">Sign out</p><p class="soft small">Also clears Recently played on this device.</p></div><button class="btn btn-outline btn-sm">Sign out</button></div>
+<div><div><p class="label">Sign out everywhere</p><p class="soft small">Ends your sign-in on every phone and computer.</p></div><button class="btn btn-outline btn-sm">Sign out everywhere</button></div>
+<div><div><p class="label">Delete account</p><p class="soft small">Erases your data at once.</p></div><button class="btn btn-outline btn-sm" data-go="delete" data-show="default">Delete…</button>
+  <div data-show="delete" class="stack" style="flex-basis:100%;padding:16px;border-radius:var(--radius-md);background:var(--color-ground);border:var(--line) solid var(--color-tomato)" role="group" aria-labelledby="del-t"><p class="display" style="font-size:var(--text-display-sm)" id="del-t">Delete your account?</p><ul class="list-x"><li>Your email address</li><li>Your Favorites and Recently played</li><li>Your Ratings</li><li>Every sign-in, on every device</li></ul><p class="small soft">Challenge links you sent keep working, without your name. This can't be undone.</p><div style="display:flex;flex-wrap:wrap;gap:10px"><button class="btn btn-outline" data-go="default">Keep my account</button><button class="btn btn-tomato" data-go="gone">Delete my account</button></div></div></div>
+</div><div class="card stack" data-show="gone"><h1 class="display title-lg">Your account is deleted</h1><p>Everything listed is erased and you're signed out on every device. The games are all still here.</p><a class="btn btn-sun flat" href="#" style="justify-self:start">Back to the games</a></div></main></div><nav class="tabbar" aria-label="Main"><a href="#"><svg class="i" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Home</a><a href="#"><svg class="i" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>Browse</a><a href="#"><svg class="i" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Search</a><a href="#" aria-current="page"><svg class="i" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 4v16M9 4v16M13 5l4 15M19 19"/></svg>Library</a></nav>
+<div class="page" style="padding-top:0;padding-bottom:120px"><p class="note"><b>B · Settings rows.</b> One card with labelled rows, like a phone's settings. "Delete…" opens the confirmation inside its own row, so nothing covers the page and the "Keep" button sits right where the finger is. The email is read from <code>GET /v1/me</code> in the browser; the page HTML holds no personal data.</p><p class="mock-bar">States: <a href="#default">default</a> · <a href="#delete">delete</a> · <a href="#gone">gone</a></p></div>
+<script>
+const states=[...new Set([...document.querySelectorAll('[data-show]')].flatMap(e=>e.dataset.show.split(' ')))];
+function show(){const s=location.hash.slice(1)||'default';document.body.dataset.state=s;document.querySelectorAll('[data-show]').forEach(e=>e.hidden=!e.dataset.show.split(' ').includes(s));document.querySelectorAll('.mock-bar a').forEach(a=>a.toggleAttribute('aria-current',a.hash==='#'+s))}
+addEventListener('hashchange',show);show();
+document.querySelectorAll('[data-year]').forEach(f=>f.addEventListener('submit',e=>{e.preventDefault();const y=+new FormData(f).get('year');if(!y)return;location.hash=new Date().getFullYear()-y-1>=13?'methods':'under13'}));
+document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',e=>{e.preventDefault();location.hash=b.dataset.go}));
+</script>
+</body>
+</html>
