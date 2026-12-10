@@ -7,6 +7,7 @@ import { Button } from '../ui/button';
 import { GameTile } from '../ui/game-tile';
 import { Icon } from '../ui/icon';
 import { useGameSession } from './game-session';
+import { usePlayEvents } from './use-play-events';
 import type { WhatNextSheet } from './what-next-sheet';
 
 const slowAfterMs = 10_000;
@@ -53,6 +54,7 @@ export function GameStage({
   const [slow, setSlow] = useState(false);
   const [focused, setFocused] = useState(false);
   const [Sheet, setSheet] = useState<typeof WhatNextSheet>();
+  usePlayEvents(game.slug, loadedAt);
 
   useEffect(() => setSrc(game.embedUrl), [game.embedUrl]);
 

@@ -17,12 +17,16 @@ export type ChallengeLine = Schemas['ChallengeLine'];
 export type ChallengeLineKey = Schemas['ChallengeLineKey'];
 export type CreateChallenge = Schemas['CreateChallenge'];
 export type CreatedChallenge = Schemas['CreatedChallenge'];
+export type PlayEvent = Schemas['PlayEvent'];
+export type PlayEventBatch = Schemas['PlayEventBatch'];
 export type ListGamesQuery = NonNullable<paths['/v1/games']['get']['parameters']['query']>;
 export type ListTagsQuery = NonNullable<paths['/v1/tags']['get']['parameters']['query']>;
 export type SearchGamesQuery = paths['/v1/search']['get']['parameters']['query'];
 export type SimilarGamesQuery = NonNullable<
   paths['/v1/games/{slug}/similar']['get']['parameters']['query']
 >;
+
+export const playEventsPath = '/v1/events' satisfies keyof paths;
 
 export class ApiError extends Error {
   constructor(
