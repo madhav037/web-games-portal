@@ -2,6 +2,7 @@ import { applyMigrations, createPrismaClient, type PrismaClient } from '@wgp/db'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type FakeGoogle, startFakeGoogle } from '../../../infra/ci/fake-google.mjs';
 import { type FakeResend, startFakeResend } from '../../../infra/ci/fake-resend.mjs';
+import { captureLogs } from './capture-logs.js';
 import { type StartedApi, startApi, webOrigin } from './start-api.js';
 
 const sessionCookie = /^__Host-session=([A-Za-z0-9_-]{43}); /;
@@ -235,6 +236,35 @@ describe('Google sign-in over HTTP', () => {
 
     expect(response.headers.get('location')).toBe(`${webOrigin}/sign-in/google?error=refused`);
     expect(pairOf(response, sessionCookie)).toBeUndefined();
+  });
+
+  it('writes no email, Google code, state, cookie or IP to the logs', async () => {
+    const email = freshEmail();
+    const ip = freshIp();
+    const { response, cookie } = await startAtApi();
+    const back = await approveAtGoogle(response.headers.get('location') ?? '', email);
+    let session = '';
+    const lines = await captureLogs(async () => {
+      session = pairOf(await callback(back.search, cookie, ip), sessionCookie) ?? '';
+      const replayed = await callback(back.search, cookie, ip);
+      expect(replayed.headers.get('location')).toBe(`${webOrigin}/sign-in/google?error=refused`);
+    });
+
+    const logged = JSON.stringify(lines);
+    expect(lines.length).toBeGreaterThan(0);
+    const secrets = [
+      email,
+      ip,
+      back.searchParams.get('code') ?? '',
+      back.searchParams.get('state') ?? '',
+      cookie.split('=')[1] ?? '',
+      session.split('=')[1] ?? '',
+      'fake-client-secret',
+    ];
+    for (const secret of secrets) {
+      expect(secret).not.toBe('');
+      expect(logged).not.toContain(secret);
+    }
   });
 
   it('limits the callback to 20 per IP per 15 minutes', async () => {
