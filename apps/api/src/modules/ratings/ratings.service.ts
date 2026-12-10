@@ -36,6 +36,20 @@ export class RatingsService implements OnModuleDestroy {
     await this.totals.forget(removed.map(({ gameId }) => gameId));
   }
 
+  async fillUnrated(userId: string, ratings: OwnRatingDto[]): Promise<void> {
+    const ids = await this.catalog.activeGameIdsBySlug(ratings.map(({ slug }) => slug));
+    const rows = ratings.flatMap(({ slug, value }) => {
+      const gameId = ids.get(slug);
+      return gameId === undefined ? [] : [{ userId, gameId, value }];
+    });
+    const added = await this.prisma.rating.createManyAndReturn({
+      data: rows,
+      skipDuplicates: true,
+      select: { gameId: true },
+    });
+    await this.totals.forget(added.map(({ gameId }) => gameId));
+  }
+
   async own(userId: string, slugs: string[]): Promise<OwnRatingDto[]> {
     const rows = await this.prisma.rating.findMany({
       where: { userId, game: { slug: { in: slugs }, status: 'active' } },

@@ -1385,7 +1385,7 @@
         },
         "responses": {
           "200": {
-            "description": "The device's Recently played is merged; the answer is the Library to mirror",
+            "description": "The device's Recently played and Guest Ratings are merged; the answer is the Library to mirror",
             "content": {
               "application/json": {
                 "schema": {
@@ -2415,6 +2415,26 @@
           "data"
         ]
       },
+      "OwnRating": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number",
+            "enum": [
+              1,
+              -1
+            ],
+            "description": "1 is a Like, -1 a Dislike"
+          }
+        },
+        "required": [
+          "slug",
+          "value"
+        ]
+      },
       "MergeLibrary": {
         "type": "object",
         "properties": {
@@ -2424,6 +2444,14 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          },
+          "ratings": {
+            "maxItems": 100,
+            "description": "The device's Guest Ratings. Each fills only a Game the Account has not rated; unknown or Hidden slugs are skipped",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OwnRating"
             }
           }
         },
@@ -2444,26 +2472,6 @@
           }
         },
         "required": [
-          "value"
-        ]
-      },
-      "OwnRating": {
-        "type": "object",
-        "properties": {
-          "slug": {
-            "type": "string"
-          },
-          "value": {
-            "type": "number",
-            "enum": [
-              1,
-              -1
-            ],
-            "description": "1 is a Like, -1 a Dislike"
-          }
-        },
-        "required": [
-          "slug",
           "value"
         ]
       },

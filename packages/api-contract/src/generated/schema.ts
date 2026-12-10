@@ -660,19 +660,21 @@ export interface components {
         LibraryResponse: {
             data: components["schemas"]["Library"];
         };
-        MergeLibrary: {
-            /** @description The device's Recently played slugs, newest first. Unknown or Hidden slugs are skipped */
-            recentlyPlayed: string[];
-        };
-        RateGame: {
+        OwnRating: {
+            slug: string;
             /**
              * @description 1 is a Like, -1 a Dislike
              * @enum {number}
              */
             value: 1 | -1;
         };
-        OwnRating: {
-            slug: string;
+        MergeLibrary: {
+            /** @description The device's Recently played slugs, newest first. Unknown or Hidden slugs are skipped */
+            recentlyPlayed: string[];
+            /** @description The device's Guest Ratings. Each fills only a Game the Account has not rated; unknown or Hidden slugs are skipped */
+            ratings?: components["schemas"]["OwnRating"][];
+        };
+        RateGame: {
             /**
              * @description 1 is a Like, -1 a Dislike
              * @enum {number}
@@ -1866,7 +1868,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The device's Recently played is merged; the answer is the Library to mirror */
+            /** @description The device's Recently played and Guest Ratings are merged; the answer is the Library to mirror */
             200: {
                 headers: {
                     [name: string]: unknown;

@@ -12,5 +12,6 @@ import { RatingsService } from './ratings.service.js';
   imports: [AuthModule, CatalogModule],
   controllers: [RatingsController],
   providers: [RatingsService, RatingTotals, RateLimiter, prismaProvider, redisProvider],
+  exports: [RatingsService],
 })
 export class RatingsModule {}

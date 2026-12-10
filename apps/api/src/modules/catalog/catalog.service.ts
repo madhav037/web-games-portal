@@ -174,12 +174,16 @@ export class CatalogService implements OnModuleDestroy {
   }
 
   async activeGameIds(slugs: string[]): Promise<string[]> {
+    const bySlug = await this.activeGameIdsBySlug(slugs);
+    return slugs.flatMap((slug) => bySlug.get(slug) ?? []);
+  }
+
+  async activeGameIdsBySlug(slugs: string[]): Promise<Map<string, string>> {
     const rows = await this.prisma.game.findMany({
       where: { slug: { in: slugs }, status: 'active' },
       select: { id: true, slug: true },
     });
-    const bySlug = new Map(rows.map(({ id, slug }) => [slug, id]));
-    return slugs.flatMap((slug) => bySlug.get(slug) ?? []);
+    return new Map(rows.map(({ id, slug }) => [slug, id]));
   }
 
   async activeGames(ids: string[]): Promise<GameDto[]> {
