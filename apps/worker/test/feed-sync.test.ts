@@ -751,12 +751,10 @@ describe('feed-sync job', () => {
     expect(feedSyncLogs()).toEqual([
       expect.objectContaining({
         level: 'error',
-        message: expect.objectContaining({
-          cause: 'safety stop',
-          entries: 7,
-          failed: 3,
-          lastOkEntries: 10,
-        }),
+        cause: 'safety stop',
+        entries: 7,
+        failed: 3,
+        lastOkEntries: 10,
       }),
     ]);
   });
@@ -1125,12 +1123,11 @@ describe('feed-sync job', () => {
       Array(3).fill(
         expect.objectContaining({
           level: 'error',
-          message: expect.objectContaining({
-            cause: 'download error',
-            entries: 0,
-            failed: 0,
-            error: 'Playgama export answered HTTP 503 at offset 0',
-          }),
+          requestId: expect.stringMatching(/^job:feed-sync:\d+$/),
+          cause: 'download error',
+          entries: 0,
+          failed: 0,
+          error: 'Playgama export answered HTTP 503 at offset 0',
         }),
       ),
     );
@@ -1160,12 +1157,10 @@ describe('feed-sync job', () => {
     expect(feedSyncLogs()).toEqual(
       Array(3).fill(
         expect.objectContaining({
-          message: expect.objectContaining({
-            cause: 'write error',
-            entries: 10,
-            failed: 1,
-            error: expect.stringContaining('writes to games refused'),
-          }),
+          cause: 'write error',
+          entries: 10,
+          failed: 1,
+          error: expect.stringContaining('writes to games refused'),
         }),
       ),
     );
@@ -1183,10 +1178,8 @@ describe('feed-sync job', () => {
     expect(await prisma.feedSyncRun.count()).toBe(0);
     expect(feedSyncLogs()).toContainEqual(
       expect.objectContaining({
-        message: expect.objectContaining({
-          message: 'Could not record the failed Feed sync run',
-          error: expect.stringContaining('writes to feed_sync_runs refused'),
-        }),
+        message: 'Could not record the failed Feed sync run',
+        error: expect.stringContaining('writes to feed_sync_runs refused'),
       }),
     );
   }, 20_000);

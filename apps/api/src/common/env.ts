@@ -1,19 +1,9 @@
 import 'reflect-metadata';
-import { Expose, plainToInstance, Transform, Type } from 'class-transformer';
-import {
-  IsInt,
-  IsNumber,
-  IsUrl,
-  Matches,
-  Max,
-  Min,
-  ValidateIf,
-  validateSync,
-} from 'class-validator';
+import { SentryEnv } from '@wgp/observability';
+import { Expose, plainToInstance, Type } from 'class-transformer';
+import { IsInt, IsUrl, Max, Min, validateSync } from 'class-validator';
 
-const sentryDsn = /^https?:\/\/\w+(?::\w*)?@[\w.-]+(?::\d+)?\/(?:.+\/)?\d+$/;
-
-export class Env {
+export class Env extends SentryEnv {
   @Expose()
   @Type(() => Number)
   @IsInt()
@@ -32,26 +22,6 @@ export class Env {
   @Expose()
   @IsUrl({ protocols: ['http', 'https'], require_protocol: true, require_tld: false })
   WEB_ORIGIN!: string;
-
-  @Expose()
-  @ValidateIf((env: Env) => Boolean(env.SENTRY_DSN))
-  @Matches(sentryDsn, { message: 'SENTRY_DSN must look like https://<key>@<host>/<project id>' })
-  SENTRY_DSN?: string;
-
-  @Expose()
-  @Transform(({ value }: { value: unknown }) => value || 'development')
-  SENTRY_ENVIRONMENT!: string;
-
-  @Expose()
-  @Transform(({ value }: { value: unknown }) => value || undefined)
-  SENTRY_RELEASE?: string;
-
-  @Expose()
-  @Transform(({ value }: { value: unknown }) => (value ? Number(value) : 0))
-  @IsNumber()
-  @Min(0)
-  @Max(1)
-  SENTRY_TRACES_SAMPLE_RATE!: number;
 }
 
 export function loadEnv(source: Record<string, string | undefined>): Env {

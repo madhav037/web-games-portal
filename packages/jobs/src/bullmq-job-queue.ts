@@ -1,5 +1,13 @@
 import { type JobsOptions, Queue, Worker } from 'bullmq';
-import type { DeadLetter, JobName, JobPayloads, JobProcessor, JobQueue } from './job-queue.js';
+import type {
+  DeadLetter,
+  JobHooks,
+  JobName,
+  JobPayloads,
+  JobProcessor,
+  JobQueue,
+  JobRef,
+} from './job-queue.js';
 
 const jobOptions = {
   attempts: 3,
@@ -15,6 +23,7 @@ export class BullMqJobQueue implements JobQueue {
   constructor(
     private readonly redisUrl: string,
     private readonly onError: (error: Error) => void,
+    private readonly hooks: JobHooks = {},
   ) {}
 
   async add<N extends JobName>(name: N, payload: JobPayloads[N]): Promise<string> {
@@ -39,8 +48,10 @@ export class BullMqJobQueue implements JobQueue {
     const worker = new Worker<JobPayloads[N]>(
       name,
       async (job) => {
+        const ref: JobRef = { name, id: job.id ?? '' };
+        const run = () => processor(job.data);
         try {
-          await processor(job.data);
+          await (this.hooks.runInContext ? this.hooks.runInContext(ref, run) : run());
         } catch (error) {
           const attempts = job.attemptsMade + 1;
           if (attempts >= (job.opts.attempts ?? 1)) {
@@ -50,6 +61,7 @@ export class BullMqJobQueue implements JobQueue {
               attempts,
             };
             await deadLetters.add(name, deadLetter);
+            this.hooks.onDeadLetter?.(ref, error);
           }
           throw error;
         }

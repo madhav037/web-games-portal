@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { SentryEnv } from '@wgp/observability';
 import { Expose, plainToInstance } from 'class-transformer';
 import {
   IsIn,
@@ -13,7 +14,7 @@ import {
 
 const httpUrl = { protocols: ['http', 'https'], require_protocol: true, require_tld: false };
 
-export class Env {
+export class Env extends SentryEnv {
   @Expose()
   @IsUrl({ protocols: ['postgres', 'postgresql'], require_protocol: true, require_tld: false })
   DATABASE_URL!: string;

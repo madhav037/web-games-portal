@@ -11,6 +11,10 @@
     "./scrub-event": {
       "types": "./dist/scrub-event.d.ts",
       "default": "./dist/scrub-event.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
     }
   },
   "scripts": {
@@ -20,7 +24,10 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@sentry/node": "~11.24.0"
+    "@nestjs/common": "^12.6.3",
+    "@sentry/node": "~11.24.0",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.15.1"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

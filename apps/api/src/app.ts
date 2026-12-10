@@ -1,11 +1,10 @@
 import 'reflect-metadata';
 import type { DynamicModule, INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { startSentry } from '@wgp/observability';
+import { JsonLogger, startSentry } from '@wgp/observability';
 import { AppModule } from './app.module.js';
 import type { Env } from './common/env.js';
 import { sendNotFound } from './common/error.filter.js';
-import { JsonLogger } from './common/json-logger.js';
 import { requestIdHeader, requestIdMiddleware } from './common/request-context.js';
 import { requestLogMiddleware } from './common/request-log.js';
 
