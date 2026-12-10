@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { blockGameHosts } from './block-game-hosts';
+import { expectEachGameOnce, rankingRows } from './home-page';
 
 const canHover = (page: Page) => page.evaluate(() => matchMedia('(hover: hover)').matches);
 const newThisWeek = (page: Page) => page.getByRole('region', { name: 'New this week' });
@@ -62,16 +63,18 @@ test('Mosaic cells are square on desktop, so square art is not cropped', async (
 test('no Game shows twice in the rows above the Categories', async ({ page }) => {
   await page.goto('/');
 
-  const pickHref = await page
-    .getByRole('region', { name: 'Today’s pick' })
-    .getByRole('link', { name: /^Play / })
-    .first()
-    .getAttribute('href');
-  const hrefs = await page
-    .locator('main section:not([aria-label="Today’s pick"]) a[href^="/game/"]')
-    .evaluateAll((links) => links.map((link) => link.getAttribute('href')));
-  expect(hrefs.length).toBeGreaterThan(0);
-  expect(new Set([pickHref, ...hrefs]).size).toBe(hrefs.length + 1);
+  await expectEachGameOnce(page);
+});
+
+test('with no play stats the home page shows neither Trending nor Popular this week', async ({
+  page,
+}) => {
+  await page.goto('/');
+
+  await expect(page.getByRole('region', { name: 'Categories' })).toBeVisible();
+  for (const { name } of rankingRows) {
+    await expect(page.getByRole('region', { name, exact: true })).toHaveCount(0);
+  }
 });
 
 test('the two-player panel puts two Same-screen 2-player Games side by side', async ({ page }) => {

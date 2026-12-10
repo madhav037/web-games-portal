@@ -5,12 +5,13 @@ import { KeepPlayingAndMoods } from '../components/home/keep-playing-and-moods';
 import { MosaicSection } from '../components/home/mosaic-section';
 import { NewThisWeek } from '../components/home/new-this-week';
 import { TodaysPick } from '../components/home/todays-pick';
+import { TrendingAndPopular } from '../components/home/trending-and-popular';
 import { TwoPlayerPanel } from '../components/home/two-player-panel';
 import { Button } from '../components/ui/button';
 import { EmptyState } from '../components/ui/empty-state';
 import { JsonLd } from '../components/ui/json-ld';
 import { apiClient, loadOptional } from '../lib/api';
-import { countGames } from '../lib/games';
+import { countGames, listRankingsOrNone } from '../lib/games';
 import { isAddedThisWeek } from '../lib/new-games';
 import { pageMetadata } from '../lib/seo';
 import { siteName } from '../lib/site';
@@ -30,7 +31,7 @@ export function generateMetadata(): Metadata {
 const mosaicSize = 9;
 const fetchSize = 24;
 
-function takeUnseen(games: Game[], seen: Set<string>): Game[] {
+function takeUnseen<T extends Pick<Game, 'slug'>>(games: T[], seen: Set<string>): T[] {
   const fresh = games.filter(({ slug }) => !seen.has(slug)).slice(0, mosaicSize);
   fresh.forEach(({ slug }) => seen.add(slug));
   return fresh;
@@ -48,7 +49,7 @@ async function todaysPickOrNone(): Promise<GameDetail | null> {
 export default async function HomePage() {
   const now = new Date();
   const client = apiClient();
-  const [pick, newest, picks, teasers, duo, [gameCount]] = await Promise.all([
+  const [pick, newest, picks, teasers, duo, [gameCount], rankings] = await Promise.all([
     todaysPickOrNone(),
     client.listGames({ limit: fetchSize }),
     loadOptional(
@@ -64,6 +65,7 @@ export default async function HomePage() {
       async (api) => (await api.listGames({ sameScreen: true, limit: 2 })).data,
     ),
     loadOptional('The Game count', async (api) => [(await api.getCatalogSummary()).gameCount]),
+    listRankingsOrNone(fetchSize),
   ]);
 
   const structuredData = <JsonLd items={homePageGraph()} />;
@@ -87,6 +89,8 @@ export default async function HomePage() {
   );
   const ourPicks = takeUnseen(picks, seen);
   const brainTeasers = takeUnseen(teasers, seen);
+  const trending = takeUnseen(rankings.trending, seen);
+  const popular = takeUnseen(rankings.popular, seen);
   return (
     <main className="pb-6">
       {structuredData}
@@ -100,6 +104,7 @@ export default async function HomePage() {
           <TwoPlayerPanel games={duo} />
           <MosaicSection id="our-picks" title="Our picks" games={ourPicks} now={now.getTime()} />
         </div>
+        <TrendingAndPopular trending={trending} popular={popular} />
         <div className="mt-12 md:mt-14">
           <MosaicSection
             id="brain-teasers"

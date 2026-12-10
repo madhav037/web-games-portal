@@ -1,7 +1,7 @@
 import { ApiProperty, ApiSchema } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsString, Matches } from 'class-validator';
-import { slugPattern } from '../catalog/tag.dto.js';
+import { slugPattern } from '../../common/slug.js';
 
 export const ratingValues = [1, -1] as const;
 export type RatingValue = (typeof ratingValues)[number];

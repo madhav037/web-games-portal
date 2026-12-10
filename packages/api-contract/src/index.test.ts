@@ -137,6 +137,23 @@ describe('API client', () => {
     expect(requests[0]?.url).toBe('http://api.test/v1/games/golf-orbit/similar?limit=3');
   });
 
+  it.each([
+    ['listPopularGames', 'popular-games'],
+    ['listTrendingGames', 'trending-games'],
+  ] as const)('%s lists the ranked Games with the limit and their counts', async (method, path) => {
+    const ranked = { ...game, plays: 1380, minutes: 4200 };
+    const { client, requests } = respondWith(
+      200,
+      JSON.stringify({ data: [ranked], meta: { nextCursor: null } }),
+      { 'content-type': 'application/json' },
+    );
+
+    const page = await client[method]({ limit: 24 });
+
+    expect(page.data).toEqual([ranked]);
+    expect(requests[0]?.url).toBe(`http://api.test/v1/${path}?limit=24`);
+  });
+
   it('gets one Game by slug and returns it unwrapped', async () => {
     const { client, requests } = respondWith(200, JSON.stringify({ data: game }), {
       'content-type': 'application/json',

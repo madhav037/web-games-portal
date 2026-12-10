@@ -3,7 +3,7 @@
 > **Purpose of this file:** the single source of truth for the technical side: architecture, every technical decision with its reason, load estimates, caching, queues, failure handling, monitoring, security, a rough deployment sketch, costs and the scaling path.
 > **Audience:** the developer and AI agents building the project.
 > **Companion file:** `business-plan.md` (goals, product scope, monthly plan).
-> **Last updated:** 2026-12-10 (accounts grilling: sign-in, Library, Ratings, Challenge links and the 2-player section for month 2 specs 8–10, ADRs 0012, 0013 and 0016; earlier: spec 6: page caching through API outages (ADR 0011), service worker scope, SEO foundation; earlier: spec 3 Feed sync, spec 2 design system)
+> **Last updated:** 2026-12-10 (play-events pipeline as built in month 2 spec 11, ADR 0017; earlier: accounts grilling: sign-in, Library, Ratings, Challenge links and the 2-player section for month 2 specs 8–10, ADRs 0012, 0013 and 0016; earlier: spec 6: page caching through API outages (ADR 0011), service worker scope, SEO foundation; earlier: spec 3 Feed sync, spec 2 design system)
 
 ---
 
@@ -171,7 +171,7 @@ The browser reaches the API on the site's own origin under `/v1` (ADR 0016): `we
 **7.2 Playing a game**
 1. The game page loads the feed's game URL in a sandboxed iframe.
 2. Game files come from the feed's CDN. The feed's SDK shows its ads.
-3. The browser sends `game_start`, a heartbeat, and `game_stop` events in batches (`navigator.sendBeacon`).
+3. Once the frame has loaded, the browser sends one `play_start`, then a `play_time` every 60 s while the Game is on screen, and the remaining visible time when the tab is hidden or the page closes (`navigator.sendBeacon`, falling back to `fetch` with `keepalive`; a failed send is dropped). Events carry only the Game's slug, a random per-page-view id kept in memory, a sequence number and the visible milliseconds: no Account, cookie, device id or IP, and nothing is written to the device (month 2 spec 11, §7.6).
 
 **7.3 Login**
 Decided in the accounts grilling (2026-12-10, month 2 spec 9). Sign-up and sign-in are one flow; play never waits on it. Diagrams: `docs/diagrams/accounts.html` (sign-in sequence, the device merge and sign-out, the new tables).
@@ -199,7 +199,13 @@ Decided 2026-12-10 (month 2 spec 8). "Play this with me" asks the API for a Chal
 - **Page:** `/c/<code>` renders the normal Game page with a "your friend challenged you" ribbon and its own preview card ("Play X with me"), canonical `/game/<slug>`, `noindex`. The HTML is the same for everyone; opens are counted by a browser beacon.
 
 **7.6 Play-events pipeline**
-`POST /v1/events` (batched, validated, rate-limited) → BullMQ `events` queue → the worker inserts batches every ~5 s or every 1,000 events into a partitioned `play_events` table, and updates Redis counters (plays today, minutes played) → every minute, counters are written to `game_stats_daily` → a nightly job creates rollups and deletes raw events older than the retention period.
+Built in month 2 spec 11 (2026-12-10); the choices that differ from the first sketch are in ADR 0017, each still **PROVISIONAL** for the owner. Diagram: `docs/diagrams/play-events.html`.
+1. `POST /v1/events` takes 1–20 events (`play_start`, or `play_time` with `durationMs` 1–65,000), checks `Origin` / `Sec-Fetch-Site` (ADR 0016), rate-limits 30 requests per IP per minute in Redis, and queues **one** versioned `play-events` job (`{ version: 1, receivedAt, events }`). It answers 202 with no body and never touches Postgres; if Redis is down it answers 503 and the browser drops the batch. Logs carry the `requestId` and the event count only.
+2. The worker's `play-events` job resolves slugs to Games in one query, drops unknown slugs, and inserts the rest into `play_events` in one statement with `ts = receivedAt`, ignoring duplicates on `(view_id, seq)`, so a retried job counts nothing twice.
+3. `stats-rollup` runs every minute and **recomputes** today's `game_stats_daily` rows (UTC day) from the raw events with one `INSERT … SELECT … ON CONFLICT DO UPDATE` that sets absolute values: `plays` = `play_start` count, `minutes` = the day's `play_time` milliseconds summed and rounded down to whole minutes. In the first 10 minutes after midnight UTC it also recomputes yesterday, so late events land. No Redis counters: running it twice, or after a crash, gives the same numbers. When the pre-launch k6 load test shows the query is too slow, Redis counters are added behind the same job.
+4. `play-events-retention` runs nightly at 03:30 UTC and deletes raw events older than 30 days in batches of 5,000. `game_stats_daily` is never deleted.
+
+Rankings (Popular this week, Trending) read `game_stats_daily`; see GLOSSARY.
 
 **7.7 Feed catalog sync (nightly)**
 The worker's scheduled job reads each feed's catalog API → adds or updates games (one copy per game, deduplicated by title across feeds) → copies thumbnails to R2 → queues a health check → clears the Cloudflare cache for changed pages.
@@ -430,8 +436,8 @@ Updated in the accounts grilling (2026-12-10); the flow is in §7.3.
 | `play_history` | user_id, game_id, last_played_at, play_count, created_at, updated_at | primary key (user_id, game_id); upserted when a signed-in Player opens a Game page, and by the sign-in merge |
 | `ratings` | user_id, game_id, value (+1 / −1), created_at, updated_at | primary key (user_id, game_id); `CHECK (value IN (1, -1))`; index on (game_id, value) for totals |
 | `challenges` | id, code (unique, 8 characters), game_id, creator_user_id (nullable, `ON DELETE SET NULL`), message_key (a preset line), created_at, opens | No free text. Never expires |
-| `play_events` | ts, game_id, session_key (anonymous), user_id (nullable), type, duration_ms, country, device | **Partitioned by day**; 30–90 day retention |
-| `game_stats_daily` | game_id, date, plays, minutes, unique_players, likes, dislikes | Powers trending and admin |
+| `play_events` | id, ts, game_id, type (`play_start` / `play_time`), view_id (random per page view), seq, duration_ms (set only for `play_time`), created_at | unique (view_id, seq); index on ts. No Account, session, country or device column. Plain table, not partitioned; raw events deleted after 30 days (ADR 0017) |
+| `game_stats_daily` | game_id, date (UTC), plays, minutes, created_at, updated_at | primary key (game_id, date); recomputed every minute from `play_events` and kept for good. Powers Trending, Popular and later admin. `unique_players`, likes and dislikes are not stored yet (ADR 0017) |
 | `reports` | target_type (game / message / user), target_id, reason, note, created_at, status | Games, chat messages, users |
 | `rooms` | id, code (unique), game_id, owner_user_id, created_at, closed_at | Phase 2 |
 | `room_members` | room_id, user_id, role, joined_at, left_at | Phase 2 |
@@ -452,13 +458,13 @@ Conventions (ADR 0006): snake_case plural tables mapped from singular Prisma mod
 | Browser + service worker | Site shell, JS, CSS, fonts, icons | Long (content-hashed files) | New file names on every release |
 | Cloudflare edge | Pages (HTML), thumbnails, public JSON | Pages: 5–15 min + stale-while-revalidate 1 day. Images: 30 days. | Purge by URL or tag when a game changes. HTML caching is set up with the hosting decision (ADR 0011) |
 | Next.js data cache | API answers for public catalog reads (not search) | 10 min; last good answer kept while the API is down | Background refresh; `revalidateTag('catalog', 'max')` after a Feed sync changes a Game (ADR 0011). Kept on a Docker volume across restarts |
-| Redis | Trending lists, categories, game details, search results, sessions | 1–10 min | Overwritten on change; short time limits |
+| Redis | Trending and Popular lists (5 min), categories, game details, search results, sessions, rate-limit counts | 1–10 min | Overwritten on change; short time limits |
 | PostgreSQL | Source of truth | — | — |
 
 **Rules:**
 - Public pages never contain personal data, so they are always cacheable.
 - Personal data comes from the API, with `Cache-Control: private, no-store`.
-- Counters (plays, likes) are written to Redis first and flushed to Postgres every minute. No database write per click.
+- No database write per click: play events reach Postgres through one queued job per request, and `game_stats_daily` is recomputed from them every minute (ADR 0017). Redis counters come back only if the pre-launch load test needs them.
 
 ---
 
@@ -466,12 +472,13 @@ Conventions (ADR 0006): snake_case plural tables mapped from singular Prisma mod
 
 | Queue / job | Trigger | Work | Retries / failure |
 |---|---|---|---|
-| `events` | API ingest | Batch insert play events, update counters | Retries with backoff; failed batches go to a dead-letter queue |
+| `play-events` | API ingest, one job per accepted request | Insert the request's events into `play_events`; unknown slugs dropped, duplicates on (view_id, seq) ignored | 3 retries with backoff, then the dead-letter queue |
 | `email` | Login link requested | Send the email through a provider | 5 retries |
 | `thumbnails` | Feed sync, admin upload | Resize and convert, upload to R2 | 3 retries |
 | `feed-sync` | Nightly (cron) | Import or update games from each feed | Logged in `feed_sync_runs`; alert on failure |
 | `health-check` | Nightly + after sync | Load each game URL and check it responds; mark `broken` after 2 failures | Broken games hidden automatically |
-| `stats-rollup` | Every minute / nightly | Flush counters; daily rollups; delete raw events past retention | Idempotent |
+| `stats-rollup` | Every minute (cron, UTC) | Recompute today's `game_stats_daily` from `play_events` (and yesterday in the first 10 minutes after midnight UTC) | Idempotent; 3 retries, then the dead-letter queue |
+| `play-events-retention` | Nightly, 03:30 UTC | Delete `play_events` older than 30 days in batches; never touches `game_stats_daily` | Idempotent; 3 retries, then the dead-letter queue |
 | `cache-purge` | A Feed sync changed at least one Game | Mark `web`'s cached catalog data stale (`POST /api/revalidate`, bearer `REVALIDATE_SECRET`); ping IndexNow with the changed URLs when indexing is on; later also purge Cloudflare URLs | 3 retries, then the dead-letter queue (pages still refresh within 10 min) |
 
 **Rules:** jobs are **idempotent** (safe to run twice), payloads are **plain JSON** with a version field, and each job type has a dead-letter queue that is watched by an alert.
@@ -527,7 +534,7 @@ If ~5% of daily users use rooms at 1M MAU: a few thousand rooms at peak and ~5�
 | Site or API down | 2 failed checks in a row | Phone (Telegram / email) |
 | API 5xx error rate | > 2% for 5 min | Phone |
 | API p95 latency | > 800 ms for 10 min | Email |
-| Queue backlog | `events` > 50k waiting, or dead-letter > 0 | Email |
+| Queue backlog | `play-events` > 50k waiting, or dead-letter > 0 | Email |
 | Database | connections > 80% or storage > 80% | Email |
 | Cache hit rate drop | Cloudflare cache hit < 70% for 30 min | Email |
 | Feed sync failed | any failed run | Email |

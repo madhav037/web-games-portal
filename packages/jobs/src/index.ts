@@ -7,4 +7,9 @@ export type {
   JobPayloads,
   JobProcessor,
   JobQueue,
+  PlayEvent,
+  PlayEventsPayloadV1,
+  PlayEventsRetentionPayloadV1,
+  PlayEventType,
+  StatsRollupPayloadV1,
 } from './job-queue.js';

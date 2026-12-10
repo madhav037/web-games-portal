@@ -15,7 +15,7 @@ import {
 } from 'class-validator';
 import { PageMeta } from '../../common/api-schemas.js';
 import { CategoryDto } from './category.dto.js';
-import { slugPattern } from './tag.dto.js';
+import { slugPattern } from '../../common/slug.js';
 
 @ApiSchema({ name: 'Game' })
 export class GameDto {
@@ -191,4 +191,31 @@ export class SearchGamesQuery {
   @Min(1)
   @Max(48)
   limit: number = 24;
+}
+
+@ApiSchema({ name: 'RankedGame' })
+export class RankedGameDto extends GameDto {
+  @ApiProperty({ type: 'integer', description: 'Plays in the ranking window' })
+  plays!: number;
+
+  @ApiProperty({ type: 'integer', description: 'Minutes played in the ranking window' })
+  minutes!: number;
+}
+
+@ApiSchema({ name: 'RankedGameList' })
+export class RankedGameList {
+  @ApiProperty({ type: [RankedGameDto] })
+  data!: RankedGameDto[];
+
+  @ApiProperty({ description: '`nextCursor` is always null: a ranking is one short page' })
+  meta!: PageMeta;
+}
+
+export class RankedGamesQuery {
+  @ApiPropertyOptional({ type: 'integer', minimum: 1, maximum: 24, default: 12 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(24)
+  limit: number = 12;
 }

@@ -1,5 +1,5 @@
 import { invalidCursor } from '../../common/page.js';
-import { slugPattern } from './tag.dto.js';
+import { slugPattern } from '../../common/slug.js';
 
 export function encodeTagCursor(slug: string): string {
   return Buffer.from(slug).toString('base64url');

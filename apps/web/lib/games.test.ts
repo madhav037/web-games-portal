@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  countPlays,
   listGamePages,
+  listRankingsOrNone,
   listingPage,
   listingPageSize,
   randomGameOrNone,
@@ -112,5 +114,70 @@ describe('reads that must not be cached', () => {
     await randomGameOrNone();
 
     expect(inits).toEqual([undefined, undefined]);
+  });
+});
+
+describe('countPlays', () => {
+  it.each([
+    [1, '1 play'],
+    [23, '23 plays'],
+    [1380, '1,380 plays'],
+    [1234567, '1,234,567 plays'],
+  ])('writes %i as %s', (plays, text) => {
+    expect(countPlays(plays)).toBe(text);
+  });
+});
+
+describe('listRankingsOrNone', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  function serveRankings(failing: string) {
+    const reads: { path: string; limit: string | null; tags: unknown }[] = [];
+    vi.stubEnv('API_BASE_URL', 'http://api.test');
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.stubGlobal('fetch', async (request: Request, init?: { next?: { tags?: unknown } }) => {
+      const url = new URL(request.url);
+      reads.push({
+        path: url.pathname,
+        limit: url.searchParams.get('limit'),
+        tags: init?.next?.tags,
+      });
+      if (url.pathname === failing) return new Response(null, { status: 503 });
+      return Response.json({
+        data: [{ ...game(1), plays: 40, minutes: 90 }],
+        meta: { nextCursor: null },
+      });
+    });
+    return reads;
+  }
+
+  it('reads both rankings through the cached catalog reads', async () => {
+    const reads = serveRankings('none');
+
+    const rankings = await listRankingsOrNone(24);
+
+    expect(rankings.trending.map(({ plays }) => plays)).toEqual([40]);
+    expect(rankings.popular.map(({ plays }) => plays)).toEqual([40]);
+    expect(reads).toEqual(
+      expect.arrayContaining([
+        { path: '/v1/trending-games', limit: '24', tags: ['catalog'] },
+        { path: '/v1/popular-games', limit: '24', tags: ['catalog'] },
+      ]),
+    );
+  });
+
+  it.each([
+    ['/v1/trending-games', 'trending', 'popular'],
+    ['/v1/popular-games', 'popular', 'trending'],
+  ] as const)('drops only the ranking whose read fails (%s)', async (failing, dropped, kept) => {
+    serveRankings(failing);
+
+    const rankings = await listRankingsOrNone(24);
+
+    expect(rankings[dropped]).toEqual([]);
+    expect(rankings[kept]).toHaveLength(1);
   });
 });

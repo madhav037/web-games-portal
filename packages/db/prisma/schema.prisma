@@ -41,6 +41,13 @@ enum FeedSyncRunStatus {
   @@map("feed_sync_run_status")
 }
 
+enum PlayEventType {
+  play_start
+  play_time
+
+  @@map("play_event_type")
+}
+
 model Feed {
   id        String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
   name      String        @unique
@@ -82,6 +89,8 @@ model Game {
   playHistory         PlayHistory[]
   ratings             Rating[]
   adminActions        AdminAction[]
+  playEvents          PlayEvent[]
+  statsDaily          GameStatsDaily[]
 
   @@unique([feedId, feedGameId])
   @@index([status, publishedAt])
@@ -313,4 +322,34 @@ model AdminAction {
   @@index([userId])
   @@index([gameId])
   @@map("admin_actions")
+}
+
+model PlayEvent {
+  id         String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  ts         DateTime      @db.Timestamptz
+  gameId     String        @map("game_id") @db.Uuid
+  game       Game          @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  type       PlayEventType
+  viewId     String        @map("view_id") @db.Uuid
+  seq        BigInt
+  durationMs BigInt?       @map("duration_ms")
+  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz
+
+  @@unique([viewId, seq])
+  @@index([ts])
+  @@map("play_events")
+}
+
+model GameStatsDaily {
+  gameId    String   @map("game_id") @db.Uuid
+  game      Game     @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  date      DateTime @db.Date
+  plays     BigInt   @default(0)
+  minutes   BigInt   @default(0)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@id([gameId, date])
+  @@index([date, plays])
+  @@map("game_stats_daily")
 }

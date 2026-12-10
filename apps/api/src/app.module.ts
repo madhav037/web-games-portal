@@ -9,6 +9,7 @@ import { AdminModule } from './modules/admin/admin.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { ChallengesModule } from './modules/challenges/challenges.module.js';
+import { EventsModule } from './modules/events/events.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { LibraryModule } from './modules/library/library.module.js';
 import { RatingsModule } from './modules/ratings/ratings.module.js';
@@ -27,6 +28,7 @@ export class AppModule {
         HealthModule,
         CatalogModule,
         ChallengesModule,
+        EventsModule,
         AuthModule,
         LibraryModule,
         RatingsModule,

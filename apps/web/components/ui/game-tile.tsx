@@ -64,6 +64,7 @@ export function GameTile({
   look = 'grid',
   category,
   isNew = false,
+  note,
 }: {
   game: TileGame;
   sizes: string;
@@ -71,6 +72,7 @@ export function GameTile({
   look?: TileLook;
   category?: Category | null;
   isNew?: boolean;
+  note?: string;
 }) {
   const style = looks[look];
   const art = (style.wide ? undefined : game.squareThumbnailUrl) ?? game.thumbnailUrl;
@@ -94,6 +96,9 @@ export function GameTile({
       />
       <span className="min-w-0">
         <span className={`block ${style.title}`}>{game.title}</span>
+        {note ? (
+          <span className="mt-0.5 block text-xs font-extrabold text-soft tabular-nums">{note}</span>
+        ) : null}
         {category ? (
           <span
             style={{ '--cat': lookOf(category.slug).colour } as CSSProperties}

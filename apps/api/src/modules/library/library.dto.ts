@@ -9,7 +9,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { GameDto } from '../catalog/game.dto.js';
-import { slugPattern } from '../catalog/tag.dto.js';
+import { slugPattern } from '../../common/slug.js';
 import { guestRatingsKept, OwnRatingDto } from '../ratings/ratings.dto.js';
 
 @ApiSchema({ name: 'Library' })

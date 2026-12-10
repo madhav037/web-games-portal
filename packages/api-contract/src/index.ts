@@ -24,12 +24,19 @@ export type Library = Schemas['Library'];
 export type MergeLibrary = Schemas['MergeLibrary'];
 export type OwnRating = Schemas['OwnRating'];
 export type RatingValue = OwnRating['value'];
+export type PlayEvent = Schemas['PlayEvent'];
+export type PlayEventBatch = Schemas['PlayEventBatch'];
 export type ListGamesQuery = NonNullable<paths['/v1/games']['get']['parameters']['query']>;
 export type ListTagsQuery = NonNullable<paths['/v1/tags']['get']['parameters']['query']>;
 export type SearchGamesQuery = paths['/v1/search']['get']['parameters']['query'];
 export type SimilarGamesQuery = NonNullable<
   paths['/v1/games/{slug}/similar']['get']['parameters']['query']
 >;
+
+export type RankedGame = Schemas['RankedGame'];
+export type RankingQuery = NonNullable<paths['/v1/popular-games']['get']['parameters']['query']>;
+
+export const playEventsPath = '/v1/events' satisfies keyof paths;
 
 export class ApiError extends Error {
   constructor(
@@ -118,6 +125,12 @@ export function createApiClient(options: ClientOptions) {
       return unwrap(
         await client.GET('/v1/games/{slug}/similar', { params: { path: { slug }, query } }),
       );
+    },
+    async listPopularGames(query: RankingQuery = {}): Promise<Schemas['RankedGameList']> {
+      return unwrap(await client.GET('/v1/popular-games', { params: { query } }));
+    },
+    async listTrendingGames(query: RankingQuery = {}): Promise<Schemas['RankedGameList']> {
+      return unwrap(await client.GET('/v1/trending-games', { params: { query } }));
     },
     async createChallenge(body: CreateChallenge): Promise<CreatedChallenge> {
       return unwrap(await client.POST('/v1/challenges', { body })).data;

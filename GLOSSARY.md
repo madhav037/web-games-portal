@@ -80,6 +80,20 @@ _Avoid_: Continue playing
 A Player's Like or Dislike of a Game. Only an Account's Ratings count in a Game's totals; a Guest's Rating waits on the device until they sign in.
 _Avoid_: Vote, score, stars, review
 
+### Play stats
+
+**Play**:
+One page view in which a Game's frame finished loading, counted once by a `play_start` event. Minutes played are the time the Game was on screen during Plays; time in a hidden tab does not count. A Play is never linked to an Account or a device.
+_Avoid_: Session, launch, view, hit
+
+**Popular**:
+The home page row of Games with the most minutes played over the last 7 days (today included), each with at least 10 Plays in that window. It shows only real counts and stays off the page until enough Games qualify.
+_Avoid_: Top, most played, hot
+
+**Trending**:
+The home page row of Games whose Plays over the last 2 days rose most against their daily average of the 14 days before, each with at least 20 Plays in the 2 days. It stays off the page until enough Games qualify.
+_Avoid_: Hot, rising, viral, popular (that is the 7-day minutes row)
+
 ### Play with friends
 
 **Challenge link**:

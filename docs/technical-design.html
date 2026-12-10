@@ -337,7 +337,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
       <ol class="seq">
         <li>Game page loads the feed's game in a sandboxed iframe.</li>
         <li>Game files come from the feed's CDN; the feed's SDK shows ads.</li>
-        <li>Browser sends start, heartbeat and stop events in batches (<code>sendBeacon</code>).</li>
+        <li>After the frame loads: one <code>play_start</code>, then <code>play_time</code> every 60 s of visible play and on hide or close (<code>sendBeacon</code>). Only slug, an in-memory view id, a sequence number and milliseconds: no Account, cookie, device id or IP.</li>
       </ol></div>
     <div class="panel"><h3>Login</h3>
       <ol class="seq">
@@ -350,10 +350,16 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
       </ol></div>
     <div class="panel"><h3>Play-events pipeline</h3>
       <ol class="seq">
-        <li><code>POST /v1/events</code>: batched, validated, rate-limited.</li>
-        <li>BullMQ <code>events</code> queue → worker inserts every ~5 s or 1,000 events.</li>
-        <li>Redis counters updated; flushed to <code>game_stats_daily</code> every minute.</li>
-        <li>Nightly rollups; raw events deleted after retention.</li>
+        <li><code>POST /v1/events</code>: 1–20 events, origin check, 30 requests per IP per minute; one versioned <code>play-events</code> job per request; 202, no Postgres.</li>
+        <li>Worker inserts each job's events in one statement; duplicates on <code>(view_id, seq)</code> ignored.</li>
+        <li><code>stats-rollup</code> every minute recomputes today's <code>game_stats_daily</code> (UTC) from raw events; no Redis counters.</li>
+        <li>Nightly <code>play-events-retention</code> deletes raw events older than 30 days; daily stats kept. ADR 0017 (provisional); diagram <code>docs/diagrams/play-events.html</code>.</li>
+      </ol></div>
+    <div class="panel"><h3>Favorite, Rating, history</h3>
+      <ol class="seq">
+        <li>Favorites need an Account; a Guest's heart opens sign-in.</li>
+        <li>Opening a Game page while signed in upserts <code>play_history</code>; <code>/recent</code> becomes <code>/library</code>.</li>
+        <li>Only an Account's Ratings count; a Guest's waits on the device until sign-in. Totals: one count cached 1 min; "N% liked" from 20 Ratings.</li>
       </ol></div>
     <div class="panel"><h3>Favorite, Rating, history</h3>
       <ol class="seq">
@@ -553,8 +559,8 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
         <tr><td><code>categories</code> · <code>tags</code></td><td>slug, name (+ updated_at on categories; join tables)</td><td>The sync renames a Category when the mapping file does</td></tr>
         <tr><td><code>favorites</code> · <code>play_history</code> · <code>ratings</code></td><td>user_id, game_id, …</td><td>Accounts only; Rating value +1 / −1 (CHECK)</td></tr>
         <tr><td><code>challenges</code></td><td>code, game_id, creator_user_id, message_key, opens</td><td>Preset line only; creator null for Guests; never expires</td></tr>
-        <tr><td><code>play_events</code></td><td>ts, game_id, session_key, user_id, type, duration_ms, country, device</td><td><b>Partitioned by day</b>, 30–90 days</td></tr>
-        <tr><td><code>game_stats_daily</code></td><td>game_id, date, plays, minutes, unique_players, likes</td><td>Trending + admin</td></tr>
+        <tr><td><code>play_events</code></td><td>id, ts, game_id, type, view_id, seq, duration_ms</td><td>Unique (view_id, seq); no Account or device data; plain table, 30 days (ADR 0017)</td></tr>
+        <tr><td><code>game_stats_daily</code></td><td>game_id, date (UTC), plays, minutes</td><td>Recomputed every minute, kept; Trending, Popular, admin</td></tr>
         <tr><td><code>reports</code> · <code>feed_sync_runs</code></td><td>target (game / message / user), reason, status · status, entries, added, updated, hidden, failed, uncategorised, warning</td><td>Ops; the 80% safety stop reads the last good run</td></tr>
         <tr><td><code>rooms</code> · <code>room_members</code></td><td>code, game_id, owner · user, role, joined/left</td><td>Phase 2</td></tr>
         <tr><td><code>chat_messages</code> · <code>user_blocks</code></td><td>room_id, user_id, body, hidden · blocked user</td><td><b>Deleted after 30 days</b>; phase 2</td></tr>
@@ -574,13 +580,13 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
     <div class="layer"><b>Browser + service worker</b><span class="small">Site shell, JS, CSS, fonts, icons</span><span class="ttl">long · new file names per release</span></div>
     <div class="layer"><b>Cloudflare edge</b><span class="small">Pages, thumbnails, public JSON; purged when a game changes</span><span class="ttl">pages 5–15 min + SWR · images 30 d</span></div>
     <div class="layer"><b>Next.js data cache</b><span class="small">API answers for public pages (not search); last good copy kept while the API is down; refreshed after a Feed sync (ADR 0011)</span><span class="ttl">10 min</span></div>
-    <div class="layer"><b>Redis</b><span class="small">Trending, categories, game details, search, sessions, counters</span><span class="ttl">1–10 min</span></div>
+    <div class="layer"><b>Redis</b><span class="small">Trending and Popular lists, categories, game details, search, sessions, rate limits</span><span class="ttl">1–10 min</span></div>
     <div class="layer"><b>PostgreSQL</b><span class="small">Source of truth</span><span class="ttl">—</span></div>
   </div>
   <div class="grid3" style="margin-top:1rem">
     <div class="rule">Public pages never contain personal data, so they're always cacheable.</div>
     <div class="rule">Personal data comes from the API with <code>private, no-store</code>.</div>
-    <div class="rule">Counters go to Redis first and are flushed every minute. No DB write per click.</div>
+    <div class="rule">No DB write per click: one queued insert per events request; daily stats recomputed every minute (ADR 0017).</div>
   </div>
 </section>
 
@@ -593,12 +599,13 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
     <table>
       <thead><tr><th>Job</th><th>Trigger</th><th>Work</th><th>On failure</th></tr></thead>
       <tbody>
-        <tr><td><code>events</code></td><td>API ingest</td><td>Batch insert play events; update counters</td><td>Backoff retries → dead-letter queue</td></tr>
+        <tr><td><code>play-events</code></td><td>API ingest</td><td>Insert one request's events; skip unknown slugs and duplicates</td><td>3 retries → dead-letter queue</td></tr>
         <tr><td><code>email</code></td><td>Login link</td><td>Send via provider</td><td>5 retries</td></tr>
         <tr><td><code>thumbnails</code></td><td>Sync / upload</td><td>Resize, convert, upload to R2</td><td>3 retries</td></tr>
         <tr><td><code>feed-sync</code></td><td>Nightly</td><td>Import or update games from each feed</td><td>Logged; alert</td></tr>
         <tr><td><code>health-check</code></td><td>Nightly + after sync</td><td>Check each game URL; mark <code>broken</code> after 2 failures</td><td>Broken games hidden</td></tr>
-        <tr><td><code>stats-rollup</code></td><td>Every minute / nightly</td><td>Flush counters; rollups; delete old raw events</td><td>Idempotent</td></tr>
+        <tr><td><code>stats-rollup</code></td><td>Every minute</td><td>Recompute today's <code>game_stats_daily</code> from raw events (and yesterday just after midnight UTC)</td><td>Idempotent; dead-letter queue</td></tr>
+        <tr><td><code>play-events-retention</code></td><td>Nightly 03:30 UTC</td><td>Delete raw events older than 30 days in batches; keep daily stats</td><td>Idempotent; dead-letter queue</td></tr>
         <tr><td><code>cache-purge</code></td><td>Feed sync changed a Game</td><td>Mark <code>web</code>'s catalog data stale; IndexNow when indexing is on; later purge Cloudflare URLs</td><td>3 retries, dead-letter queue</td></tr>
       </tbody>
     </table>
@@ -651,7 +658,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
           <tr><td>Site or API down</td><td>2 failed checks in a row</td><td><span class="chip bad">Phone</span></td></tr>
           <tr><td>API 5xx error rate</td><td>&gt; 2% for 5 min</td><td><span class="chip bad">Phone</span></td></tr>
           <tr><td>API p95 latency</td><td>&gt; 800 ms for 10 min</td><td>Email</td></tr>
-          <tr><td>Queue backlog</td><td><code>events</code> &gt; 50k waiting, or dead-letter &gt; 0</td><td>Email</td></tr>
+          <tr><td>Queue backlog</td><td><code>play-events</code> &gt; 50k waiting, or dead-letter &gt; 0</td><td>Email</td></tr>
           <tr><td>Database</td><td>connections or storage &gt; 80%</td><td>Email</td></tr>
           <tr><td>Cache hit rate drop</td><td>&lt; 70% for 30 min</td><td>Email</td></tr>
           <tr><td>Feed sync failed</td><td>any failed run</td><td>Email</td></tr>

@@ -8,9 +8,36 @@ export interface CachePurgePayloadV1 {
   gameSlugs: string[];
 }
 
+export type PlayEventType = 'play_start' | 'play_time';
+
+export interface PlayEvent {
+  type: PlayEventType;
+  gameSlug: string;
+  viewId: string;
+  seq: number;
+  durationMs?: number;
+}
+
+export interface PlayEventsPayloadV1 {
+  version: 1;
+  receivedAt: string;
+  events: PlayEvent[];
+}
+
+export interface StatsRollupPayloadV1 {
+  version: 1;
+}
+
+export interface PlayEventsRetentionPayloadV1 {
+  version: 1;
+}
+
 export interface JobPayloads {
   'feed-sync': FeedSyncPayloadV1;
   'cache-purge': CachePurgePayloadV1;
+  'play-events': PlayEventsPayloadV1;
+  'stats-rollup': StatsRollupPayloadV1;
+  'play-events-retention': PlayEventsRetentionPayloadV1;
 }
 
 export type JobName = keyof JobPayloads;

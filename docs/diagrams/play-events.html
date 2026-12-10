@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Play-events pipeline · Web Games Portal</title>
+    <link rel="stylesheet" href="assets/diagram.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Play-events pipeline: from a Game on screen to daily stats</h1>
+      <p class="meta">
+        UML sequence and ER diagrams · updated 2026-12-10 · source: spec #82 (tickets #84, #85,
+        #88), <code>docs/technical-design.md</code> §7.2, §7.6, §10 and §12, ADR 0017, ADR 0016
+      </p>
+
+      <p>
+        Month 2 spec 11 counts Plays and minutes played with our own pipeline, carrying no personal
+        data. The first figure follows one batch of events from the Game page to
+        <code>game_stats_daily</code>, then the two scheduled jobs that keep the numbers right and
+        the raw table small. The second shows the two tables. The Popular and Trending rankings
+        read <code>game_stats_daily</code> only; the home page shows them as the Trending and
+        Popular this week rows, read through the cached public catalog client. Press <b>Play</b> to walk the flow, or click any
+        step below.
+      </p>
+
+      <h2>1. One batch of events, the rollup and the nightly clean-up</h2>
+      <figure class="diagram" data-animated>
+        <svg
+          viewBox="0 0 1080 620"
+          role="img"
+          aria-label="Sequence diagram: the browser beacons play events to web, which forwards them to the API; the API rate-limits in Redis and queues one play-events job, then answers 202; the worker takes the job and inserts the events into Postgres ignoring duplicates; every minute the stats-rollup job recomputes game_stats_daily from the raw events; every night the retention job deletes raw events older than 30 days in batches."
+        >
+          <defs>
+            <marker id="arrow-pe" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="currentColor" />
+            </marker>
+            <marker id="open-pe" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10" fill="none" stroke="currentColor" stroke-width="1.5" />
+            </marker>
+          </defs>
+
+          <g class="participants">
+            <rect class="object" x="10" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="80" y="29" text-anchor="middle">Browser</text>
+            <text class="sub" x="80" y="45" text-anchor="middle">Game page</text>
+            <rect class="object" x="190" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="260" y="29" text-anchor="middle">web</text>
+            <text class="sub" x="260" y="45" text-anchor="middle">/v1 forwarder</text>
+            <rect class="object" x="370" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="440" y="29" text-anchor="middle">api</text>
+            <text class="sub" x="440" y="45" text-anchor="middle">events module</text>
+            <rect class="object" x="550" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="620" y="29" text-anchor="middle">Redis</text>
+            <text class="sub" x="620" y="45" text-anchor="middle">BullMQ · limits</text>
+            <rect class="object" x="730" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="800" y="29" text-anchor="middle">worker</text>
+            <text class="sub" x="800" y="45" text-anchor="middle">three jobs</text>
+            <rect class="object" x="910" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="980" y="29" text-anchor="middle">Postgres</text>
+            <text class="sub" x="980" y="45" text-anchor="middle">via Prisma</text>
+            <line class="lane" x1="80" y1="54" x2="80" y2="610" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="260" y1="54" x2="260" y2="610" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="440" y1="54" x2="440" y2="610" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="620" y1="54" x2="620" y2="610" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="800" y1="54" x2="800" y2="610" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="980" y1="54" x2="980" y2="610" stroke="#d6d3cb" stroke-dasharray="6 4" />
+          </g>
+
+          <g data-step="1">
+            <path class="flow" d="M80 100 H258" stroke="#1d1d1f" fill="none" marker-end="url(#open-pe)" />
+            <text class="label" x="170" y="86" text-anchor="middle">POST /v1/events</text>
+            <text class="label" x="170" y="118" text-anchor="middle">sendBeacon · 1–20 events</text>
+          </g>
+          <g data-step="2">
+            <path class="flow" d="M260 150 H438" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pe)" />
+            <text class="label" x="350" y="143" text-anchor="middle">+ Origin, Sec-Fetch-Site, IP</text>
+          </g>
+          <g data-step="3">
+            <rect class="box" x="435" y="190" width="10" height="100" fill="#fff" stroke="#1d1d1f" />
+            <path class="flow" d="M445 200 H618" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pe)" />
+            <text class="label" x="532" y="193" text-anchor="middle">rate limit 30 / IP / min</text>
+          </g>
+          <g data-step="4">
+            <path class="flow" d="M445 250 H618" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pe)" />
+            <text class="label" x="532" y="243" text-anchor="middle">add play-events job v1</text>
+          </g>
+          <g data-step="5">
+            <path class="flow dashed" d="M440 300 H82" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-pe)" />
+            <text class="label" x="350" y="293" text-anchor="middle">202, no body · 429 · 503</text>
+          </g>
+          <g data-step="6">
+            <path class="flow" d="M620 350 H798" stroke="#1d1d1f" fill="none" marker-end="url(#open-pe)" />
+            <text class="label" x="710" y="343" text-anchor="middle">play-events job</text>
+          </g>
+          <g data-step="7">
+            <path class="flow" d="M800 400 H978" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pe)" />
+            <text class="label" x="890" y="386" text-anchor="middle">INSERT play_events</text>
+            <text class="label" x="890" y="418" text-anchor="middle">skip duplicates</text>
+          </g>
+          <g data-step="8">
+            <rect class="lane" x="700" y="440" width="370" height="70" fill="none" stroke="#d6d3cb" />
+            <text class="label" x="708" y="456">loop [every minute]</text>
+            <path class="flow" d="M800 488 H978" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pe)" />
+            <text class="label" x="890" y="480" text-anchor="middle">stats-rollup: recompute today</text>
+          </g>
+          <g data-step="9">
+            <rect class="lane" x="700" y="526" width="370" height="76" fill="none" stroke="#d6d3cb" />
+            <text class="label" x="708" y="542">loop [nightly 03:30 UTC]</text>
+            <path class="flow" d="M800 576 H978" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pe)" />
+            <text class="label" x="890" y="568" text-anchor="middle">DELETE older than 30 days</text>
+            <text class="label" x="890" y="594" text-anchor="middle">5,000 per batch</text>
+          </g>
+        </svg>
+        <figcaption>
+          Boxes across the top are the participants; dashed vertical lines are their lifelines. Solid
+          arrows with a filled head are calls; an open head is a message that does not wait for an
+          answer (a beacon, a queued job); dashed arrows are responses. The thin bar is the API at
+          work. Framed <code>loop</code> blocks run on their own schedule. Time runs top to bottom.
+        </figcaption>
+        <ol class="steps">
+          <li>
+            <b>The browser sends a batch.</b> Once the Game's frame has loaded it sends one
+            <code>play_start</code>, then a <code>play_time</code> every 60 seconds while the Game is
+            on screen, and the rest of the visible time when the tab is hidden or the page closes.
+            Each event holds only the Game's slug, a random view id kept in memory, a sequence
+            number and the visible milliseconds. It uses <code>sendBeacon</code> (or
+            <code>fetch</code> with <code>keepalive</code>) and drops a failed send: nothing is
+            retried or stored on the device.
+          </li>
+          <li>
+            <b><code>web</code> forwards the request</b> to the API on the site's own origin (ADR
+            0016), passing <code>Origin</code>, <code>Sec-Fetch-Site</code> and the client IP header.
+            A cross-site write is refused with 403 <code>FORBIDDEN_ORIGIN</code>.
+          </li>
+          <li>
+            <b>The API checks the rate limit in Redis:</b> 30 requests per IP per minute. The IP is
+            only a short-lived Redis key; it is never stored in Postgres or logged. The 31st request
+            gets 429 <code>RATE_LIMITED</code>.
+          </li>
+          <li>
+            <b>The API queues one versioned job</b>, <code>{ version: 1, receivedAt, events }</code>,
+            for the whole request. It never looks the Games up, so the hot path never touches
+            Postgres.
+          </li>
+          <li>
+            <b>The API answers 202 with no body</b> and <code>Cache-Control: no-store</code>. If
+            Redis is down it answers 503 and the browser drops the batch: events are non-critical.
+          </li>
+          <li>
+            <b>The worker takes the job</b> from BullMQ. A failing job is retried 3 times with
+            backoff, then copied to the <code>play-events-dlq</code> dead-letter queue.
+          </li>
+          <li>
+            <b>The worker inserts the events in one statement.</b> It resolves slugs to Games in one
+            query, drops unknown slugs, sets <code>ts</code> to the API's <code>receivedAt</code> and
+            skips rows whose <code>(view_id, seq)</code> already exists, so a retried job counts
+            nothing twice.
+          </li>
+          <li>
+            <b>Every minute <code>stats-rollup</code> recomputes today</b> (UTC) from the raw events:
+            <code>plays</code> is the count of <code>play_start</code>, <code>minutes</code> is the
+            day's <code>play_time</code> milliseconds summed and rounded down. It sets absolute
+            values with one <code>INSERT … ON CONFLICT DO UPDATE</code>, so running it twice changes
+            nothing. In the first 10 minutes after midnight UTC it also recomputes yesterday, so
+            late events land. There are no Redis counters to drift (ADR 0017).
+          </li>
+          <li>
+            <b>Every night at 03:30 UTC <code>play-events-retention</code></b> deletes raw events
+            older than 30 days, 5,000 rows at a time until none are left. It never touches
+            <code>game_stats_daily</code>, which is kept for good, and running it twice is safe.
+            Both scheduled jobs carry a <code>{ version: 1 }</code> payload and have their own
+            dead-letter queue.
+          </li>
+        </ol>
+      </figure>
+
+      <h2>2. The two tables</h2>
+      <figure class="diagram">
+        <svg
+          viewBox="0 0 900 300"
+          role="img"
+          aria-label="ER diagram: one game has zero or many play events and zero or many daily stats rows."
+        >
+          <rect class="object" x="20" y="20" width="200" height="94" fill="#fff" stroke="#1d1d1f" />
+          <line class="lane" x1="20" y1="50" x2="220" y2="50" stroke="#d6d3cb" />
+          <text class="name" x="120" y="40" text-anchor="middle">games</text>
+          <text class="sub" x="32" y="70">PK id</text>
+          <text class="sub" x="32" y="92">slug (unique)</text>
+
+          <rect class="object" x="380" y="20" width="240" height="214" fill="#fff" stroke="#1d1d1f" />
+          <line class="lane" x1="380" y1="50" x2="620" y2="50" stroke="#d6d3cb" />
+          <text class="name" x="500" y="40" text-anchor="middle">play_events</text>
+          <text class="sub" x="392" y="70">PK id (uuid v7)</text>
+          <text class="sub" x="392" y="92">FK game_id</text>
+          <text class="sub" x="392" y="114">ts (indexed)</text>
+          <text class="sub" x="392" y="136">type (enum)</text>
+          <text class="sub" x="392" y="158">view_id · seq</text>
+          <text class="sub" x="392" y="180">duration_ms (play_time)</text>
+          <text class="sub" x="392" y="202">created_at</text>
+          <text class="sub" x="392" y="224">unique (view_id, seq)</text>
+
+          <rect class="object" x="660" y="20" width="220" height="170" fill="#fff" stroke="#1d1d1f" />
+          <line class="lane" x1="660" y1="50" x2="880" y2="50" stroke="#d6d3cb" />
+          <text class="name" x="770" y="40" text-anchor="middle">game_stats_daily</text>
+          <text class="sub" x="672" y="70">PK FK game_id</text>
+          <text class="sub" x="672" y="92">PK date (UTC)</text>
+          <text class="sub" x="672" y="114">plays</text>
+          <text class="sub" x="672" y="136">minutes</text>
+          <text class="sub" x="672" y="158">created · updated_at</text>
+          <text class="sub" x="672" y="180">index (date, plays)</text>
+
+          <path class="flow" d="M220 66 H380" stroke="#1d1d1f" fill="none" />
+          <line class="flow" x1="232" y1="58" x2="232" y2="74" stroke="#1d1d1f" />
+          <line class="flow" x1="240" y1="58" x2="240" y2="74" stroke="#1d1d1f" />
+          <circle class="box" cx="352" cy="66" r="5" fill="#fff" stroke="#1d1d1f" />
+          <path class="flow" d="M380 56 L364 66 L380 76" stroke="#1d1d1f" fill="none" />
+          <text class="label" x="300" y="56" text-anchor="middle">has</text>
+
+          <path class="flow" d="M120 114 V270 H770 V190" stroke="#1d1d1f" fill="none" />
+          <line class="flow" x1="112" y1="126" x2="128" y2="126" stroke="#1d1d1f" />
+          <line class="flow" x1="112" y1="134" x2="128" y2="134" stroke="#1d1d1f" />
+          <circle class="box" cx="770" cy="218" r="5" fill="#fff" stroke="#1d1d1f" />
+          <path class="flow" d="M760 190 L770 206 L780 190" stroke="#1d1d1f" fill="none" />
+          <text class="label" x="440" y="262" text-anchor="middle">has one row per UTC day</text>
+        </svg>
+        <figcaption>
+          Crow's-foot notation: two bars mean exactly one, a circle with a three-pronged foot means
+          zero or many. Both tables are new in spec 11 (migration
+          <code>20261210150000_play_events</code>).
+        </figcaption>
+      </figure>
+      <ul>
+        <li>
+          <code>play_events</code> holds no Account, session, cookie, device, country or IP column,
+          so it is not personal data and deleting an Account leaves nothing to remove here. A
+          <code>CHECK</code> keeps <code>duration_ms</code> set (1–65,000) for
+          <code>play_time</code> only.
+        </li>
+        <li>
+          It is a plain table, not partitioned by day; the nightly job deletes rows older than 30
+          days through the <code>ts</code> index. Partitioning is revisited with the pre-launch load
+          test (ADR 0017).
+        </li>
+        <li>
+          <code>game_stats_daily</code> is only written by the worker's rollup and never deleted.
+          It holds <code>plays</code> and <code>minutes</code> only: no unique players (there is no
+          device id), and Rating totals come from <code>ratings</code>.
+        </li>
+        <li>
+          Counts are <code>BIGINT</code> columns, because Squawk's
+          <code>prefer-bigint-over-int</code> rule runs on every migration.
+        </li>
+      </ul>
+    </main>
+    <script src="assets/player.js"></script>
+  </body>
+</html>

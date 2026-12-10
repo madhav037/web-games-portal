@@ -4,6 +4,7 @@ import { twoPlayerPath } from '../../lib/seo';
 import { soundFontVariable } from '../../lib/sound-font';
 import { thumbnailSrcSet } from '../ui/game-tile';
 import { SectionHeading } from '../ui/section-heading';
+import { SectionSubline } from '../ui/section-subline';
 
 const sides = {
   p1: {
@@ -84,9 +85,7 @@ export function TwoPlayerPanel({ games }: { games: Game[] }) {
       <SectionHeading id="two-players" seeAllHref={twoPlayerPath}>
         Two players, one screen
       </SectionHeading>
-      <p className="mt-1 mb-3 text-sm font-bold text-soft md:mt-1.5 md:mb-4 md:text-base">
-        Grab a friend and play side by side.
-      </p>
+      <SectionSubline>Grab a friend and play side by side.</SectionSubline>
       <VersusPanel games={games} size="section" />
     </section>
   );
