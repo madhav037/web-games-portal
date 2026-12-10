@@ -280,4 +280,34 @@ describe('API client', () => {
       code: 'NOT_SIGNED_IN',
     });
   });
+  it('reads the Library and saves or removes a Favorite by slug', async () => {
+    const tile = {
+      slug: 'golf-orbit',
+      title: 'Golf Orbit',
+      thumbnailUrl: 'https://img.test/g.png',
+    };
+    const read = respondWith(200, JSON.stringify({ data: { favorites: [tile] } }), {
+      'content-type': 'application/json',
+    });
+    expect(await read.client.getLibrary()).toEqual({ favorites: [tile] });
+    expect(read.requests[0]?.url).toBe('http://api.test/v1/library');
+
+    const saved = respondWith(204, '');
+    await saved.client.addFavorite('golf-orbit');
+    expect(saved.requests[0]?.method).toBe('PUT');
+    expect(saved.requests[0]?.url).toBe('http://api.test/v1/library/favorites/golf-orbit');
+
+    const removed = respondWith(204, '');
+    await removed.client.removeFavorite('golf-orbit');
+    expect(removed.requests[0]?.method).toBe('DELETE');
+    expect(removed.requests[0]?.url).toBe('http://api.test/v1/library/favorites/golf-orbit');
+
+    const guest = respondWith(
+      401,
+      JSON.stringify({ error: { code: 'NOT_SIGNED_IN', message: 'x', requestId: 'req-7' } }),
+      { 'content-type': 'application/json' },
+    );
+    const failure = await guest.client.addFavorite('golf-orbit').catch((e: unknown) => e);
+    expect(failure).toMatchObject({ status: 401, code: 'NOT_SIGNED_IN' });
+  });
 });

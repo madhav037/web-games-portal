@@ -1,7 +1,7 @@
 'use client';
 
 import { ApiError } from '@wgp/api-contract';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import {
   forgetSignedIn,
   readSignedInLetter,
@@ -11,8 +11,9 @@ import {
 } from '../../lib/account';
 import { browserApi } from '../../lib/browser-api';
 import { deviceStorage } from '../../lib/device-list';
+import { takePendingFavorite } from '../../lib/favorites';
 import { Button } from '../ui/button';
-import type { SignInSheet } from './sign-in-sheet';
+import { useSignInSheet } from './use-sign-in-sheet';
 
 const flagScript = `try{if(localStorage.getItem(${JSON.stringify(signedInKey)}))document.documentElement.dataset.signedIn=""}catch(e){}`;
 
@@ -24,7 +25,8 @@ const letterSnapshot = () => readSignedInLetter(deviceStorage());
 
 export function AccountSlot() {
   const letter = useSyncExternalStore(subscribeToSignedIn, letterSnapshot, () => null);
-  const [Sheet, setSheet] = useState<typeof SignInSheet>();
+  const signIn = useSignInSheet();
+  const signedIn = letter !== null;
 
   useEffect(() => {
     if (!readSignedInLetter(deviceStorage())) return;
@@ -40,16 +42,20 @@ export function AccountSlot() {
     return () => controller.abort();
   }, []);
 
-  const openSignIn = () => {
-    import('./sign-in-sheet')
-      .then(({ SignInSheet: Loaded }) => setSheet(() => Loaded))
-      .catch((error: unknown) => console.warn('The sign-in sheet did not load', error));
-  };
+  useEffect(() => {
+    const slug = signedIn ? takePendingFavorite(deviceStorage()) : undefined;
+    if (!slug) return;
+    browserApi()
+      .addFavorite(slug)
+      .catch((error: unknown) =>
+        console.warn('The Favorite asked for before sign-in was not saved', error),
+      );
+  }, [signedIn]);
 
   return (
     <div className="flex h-11 w-26 flex-none items-center justify-end">
       <div className="[html[data-signed-in]_&]:hidden">
-        <Button variant="outline" size="sm" onClick={openSignIn}>
+        <Button variant="outline" size="sm" onClick={() => signIn.open()}>
           Sign in
         </Button>
       </div>
@@ -58,7 +64,7 @@ export function AccountSlot() {
           {letter}
         </Button>
       </div>
-      {Sheet ? <Sheet onClose={() => setSheet(undefined)} /> : null}
+      {signIn.sheet}
     </div>
   );
 }

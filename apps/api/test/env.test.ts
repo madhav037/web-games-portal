@@ -39,4 +39,23 @@ describe('env schema', () => {
     expect(loadEnv({ ...base, RESEND_FROM: 'hi@example.com' }).RESEND_FROM).toBe('hi@example.com');
     expect(() => loadEnv({ ...base, RESEND_FROM: 'playnest' })).toThrow(/RESEND_FROM/);
   });
+
+  it('boots without Google settings, pointing at the real Google endpoints', () => {
+    const env = loadEnv({ ...base, GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '' });
+
+    expect(env.GOOGLE_CLIENT_ID).toBeUndefined();
+    expect(env.GOOGLE_CLIENT_SECRET).toBeUndefined();
+    expect(env.GOOGLE_AUTHORIZATION_URL).toBe('https://accounts.google.com/o/oauth2/v2/auth');
+    expect(env.GOOGLE_TOKEN_URL).toBe('https://oauth2.googleapis.com/token');
+    expect(env.GOOGLE_USERINFO_URL).toBe('https://openidconnect.googleapis.com/v1/userinfo');
+  });
+
+  it('takes Google endpoint overrides and refuses one that is not a URL', () => {
+    const env = loadEnv({ ...base, GOOGLE_TOKEN_URL: 'http://127.0.0.1:3004/token' });
+
+    expect(env.GOOGLE_TOKEN_URL).toBe('http://127.0.0.1:3004/token');
+    expect(() => loadEnv({ ...base, GOOGLE_USERINFO_URL: 'not a url' })).toThrow(
+      /GOOGLE_USERINFO_URL/,
+    );
+  });
 });

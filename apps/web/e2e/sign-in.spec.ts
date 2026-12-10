@@ -1,36 +1,11 @@
-import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
+import { type APIRequestContext, expect, test } from '@playwright/test';
 import { blockGameHosts } from './block-game-hosts';
-import { fakeResendUrl } from './site';
-
-let nextIp = 1;
+import { linkMailedTo, openSignIn, uniqueEmail, useFreshClientIp } from './sign-in-steps';
 
 test.beforeEach(async ({ page }, testInfo) => {
   await blockGameHosts({ page });
-  await page.setExtraHTTPHeaders({
-    'x-forwarded-for': `192.0.2.${(testInfo.workerIndex * 40 + nextIp++) % 250}`,
-  });
+  await useFreshClientIp(page, testInfo, '192.0.2');
 });
-
-const uniqueEmail = (label: string) =>
-  `${label}-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.com`;
-
-async function linkMailedTo(request: APIRequestContext, email: string): Promise<string> {
-  let link: string | undefined;
-  await expect
-    .poll(async () => {
-      const response = await request.get(`${fakeResendUrl}/emails?to=${encodeURIComponent(email)}`);
-      const { data } = (await response.json()) as { data: { text: string }[] };
-      link = data.at(-1)?.text.match(/https?:\S+/)?.[0];
-      return link;
-    })
-    .toBeTruthy();
-  return link ?? '';
-}
-
-async function openSignIn(page: Page) {
-  await page.getByRole('banner').getByRole('button', { name: 'Sign in' }).click();
-  return page.getByRole('dialog');
-}
 
 test('under 13 gets a kind answer, can keep playing and is not asked again', async ({ page }) => {
   await page.goto('/');

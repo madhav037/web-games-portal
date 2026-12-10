@@ -4,10 +4,12 @@ import { useState } from 'react';
 import { readAgeAnswer } from '../../lib/account';
 import { deviceStorage } from '../../lib/device-list';
 import { siteName } from '../../lib/site';
-import { Button } from '../ui/button';
+import { Button, buttonClassName } from '../ui/button';
 import { closeSheet, Sheet } from '../ui/sheet';
 import { AgeQuestion, ageQuestion, NoAccountYet } from './age-question';
 import { EmailLinkForm } from './email-link-form';
+
+export type SignInReason = 'heart';
 
 type Step =
   { name: 'age' } | { name: 'refused' } | { name: 'email' } | { name: 'sent'; email: string };
@@ -25,11 +27,18 @@ const titles = {
   sent: 'Check your email',
 };
 
-export function SignInSheet({ onClose }: { onClose: () => void }) {
+const heartTitle = 'Save it to your Favorites';
+
+export function SignInSheet({ reason, onClose }: { reason?: SignInReason; onClose: () => void }) {
   const [step, setStep] = useState<Step>(firstStep);
+  const fromHeart = reason === 'heart' && step.name === 'email';
 
   return (
-    <Sheet titleId="sign-in-title" title={titles[step.name]} onClose={onClose}>
+    <Sheet
+      titleId="sign-in-title"
+      title={fromHeart ? heartTitle : titles[step.name]}
+      onClose={onClose}
+    >
       <div className="mt-2 grid gap-3.5">
         {step.name === 'age' ? (
           <AgeQuestion
@@ -49,7 +58,21 @@ export function SignInSheet({ onClose }: { onClose: () => void }) {
         ) : null}
         {step.name === 'email' ? (
           <>
-            <p className="text-soft">Keep Favorites and Recently played on every device.</p>
+            <p className="text-soft">
+              {fromHeart
+                ? "Favorites need an account, so they follow you to any device. It's free, with no password."
+                : 'Keep Favorites and Recently played on every device.'}
+            </p>
+            <a
+              href="/v1/auth/google?ageConfirmed=true"
+              className={buttonClassName({ variant: 'outline' })}
+            >
+              <img src="/google-g.svg" alt="" width={20} height={20} />
+              Continue with Google
+            </a>
+            <p className="flex items-center gap-3 text-sm font-extrabold text-soft before:h-0.5 before:flex-1 before:bg-skeleton after:h-0.5 after:flex-1 after:bg-skeleton">
+              or
+            </p>
             <EmailLinkForm
               submitLabel="Email me a sign-in link"
               onSent={(email) => setStep({ name: 'sent', email })}
