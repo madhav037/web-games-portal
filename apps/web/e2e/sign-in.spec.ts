@@ -144,6 +144,9 @@ async function signedInCookie(request: APIRequestContext, baseURL: string): Prom
   return cookie?.value.split(';')[0] ?? '';
 }
 
+const withoutSurprisePick = (html: string) =>
+  html.replace(/\/game\/[a-z0-9-]+(?=(?:(?!\/game\/)[^]){0,160}?shuffle)/g, '/game/surprise');
+
 test('public pages are the same HTML signed in and signed out', async ({ playwright, baseURL }) => {
   const site = baseURL ?? 'http://localhost:3000';
   const signedIn = await playwright.request.newContext({ baseURL: site });
@@ -155,7 +158,7 @@ test('public pages are the same HTML signed in and signed out', async ({ playwri
     await signedOut.get(path);
     const without = await (await signedOut.get(path)).text();
     const withCookie = await (await signedIn.get(path, { headers: { cookie } })).text();
-    expect(withCookie).toBe(without);
+    expect(withoutSurprisePick(withCookie)).toBe(withoutSurprisePick(without));
   }
   await signedIn.dispose();
   await signedOut.dispose();
