@@ -15,7 +15,6 @@ import { isAddedThisWeek } from '../lib/new-games';
 import { pageMetadata } from '../lib/seo';
 import { siteName } from '../lib/site';
 import { homePageGraph } from '../lib/structured-data';
-import { twoPlayerSlugs } from '../lib/two-player';
 
 // shortcut: rendered on every request so the build needs no running API (catalog reads are cached instead, ADR 0011), revisit page ISR or edge caching at the hosting decision (T9/T16)
 export const dynamic = 'force-dynamic';
@@ -60,12 +59,10 @@ export default async function HomePage() {
       'Brain teasers',
       async (api) => (await api.listGames({ tag: 'brain-training', limit: fetchSize })).data,
     ),
-    loadOptional('Two-player Games', async (api) => {
-      const found = await Promise.allSettled(twoPlayerSlugs.map((slug) => api.getGame(slug)));
-      return found
-        .flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []))
-        .slice(0, 2);
-    }),
+    loadOptional(
+      'Two-player Games',
+      async (api) => (await api.listGames({ sameScreen: true, limit: 2 })).data,
+    ),
     loadOptional('The Game count', async (api) => [(await api.getCatalogSummary()).gameCount]),
   ]);
 

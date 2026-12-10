@@ -559,6 +559,36 @@ describe('feed-sync job', () => {
     ]);
   });
 
+  it('flags the hand-listed Same-screen 2-player Games, clears the flag on the rest and changes nothing on a second run', async () => {
+    await syncFeed('Playgama');
+    await prisma.game.update({
+      where: { slug: 'master-chess' },
+      data: { sameScreenTwoPlayer: false },
+    });
+    await prisma.game.update({
+      where: { slug: 'golf-orbit' },
+      data: { sameScreenTwoPlayer: true },
+    });
+    const flagged = async () =>
+      (
+        await prisma.game.findMany({
+          where: { sameScreenTwoPlayer: true },
+          orderBy: { feedGameId: 'asc' },
+          select: { feedGameId: true },
+        })
+      ).map(({ feedGameId }) => feedGameId);
+
+    await syncFeed('Playgama');
+    const afterFirstRun = await prisma.game.findMany({ orderBy: { id: 'asc' } });
+    await syncFeed('Playgama');
+
+    expect(await flagged()).toEqual(['86262', '98051']);
+    expect(await prisma.game.findMany({ orderBy: { id: 'asc' } })).toEqual(afterFirstRun);
+    expect(
+      await prisma.feedSyncRun.findFirstOrThrow({ orderBy: { startedAt: 'desc' } }),
+    ).toMatchObject({ status: 'ok', added: 0, updated: 0 });
+  });
+
   it('hides a Game missing from the download as removed-from-feed and recomputes it when it returns', async () => {
     const kept = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((id) => playgamaEntry(id));
     const returning = [playgamaEntry('i'), playgamaEntry('j', { title: 'Casino Royale' })];

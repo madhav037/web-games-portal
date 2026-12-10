@@ -418,6 +418,8 @@ export interface operations {
                 tag?: string;
                 /** @description Only Featured Games */
                 featured?: boolean;
+                /** @description Only Same-screen 2-player Games */
+                sameScreen?: boolean;
             };
             header?: never;
             path?: never;
