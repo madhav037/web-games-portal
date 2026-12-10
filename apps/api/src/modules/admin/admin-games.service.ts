@@ -31,6 +31,15 @@ export class AdminGamesService {
     return this.change(userId, slug, 'show', (db, game) => this.catalog.showGame(db, game));
   }
 
+  setSameScreen(userId: string, slug: string, sameScreen: boolean): Promise<AdminGameDetailDto> {
+    return this.change(
+      userId,
+      slug,
+      sameScreen ? 'markSameScreen' : 'unmarkSameScreen',
+      (db, game) => this.catalog.setSameScreenTwoPlayer(db, game, sameScreen),
+    );
+  }
+
   private async change(
     userId: string,
     slug: string,

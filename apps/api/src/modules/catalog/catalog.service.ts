@@ -365,11 +365,13 @@ export class CatalogService implements OnModuleDestroy {
     limit,
     q,
     status,
+    sameScreen,
   }: ListAdminGamesQuery): Promise<Page<AdminGameDto>> {
     const after = cursor === undefined ? undefined : decodeGameCursor(cursor);
     const rows = await this.prisma.game.findMany({
       where: {
         ...(status && { status }),
+        ...(sameScreen !== undefined && { sameScreenTwoPlayer: sameScreen }),
         ...(q && {
           OR: [
             { title: { contains: q, mode: 'insensitive' } },
@@ -457,6 +459,26 @@ export class CatalogService implements OnModuleDestroy {
       );
     }
     return { gameId, changed: false };
+  }
+
+  async setSameScreenTwoPlayer(
+    db: Prisma.TransactionClient,
+    slug: string,
+    sameScreen: boolean,
+  ): Promise<GameChange> {
+    const gameId = await this.gameIdOf(db, slug);
+    const { count } = await db.game.updateMany({
+      where: {
+        id: gameId,
+        OR: [
+          { sameScreenTwoPlayer: !sameScreen },
+          { sameScreenTwoPlayerOverride: { not: sameScreen } },
+          { sameScreenTwoPlayerOverride: null },
+        ],
+      },
+      data: { sameScreenTwoPlayer: sameScreen, sameScreenTwoPlayerOverride: sameScreen },
+    });
+    return { gameId, changed: count > 0 };
   }
 
   private async gameIdOf(db: Prisma.TransactionClient, slug: string): Promise<string> {

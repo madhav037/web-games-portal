@@ -8,7 +8,7 @@ import { Button } from '../ui/button';
 import { fieldClassName } from '../ui/field';
 import { AdminSkeleton, ErrorLine, Retry } from './admin-states';
 import { useAdminRefusal } from './admin-shell';
-import { StatusPill } from './status-pill';
+import { FlagPill, StatusPill } from './status-pill';
 
 const statusFilters: { label: string; status?: GameStatus }[] = [
   { label: 'All' },
@@ -23,6 +23,7 @@ export function AdminGamesList() {
   const refused = useAdminRefusal();
   const [q, setQ] = useState('');
   const [status, setStatus] = useState<GameStatus>();
+  const [sameScreen, setSameScreen] = useState(false);
   const [listing, setListing] = useState<Listing | 'loading' | 'failed'>('loading');
   const [moreFailed, setMoreFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -32,7 +33,7 @@ export function AdminGamesList() {
     const timer = setTimeout(() => {
       setListing('loading');
       adminApi(controller.signal)
-        .listAdminGames({ q: q.trim() || undefined, status })
+        .listAdminGames({ q: q.trim() || undefined, status, sameScreen: sameScreen || undefined })
         .then(({ data, meta }) => setListing({ games: data, nextCursor: meta.nextCursor }))
         .catch((error: unknown) => {
           if (!controller.signal.aborted && !refused(error)) setListing('failed');
@@ -42,7 +43,7 @@ export function AdminGamesList() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [q, status, attempt, refused]);
+  }, [q, status, sameScreen, attempt, refused]);
 
   const loadMore = async (current: Listing) => {
     if (!current.nextCursor) return;
@@ -50,6 +51,7 @@ export function AdminGamesList() {
     const query: ListAdminGamesQuery = {
       q: q.trim() || undefined,
       status,
+      sameScreen: sameScreen || undefined,
       cursor: current.nextCursor,
     };
     try {
@@ -88,13 +90,21 @@ export function AdminGamesList() {
             </Button>
           ))}
         </div>
+        <Button
+          variant={sameScreen ? 'ink' : 'outline'}
+          size="sm"
+          aria-pressed={sameScreen}
+          onClick={() => setSameScreen(!sameScreen)}
+        >
+          Same-screen 2-player
+        </Button>
       </div>
       {listing === 'loading' ? (
         <AdminSkeleton />
       ) : listing === 'failed' ? (
         <Retry onRetry={() => setAttempt(attempt + 1)} />
       ) : listing.games.length === 0 ? (
-        <p className="font-bold">No Games match. Try another title or slug, or another status.</p>
+        <p className="font-bold">No Games match. Try another title or slug, or other filters.</p>
       ) : (
         <>
           <table className="w-full border-collapse text-sm">
@@ -130,7 +140,12 @@ export function AdminGamesList() {
                     <span className="block text-xs text-soft">{game.slug}</span>
                   </td>
                   <td className="p-2">
-                    <StatusPill status={game.status} hiddenReason={game.hiddenReason} />
+                    <span className="inline-flex flex-wrap items-center gap-2">
+                      <StatusPill status={game.status} hiddenReason={game.hiddenReason} />
+                      {game.sameScreenTwoPlayer ? (
+                        <FlagPill label="2P" title="Same-screen 2-player" />
+                      ) : null}
+                    </span>
                   </td>
                 </tr>
               ))}

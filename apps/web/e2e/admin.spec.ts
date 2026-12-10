@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { expect, type Page, test } from '@playwright/test';
+import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
 import { base32Decode, totpCode, totpStep } from '../../api/src/modules/admin/totp';
 import { blockGameHosts } from './block-game-hosts';
 import { comparable, signedInCookie } from './same-html';
@@ -8,6 +8,7 @@ import { signInFromHeader, uniqueEmail, useFreshClientIp } from './sign-in-steps
 
 const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
 const hiddenSlug = 'word-finder';
+const sameScreenSlug = 'golf-orbit';
 
 function grantAdmin(email: string) {
   execFileSync('pnpm', ['--silent', 'admin:grant', email], {
@@ -47,7 +48,7 @@ test('admin pages tell search engines to stay out', async ({ page }) => {
   }
 });
 
-test('an admin sets up two-factor, hides a Game and shows it again', async ({ page, request }) => {
+async function setUpAdmin(page: Page, request: APIRequestContext): Promise<void> {
   const email = uniqueEmail('admin');
   await page.goto('/');
   await signInFromHeader(page, request, email);
@@ -69,6 +70,10 @@ test('an admin sets up two-factor, hides a Game and shows it again', async ({ pa
   await page.getByRole('button', { name: 'Turn on two-factor' }).click();
 
   await expect(page.getByRole('heading', { name: 'Games' })).toBeVisible();
+}
+
+test('an admin sets up two-factor, hides a Game and shows it again', async ({ page, request }) => {
+  await setUpAdmin(page, request);
   await page.getByRole('searchbox', { name: 'Search by title or slug' }).fill(hiddenSlug);
   await page.getByRole('link', { name: 'Word Finder' }).click();
   await expect(page).toHaveURL(`/admin/games/${hiddenSlug}`);
@@ -87,6 +92,27 @@ test('an admin sets up two-factor, hides a Game and shows it again', async ({ pa
     .poll(() => linksTo(page, '/search?q=word', hiddenSlug), { timeout: 30_000 })
     .toBeGreaterThan(0);
   await expect.poll(() => linksTo(page, '/', hiddenSlug), { timeout: 30_000 }).toBeGreaterThan(0);
+});
+
+test('an admin marks a Game Same-screen 2-player and unmarks it', async ({ page, request }) => {
+  await setUpAdmin(page, request);
+  await page.goto(`/admin/games/${sameScreenSlug}`);
+  const sameScreen = page.getByRole('switch', { name: 'Same-screen 2-player' });
+  await expect(sameScreen).toHaveAttribute('aria-checked', 'false');
+
+  await sameScreen.click();
+  await expect(sameScreen).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByText('Saved. Players see it within minutes.')).toBeVisible();
+  await expect
+    .poll(() => linksTo(page, '/two-player', sameScreenSlug), { timeout: 30_000 })
+    .toBeGreaterThan(0);
+
+  await page.goto(`/admin/games/${sameScreenSlug}`);
+  await sameScreen.click();
+  await expect(sameScreen).toHaveAttribute('aria-checked', 'false');
+  await expect
+    .poll(() => linksTo(page, '/two-player', sameScreenSlug), { timeout: 30_000 })
+    .toBe(0);
 });
 
 test('public pages are the same HTML with an admin signed in and signed out', async ({
