@@ -8,6 +8,7 @@ const variants = {
   text: 'min-h-11 px-2.5 text-sm text-soft',
   disc: 'size-21.5 flex-col gap-0 border-heavy border-on-brand sun-surface font-display text-lg leading-none shadow-press md:size-32 md:text-2xl',
   icon: 'size-11',
+  avatar: 'size-11 border-line border-on-brand sun-surface font-display text-xl leading-none',
 };
 
 const iconTones = {
@@ -17,6 +18,7 @@ const iconTones = {
 };
 
 const sizes = {
+  sm: 'min-h-11 text-base',
   md: 'min-h-12 text-base',
   lg: 'min-h-14 text-xl',
 };
@@ -34,7 +36,13 @@ type Look =
       segment?: keyof typeof segments;
     }
   | { variant: 'text'; size?: never; tone?: never; segment?: never }
-  | { variant: 'disc'; size?: never; tone?: never; segment?: never; 'aria-label': string }
+  | {
+      variant: 'disc' | 'avatar';
+      size?: never;
+      tone?: never;
+      segment?: never;
+      'aria-label': string;
+    }
   | {
       variant: 'icon';
       size?: never;

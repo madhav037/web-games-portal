@@ -1,0 +1,105 @@
+import { Injectable, type OnModuleDestroy } from '@nestjs/common';
+import { PrismaClient } from '@wgp/db';
+import { Redis } from 'ioredis';
+import { Clock } from '../../common/clock.js';
+import { UsersService } from '../users/users.service.js';
+import { newSecretToken, sha256 } from './secret-token.js';
+
+const day = 24 * 60 * 60 * 1000;
+export const sessionLifetimeSeconds = 90 * 24 * 60 * 60;
+const cacheSeconds = 5 * 60;
+
+interface CachedSession {
+  id: string;
+  userId: string;
+  email: string | null;
+  expiresAt: number;
+  lastSeenAt: number;
+}
+
+export interface ActiveSession {
+  userId: string;
+  email: string | null;
+  extended: boolean;
+}
+
+const cacheKey = (tokenHash: string) => `session:${tokenHash}`;
+
+@Injectable()
+export class SessionsService implements OnModuleDestroy {
+  constructor(
+    private readonly prisma: PrismaClient,
+    private readonly redis: Redis,
+    private readonly users: UsersService,
+    private readonly clock: Clock,
+  ) {}
+
+  async start(userId: string): Promise<string> {
+    const token = newSecretToken();
+    const now = this.clock.now();
+    await this.prisma.session.create({
+      data: {
+        userId,
+        tokenHash: sha256(token),
+        lastSeenAt: now,
+        expiresAt: new Date(now.getTime() + sessionLifetimeSeconds * 1000),
+      },
+    });
+    return token;
+  }
+
+  async resolve(token: string): Promise<ActiveSession | null> {
+    const tokenHash = sha256(token);
+    const session = await this.cached(tokenHash);
+    if (!session) return null;
+    const now = this.clock.now().getTime();
+    if (session.expiresAt <= now) {
+      await this.end(token);
+      return null;
+    }
+    const extended = now - session.lastSeenAt >= day;
+    if (extended) await this.extend(tokenHash, session, now);
+    return { userId: session.userId, email: session.email, extended };
+  }
+
+  async end(token: string): Promise<void> {
+    const tokenHash = sha256(token);
+    await this.redis.del(cacheKey(tokenHash));
+    await this.prisma.session.deleteMany({ where: { tokenHash } });
+    await this.redis.del(cacheKey(tokenHash));
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    this.redis.disconnect();
+    await this.prisma.$disconnect();
+  }
+
+  private async cached(tokenHash: string): Promise<CachedSession | null> {
+    const hit = await this.redis.get(cacheKey(tokenHash));
+    if (hit) return JSON.parse(hit) as CachedSession;
+    const row = await this.prisma.session.findUnique({ where: { tokenHash } });
+    if (!row) return null;
+    const session = {
+      id: row.id,
+      userId: row.userId,
+      email: await this.users.email(row.userId),
+      expiresAt: row.expiresAt.getTime(),
+      lastSeenAt: row.lastSeenAt.getTime(),
+    };
+    await this.cache(tokenHash, session);
+    return session;
+  }
+
+  private async extend(tokenHash: string, session: CachedSession, now: number): Promise<void> {
+    const expiresAt = now + sessionLifetimeSeconds * 1000;
+    await this.prisma.session.updateMany({
+      where: { id: session.id },
+      data: { lastSeenAt: new Date(now), expiresAt: new Date(expiresAt) },
+    });
+    await this.cache(tokenHash, { ...session, lastSeenAt: now, expiresAt });
+  }
+
+  private async cache(tokenHash: string, session: CachedSession): Promise<void> {
+    await this.redis.set(cacheKey(tokenHash), JSON.stringify(session), 'EX', cacheSeconds);
+  }
+}

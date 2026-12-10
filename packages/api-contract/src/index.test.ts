@@ -243,4 +243,41 @@ describe('API client', () => {
     const failure = await unknown.client.countChallengeOpen('zzzz2345').catch((e: unknown) => e);
     expect(failure).toMatchObject({ status: 404, code: 'CHALLENGE_NOT_FOUND' });
   });
+
+  it('asks for an email link with an empty 202 and throws RATE_LIMITED when refused', async () => {
+    const accepted = respondWith(202, '');
+    await accepted.client.requestEmailLink({ email: 'sam@example.com', ageConfirmed: true });
+    expect(accepted.requests[0]?.url).toBe('http://api.test/v1/auth/email-link');
+    expect(await accepted.requests[0]?.json()).toEqual({
+      email: 'sam@example.com',
+      ageConfirmed: true,
+    });
+
+    const limited = respondWith(
+      429,
+      JSON.stringify({ error: { code: 'RATE_LIMITED', message: 'x', requestId: 'req-5' } }),
+      { 'content-type': 'application/json' },
+    );
+    const failure = await limited.client
+      .requestEmailLink({ email: 'sam@example.com' })
+      .catch((e: unknown) => e);
+    expect(failure).toMatchObject({ status: 429, code: 'RATE_LIMITED' });
+  });
+
+  it('reads the signed-in Account and throws NOT_SIGNED_IN for a Guest', async () => {
+    const signedIn = respondWith(200, JSON.stringify({ data: { email: 'sam@example.com' } }), {
+      'content-type': 'application/json',
+    });
+    expect(await signedIn.client.getMe()).toEqual({ email: 'sam@example.com' });
+
+    const guest = respondWith(
+      401,
+      JSON.stringify({ error: { code: 'NOT_SIGNED_IN', message: 'x', requestId: 'req-6' } }),
+      { 'content-type': 'application/json' },
+    );
+    expect(await guest.client.getMe().catch((e: unknown) => e)).toMatchObject({
+      status: 401,
+      code: 'NOT_SIGNED_IN',
+    });
+  });
 });
