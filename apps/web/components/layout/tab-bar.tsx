@@ -5,7 +5,7 @@ const tabs: { href: string; label: string; icon: IconName }[] = [
   { href: '/', label: 'Home', icon: 'home' },
   { href: '/browse', label: 'Browse', icon: 'browse' },
   { href: '/search', label: 'Search', icon: 'search' },
-  { href: '/recent', label: 'Recent', icon: 'recent' },
+  { href: '/library', label: 'Library', icon: 'library' },
 ];
 
 export function TabBar() {

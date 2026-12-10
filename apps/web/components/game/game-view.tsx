@@ -8,6 +8,7 @@ import { GameGrid } from '../ui/game-grid';
 import { JsonLd } from '../ui/json-ld';
 import { SectionHeading } from '../ui/section-heading';
 import { BackToGame } from './back-to-game';
+import { FavoriteButton } from './favorite-button';
 import { FullscreenButton } from './fullscreen-button';
 import { AboutGame, GameHeading } from './game-details';
 import { GameSessionProvider } from './game-session';
@@ -40,6 +41,7 @@ export function GameView({
         <JsonLd items={gamePageGraph(game)} />
         {banner}
         <GameTopBar>
+          <FavoriteButton slug={game.slug} />
           <FullscreenButton />
           <ShareIconButton title={game.title} slug={game.slug} />
         </GameTopBar>

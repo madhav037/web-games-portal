@@ -78,6 +78,7 @@ model Game {
   categories          GameCategory[]
   tags                GameTag[]
   challenges          Challenge[]
+  favorites           Favorite[]
 
   @@unique([feedId, feedGameId])
   @@index([status, publishedAt])
@@ -187,6 +188,7 @@ model User {
   deletedAt        DateTime?      @map("deleted_at") @db.Timestamptz
   identities       AuthIdentity[]
   sessions         Session[]
+  favorites        Favorite[]
 
   @@map("users")
 }
@@ -215,4 +217,16 @@ model Session {
 
   @@index([userId])
   @@map("sessions")
+}
+
+model Favorite {
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gameId    String   @map("game_id") @db.Uuid
+  game      Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@id([userId, gameId])
+  @@index([gameId])
+  @@map("favorites")
 }

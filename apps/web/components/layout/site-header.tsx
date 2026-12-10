@@ -10,6 +10,11 @@ export function SiteHeader() {
     <header className="page-container flex flex-wrap items-center justify-between gap-x-6 gap-y-1 pt-2 pb-3 md:gap-y-3 md:pt-4 md:pb-3">
       <Wordmark />
       <div className="flex items-center gap-1 md:order-last">
+        <div className="hidden md:block">
+          <Button variant="text" href="/library">
+            Library
+          </Button>
+        </div>
         <div className="md:hidden">
           <Button variant="icon" href="/search" aria-label="Search games">
             <Icon name="search" />
