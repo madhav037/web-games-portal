@@ -11,6 +11,10 @@
     "./scrub-event": {
       "types": "./dist/scrub-event.d.ts",
       "default": "./dist/scrub-event.js"
+    },
+    "./sentry-options": {
+      "types": "./dist/sentry-options.d.ts",
+      "default": "./dist/sentry-options.js"
     }
   },
   "scripts": {

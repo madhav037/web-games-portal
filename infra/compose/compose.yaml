@@ -90,12 +90,18 @@ services:
     build:
       context: ../..
       dockerfile: infra/docker/web.Dockerfile
+      args:
+        NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN:-}
+        SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-development}
+        SENTRY_RELEASE: ${SENTRY_RELEASE:-}
     environment:
       API_BASE_URL: http://api:3001
       SITE_URL: ${SITE_URL:-http://localhost:3000}
       SITE_INDEXING: ${SITE_INDEXING:-off}
       REVALIDATE_SECRET: ${REVALIDATE_SECRET:-}
       INDEXNOW_KEY: ${INDEXNOW_KEY:-}
+      SENTRY_DSN: ${WEB_SENTRY_DSN:-}
+      SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-development}
     volumes:
       - web-next-cache:/app/apps/web/.next/cache
     ports:

@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { sentryDsnPattern } from '@wgp/observability';
 import { Expose, plainToInstance, Transform, Type } from 'class-transformer';
 import {
   IsInt,
@@ -10,8 +11,6 @@ import {
   ValidateIf,
   validateSync,
 } from 'class-validator';
-
-const sentryDsn = /^https?:\/\/\w+(?::\w*)?@[\w.-]+(?::\d+)?\/(?:.+\/)?\d+$/;
 
 export class Env {
   @Expose()
@@ -35,7 +34,9 @@ export class Env {
 
   @Expose()
   @ValidateIf((env: Env) => Boolean(env.SENTRY_DSN))
-  @Matches(sentryDsn, { message: 'SENTRY_DSN must look like https://<key>@<host>/<project id>' })
+  @Matches(sentryDsnPattern, {
+    message: 'SENTRY_DSN must look like https://<key>@<host>/<project id>',
+  })
   SENTRY_DSN?: string;
 
   @Expose()

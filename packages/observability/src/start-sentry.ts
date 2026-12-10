@@ -1,5 +1,6 @@
 import * as Sentry from '@sentry/node';
-import { personalHeaders, scrubEvent } from './scrub-event.js';
+import { scrubEvent } from './scrub-event.js';
+import { sentryDataCollection } from './sentry-options.js';
 
 export interface SentryEnv {
   SENTRY_DSN?: string;
@@ -16,19 +17,7 @@ export function startSentry(
     dsn: env.SENTRY_DSN,
     environment: env.SENTRY_ENVIRONMENT,
     release,
-    dataCollection: {
-      userInfo: false,
-      cookies: false,
-      httpHeaders: { deny: personalHeaders },
-      httpBodies: [],
-      urlQueryParams: false,
-      graphQL: { document: false, variables: false },
-      genAI: { inputs: false, outputs: false },
-      mcp: { inputs: false, outputs: false },
-      databaseQueryData: false,
-      queues: false,
-      stackFrameVariables: false,
-    },
+    dataCollection: sentryDataCollection,
     tracesSampleRate: env.SENTRY_TRACES_SAMPLE_RATE,
     beforeSend: scrubEvent,
     beforeSendTransaction: scrubEvent,
