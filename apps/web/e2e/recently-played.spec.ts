@@ -55,7 +55,7 @@ test('signing out empties Keep playing on this device', async ({ page, request }
   await expect(keepPlaying(page).getByRole('link')).toHaveText(['Golf Orbit']);
 
   await page.goto('/account');
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(page).toHaveURL('/');
 
   await expect(keepPlaying(page)).toHaveCount(0);
