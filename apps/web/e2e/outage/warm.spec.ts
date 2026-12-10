@@ -21,7 +21,10 @@ test('viewing pages with the API up stores their data for an outage', async ({ r
   for (const url of [...pagesToWarm, `/c/${code}`]) {
     const response = await request.get(url);
     expect(response.status(), url).toBe(200);
-    warmed[url] = catalogLinks(await response.text());
+    const html = await response.text();
+    if (url === '/')
+      expect(html, 'the home page shows both rankings').toMatch(/id="trending"[\s\S]*id="popular"/);
+    warmed[url] = catalogLinks(html);
     expect(
       warmed[url].filter((href) => href.startsWith('/game/')).length,
       `${url} links Games`,

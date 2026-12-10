@@ -6,6 +6,7 @@ import {
   type Game,
   type GameDetail,
   type ListGamesQuery,
+  type RankedGame,
   type SimilarGame,
 } from '@wgp/api-contract';
 import { notFound } from 'next/navigation';
@@ -71,6 +72,20 @@ export async function randomGameOrNone(): Promise<Game | undefined> {
 
 export function countGames(count: number): string {
   return `${count.toLocaleString('en-US')} ${count === 1 ? 'game' : 'games'}`;
+}
+
+export function countPlays(plays: number): string {
+  return `${plays.toLocaleString('en-US')} ${plays === 1 ? 'play' : 'plays'}`;
+}
+
+export async function listRankingsOrNone(
+  limit: number,
+): Promise<{ trending: RankedGame[]; popular: RankedGame[] }> {
+  const [trending, popular] = await Promise.all([
+    loadOptional('Trending', async (api) => (await api.listTrendingGames({ limit })).data),
+    loadOptional('Popular this week', async (api) => (await api.listPopularGames({ limit })).data),
+  ]);
+  return { trending, popular };
 }
 
 export const listingPageSize = 48;

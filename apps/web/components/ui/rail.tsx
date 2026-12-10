@@ -11,10 +11,10 @@ export function Rail({ children }: { children: ReactNode }) {
   );
 }
 
-export function RailTile({ game }: { game: TileGame }) {
+export function RailTile({ game, note }: { game: TileGame; note?: string }) {
   return (
     <li className={railTileClassName}>
-      <GameTile game={game} look="square" sizes="(min-width: 768px) 132px, 92px" />
+      <GameTile game={game} look="square" sizes="(min-width: 768px) 132px, 92px" note={note} />
     </li>
   );
 }
