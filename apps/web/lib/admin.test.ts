@@ -1,6 +1,6 @@
 import { ApiError } from '@wgp/api-contract';
 import { describe, expect, it } from 'vitest';
-import { adminGate, groupedKey, statusReason } from './admin';
+import { adminGate, groupedKey, statusReason, timeAgo } from './admin';
 import { isAdminPath } from './admin-path';
 
 describe('admin helpers', () => {
@@ -35,5 +35,20 @@ describe('admin helpers', () => {
     expect(isAdminPath('/admin/games/golf-orbit')).toBe(true);
     expect(isAdminPath('/administrator')).toBe(false);
     expect(isAdminPath(null)).toBe(false);
+  });
+});
+
+describe('timeAgo', () => {
+  const now = new Date('2026-12-10T14:00:00Z');
+  const before = (minutes: number) => new Date(now.getTime() - minutes * 60_000);
+
+  it.each([
+    [0, 'just now'],
+    [12, '12 minutes ago'],
+    [125, '2 hours ago'],
+    [24 * 60, 'yesterday'],
+    [3 * 24 * 60, '3 days ago'],
+  ])('says a report %i minutes old arrived %s', (minutes, text) => {
+    expect(timeAgo(before(minutes), now)).toBe(text);
   });
 });

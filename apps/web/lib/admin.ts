@@ -4,6 +4,7 @@ import {
   createAdminApiClient,
   type GameStatus,
   type HiddenReason,
+  type ReportReasonKey,
 } from '@wgp/api-contract/admin';
 import { browserClientOptions } from './browser-api';
 
@@ -39,3 +40,29 @@ export function statusReason(status: GameStatus, reason: HiddenReason | null): s
 }
 
 export const groupedKey = (key: string): string => key.match(/.{1,4}/g)?.join(' ') ?? key;
+
+const reportReasonLabels: Record<ReportReasonKey, string> = {
+  'not-loading': 'Won’t load',
+  stuck: 'Stuck',
+  'not-family-safe': 'Not family-safe',
+  other: 'Other',
+};
+
+export const reportReasonLabel = (reason: ReportReasonKey): string => reportReasonLabels[reason];
+
+const timeSteps: [Intl.RelativeTimeFormatUnit, number][] = [
+  ['minute', 60],
+  ['hour', 24],
+  ['day', Number.POSITIVE_INFINITY],
+];
+
+export function timeAgo(at: Date, now: Date): string {
+  const format = new Intl.RelativeTimeFormat('en-US', { numeric: 'auto' });
+  let amount = Math.max(0, Math.round((now.getTime() - at.getTime()) / 60_000));
+  if (amount === 0) return 'just now';
+  for (const [unit, size] of timeSteps) {
+    if (amount < size) return format.format(-amount, unit);
+    amount = Math.round(amount / size);
+  }
+  return format.format(-amount, 'day');
+}

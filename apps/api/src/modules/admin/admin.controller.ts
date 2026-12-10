@@ -1,11 +1,13 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Header,
   HttpCode,
   Param,
   Post,
+  Put,
   Query,
   Req,
   Res,
@@ -29,11 +31,20 @@ import {
   type AdminGameDto,
   AdminGameList,
   AdminGameResponse,
+  GameTextBody,
   ListAdminGamesQuery,
 } from '../catalog/admin-game.dto.js';
 import { CatalogService } from '../catalog/catalog.service.js';
 import { AdminAccess } from './admin-access.service.js';
 import { AdminGamesService } from './admin-games.service.js';
+import {
+  AdminReportQueue,
+  type AdminReportedGameDto,
+  ListAdminReportsQuery,
+  type ResolvedReportsDto,
+  ResolvedReportsResponse,
+} from './admin-reports.dto.js';
+import { AdminReportsService } from './admin-reports.service.js';
 import {
   type AdminMeDto,
   AdminMeResponse,
@@ -75,6 +86,7 @@ export class AdminController {
     private readonly secondFactor: SecondFactorService,
     private readonly games: AdminGamesService,
     private readonly catalog: CatalogService,
+    private readonly reports: AdminReportsService,
   ) {}
 
   @Get('me')
@@ -194,5 +206,122 @@ export class AdminController {
   ): Promise<AdminGameDetailDto> {
     const { userId } = await this.access.admit(request, response, 'panel');
     return this.games.show(userId, slug);
+  }
+
+  @Post('games/:slug/feature')
+  @HttpCode(200)
+  @Header(...personal)
+  @ApiOkResponse({
+    description: "The Game is in the home page's featured row",
+    type: AdminGameResponse,
+  })
+  @ApiConflictResponse({
+    description: 'GAME_STATUS_LOCKED for a Game that is not active',
+    type: ErrorResponse,
+  })
+  async feature(
+    @Param('slug') slug: string,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<AdminGameDetailDto> {
+    const { userId } = await this.access.admit(request, response, 'panel');
+    return this.games.feature(userId, slug);
+  }
+
+  @Post('games/:slug/unfeature')
+  @HttpCode(200)
+  @Header(...personal)
+  @ApiOkResponse({ description: 'The Game is not Featured', type: AdminGameResponse })
+  async unfeature(
+    @Param('slug') slug: string,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<AdminGameDetailDto> {
+    const { userId } = await this.access.admit(request, response, 'panel');
+    return this.games.unfeature(userId, slug);
+  }
+
+  @Get('reports')
+  @Header(...personal)
+  @ApiOkResponse({
+    description: 'Games with open reports, the newest open report first',
+    type: AdminReportQueue,
+  })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
+  async listReports(
+    @Query() query: ListAdminReportsQuery,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<Page<AdminReportedGameDto>> {
+    await this.access.admit(request, response, 'panel');
+    return this.reports.queue(query);
+  }
+
+  @Post('games/:slug/reports/resolve')
+  @HttpCode(200)
+  @Header(...personal)
+  @ApiOkResponse({
+    description: 'Every open report of the Game is resolved; none open changes nothing',
+    type: ResolvedReportsResponse,
+  })
+  async resolveReports(
+    @Param('slug') slug: string,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<ResolvedReportsDto> {
+    const { userId } = await this.access.admit(request, response, 'panel');
+    return this.reports.resolve(userId, slug);
+  }
+
+  @Put('games/:slug/text')
+  @Header(...personal)
+  @ApiOkResponse({
+    description: "Our text is saved; null or empty text goes back to the Feed's",
+    type: AdminGameResponse,
+  })
+  @ApiBadRequestResponse({
+    description: 'VALIDATION_FAILED for text over 2,000 characters',
+    type: ErrorResponse,
+  })
+  async setText(
+    @Param('slug') slug: string,
+    @Body() text: GameTextBody,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<AdminGameDetailDto> {
+    const { userId } = await this.access.admit(request, response, 'panel');
+    return this.games.setText(userId, slug, text);
+  }
+
+  @Post('games/:slug/same-screen')
+  @HttpCode(200)
+  @Header(...personal)
+  @ApiOkResponse({
+    description: 'The Game is a Same-screen 2-player Game whatever the Feed sync hand list says',
+    type: AdminGameResponse,
+  })
+  async markSameScreen(
+    @Param('slug') slug: string,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<AdminGameDetailDto> {
+    const { userId } = await this.access.admit(request, response, 'panel');
+    return this.games.setSameScreen(userId, slug, true);
+  }
+
+  @Delete('games/:slug/same-screen')
+  @Header(...personal)
+  @ApiOkResponse({
+    description:
+      'The Game is not a Same-screen 2-player Game whatever the Feed sync hand list says',
+    type: AdminGameResponse,
+  })
+  async unmarkSameScreen(
+    @Param('slug') slug: string,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<AdminGameDetailDto> {
+    const { userId } = await this.access.admit(request, response, 'panel');
+    return this.games.setSameScreen(userId, slug, false);
   }
 }

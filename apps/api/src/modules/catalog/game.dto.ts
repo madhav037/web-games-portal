@@ -16,6 +16,7 @@ import {
 import { PageMeta } from '../../common/api-schemas.js';
 import { CategoryDto } from './category.dto.js';
 import { slugPattern } from '../../common/slug.js';
+import { BooleanQuery } from '../../common/boolean-query.js';
 
 @ApiSchema({ name: 'Game' })
 export class GameDto {
@@ -162,17 +163,13 @@ export class ListGamesQuery {
 
   @ApiPropertyOptional({ type: Boolean, description: 'Only Featured Games' })
   @IsOptional()
-  @Transform(({ value }: { value: unknown }) =>
-    value === 'true' ? true : value === 'false' ? false : value,
-  )
+  @BooleanQuery()
   @IsBoolean()
   featured?: boolean;
 
   @ApiPropertyOptional({ type: Boolean, description: 'Only Same-screen 2-player Games' })
   @IsOptional()
-  @Transform(({ value }: { value: unknown }) =>
-    value === 'true' ? true : value === 'false' ? false : value,
-  )
+  @BooleanQuery()
   @IsBoolean()
   sameScreen?: boolean;
 }

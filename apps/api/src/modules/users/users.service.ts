@@ -100,6 +100,7 @@ export class UsersService implements OnModuleDestroy {
       this.prisma.rating.deleteMany({ where: { userId: id } }),
       this.prisma.playHistory.deleteMany({ where: { userId: id } }),
       this.prisma.authIdentity.deleteMany({ where: { userId: id } }),
+      this.prisma.adminSecondFactor.deleteMany({ where: { userId: id } }),
       this.prisma.challenge.updateMany({
         where: { creatorUserId: id },
         data: { creatorUserId: null },

@@ -5,16 +5,20 @@ import { PLAYGAMA, playgamaAdapter } from '@wgp/worker/playgama-source';
 import playgamaSample from '@wgp/worker/playgama-sample' with { type: 'json' };
 import { Redis } from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { type FakeGoogle, startFakeGoogle } from '../../../infra/ci/fake-google.mjs';
 import { type FakeResend, startFakeResend } from '../../../infra/ci/fake-resend.mjs';
 import { runAdminCommand } from '../src/admin-command.js';
 import { base32Decode, totpCode, totpStep } from '../src/modules/admin/totp.js';
+import { sha256 } from '../src/modules/auth/secret-token.js';
 import { captureLogs } from '@wgp/observability/testing';
+import { type GoogleSteps, googleSteps, pairOf, sessionCookie } from './google-steps.js';
 import { signInByEmail } from './sign-in.js';
 import { type StartedApi, startApi, testEnv } from './start-api.js';
 import { TestClock } from './test-clock.js';
 
 const hour = 60 * 60 * 1000;
 const stepMs = 30_000;
+const adminTotpKey = randomBytes(32).toString('base64');
 
 interface Envelope<T> {
   data: T;
@@ -33,12 +37,22 @@ interface AdminGame {
   hiddenReason: string | null;
   featured: boolean;
 }
+interface GameText {
+  description: string | null;
+  howToPlay: string | null;
+}
+interface AdminGameText extends GameText {
+  descriptionOverride: string | null;
+  howToPlayOverride: string | null;
+}
 
 describe('Admin API over HTTP', () => {
   let api: StartedApi;
   let prisma: PrismaClient;
   let redis: Redis;
   let resend: FakeResend;
+  let google: FakeGoogle;
+  let googleSignIn: GoogleSteps;
   const clock = new TestClock();
   let nextIp = 1;
   let nextEmail = 1;
@@ -105,7 +119,7 @@ describe('Admin API over HTTP', () => {
   }
 
   async function purgedSlugs(): Promise<string[][]> {
-    const ids = await redis.lrange('bull:cache-purge:wait', 0, -1);
+    const ids = (await redis.lrange('bull:cache-purge:wait', 0, -1)).reverse();
     const payloads = await Promise.all(
       ids.map((id) => redis.hget(`bull:cache-purge:${id}`, 'data')),
     );
@@ -115,14 +129,26 @@ describe('Admin API over HTTP', () => {
   const actionsFor = (slug: string) =>
     prisma.adminAction.findMany({ where: { game: { slug } }, orderBy: { id: 'asc' } });
 
+  async function command(...args: string[]): Promise<{ code: number; logs: string }> {
+    let code = -1;
+    const env = testEnv(api.postgres.getConnectionUri(), api.redis.getConnectionUrl());
+    const logs = await captureLogs(async () => {
+      code = await runAdminCommand(args, env);
+    });
+    return { code, logs: JSON.stringify(logs) };
+  }
+
   beforeAll(async () => {
-    resend = await startFakeResend();
+    [resend, google] = await Promise.all([startFakeResend(), startFakeGoogle()]);
     api = await startApi([], {
       env: {
+        ...google.env,
+        GOOGLE_CLIENT_ID: 'fake-client-id.apps.googleusercontent.com',
+        GOOGLE_CLIENT_SECRET: 'fake-client-secret',
         RESEND_BASE_URL: resend.url,
         RESEND_API_KEY: 're_test_fake',
         RESEND_FROM: 'playnest <sign-in@example.com>',
-        ADMIN_TOTP_KEY: randomBytes(32).toString('base64'),
+        ADMIN_TOTP_KEY: adminTotpKey,
       },
       clock,
     });
@@ -130,6 +156,7 @@ describe('Admin API over HTTP', () => {
     applyMigrations(databaseUrl);
     prisma = createPrismaClient(databaseUrl);
     redis = new Redis(api.redis.getConnectionUrl());
+    googleSignIn = googleSteps(api.baseUrl, google.url, () => `198.51.100.${nextIp++ % 250}`);
     await syncFeed(
       prisma,
       PLAYGAMA,
@@ -141,7 +168,7 @@ describe('Admin API over HTTP', () => {
     redis?.disconnect();
     await prisma?.$disconnect();
     await api?.stop();
-    await resend?.stop();
+    await Promise.all([resend?.stop(), google?.stop()]);
   });
 
   describe('the guard', () => {
@@ -406,6 +433,40 @@ describe('Admin API over HTTP', () => {
       expect((await purgedSlugs()).slice(jobsBefore)).toHaveLength(2);
     });
 
+    it('keeps a committed change when queueing its purge fails, logging the requestId', async () => {
+      const { cookie } = await enrolledAdmin();
+      const slug = 'tile-valley';
+      const actionsBefore = (await actionsFor(slug)).length;
+      const jobsBefore = (await purgedSlugs()).length;
+      let response = new Response();
+
+      await redis.config('SET', 'maxmemory', '1');
+      const lines = await captureLogs(async () => {
+        response = await call('POST', `/v1/admin/games/${slug}/hide`, cookie, undefined, {
+          'x-request-id': 'purge-fails-141',
+        });
+      }).finally(() => redis.config('SET', 'maxmemory', '0'));
+
+      expect(response.status).toBe(200);
+      expect(((await response.json()) as Envelope<AdminGame>).data).toMatchObject({
+        slug,
+        status: 'hidden',
+      });
+      expect(await prisma.game.findUniqueOrThrow({ where: { slug } })).toMatchObject({
+        status: 'hidden',
+      });
+      expect((await actionsFor(slug)).slice(actionsBefore).map(({ action }) => action)).toEqual([
+        'hide',
+      ]);
+      expect((await purgedSlugs()).slice(jobsBefore)).toHaveLength(0);
+      expect(lines).toContainEqual(
+        expect.objectContaining({ event: 'cache-purge-failed', requestId: 'purge-fails-141' }),
+      );
+
+      expect((await call('POST', `/v1/admin/games/${slug}/show`, cookie)).status).toBe(200);
+      expect((await purgedSlugs()).slice(jobsBefore)).toEqual([[slug]]);
+    });
+
     it.each([
       ['hidden', 'brand'],
       ['broken', null],
@@ -423,6 +484,249 @@ describe('Admin API over HTTP', () => {
       await prisma.game.update({ where: { slug }, data: { status: 'active', hiddenReason: null } });
     });
 
+    it('features and unfeatures a Game once, logging and purging each change', async () => {
+      const { cookie } = await enrolledAdmin();
+      const slug = 'sudoku-online';
+      const jobsBefore = (await purgedSlugs()).length;
+      const featuredSlugs = async () =>
+        (
+          (await (await call('GET', '/v1/admin/games?featured=true', cookie)).json()) as Envelope<
+            AdminGame[]
+          >
+        ).data.map((game) => game.slug);
+      const alreadyFeatured = await featuredSlugs();
+
+      const featured = await call('POST', `/v1/admin/games/${slug}/feature`, cookie);
+      expect(featured.status).toBe(200);
+      expect(featured.headers.get('cache-control')).toBe('private, no-store');
+      expect(((await featured.json()) as Envelope<AdminGame>).data).toMatchObject({
+        slug,
+        featured: true,
+      });
+      expect((await prisma.game.findUniqueOrThrow({ where: { slug } })).featured).toBe(true);
+      expect((await actionsFor(slug)).map(({ action }) => action)).toEqual(['feature']);
+      expect((await purgedSlugs()).slice(jobsBefore)).toEqual([[slug]]);
+      expect(new Set(await featuredSlugs())).toEqual(new Set([...alreadyFeatured, slug]));
+
+      expect((await call('POST', `/v1/admin/games/${slug}/feature`, cookie)).status).toBe(200);
+      expect(await actionsFor(slug)).toHaveLength(1);
+      expect((await purgedSlugs()).slice(jobsBefore)).toHaveLength(1);
+
+      const unfeatured = await call('POST', `/v1/admin/games/${slug}/unfeature`, cookie);
+      expect(unfeatured.status).toBe(200);
+      expect(((await unfeatured.json()) as Envelope<AdminGame>).data.featured).toBe(false);
+      expect((await prisma.game.findUniqueOrThrow({ where: { slug } })).featured).toBe(false);
+      expect((await actionsFor(slug)).map(({ action }) => action)).toEqual([
+        'feature',
+        'unfeature',
+      ]);
+      expect((await purgedSlugs()).slice(jobsBefore)).toEqual([[slug], [slug]]);
+      expect(await featuredSlugs()).not.toContain(slug);
+
+      expect((await call('POST', `/v1/admin/games/${slug}/unfeature`, cookie)).status).toBe(200);
+      expect(await actionsFor(slug)).toHaveLength(2);
+      expect((await purgedSlugs()).slice(jobsBefore)).toHaveLength(2);
+    });
+
+    it('lists only Featured Games with featured=true, and only others with featured=false', async () => {
+      const { cookie } = await enrolledAdmin();
+      const featuredBefore = await prisma.game.findMany({
+        where: { featured: true },
+        select: { slug: true },
+      });
+      await prisma.game.updateMany({ data: { featured: false } });
+      await prisma.game.update({ where: { slug: 'golf-orbit' }, data: { featured: true } });
+      const slugsFor = async (featured: boolean) =>
+        (
+          (await (
+            await call('GET', `/v1/admin/games?limit=100&featured=${featured}`, cookie)
+          ).json()) as Envelope<AdminGame[]>
+        ).data.map((game) => game.slug);
+      expect(await slugsFor(true)).toEqual(['golf-orbit']);
+      const others = await slugsFor(false);
+      expect(others).not.toContain('golf-orbit');
+      expect(others.length).toBeGreaterThan(0);
+      const invalid = await call('GET', '/v1/admin/games?featured=maybe', cookie);
+      expect(invalid.status).toBe(400);
+      await prisma.game.updateMany({ data: { featured: false } });
+      await prisma.game.updateMany({
+        where: { slug: { in: featuredBefore.map(({ slug }) => slug) } },
+        data: { featured: true },
+      });
+    });
+
+    it.each([
+      ['hidden', 'brand'],
+      ['hidden', 'manual'],
+      ['broken', null],
+    ] as const)(
+      'answers GAME_STATUS_LOCKED to featuring a %s (%s) Game',
+      async (status, hiddenReason) => {
+        const { cookie } = await enrolledAdmin();
+        const slug = 'sudoku-online';
+        await prisma.game.update({
+          where: { slug },
+          data: { status, hiddenReason, featured: false },
+        });
+        const jobsBefore = (await purgedSlugs()).length;
+        const actionsBefore = (await actionsFor(slug)).length;
+        const response = await call('POST', `/v1/admin/games/${slug}/feature`, cookie);
+        expect(response.status).toBe(409);
+        expect(await errorCode(response)).toBe('GAME_STATUS_LOCKED');
+        expect((await prisma.game.findUniqueOrThrow({ where: { slug } })).featured).toBe(false);
+        expect(await actionsFor(slug)).toHaveLength(actionsBefore);
+        expect((await purgedSlugs()).slice(jobsBefore)).toHaveLength(0);
+        await prisma.game.update({
+          where: { slug },
+          data: { status: 'active', hiddenReason: null },
+        });
+      },
+    );
+
+    it('answers GAME_NOT_FOUND to featuring an unknown Game', async () => {
+      const { cookie } = await enrolledAdmin();
+      const response = await call('POST', '/v1/admin/games/no-such-game/feature', cookie);
+      expect(response.status).toBe(404);
+      expect(await errorCode(response)).toBe('GAME_NOT_FOUND');
+    });
+
+    it("shows our own text in place of the Feed's, and clearing brings the Feed's back", async () => {
+      const { cookie } = await enrolledAdmin();
+      const slug = 'master-chess';
+      const publicGame = async () =>
+        ((await (await call('GET', `/v1/games/${slug}`)).json()) as Envelope<GameText>).data;
+      const feedText = await publicGame();
+      expect(feedText.description).toBeTruthy();
+      const purgesOf = async () =>
+        (await purgedSlugs()).filter((slugs) => slugs.includes(slug)).length;
+      const putText = (body: unknown) => call('PUT', `/v1/admin/games/${slug}/text`, cookie, body);
+
+      const saved = await putText({ description: '  Our words\nline two  ', howToPlay: null });
+      expect(saved.status).toBe(200);
+      expect(saved.headers.get('cache-control')).toBe('private, no-store');
+      expect(((await saved.json()) as Envelope<AdminGameText>).data).toMatchObject({
+        description: feedText.description,
+        howToPlay: feedText.howToPlay,
+        descriptionOverride: 'Our words\nline two',
+        howToPlayOverride: null,
+      });
+      expect(await publicGame()).toMatchObject({
+        description: 'Our words\nline two',
+        howToPlay: feedText.howToPlay,
+      });
+      expect((await actionsFor(slug)).map(({ action }) => action)).toEqual(['editText']);
+      expect(await purgesOf()).toBe(1);
+
+      expect((await putText({ description: 'Our words\nline two', howToPlay: '' })).status).toBe(
+        200,
+      );
+      expect(await actionsFor(slug)).toHaveLength(1);
+      expect(await purgesOf()).toBe(1);
+
+      const search = (await (await call('GET', '/v1/search?q=our%20words')).json()) as Envelope<
+        { slug: string }[]
+      >;
+      expect(search.data.map((game) => game.slug)).not.toContain(slug);
+
+      const cleared = await putText({ description: null, howToPlay: '   ' });
+      expect(((await cleared.json()) as Envelope<AdminGameText>).data).toMatchObject({
+        descriptionOverride: null,
+        howToPlayOverride: null,
+      });
+      expect(await publicGame()).toMatchObject({
+        description: feedText.description,
+        howToPlay: feedText.howToPlay,
+      });
+      expect((await actionsFor(slug)).map(({ action }) => action)).toEqual([
+        'editText',
+        'clearText',
+      ]);
+      expect(await purgesOf()).toBe(2);
+    });
+
+    it('answers VALIDATION_FAILED to text over 2,000 characters and keeps the old text', async () => {
+      const { cookie } = await enrolledAdmin();
+      const slug = 'sudoku-online';
+      for (const body of [
+        { description: 'x'.repeat(2001), howToPlay: null },
+        { description: null, howToPlay: 'x'.repeat(2001) },
+        { description: 5, howToPlay: null },
+      ]) {
+        const response = await call('PUT', `/v1/admin/games/${slug}/text`, cookie, body);
+        expect(response.status).toBe(400);
+        expect(await errorCode(response)).toBe('VALIDATION_FAILED');
+      }
+      const fits = await call('PUT', `/v1/admin/games/${slug}/text`, cookie, {
+        description: ` ${'x'.repeat(2000)} `,
+        howToPlay: null,
+      });
+      expect(fits.status).toBe(200);
+      expect(
+        (await prisma.game.findUniqueOrThrow({ where: { slug } })).descriptionOverride,
+      ).toHaveLength(2000);
+      await prisma.game.update({ where: { slug }, data: { descriptionOverride: null } });
+    });
+
+    it('marks and unmarks a Game Same-screen 2-player once, logging and purging each change', async () => {
+      const { cookie } = await enrolledAdmin();
+      const slug = 'golf-orbit';
+      const jobsBefore = (await purgedSlugs()).length;
+      const actionsBefore = (await actionsFor(slug)).length;
+      const newActions = async () =>
+        (await actionsFor(slug)).slice(actionsBefore).map(({ action }) => action);
+      const sameScreenSlugs = async (path: string, auth?: string) =>
+        ((await (await call('GET', path, auth)).json()) as Envelope<{ slug: string }[]>).data.map(
+          (game) => game.slug,
+        );
+
+      const marked = await call('POST', `/v1/admin/games/${slug}/same-screen`, cookie);
+      expect(marked.status).toBe(200);
+      expect(marked.headers.get('cache-control')).toBe('private, no-store');
+      expect(((await marked.json()) as Envelope<AdminGame>).data).toMatchObject({
+        sameScreenTwoPlayer: true,
+      });
+      expect(await prisma.game.findUniqueOrThrow({ where: { slug } })).toMatchObject({
+        sameScreenTwoPlayer: true,
+        sameScreenTwoPlayerOverride: true,
+      });
+      expect(await newActions()).toEqual(['markSameScreen']);
+      expect((await purgedSlugs()).slice(jobsBefore)).toEqual([[slug]]);
+      expect(await sameScreenSlugs('/v1/games?sameScreen=true&limit=100')).toContain(slug);
+      expect(await sameScreenSlugs('/v1/admin/games?sameScreen=true&limit=100', cookie)).toContain(
+        slug,
+      );
+      expect(
+        await sameScreenSlugs('/v1/admin/games?sameScreen=false&limit=100', cookie),
+      ).not.toContain(slug);
+
+      expect((await call('POST', `/v1/admin/games/${slug}/same-screen`, cookie)).status).toBe(200);
+      expect(await newActions()).toHaveLength(1);
+      expect((await purgedSlugs()).slice(jobsBefore)).toHaveLength(1);
+
+      const unmarked = await call('DELETE', `/v1/admin/games/${slug}/same-screen`, cookie);
+      expect(unmarked.status).toBe(200);
+      expect(((await unmarked.json()) as Envelope<AdminGame>).data).toMatchObject({
+        sameScreenTwoPlayer: false,
+      });
+      expect(await prisma.game.findUniqueOrThrow({ where: { slug } })).toMatchObject({
+        sameScreenTwoPlayer: false,
+        sameScreenTwoPlayerOverride: false,
+      });
+      expect(await newActions()).toEqual(['markSameScreen', 'unmarkSameScreen']);
+      expect((await purgedSlugs()).slice(jobsBefore)).toEqual([[slug], [slug]]);
+      expect(await sameScreenSlugs('/v1/games?sameScreen=true&limit=100')).not.toContain(slug);
+      expect(await sameScreenSlugs('/v1/admin/games?sameScreen=false&limit=100', cookie)).toContain(
+        slug,
+      );
+
+      expect((await call('DELETE', `/v1/admin/games/${slug}/same-screen`, cookie)).status).toBe(
+        200,
+      );
+      expect(await newActions()).toHaveLength(2);
+      expect((await purgedSlugs()).slice(jobsBefore)).toHaveLength(2);
+      await prisma.game.update({ where: { slug }, data: { sameScreenTwoPlayerOverride: null } });
+    });
+
     it('refuses a write from another site', async () => {
       const { cookie } = await enrolledAdmin();
       const response = await call('POST', '/v1/admin/games/golf-orbit/hide', cookie, undefined, {
@@ -436,16 +740,171 @@ describe('Admin API over HTTP', () => {
     });
   });
 
-  describe('the admin commands', () => {
-    async function command(...args: string[]): Promise<{ code: number; logs: string }> {
-      let code = -1;
-      const env = testEnv(api.postgres.getConnectionUri(), api.redis.getConnectionUrl());
-      const logs = await captureLogs(async () => {
-        code = await runAdminCommand(args, env);
-      });
-      return { code, logs: JSON.stringify(logs) };
+  describe('the reports queue', () => {
+    interface QueueRow {
+      slug: string;
+      title: string;
+      thumbnailUrl: string;
+      status: string;
+      hiddenReason: string | null;
+      openReports: { reason: string; count: number }[];
+      newestAt: string;
+    }
+    interface Queue {
+      data: QueueRow[];
+      meta: { nextCursor: string | null };
     }
 
+    const minute = 60 * 1000;
+    const reportAt = (
+      slug: string,
+      reason: 'notLoading' | 'stuck' | 'notFamilySafe' | 'other',
+      minutesAgo: number,
+    ) =>
+      prisma.game.findUniqueOrThrow({ where: { slug } }).then(({ id }) =>
+        prisma.report.create({
+          data: {
+            targetType: 'game',
+            gameId: id,
+            reason,
+            createdAt: new Date(Date.now() - minutesAgo * minute),
+          },
+        }),
+      );
+
+    async function queue(cookie: string, query = ''): Promise<Queue> {
+      const response = await call('GET', `/v1/admin/reports${query}`, cookie);
+      expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toBe('private, no-store');
+      return (await response.json()) as Queue;
+    }
+
+    const resolve = (cookie: string, slug: string, headers: Record<string, string> = {}) =>
+      call('POST', `/v1/admin/games/${slug}/reports/resolve`, cookie, undefined, headers);
+
+    it('groups open reports by Game with a count per reason, newest first, a page at a time', async () => {
+      await prisma.report.deleteMany();
+      const { cookie } = await enrolledAdmin();
+      await reportAt('golf-orbit', 'notLoading', 30);
+      await reportAt('golf-orbit', 'notLoading', 20);
+      await reportAt('golf-orbit', 'stuck', 5);
+      await reportAt('tile-valley', 'other', 10);
+      await reportAt('sudoku-online', 'notFamilySafe', 60);
+      const resolved = await reportAt('sudoku-online', 'stuck', 1);
+      await prisma.report.update({ where: { id: resolved.id }, data: { status: 'resolved' } });
+
+      const { data, meta } = await queue(cookie);
+      expect(meta.nextCursor).toBeNull();
+      expect(data.map(({ slug }) => slug)).toEqual(['golf-orbit', 'tile-valley', 'sudoku-online']);
+      expect(data[0]).toMatchObject({
+        slug: 'golf-orbit',
+        status: 'active',
+        hiddenReason: null,
+        openReports: [
+          { reason: 'not-loading', count: 2 },
+          { reason: 'stuck', count: 1 },
+        ],
+      });
+      expect(data[0]?.title).toEqual(expect.any(String));
+      expect(data[0]?.thumbnailUrl).toMatch(/^https:\/\//);
+      expect(Date.now() - Date.parse(data[0]?.newestAt ?? '')).toBeGreaterThanOrEqual(5 * minute);
+      expect(Date.now() - Date.parse(data[0]?.newestAt ?? '')).toBeLessThan(6 * minute);
+      expect(data[2]?.openReports).toEqual([{ reason: 'not-family-safe', count: 1 }]);
+
+      const first = await queue(cookie, '?limit=2');
+      expect(first.data.map(({ slug }) => slug)).toEqual(['golf-orbit', 'tile-valley']);
+      expect(first.meta.nextCursor).toEqual(expect.any(String));
+      const second = await queue(cookie, `?limit=2&cursor=${first.meta.nextCursor ?? ''}`);
+      expect(second.data.map(({ slug }) => slug)).toEqual(['sudoku-online']);
+      expect(second.meta.nextCursor).toBeNull();
+
+      const bad = await call('GET', '/v1/admin/reports?cursor=nonsense', cookie);
+      expect(bad.status).toBe(400);
+      expect(await errorCode(bad)).toBe('VALIDATION_FAILED');
+    });
+
+    it('resolves a Game once, logging one action, and a later report brings it back', async () => {
+      await prisma.report.deleteMany();
+      const { cookie } = await enrolledAdmin();
+      await reportAt('golf-orbit', 'notLoading', 3);
+      await reportAt('golf-orbit', 'other', 2);
+      await reportAt('tile-valley', 'stuck', 1);
+      const actionsBefore = (await actionsFor('golf-orbit')).length;
+      const jobsBefore = (await purgedSlugs()).length;
+
+      const response = await resolve(cookie, 'golf-orbit');
+      expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toBe('private, no-store');
+      expect(((await response.json()) as Envelope<{ resolved: number }>).data).toEqual({
+        resolved: 2,
+      });
+      expect((await queue(cookie)).data.map(({ slug }) => slug)).toEqual(['tile-valley']);
+      const actions = (await actionsFor('golf-orbit')).slice(actionsBefore);
+      expect(actions.map(({ action }) => action)).toEqual(['resolveReports']);
+      expect((await purgedSlugs()).length).toBe(jobsBefore);
+
+      const again = await resolve(cookie, 'golf-orbit');
+      expect(((await again.json()) as Envelope<{ resolved: number }>).data).toEqual({
+        resolved: 0,
+      });
+      expect((await actionsFor('golf-orbit')).slice(actionsBefore)).toHaveLength(1);
+
+      const reported = await call('POST', '/v1/reports', undefined, {
+        gameSlug: 'golf-orbit',
+        reason: 'stuck',
+      });
+      expect(reported.status).toBe(202);
+      const { data } = await queue(cookie);
+      expect(data.map(({ slug }) => slug)).toEqual(['golf-orbit', 'tile-valley']);
+      expect(data[0]?.openReports).toEqual([{ reason: 'stuck', count: 1 }]);
+    });
+
+    it('changes nothing for a Game with no open reports, and answers GAME_NOT_FOUND to an unknown slug', async () => {
+      await prisma.report.deleteMany();
+      const { cookie } = await enrolledAdmin();
+      const actionsBefore = await prisma.adminAction.count();
+
+      const response = await resolve(cookie, 'tile-valley');
+      expect(response.status).toBe(200);
+      expect(((await response.json()) as Envelope<{ resolved: number }>).data).toEqual({
+        resolved: 0,
+      });
+      expect(await prisma.adminAction.count()).toBe(actionsBefore);
+      expect(await queue(cookie)).toEqual({ data: [], meta: { nextCursor: null } });
+
+      const missing = await resolve(cookie, 'no-such-game');
+      expect(missing.status).toBe(404);
+      expect(await errorCode(missing)).toBe('GAME_NOT_FOUND');
+    });
+
+    it('answers non-admins with the guard, and refuses a resolve from another site', async () => {
+      await prisma.report.deleteMany();
+      await reportAt('golf-orbit', 'stuck', 1);
+
+      const guest = await call('GET', '/v1/admin/reports');
+      expect(guest.status).toBe(401);
+      expect(await errorCode(guest)).toBe('NOT_SIGNED_IN');
+      expect((await resolve('', 'golf-orbit')).status).toBe(401);
+
+      const { cookie: playerCookie } = await player();
+      const listed = await call('GET', '/v1/admin/reports', playerCookie);
+      expect(listed.status).toBe(404);
+      expect(await errorCode(listed)).toBe('NOT_FOUND');
+      expect((await resolve(playerCookie, 'golf-orbit')).status).toBe(404);
+
+      const { cookie: unverified } = await admin();
+      const refused = await call('GET', '/v1/admin/reports', unverified);
+      expect(await errorCode(refused)).toBe('SECOND_FACTOR_SETUP_REQUIRED');
+
+      const { cookie } = await enrolledAdmin();
+      const foreign = await resolve(cookie, 'golf-orbit', { origin: 'https://evil.example' });
+      expect(foreign.status).toBe(403);
+      expect(await errorCode(foreign)).toBe('FORBIDDEN_ORIGIN');
+      expect(await prisma.report.count({ where: { status: 'open' } })).toBe(1);
+    });
+  });
+
+  describe('the admin commands', () => {
     it('grants, resets and revokes the admin role without logging the email', async () => {
       const { cookie, email } = await player();
       const granted = await command('grant', email.toUpperCase());
@@ -476,6 +935,187 @@ describe('Admin API over HTTP', () => {
       expect(missing.code).toBe(1);
       expect(missing.logs).not.toContain('nobody-here');
       expect((await command('promote', 'someone@example.com')).code).toBe(2);
+    });
+  });
+
+  describe('the security pass', () => {
+    const cachedSession = async (cookie: string) =>
+      redis.exists(`session:${sha256(cookie.split('=')[1] ?? '')}`);
+
+    it('asks an admin signed in with Google for two-factor too', async () => {
+      const email = `google-admin${nextEmail++}@example.com`;
+      const cookie = pairOf(await googleSignIn.signIn(email), sessionCookie) ?? '';
+      expect(cookie).not.toBe('');
+      await prisma.user.update({ where: { email }, data: { role: 'admin' } });
+      expect(await errorCode(await call('GET', '/v1/admin/games', cookie))).toBe(
+        'SECOND_FACTOR_SETUP_REQUIRED',
+      );
+
+      const secret = await setUp(cookie);
+      expect((await enable(cookie, codeAt(secret))).status).toBe(200);
+      clock.advance(stepMs);
+      const again = pairOf(await googleSignIn.signIn(email), sessionCookie) ?? '';
+      expect(again).not.toBe('');
+      expect(await errorCode(await call('GET', '/v1/admin/games', again))).toBe(
+        'SECOND_FACTOR_REQUIRED',
+      );
+      expect((await verify(again, codeAt(secret))).status).toBe(200);
+      expect((await call('GET', '/v1/admin/games', again)).status).toBe(200);
+    });
+
+    it("verifies only the session that entered the code, not the admin's other devices", async () => {
+      const { email, secret } = await enrolledAdmin();
+      const laptop = await signInByEmail(call, resend, email);
+      const tablet = await signInByEmail(call, resend, email);
+
+      expect((await verify(laptop, codeAt(secret))).status).toBe(200);
+
+      expect(await secondFactorState(laptop)).toBe('verified');
+      expect(await secondFactorState(tablet)).toBe('required');
+      const hidden = await call('POST', '/v1/admin/games/golf-orbit/hide', tablet);
+      expect(hidden.status).toBe(403);
+      expect(await errorCode(hidden)).toBe('SECOND_FACTOR_REQUIRED');
+    });
+
+    it('asks every device for a code from the new set-up after a two-factor reset', async () => {
+      const { cookie: phone, email, secret } = await enrolledAdmin();
+      const laptop = await signInByEmail(call, resend, email);
+      expect((await verify(laptop, codeAt(secret))).status).toBe(200);
+
+      expect((await command('reset-2fa', email)).code).toBe(0);
+      const replacement = await setUp(phone);
+      expect((await enable(phone, codeAt(replacement))).status).toBe(200);
+
+      expect(await secondFactorState(phone)).toBe('verified');
+      expect(await secondFactorState(laptop)).toBe('required');
+      expect(await errorCode(await call('GET', '/v1/admin/games', laptop))).toBe(
+        'SECOND_FACTOR_REQUIRED',
+      );
+    });
+
+    it('sees a role change at once and ends every session on revoke, despite the session cache', async () => {
+      const { cookie: phone, email, secret } = await enrolledAdmin();
+      const laptop = await signInByEmail(call, resend, email);
+      expect((await verify(laptop, codeAt(secret))).status).toBe(200);
+      for (const cookie of [phone, laptop]) {
+        expect((await call('GET', '/v1/admin/games', cookie)).status).toBe(200);
+        expect(await cachedSession(cookie)).toBe(1);
+      }
+
+      await prisma.user.update({ where: { email }, data: { role: 'player' } });
+      expect(await errorCode(await call('GET', '/v1/admin/games', phone))).toBe('NOT_FOUND');
+      await prisma.user.update({ where: { email }, data: { role: 'admin' } });
+      expect((await call('GET', '/v1/admin/games', phone)).status).toBe(200);
+
+      expect((await command('revoke', email)).code).toBe(0);
+      for (const cookie of [phone, laptop]) {
+        expect(await cachedSession(cookie)).toBe(0);
+        expect(await errorCode(await call('GET', '/v1/admin/games', cookie))).toBe('NOT_SIGNED_IN');
+        expect((await call('GET', '/v1/me', cookie)).status).toBe(401);
+      }
+    });
+
+    it("drops the role and the two-factor set-up when an admin's Account is deleted", async () => {
+      const { cookie, email } = await enrolledAdmin();
+      const { id } = await prisma.user.findUniqueOrThrow({ where: { email } });
+
+      expect((await call('DELETE', '/v1/me', cookie)).status).toBe(204);
+
+      expect((await prisma.user.findUniqueOrThrow({ where: { id } })).role).toBe('player');
+      expect(await prisma.adminSecondFactor.count({ where: { userId: id } })).toBe(0);
+      const again = await signInByEmail(call, resend, email);
+      expect(await errorCode(await call('GET', '/v1/admin/me', again))).toBe('NOT_FOUND');
+    });
+
+    it('writes no email, key, code, cookie, IP or secret to the logs', async () => {
+      const email = `log-sample${nextEmail++}@example.com`;
+      const ip = '192.0.2.77';
+      const fromIp = (method: string, path: string, cookie?: string, body?: unknown) =>
+        call(method, path, cookie, body, { 'x-forwarded-for': ip });
+      const runCommand = (...args: string[]) =>
+        runAdminCommand(
+          args,
+          testEnv(api.postgres.getConnectionUri(), api.redis.getConnectionUrl()),
+        );
+      const codes: string[] = [];
+      const codeAtLogged = (secret: Buffer, offsetSteps = 0) => {
+        const code = codeAt(secret, offsetSteps);
+        codes.push(code);
+        return code;
+      };
+      let key = '';
+      let phone = '';
+      let laptop = '';
+      let storedSecret = Buffer.alloc(0);
+
+      const lines = await captureLogs(async () => {
+        phone = await signInByEmail(fromIp, resend, email);
+        expect(await runCommand('grant', email)).toBe(0);
+        const setup = await fromIp('POST', '/v1/admin/second-factor/setup', phone);
+        key = ((await setup.json()) as Envelope<Setup>).data.key;
+        const secret = base32Decode(key);
+        const wrong = codeAtLogged(secret, 3);
+        expect(
+          (await fromIp('POST', '/v1/admin/second-factor/enable', phone, { code: wrong })).status,
+        ).toBe(400);
+        const enabling = { code: codeAtLogged(secret) };
+        expect(
+          (await fromIp('POST', '/v1/admin/second-factor/enable', phone, enabling)).status,
+        ).toBe(200);
+        const used = await fromIp('POST', '/v1/admin/second-factor/verify', phone, enabling);
+        expect(used.status).toBe(400);
+        storedSecret = Buffer.from(
+          (await prisma.adminSecondFactor.findFirstOrThrow({ where: { user: { email } } }))
+            .secretCiphertext,
+        );
+        clock.advance(stepMs);
+        laptop = await signInByEmail(fromIp, resend, email);
+        const verifying = { code: codeAtLogged(secret) };
+        expect(
+          (await fromIp('POST', '/v1/admin/second-factor/verify', laptop, verifying)).status,
+        ).toBe(200);
+        for (const action of ['hide', 'show']) {
+          expect(
+            (await fromIp('POST', `/v1/admin/games/golf-orbit/${action}`, laptop)).status,
+          ).toBe(200);
+        }
+        const text = { description: `Ours, by ${email}`, howToPlay: null };
+        expect((await fromIp('PUT', '/v1/admin/games/golf-orbit/text', laptop, text)).status).toBe(
+          200,
+        );
+        expect(
+          (
+            await fromIp('PUT', '/v1/admin/games/golf-orbit/text', laptop, {
+              description: null,
+              howToPlay: null,
+            })
+          ).status,
+        ).toBe(200);
+        expect(await runCommand('reset-2fa', email)).toBe(0);
+        expect(await runCommand('revoke', email)).toBe(0);
+      });
+
+      const logged = JSON.stringify(lines);
+      expect(lines.some((line) => JSON.stringify(line).includes('admin-action'))).toBe(true);
+      const secrets = [
+        email,
+        email.split('@')[0] ?? '',
+        ip,
+        key,
+        phone.split('=')[1] ?? '',
+        laptop.split('=')[1] ?? '',
+        adminTotpKey,
+        storedSecret.toString('base64'),
+        storedSecret.toString('hex'),
+      ];
+      for (const secret of secrets) {
+        expect(secret.length).toBeGreaterThan(4);
+        expect(logged).not.toContain(secret);
+      }
+      expect(codes).toHaveLength(3);
+      for (const code of codes) {
+        expect(logged).not.toMatch(new RegExp(`(^|[^0-9])${code}([^0-9]|$)`));
+      }
     });
   });
 });

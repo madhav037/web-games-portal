@@ -24,6 +24,7 @@ export class AdminRoleService implements OnModuleDestroy {
     if (!userId) return false;
     if (command !== 'grant') {
       await this.prisma.adminSecondFactor.deleteMany({ where: { userId } });
+      await this.sessions.forgetSecondFactors(userId);
     }
     if (command === 'revoke') await this.sessions.endAll(userId);
     this.logger.log({ event: `admin-${command}`, userId });
