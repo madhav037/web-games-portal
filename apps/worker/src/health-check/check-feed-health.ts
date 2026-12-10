@@ -1,11 +1,12 @@
 import { Logger } from '@nestjs/common';
-import type { PrismaClient } from '@wgp/db';
+import type { GameStatus, PrismaClient } from '@wgp/db';
 import { PLAYGAMA } from '../feed-sync/sync-feed.js';
 
 export const PLAYGAMA_GAME_ORIGIN = 'https://playgama.com';
 
 const probeTimeoutMs = 15_000;
 const probesAtATime = 4;
+const safetyStopPercent = 20;
 const userAgent = 'Mozilla/5.0 (compatible; GameHealthCheck/1.0)';
 
 const logger = new Logger('HealthCheck');
@@ -20,6 +21,7 @@ interface CheckedGame {
   id: string;
   slug: string;
   embedUrl: string;
+  status: GameStatus;
 }
 
 interface GameResult {
@@ -44,16 +46,31 @@ export async function checkFeedHealth(
   const startedAt = new Date();
   try {
     const games = await prisma.game.findMany({
-      where: { feedId: feed.id, status: 'active' },
-      select: { id: true, slug: true, embedUrl: true },
+      where: { feedId: feed.id, status: { in: ['active', 'broken'] } },
+      select: { id: true, slug: true, embedUrl: true, status: true },
       orderBy: { slug: 'asc' },
     });
     const results = await checkGames(games, gameOrigin);
     const failed = results.filter(({ failedProbes }) => failedProbes === 2);
+    const safetyStop = failed.length * 100 > results.length * safetyStopPercent;
     const checkedAt = new Date();
-    const broken = await prisma.game.updateManyAndReturn({
-      where: { id: { in: failed.map(({ game }) => game.id) }, status: 'active' },
-      data: { status: 'broken' },
+    const broken = safetyStop
+      ? []
+      : await prisma.game.updateManyAndReturn({
+          where: { id: { in: failed.map(({ game }) => game.id) }, status: 'active' },
+          data: { status: 'broken' },
+          select: { id: true, slug: true },
+        });
+    const recovered = await prisma.game.updateManyAndReturn({
+      where: {
+        id: {
+          in: results
+            .filter(({ game, failedProbes }) => game.status === 'broken' && failedProbes < 2)
+            .map(({ game }) => game.id),
+        },
+        status: 'broken',
+      },
+      data: { status: 'active' },
       select: { id: true, slug: true },
     });
     const brokenIds = new Set(broken.map(({ id }) => id));
@@ -76,13 +93,20 @@ export async function checkFeedHealth(
       checked: results.length,
       failed: failed.length,
       newlyBroken: broken.length,
-      recovered: 0,
+      recovered: recovered.length,
     };
+    const outcome = safetyStop
+      ? { status: 'failed' as const, cause: 'safety-stop' }
+      : { status: 'ok' as const };
     await prisma.healthCheckRun.create({
-      data: { feedId: feed.id, startedAt, finishedAt: new Date(), status: 'ok', ...counts },
+      data: { feedId: feed.id, startedAt, finishedAt: new Date(), ...outcome, ...counts },
     });
-    logger.log({ message: 'Health check run finished', feed: feedName, status: 'ok', ...counts });
-    return broken.map(({ slug }) => slug).sort();
+    if (safetyStop) {
+      logger.error({ message: 'Health check run failed', feed: feedName, ...outcome, ...counts });
+    } else {
+      logger.log({ message: 'Health check run finished', feed: feedName, ...outcome, ...counts });
+    }
+    return [...broken, ...recovered].map(({ slug }) => slug).sort();
   } catch (error) {
     const cause = error instanceof Error ? error.message : String(error);
     logger.error({ message: 'Health check run failed', feed: feedName, status: 'failed', cause });

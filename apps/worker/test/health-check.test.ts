@@ -122,6 +122,9 @@ describe('health-check job', () => {
     });
   }
 
+  const healthy = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({ slug: `healthy-${index + 1}` }));
+
   async function runHealthCheck(feedName = 'Playgama'): Promise<void> {
     const jobId = await jobQueue.add('health-check', { version: 1, feedName });
     const job = await Job.fromId(healthCheckQueue, jobId);
@@ -152,13 +155,24 @@ describe('health-check job', () => {
   }
 
   it('marks a Game failing both probes broken, keeps one failing once active and records the run', async () => {
-    await addGames('Playgama', [{ slug: 'dead' }, { slug: 'flaky' }, { slug: 'fine' }]);
+    await addGames('Playgama', [
+      { slug: 'dead' },
+      { slug: 'flaky' },
+      { slug: 'fine' },
+      ...healthy(2),
+    ]);
     answers.set('/export/game/dead', [404]);
     answers.set('/export/game/flaky', [503, 200]);
 
     await runHealthCheck();
 
-    expect(await statuses()).toEqual({ dead: 'broken', flaky: 'active', fine: 'active' });
+    expect(await statuses()).toEqual({
+      dead: 'broken',
+      flaky: 'active',
+      fine: 'active',
+      'healthy-1': 'active',
+      'healthy-2': 'active',
+    });
     const checks = await prisma.gameHealthCheck.findMany({
       include: { game: { select: { slug: true } } },
     });
@@ -185,7 +199,7 @@ describe('health-check job', () => {
     expect(await prisma.healthCheckRun.findMany()).toEqual([
       expect.objectContaining({
         status: 'ok',
-        checked: 3,
+        checked: 5,
         failed: 1,
         newlyBroken: 1,
         recovered: 0,
@@ -200,7 +214,7 @@ describe('health-check job', () => {
           message: 'Health check run finished',
           feed: 'Playgama',
           status: 'ok',
-          checked: 3,
+          checked: 5,
           failed: 1,
           newlyBroken: 1,
           recovered: 0,
@@ -226,13 +240,15 @@ describe('health-check job', () => {
   });
 
   it('records the error name when a Game page gives no answer', async () => {
-    await addGames('Playgama', [{ slug: 'gone' }]);
+    await addGames('Playgama', [{ slug: 'gone' }, ...healthy(4)]);
     answers.set('/export/game/gone', ['reset']);
 
     await runHealthCheck();
 
-    expect(await statuses()).toEqual({ gone: 'broken' });
-    expect(await prisma.gameHealthCheck.findFirstOrThrow()).toMatchObject({
+    expect((await statuses()).gone).toBe('broken');
+    expect(
+      await prisma.gameHealthCheck.findFirstOrThrow({ where: { game: { slug: 'gone' } } }),
+    ).toMatchObject({
       passed: false,
       failedProbes: 2,
       lastStatus: null,
@@ -240,7 +256,7 @@ describe('health-check job', () => {
     });
   });
 
-  it('never probes Hidden or broken Games or the Games of other Feeds', async () => {
+  it('probes active and broken Games but never Hidden Games or the Games of other Feeds', async () => {
     await addGames('Playgama', [
       { slug: 'hidden', status: 'hidden' },
       { slug: 'already-broken', status: 'broken' },
@@ -254,7 +270,10 @@ describe('health-check job', () => {
     await runHealthCheck();
     await runHealthCheck('GameDistribution');
 
-    expect(probes.map(({ path }) => path)).toEqual(['/export/game/fine?clid=test-clid']);
+    expect([...new Set(probes.map(({ path }) => path))].sort()).toEqual([
+      '/export/game/already-broken?clid=test-clid',
+      '/export/game/fine?clid=test-clid',
+    ]);
     expect(await statuses()).toEqual({
       'already-broken': 'broken',
       fine: 'active',
@@ -265,12 +284,13 @@ describe('health-check job', () => {
       (await prisma.gameHealthCheck.findMany({ include: { game: true } })).map(
         ({ game }) => game.slug,
       ),
-    ).toEqual(['fine']);
+    ).toEqual(expect.arrayContaining(['already-broken', 'fine']));
+    expect(await prisma.gameHealthCheck.count()).toBe(2);
     expect(await prisma.healthCheckRun.count()).toBe(1);
   });
 
   it('queues one cache-purge with the changed slugs, none when nothing changed, and gives the same statuses when run twice', async () => {
-    await addGames('Playgama', [{ slug: 'dead-1' }, { slug: 'dead-2' }, { slug: 'fine' }]);
+    await addGames('Playgama', [{ slug: 'dead-1' }, { slug: 'dead-2' }, ...healthy(8)]);
     answers.set('/export/game/dead-1', [404]);
     answers.set('/export/game/dead-2', [500]);
 
@@ -278,12 +298,16 @@ describe('health-check job', () => {
     const afterFirst = await statuses();
     await runHealthCheck();
 
-    expect(afterFirst).toEqual({ 'dead-1': 'broken', 'dead-2': 'broken', fine: 'active' });
+    expect(afterFirst).toMatchObject({
+      'dead-1': 'broken',
+      'dead-2': 'broken',
+      'healthy-8': 'active',
+    });
     expect(await statuses()).toEqual(afterFirst);
     expect(await cachePurgePayloads()).toEqual([{ version: 1, gameSlugs: ['dead-1', 'dead-2'] }]);
     expect(await prisma.healthCheckRun.findMany({ orderBy: { startedAt: 'asc' } })).toEqual([
-      expect.objectContaining({ checked: 3, newlyBroken: 2 }),
-      expect.objectContaining({ checked: 1, newlyBroken: 0 }),
+      expect.objectContaining({ status: 'ok', checked: 10, failed: 2, newlyBroken: 2 }),
+      expect.objectContaining({ status: 'ok', checked: 10, failed: 2, newlyBroken: 0 }),
     ]);
   });
 
@@ -294,5 +318,106 @@ describe('health-check job', () => {
 
     expect(await cachePurgePayloads()).toEqual([]);
     expect(await statuses()).toEqual({ fine: 'active' });
+  });
+
+  it('brings back a broken Game when a probe passes, counts it as recovered and purges its page', async () => {
+    await addGames('Playgama', [
+      { slug: 'back', status: 'broken' },
+      { slug: 'blip', status: 'broken' },
+      { slug: 'still-dead', status: 'broken' },
+      ...healthy(7),
+    ]);
+    answers.set('/export/game/blip', [503, 200]);
+    answers.set('/export/game/still-dead', [404]);
+
+    await runHealthCheck();
+
+    expect(await statuses()).toMatchObject({
+      back: 'active',
+      blip: 'active',
+      'still-dead': 'broken',
+    });
+    expect(await cachePurgePayloads()).toEqual([{ version: 1, gameSlugs: ['back', 'blip'] }]);
+    expect(await prisma.healthCheckRun.findMany()).toEqual([
+      expect.objectContaining({
+        status: 'ok',
+        checked: 10,
+        failed: 1,
+        newlyBroken: 0,
+        recovered: 2,
+        cause: null,
+      }),
+    ]);
+    expect(healthCheckLogs()).toEqual([
+      expect.objectContaining({
+        message: expect.objectContaining({ status: 'ok', recovered: 2, newlyBroken: 0 }),
+      }),
+    ]);
+  });
+
+  it('marks Games broken when exactly 20% of the probed Games fail both probes', async () => {
+    await addGames('Playgama', [{ slug: 'dead-1' }, { slug: 'dead-2' }, ...healthy(8)]);
+    answers.set('/export/game/dead-1', [404]);
+    answers.set('/export/game/dead-2', [404]);
+
+    await runHealthCheck();
+
+    expect(await statuses()).toMatchObject({ 'dead-1': 'broken', 'dead-2': 'broken' });
+    expect(await prisma.healthCheckRun.findFirstOrThrow()).toMatchObject({
+      status: 'ok',
+      failed: 2,
+      newlyBroken: 2,
+    });
+  });
+
+  it('marks nothing broken but still recovers Games when more than 20% fail, and records a safety stop', async () => {
+    await addGames('Playgama', [
+      { slug: 'dead-1' },
+      { slug: 'dead-2' },
+      { slug: 'dead-3' },
+      { slug: 'back', status: 'broken' },
+      ...healthy(6),
+    ]);
+    for (const slug of ['dead-1', 'dead-2', 'dead-3']) {
+      answers.set(`/export/game/${slug}`, [404]);
+    }
+
+    await runHealthCheck();
+
+    expect(await statuses()).toMatchObject({
+      'dead-1': 'active',
+      'dead-2': 'active',
+      'dead-3': 'active',
+      back: 'active',
+    });
+    expect(
+      await prisma.gameHealthCheck.findFirstOrThrow({ where: { game: { slug: 'dead-1' } } }),
+    ).toMatchObject({ passed: false, failedProbes: 2, lastStatus: 404, brokenAt: null });
+    expect(await cachePurgePayloads()).toEqual([{ version: 1, gameSlugs: ['back'] }]);
+    expect(await prisma.healthCheckRun.findMany()).toEqual([
+      expect.objectContaining({
+        status: 'failed',
+        cause: 'safety-stop',
+        checked: 10,
+        failed: 3,
+        newlyBroken: 0,
+        recovered: 1,
+      }),
+    ]);
+    expect(healthCheckLogs()).toEqual([
+      expect.objectContaining({
+        level: 'error',
+        message: {
+          message: 'Health check run failed',
+          feed: 'Playgama',
+          status: 'failed',
+          cause: 'safety-stop',
+          checked: 10,
+          failed: 3,
+          newlyBroken: 0,
+          recovered: 1,
+        },
+      }),
+    ]);
   });
 });
