@@ -76,13 +76,14 @@ export function TwoFactorCard({ setUp, onDone }: { setUp: boolean; onDone: () =>
           <p className="text-sm text-soft">
             Google Authenticator, 1Password, Authy or any app that shows six-digit codes.
           </p>
+          <SetupQrCode uri={setup.uri} />
           <div>
             <Button variant="outline" size="sm" href={setup.uri}>
               On this phone: open the app
             </Button>
           </div>
           <p className="text-sm text-soft">
-            On a computer, add an account by hand and type this key (time-based):
+            Or add an account by hand and type this key (time-based):
           </p>
           <p className="rounded-md bg-panel p-3 font-display text-lg font-bold tracking-wider break-all">
             {groupedKey(setup.key)}
@@ -99,6 +100,37 @@ export function TwoFactorCard({ setUp, onDone }: { setUp: boolean; onDone: () =>
         </li>
       </ol>
     </Card>
+  );
+}
+
+function SetupQrCode({ uri }: { uri: string }) {
+  const [image, setImage] = useState<string>();
+
+  useEffect(() => {
+    let current = true;
+    void import('qrcode')
+      .then(({ toDataURL }) => toDataURL(uri, { margin: 2, width: 200 }))
+      .then((url) => {
+        if (current) setImage(url);
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [uri]);
+
+  if (!image) return null;
+  return (
+    <>
+      <p className="text-sm text-soft">Scan this code with the app:</p>
+      <img
+        src={image}
+        alt={`QR code that adds ${siteName} to your authenticator app`}
+        width={200}
+        height={200}
+        className="rounded-md"
+      />
+    </>
   );
 }
 
