@@ -14,11 +14,11 @@ import {
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { ErrorResponse } from '../../common/api-schemas.js';
 import { clientIp } from '../../common/client-ip.js';
-import { AppError } from '../../common/errors.js';
 import { ConfirmEmailLinkBody, type MeDto, MeResponse, RequestEmailLinkBody } from './auth.dto.js';
 import { EmailLinkService } from './email-link.service.js';
 import { clearSessionCookie, readSessionCookie, setSessionCookie } from './session-cookie.js';
 import { SessionsService, sessionLifetimeSeconds } from './sessions.service.js';
+import { signedInAccount } from './signed-in.js';
 
 const personal = ['Cache-Control', 'private, no-store'] as const;
 
@@ -97,10 +97,7 @@ export class AuthController {
     @Req() request: IncomingMessage,
     @Res({ passthrough: true }) response: ServerResponse,
   ): Promise<MeDto> {
-    const token = readSessionCookie(request);
-    const session = token ? await this.sessions.resolve(token) : null;
-    if (!token || !session) throw new AppError('NOT_SIGNED_IN', 'Not signed in');
-    if (session.extended) setSessionCookie(response, token, sessionLifetimeSeconds);
-    return { email: session.email };
+    const { email } = await signedInAccount(this.sessions, request, response);
+    return { email };
   }
 }

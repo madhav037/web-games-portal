@@ -9,6 +9,7 @@ import { AuthModule } from './modules/auth/auth.module.js';
 import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { ChallengesModule } from './modules/challenges/challenges.module.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { LibraryModule } from './modules/library/library.module.js';
 
 @Module({})
 export class AppModule {
@@ -20,7 +21,14 @@ export class AppModule {
     return {
       module: AppModule,
       global: true,
-      imports: [HealthModule, CatalogModule, ChallengesModule, AuthModule, ...imports],
+      imports: [
+        HealthModule,
+        CatalogModule,
+        ChallengesModule,
+        AuthModule,
+        LibraryModule,
+        ...imports,
+      ],
       providers: [
         { provide: Env, useValue: env },
         { provide: Clock, useValue: clock },

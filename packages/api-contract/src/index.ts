@@ -20,6 +20,7 @@ export type CreatedChallenge = Schemas['CreatedChallenge'];
 export type RequestEmailLink = Schemas['RequestEmailLink'];
 export type ConfirmEmailLink = Schemas['ConfirmEmailLink'];
 export type Me = Schemas['Me'];
+export type Library = Schemas['Library'];
 export type ListGamesQuery = NonNullable<paths['/v1/games']['get']['parameters']['query']>;
 export type ListTagsQuery = NonNullable<paths['/v1/tags']['get']['parameters']['query']>;
 export type SearchGamesQuery = paths['/v1/search']['get']['parameters']['query'];
@@ -138,6 +139,15 @@ export function createApiClient(options: ClientOptions) {
     },
     async getMe(): Promise<Me> {
       return unwrap(await client.GET('/v1/me')).data;
+    },
+    async getLibrary(): Promise<Library> {
+      return unwrap(await client.GET('/v1/library')).data;
+    },
+    async addFavorite(slug: string): Promise<void> {
+      expectOk(await client.PUT('/v1/library/favorites/{slug}', { params: { path: { slug } } }));
+    },
+    async removeFavorite(slug: string): Promise<void> {
+      expectOk(await client.DELETE('/v1/library/favorites/{slug}', { params: { path: { slug } } }));
     },
   };
 }

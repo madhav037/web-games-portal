@@ -1,0 +1,20 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { AppError } from '../../common/errors.js';
+import { readSessionCookie, setSessionCookie } from './session-cookie.js';
+import {
+  type ActiveSession,
+  type SessionsService,
+  sessionLifetimeSeconds,
+} from './sessions.service.js';
+
+export async function signedInAccount(
+  sessions: SessionsService,
+  request: IncomingMessage,
+  response: ServerResponse,
+): Promise<ActiveSession> {
+  const token = readSessionCookie(request);
+  const session = token ? await sessions.resolve(token) : null;
+  if (!token || !session) throw new AppError('NOT_SIGNED_IN', 'Not signed in');
+  if (session.extended) setSessionCookie(response, token, sessionLifetimeSeconds);
+  return session;
+}
