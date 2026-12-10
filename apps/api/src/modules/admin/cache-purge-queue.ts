@@ -12,7 +12,15 @@ export class CachePurgeQueue implements OnModuleDestroy {
   }
 
   async purge(gameSlug: string): Promise<void> {
-    await this.queue.add('cache-purge', { version: 1, gameSlugs: [gameSlug] });
+    try {
+      await this.queue.add('cache-purge', { version: 1, gameSlugs: [gameSlug] });
+    } catch (error) {
+      this.logger.error({
+        event: 'cache-purge-failed',
+        game: gameSlug,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
 
   async onModuleDestroy(): Promise<void> {

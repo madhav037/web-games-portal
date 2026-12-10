@@ -63,12 +63,14 @@ export class AdminGamesService {
     action: AdminActionRecord['action'],
     apply: GameAction,
   ): Promise<AdminGameDetailDto> {
-    await this.prisma.$transaction(async (db) => {
-      const { gameId, changed } = await apply(db, slug);
-      if (!changed) return;
-      await this.actions.record(db, { userId, action, game: { id: gameId, slug } });
-      await this.cachePurge.purge(slug);
+    const changed = await this.prisma.$transaction(async (db) => {
+      const change = await apply(db, slug);
+      if (change.changed) {
+        await this.actions.record(db, { userId, action, game: { id: change.gameId, slug } });
+      }
+      return change.changed;
     });
+    if (changed) await this.cachePurge.purge(slug);
     return this.game(slug);
   }
 }
