@@ -10,7 +10,7 @@ test('robots.txt lets every crawler in and names the AI search crawlers', async 
   const robots = await (await request.get('/robots.txt')).text();
 
   expect(robots).toMatch(/User-Agent: \*\s+Allow: \//);
-  expect(robots).not.toContain('Disallow');
+  expect(robots.match(/^Disallow: .*$/gm)).toEqual(['Disallow: /admin', 'Disallow: /admin']);
   for (const crawler of [
     'OAI-SearchBot',
     'ChatGPT-User',

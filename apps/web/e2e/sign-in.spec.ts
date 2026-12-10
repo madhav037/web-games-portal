@@ -126,7 +126,7 @@ test('public pages are the same HTML signed in and signed out', async ({ playwri
   const site = baseURL ?? 'http://localhost:3000';
   const signedIn = await playwright.request.newContext({ baseURL: site });
   const signedOut = await playwright.request.newContext({ baseURL: site });
-  const cookie = await signedInCookie(signedIn, site, '192.0.2.251');
+  const cookie = await signedInCookie(signedIn, site);
   expect((await signedIn.get('/v1/me', { headers: { cookie } })).status()).toBe(200);
 
   for (const path of ['/', '/game/golf-orbit', '/browse']) {
