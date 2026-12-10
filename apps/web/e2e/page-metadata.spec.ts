@@ -15,6 +15,7 @@ const pages = [
   { visit: '/category/puzzle?page=2', canonical: '/category/puzzle' },
   { visit: '/tag/relaxing?page=2', canonical: '/tag/relaxing' },
   { visit: '/browse?page=2', canonical: '/browse' },
+  { visit: '/two-player?page=2', canonical: '/two-player' },
 ];
 
 for (const { visit, canonical } of pages) {
@@ -40,12 +41,21 @@ for (const { visit, canonical } of pages) {
 
 test('every page carries a title and description of its own', async ({ page }) => {
   const seen = new Set<string>();
-  for (const path of ['/', '/browse', '/category/puzzle', '/tag/relaxing', '/search', '/recent']) {
+  const paths = [
+    '/',
+    '/browse',
+    '/two-player',
+    '/category/puzzle',
+    '/tag/relaxing',
+    '/search',
+    '/recent',
+  ];
+  for (const path of paths) {
     await page.goto(path);
     seen.add(`${await page.title()} | ${await content(page, 'meta[name="description"]')}`);
   }
 
-  expect(seen.size).toBe(6);
+  expect(seen.size).toBe(paths.length);
 });
 
 test('a Game page previews with the Game’s own picture', async ({ page }) => {

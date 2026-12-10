@@ -112,6 +112,32 @@ describe('Challenge links over HTTP', () => {
     }
   });
 
+  it('keeps the line the sender picked and reads it back', async () => {
+    const response = await create({ gameSlug: 'golf-orbit', messageKey: 'your-turn' });
+    const { code, message } = ((await response.json()) as CreatedChallenge).data;
+
+    expect(message).toBe('Your turn next!');
+    expect(((await (await read(code)).json()) as Challenge).data).toMatchObject({
+      messageKey: 'your-turn',
+      message: 'Your turn next!',
+    });
+  });
+
+  it('lists every preset line, the default first, as a cacheable read', async () => {
+    const response = await fetch(`${api.baseUrl}/v1/challenges/lines`);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toMatch(/^public/);
+    expect(await response.json()).toEqual({
+      data: [
+        { key: 'play-with-me', text: 'Play this with me' },
+        { key: 'try-this-one', text: 'You have to try this one' },
+        { key: 'your-turn', text: 'Your turn next!' },
+        { key: 'beat-me', text: 'Think you can beat me?' },
+      ],
+    });
+  });
+
   it('answers CHALLENGE_NOT_FOUND for an unknown or malformed code', async () => {
     for (const code of ['abcdefgh', 'short', 'o0l1io0l']) {
       const response = await read(code);

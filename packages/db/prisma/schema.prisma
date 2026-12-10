@@ -162,3 +162,57 @@ model FeedSyncRun {
   @@index([feedId, status, startedAt])
   @@map("feed_sync_runs")
 }
+
+enum UserRole {
+  player
+  admin
+
+  @@map("user_role")
+}
+
+enum AuthProvider {
+  email
+  google
+
+  @@map("auth_provider")
+}
+
+model User {
+  id               String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  email            String?        @unique
+  adultConfirmedAt DateTime       @map("adult_confirmed_at") @db.Timestamptz
+  role             UserRole       @default(player)
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt        DateTime?      @map("deleted_at") @db.Timestamptz
+  identities       AuthIdentity[]
+  sessions         Session[]
+
+  @@map("users")
+}
+
+model AuthIdentity {
+  id             String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId         String       @map("user_id") @db.Uuid
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider       AuthProvider
+  providerUserId String       @map("provider_user_id")
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz
+
+  @@unique([provider, providerUserId])
+  @@index([userId])
+  @@map("auth_identities")
+}
+
+model Session {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String   @unique @map("token_hash")
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz
+  lastSeenAt DateTime @map("last_seen_at") @db.Timestamptz
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([userId])
+  @@map("sessions")
+}

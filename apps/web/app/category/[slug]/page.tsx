@@ -4,11 +4,12 @@ import { notFound } from 'next/navigation';
 import { GameListing } from '../../../components/discovery/game-listing';
 import { ListingHeader } from '../../../components/discovery/listing-header';
 import { MoreCategories } from '../../../components/discovery/more-categories';
+import { Button } from '../../../components/ui/button';
 import { JsonLd } from '../../../components/ui/json-ld';
 import { listCategories } from '../../../lib/categories';
 import { categoryLooks } from '../../../lib/category-looks';
 import { listGamePages, listingPage } from '../../../lib/games';
-import { pageMetadata } from '../../../lib/seo';
+import { pageMetadata, twoPlayerPath } from '../../../lib/seo';
 import { siteName } from '../../../lib/site';
 import { listingPageGraph } from '../../../lib/structured-data';
 
@@ -48,6 +49,13 @@ export default async function CategoryPage({ params, searchParams }: Props) {
         gameCount={category.gameCount}
         look={categoryLooks[category.slug]}
       />
+      {category.slug === '2-player-multiplayer' ? (
+        <p className="mb-5 md:mb-6">
+          <Button variant="outline" href={twoPlayerPath}>
+            Two players, one screen: games to play side by side
+          </Button>
+        </p>
+      ) : null}
       <GameListing games={games} more={more} nextHref={`/category/${slug}?page=${page + 1}`} />
       <MoreCategories except={category.slug} />
     </main>

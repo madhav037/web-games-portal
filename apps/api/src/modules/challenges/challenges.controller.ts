@@ -11,8 +11,11 @@ import {
 import type { IncomingMessage } from 'node:http';
 import { ErrorResponse } from '../../common/api-schemas.js';
 import { clientIp } from '../../common/client-ip.js';
+import { challengeLineList } from './challenge-lines.js';
 import {
   type ChallengeDto,
+  type ChallengeLineDto,
+  ChallengeLineListResponse,
   ChallengeResponse,
   CreateChallengeBody,
   type CreatedChallengeDto,
@@ -42,6 +45,16 @@ export class ChallengesController {
     @Req() request: IncomingMessage,
   ): Promise<CreatedChallengeDto> {
     return this.challenges.create(body, clientIp(request));
+  }
+
+  @Get('lines')
+  @Header('Cache-Control', 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400')
+  @ApiOkResponse({
+    description: 'Every preset line, the default first',
+    type: ChallengeLineListResponse,
+  })
+  listLines(): ChallengeLineDto[] {
+    return challengeLineList;
   }
 
   @Get(':code')

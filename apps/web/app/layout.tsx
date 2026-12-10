@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+import { SignedInFlag } from '../components/account/account-slot';
 import { RecentGamesFlag } from '../components/home/keep-playing';
 import { CategoryChipRow } from '../components/layout/category-chip-row';
 import { HiddenOnGamePage } from '../components/layout/hidden-on-game-page';
@@ -23,6 +24,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" className={fontVariables} suppressHydrationWarning>
       <body>
         <RecentGamesFlag />
+        <SignedInFlag />
         <ServiceWorkerScript />
         <InstallScript />
         <HiddenOnGamePage>

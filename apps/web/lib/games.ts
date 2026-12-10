@@ -1,6 +1,7 @@
 import {
   ApiError,
   type Challenge,
+  type ChallengeLine,
   type ErrorCode,
   type Game,
   type GameDetail,
@@ -24,6 +25,10 @@ export const getGameOrNotFound = cache((slug: string): Promise<GameDetail> =>
 
 export const getChallengeOrNotFound = cache((code: string): Promise<Challenge> =>
   orNotFound(apiClient().getChallenge(code), 'CHALLENGE_NOT_FOUND'),
+);
+
+export const listChallengeLinesOrNone = cache((): Promise<ChallengeLine[]> =>
+  loadOptional('Challenge lines', (api) => api.listChallengeLines()),
 );
 
 export function listSimilarGamesOrNone(slug: string, limit: number): Promise<SimilarGame[]> {

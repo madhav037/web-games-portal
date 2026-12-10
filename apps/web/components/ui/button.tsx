@@ -8,6 +8,7 @@ const variants = {
   text: 'min-h-11 px-2.5 text-sm text-soft',
   disc: 'size-21.5 flex-col gap-0 border-heavy border-on-brand sun-surface font-display text-lg leading-none shadow-press md:size-32 md:text-2xl',
   icon: 'size-11',
+  avatar: 'size-11 border-line border-on-brand sun-surface font-display text-xl leading-none',
 };
 
 const iconTones = {
@@ -17,15 +18,38 @@ const iconTones = {
 };
 
 const sizes = {
+  sm: 'min-h-11 text-base',
   md: 'min-h-12 text-base',
   lg: 'min-h-14 text-xl',
 };
 
+const segments = {
+  start: 'rounded-r-none',
+  end: 'rounded-l-none border-l-0 px-3.5!',
+};
+
 type Look =
-  | { variant: 'ink' | 'sun' | 'outline'; size?: keyof typeof sizes; tone?: never }
-  | { variant: 'text'; size?: never; tone?: never }
-  | { variant: 'disc'; size?: never; tone?: never; 'aria-label': string }
-  | { variant: 'icon'; size?: never; tone?: keyof typeof iconTones; 'aria-label': string };
+  | {
+      variant: 'ink' | 'sun' | 'outline';
+      size?: keyof typeof sizes;
+      tone?: never;
+      segment?: keyof typeof segments;
+    }
+  | { variant: 'text'; size?: never; tone?: never; segment?: never }
+  | {
+      variant: 'disc' | 'avatar';
+      size?: never;
+      tone?: never;
+      segment?: never;
+      'aria-label': string;
+    }
+  | {
+      variant: 'icon';
+      size?: never;
+      tone?: keyof typeof iconTones;
+      segment?: never;
+      'aria-label': string;
+    };
 
 type Target =
   | Omit<ComponentProps<typeof Link>, 'className'>
@@ -33,12 +57,13 @@ type Target =
 
 type ButtonProps = Look & Target;
 
-export function Button({ variant, size = 'md', tone = 'clear', ...target }: ButtonProps) {
+export function Button({ variant, size = 'md', tone = 'clear', segment, ...target }: ButtonProps) {
   const className = [
     'inline-flex items-center justify-center gap-2 rounded-full font-bold motion-press motion-safe:hover:-translate-y-0.5',
     variants[variant],
     variant === 'ink' || variant === 'sun' || variant === 'outline' ? sizes[size] : '',
     variant === 'icon' ? iconTones[tone] : '',
+    segment ? segments[segment] : '',
   ].join(' ');
 
   if (target.href === undefined) return <button type="button" {...target} className={className} />;

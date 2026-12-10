@@ -72,7 +72,7 @@ test('a Game page describes the VideoGame and its breadcrumb trail', async ({
   expect(trail.at(-1)).toMatchObject({ name: 'Master Chess', item: canonical });
 });
 
-for (const path of ['/category/puzzle', '/tag/relaxing']) {
+for (const path of ['/category/puzzle', '/tag/relaxing', '/two-player']) {
   test(`${path} lists its Games and its breadcrumb trail`, async ({ request, baseURL }) => {
     const { graph, canonical, origin } = await structuredDataIn(request, baseURL, path);
 

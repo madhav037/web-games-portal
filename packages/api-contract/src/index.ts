@@ -13,9 +13,13 @@ export type Tag = Schemas['Tag'];
 export type CategorySlug = Schemas['CategorySlug'];
 export type ErrorCode = Schemas['ErrorCode'];
 export type Challenge = Schemas['Challenge'];
+export type ChallengeLine = Schemas['ChallengeLine'];
 export type ChallengeLineKey = Schemas['ChallengeLineKey'];
 export type CreateChallenge = Schemas['CreateChallenge'];
 export type CreatedChallenge = Schemas['CreatedChallenge'];
+export type RequestEmailLink = Schemas['RequestEmailLink'];
+export type ConfirmEmailLink = Schemas['ConfirmEmailLink'];
+export type Me = Schemas['Me'];
 export type ListGamesQuery = NonNullable<paths['/v1/games']['get']['parameters']['query']>;
 export type ListTagsQuery = NonNullable<paths['/v1/tags']['get']['parameters']['query']>;
 export type SearchGamesQuery = paths['/v1/search']['get']['parameters']['query'];
@@ -69,6 +73,10 @@ function unwrap<T>({
   return data;
 }
 
+function expectOk({ error, response }: { error?: unknown; response: Response }): void {
+  if (!response.ok) throw toApiError(error, response);
+}
+
 export function createApiClient(options: ClientOptions) {
   const client = createClient<paths>(options);
   return {
@@ -110,14 +118,26 @@ export function createApiClient(options: ClientOptions) {
     async createChallenge(body: CreateChallenge): Promise<CreatedChallenge> {
       return unwrap(await client.POST('/v1/challenges', { body })).data;
     },
+    async listChallengeLines(): Promise<ChallengeLine[]> {
+      return unwrap(await client.GET('/v1/challenges/lines')).data;
+    },
     async getChallenge(code: string): Promise<Challenge> {
       return unwrap(await client.GET('/v1/challenges/{code}', { params: { path: { code } } })).data;
     },
     async countChallengeOpen(code: string): Promise<void> {
-      const { error, response } = await client.POST('/v1/challenges/{code}/opens', {
-        params: { path: { code } },
-      });
-      if (!response.ok) throw toApiError(error, response);
+      expectOk(await client.POST('/v1/challenges/{code}/opens', { params: { path: { code } } }));
+    },
+    async requestEmailLink(body: RequestEmailLink): Promise<void> {
+      expectOk(await client.POST('/v1/auth/email-link', { body }));
+    },
+    async confirmEmailLink(body: ConfirmEmailLink): Promise<void> {
+      expectOk(await client.POST('/v1/auth/email-link/confirm', { body }));
+    },
+    async signOut(): Promise<void> {
+      expectOk(await client.POST('/v1/auth/sign-out'));
+    },
+    async getMe(): Promise<Me> {
+      return unwrap(await client.GET('/v1/me')).data;
     },
   };
 }

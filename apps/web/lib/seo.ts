@@ -80,6 +80,8 @@ export function pageMetadata(
 
 export const gamePath = (slug: string) => `/game/${slug}`;
 
+export const twoPlayerPath = '/two-player';
+
 export function absoluteUrl(path: string, siteUrl = readSiteUrl(process.env.SITE_URL)): string {
   return new URL(path, siteUrl).href.replace(/\/$/, '');
 }
@@ -102,6 +104,7 @@ export function pageSitemap(
   return [
     '/',
     '/browse',
+    twoPlayerPath,
     ...categories.map(({ slug }) => `/category/${slug}`),
     ...tags.filter(isIndexableTag).map(({ slug }) => `/tag/${slug}`),
   ].map((path) => ({ url: absoluteUrl(path, siteUrl) }));

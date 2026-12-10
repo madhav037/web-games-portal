@@ -36,7 +36,9 @@ pnpm --filter @wgp/web build
 pnpm feed-sync
 
 node infra/ci/fake-playgama.mjs "$sample_catalog" 3002 >"$logs/playgama.log" 2>&1 &
-PORT=3001 WEB_ORIGIN=http://localhost:3000 node apps/api/dist/main.js >"$logs/api.log" 2>&1 &
+node infra/ci/fake-resend.mjs 3003 >"$logs/resend.log" 2>&1 &
+PORT=3001 WEB_ORIGIN=http://localhost:3000 RESEND_BASE_URL=http://127.0.0.1:3003 RESEND_API_KEY=ci-fake-resend-key RESEND_FROM='Playnest <sign-in@example.com>' \
+  node apps/api/dist/main.js >"$logs/api.log" 2>&1 &
 echo $! >"$logs/api.pid"
 PLAYGAMA_EXPORT_URL=http://127.0.0.1:3002/ node apps/worker/dist/main.js >"$logs/worker.log" 2>&1 &
 cp -r apps/web/.next/static apps/web/.next/standalone/apps/web/.next/
