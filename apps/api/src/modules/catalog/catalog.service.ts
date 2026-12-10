@@ -417,6 +417,14 @@ export class CatalogService implements OnModuleDestroy {
     );
   }
 
+  async gamesForAdmin(ids: string[]): Promise<Map<string, AdminGameDto>> {
+    const rows = await this.prisma.game.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, ...adminGameFields },
+    });
+    return new Map(rows.map(({ id, ...game }) => [id, game]));
+  }
+
   async anyGame(slug: string): Promise<Omit<AdminGameDetailDto, 'publicUrl'>> {
     const game = await this.prisma.game.findUnique({
       where: { slug },
@@ -459,7 +467,7 @@ export class CatalogService implements OnModuleDestroy {
     return { gameId, changed: false };
   }
 
-  private async gameIdOf(db: Prisma.TransactionClient, slug: string): Promise<string> {
+  async gameIdOf(db: Prisma.TransactionClient, slug: string): Promise<string> {
     const game = await db.game.findUnique({ where: { slug }, select: { id: true } });
     if (!game) throw new AppError('GAME_NOT_FOUND', 'Game not found');
     return game.id;

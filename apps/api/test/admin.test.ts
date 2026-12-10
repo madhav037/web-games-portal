@@ -436,6 +436,170 @@ describe('Admin API over HTTP', () => {
     });
   });
 
+  describe('the reports queue', () => {
+    interface QueueRow {
+      slug: string;
+      title: string;
+      thumbnailUrl: string;
+      status: string;
+      hiddenReason: string | null;
+      openReports: { reason: string; count: number }[];
+      newestAt: string;
+    }
+    interface Queue {
+      data: QueueRow[];
+      meta: { nextCursor: string | null };
+    }
+
+    const minute = 60 * 1000;
+    const reportAt = (
+      slug: string,
+      reason: 'notLoading' | 'stuck' | 'notFamilySafe' | 'other',
+      minutesAgo: number,
+    ) =>
+      prisma.game.findUniqueOrThrow({ where: { slug } }).then(({ id }) =>
+        prisma.report.create({
+          data: {
+            targetType: 'game',
+            gameId: id,
+            reason,
+            createdAt: new Date(Date.now() - minutesAgo * minute),
+          },
+        }),
+      );
+
+    async function queue(cookie: string, query = ''): Promise<Queue> {
+      const response = await call('GET', `/v1/admin/reports${query}`, cookie);
+      expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toBe('private, no-store');
+      return (await response.json()) as Queue;
+    }
+
+    const resolve = (cookie: string, slug: string, headers: Record<string, string> = {}) =>
+      call('POST', `/v1/admin/games/${slug}/reports/resolve`, cookie, undefined, headers);
+
+    it('groups open reports by Game with a count per reason, newest first, a page at a time', async () => {
+      await prisma.report.deleteMany();
+      const { cookie } = await enrolledAdmin();
+      await reportAt('golf-orbit', 'notLoading', 30);
+      await reportAt('golf-orbit', 'notLoading', 20);
+      await reportAt('golf-orbit', 'stuck', 5);
+      await reportAt('tile-valley', 'other', 10);
+      await reportAt('sudoku-online', 'notFamilySafe', 60);
+      const resolved = await reportAt('sudoku-online', 'stuck', 1);
+      await prisma.report.update({ where: { id: resolved.id }, data: { status: 'resolved' } });
+
+      const { data, meta } = await queue(cookie);
+      expect(meta.nextCursor).toBeNull();
+      expect(data.map(({ slug }) => slug)).toEqual(['golf-orbit', 'tile-valley', 'sudoku-online']);
+      expect(data[0]).toMatchObject({
+        slug: 'golf-orbit',
+        status: 'active',
+        hiddenReason: null,
+        openReports: [
+          { reason: 'not-loading', count: 2 },
+          { reason: 'stuck', count: 1 },
+        ],
+      });
+      expect(data[0]?.title).toEqual(expect.any(String));
+      expect(data[0]?.thumbnailUrl).toMatch(/^https:\/\//);
+      expect(Date.now() - Date.parse(data[0]?.newestAt ?? '')).toBeGreaterThanOrEqual(5 * minute);
+      expect(Date.now() - Date.parse(data[0]?.newestAt ?? '')).toBeLessThan(6 * minute);
+      expect(data[2]?.openReports).toEqual([{ reason: 'not-family-safe', count: 1 }]);
+
+      const first = await queue(cookie, '?limit=2');
+      expect(first.data.map(({ slug }) => slug)).toEqual(['golf-orbit', 'tile-valley']);
+      expect(first.meta.nextCursor).toEqual(expect.any(String));
+      const second = await queue(cookie, `?limit=2&cursor=${first.meta.nextCursor ?? ''}`);
+      expect(second.data.map(({ slug }) => slug)).toEqual(['sudoku-online']);
+      expect(second.meta.nextCursor).toBeNull();
+
+      const bad = await call('GET', '/v1/admin/reports?cursor=nonsense', cookie);
+      expect(bad.status).toBe(400);
+      expect(await errorCode(bad)).toBe('VALIDATION_FAILED');
+    });
+
+    it('resolves a Game once, logging one action, and a later report brings it back', async () => {
+      await prisma.report.deleteMany();
+      const { cookie } = await enrolledAdmin();
+      await reportAt('golf-orbit', 'notLoading', 3);
+      await reportAt('golf-orbit', 'other', 2);
+      await reportAt('tile-valley', 'stuck', 1);
+      const actionsBefore = (await actionsFor('golf-orbit')).length;
+      const jobsBefore = (await purgedSlugs()).length;
+
+      const response = await resolve(cookie, 'golf-orbit');
+      expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toBe('private, no-store');
+      expect(((await response.json()) as Envelope<{ resolved: number }>).data).toEqual({
+        resolved: 2,
+      });
+      expect((await queue(cookie)).data.map(({ slug }) => slug)).toEqual(['tile-valley']);
+      const actions = (await actionsFor('golf-orbit')).slice(actionsBefore);
+      expect(actions.map(({ action }) => action)).toEqual(['resolveReports']);
+      expect((await purgedSlugs()).length).toBe(jobsBefore);
+
+      const again = await resolve(cookie, 'golf-orbit');
+      expect(((await again.json()) as Envelope<{ resolved: number }>).data).toEqual({
+        resolved: 0,
+      });
+      expect((await actionsFor('golf-orbit')).slice(actionsBefore)).toHaveLength(1);
+
+      const reported = await call('POST', '/v1/reports', undefined, {
+        gameSlug: 'golf-orbit',
+        reason: 'stuck',
+      });
+      expect(reported.status).toBe(202);
+      const { data } = await queue(cookie);
+      expect(data.map(({ slug }) => slug)).toEqual(['golf-orbit', 'tile-valley']);
+      expect(data[0]?.openReports).toEqual([{ reason: 'stuck', count: 1 }]);
+    });
+
+    it('changes nothing for a Game with no open reports, and answers GAME_NOT_FOUND to an unknown slug', async () => {
+      await prisma.report.deleteMany();
+      const { cookie } = await enrolledAdmin();
+      const actionsBefore = await prisma.adminAction.count();
+
+      const response = await resolve(cookie, 'tile-valley');
+      expect(response.status).toBe(200);
+      expect(((await response.json()) as Envelope<{ resolved: number }>).data).toEqual({
+        resolved: 0,
+      });
+      expect(await prisma.adminAction.count()).toBe(actionsBefore);
+      expect(await queue(cookie)).toEqual({ data: [], meta: { nextCursor: null } });
+
+      const missing = await resolve(cookie, 'no-such-game');
+      expect(missing.status).toBe(404);
+      expect(await errorCode(missing)).toBe('GAME_NOT_FOUND');
+    });
+
+    it('answers non-admins with the guard, and refuses a resolve from another site', async () => {
+      await prisma.report.deleteMany();
+      await reportAt('golf-orbit', 'stuck', 1);
+
+      const guest = await call('GET', '/v1/admin/reports');
+      expect(guest.status).toBe(401);
+      expect(await errorCode(guest)).toBe('NOT_SIGNED_IN');
+      expect((await resolve('', 'golf-orbit')).status).toBe(401);
+
+      const { cookie: playerCookie } = await player();
+      const listed = await call('GET', '/v1/admin/reports', playerCookie);
+      expect(listed.status).toBe(404);
+      expect(await errorCode(listed)).toBe('NOT_FOUND');
+      expect((await resolve(playerCookie, 'golf-orbit')).status).toBe(404);
+
+      const { cookie: unverified } = await admin();
+      const refused = await call('GET', '/v1/admin/reports', unverified);
+      expect(await errorCode(refused)).toBe('SECOND_FACTOR_SETUP_REQUIRED');
+
+      const { cookie } = await enrolledAdmin();
+      const foreign = await resolve(cookie, 'golf-orbit', { origin: 'https://evil.example' });
+      expect(foreign.status).toBe(403);
+      expect(await errorCode(foreign)).toBe('FORBIDDEN_ORIGIN');
+      expect(await prisma.report.count({ where: { status: 'open' } })).toBe(1);
+    });
+  });
+
   describe('the admin commands', () => {
     async function command(...args: string[]): Promise<{ code: number; logs: string }> {
       let code = -1;

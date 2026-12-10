@@ -35,6 +35,14 @@ import { CatalogService } from '../catalog/catalog.service.js';
 import { AdminAccess } from './admin-access.service.js';
 import { AdminGamesService } from './admin-games.service.js';
 import {
+  AdminReportQueue,
+  type AdminReportedGameDto,
+  ListAdminReportsQuery,
+  type ResolvedReportsDto,
+  ResolvedReportsResponse,
+} from './admin-reports.dto.js';
+import { AdminReportsService } from './admin-reports.service.js';
+import {
   type AdminMeDto,
   AdminMeResponse,
   SecondFactorCodeBody,
@@ -75,6 +83,7 @@ export class AdminController {
     private readonly secondFactor: SecondFactorService,
     private readonly games: AdminGamesService,
     private readonly catalog: CatalogService,
+    private readonly reports: AdminReportsService,
   ) {}
 
   @Get('me')
@@ -194,5 +203,37 @@ export class AdminController {
   ): Promise<AdminGameDetailDto> {
     const { userId } = await this.access.admit(request, response, 'panel');
     return this.games.show(userId, slug);
+  }
+
+  @Get('reports')
+  @Header(...personal)
+  @ApiOkResponse({
+    description: 'Games with open reports, the newest open report first',
+    type: AdminReportQueue,
+  })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
+  async listReports(
+    @Query() query: ListAdminReportsQuery,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<Page<AdminReportedGameDto>> {
+    await this.access.admit(request, response, 'panel');
+    return this.reports.queue(query);
+  }
+
+  @Post('games/:slug/reports/resolve')
+  @HttpCode(200)
+  @Header(...personal)
+  @ApiOkResponse({
+    description: 'Every open report of the Game is resolved; none open changes nothing',
+    type: ResolvedReportsResponse,
+  })
+  async resolveReports(
+    @Param('slug') slug: string,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<ResolvedReportsDto> {
+    const { userId } = await this.access.admit(request, response, 'panel');
+    return this.reports.resolve(userId, slug);
   }
 }
