@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Health check and reports · Web Games Portal</title>
+    <link rel="stylesheet" href="assets/diagram.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Health check and player reports: how a dead Game leaves the site</h1>
+      <p class="meta">
+        UML sequence and state machine diagrams · updated 2026-12-10 · source: spec #90 (tickets
+        #92, #93, #94, #95, #96), <code>docs/technical-design.md</code> §7.7, §8, §9.1, §10, §12
+        and §21, ADR 0018, ADR 0016
+      </p>
+
+      <p>
+        Month 2 spec 12 hides Games whose page no longer loads and brings them back when it does.
+        The first figure follows the full run the worker makes after every Feed sync, including the
+        safety stop. The second follows a Player's report and the 15-minute re-check it triggers.
+        The third shows the statuses a Game moves through. Press <b>Play</b> to walk a flow, or
+        click any step below.
+      </p>
+
+      <h2>1. The full run after every Feed sync</h2>
+      <figure class="diagram" data-animated>
+        <svg
+          viewBox="0 0 1080 680"
+          role="img"
+          aria-label="Sequence diagram: the feed-sync job queues a health-check job when it ends; the worker loads the active and broken Playgama Games from Postgres, probes each Game page on Playgama, probes the failures again, then either marks Games broken and recovers others or, above 20 percent failing, only recovers; it saves the results and the run row and queues one cache-purge job that tells web to refresh its cached catalog data."
+        >
+          <defs>
+            <marker id="arrow-hc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="currentColor" />
+            </marker>
+            <marker id="open-hc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10" fill="none" stroke="currentColor" stroke-width="1.5" />
+            </marker>
+          </defs>
+
+          <g class="participants">
+            <rect class="object" x="10" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="80" y="29" text-anchor="middle">worker</text>
+            <text class="sub" x="80" y="45" text-anchor="middle">feed-sync job</text>
+            <rect class="object" x="190" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="260" y="29" text-anchor="middle">Redis</text>
+            <text class="sub" x="260" y="45" text-anchor="middle">BullMQ</text>
+            <rect class="object" x="370" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="440" y="29" text-anchor="middle">worker</text>
+            <text class="sub" x="440" y="45" text-anchor="middle">health-check job</text>
+            <rect class="object" x="550" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="620" y="29" text-anchor="middle">Playgama</text>
+            <text class="sub" x="620" y="45" text-anchor="middle">Game pages</text>
+            <rect class="object" x="730" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="800" y="29" text-anchor="middle">Postgres</text>
+            <text class="sub" x="800" y="45" text-anchor="middle">via Prisma</text>
+            <rect class="object" x="910" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="980" y="29" text-anchor="middle">web</text>
+            <text class="sub" x="980" y="45" text-anchor="middle">/api/revalidate</text>
+            <line class="lane" x1="80" y1="54" x2="80" y2="670" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="260" y1="54" x2="260" y2="670" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="440" y1="54" x2="440" y2="670" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="620" y1="54" x2="620" y2="670" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="800" y1="54" x2="800" y2="670" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="980" y1="54" x2="980" y2="670" stroke="#d6d3cb" stroke-dasharray="6 4" />
+          </g>
+
+          <g data-step="1">
+            <path class="flow" d="M80 100 H258" stroke="#1d1d1f" fill="none" marker-end="url(#open-hc)" />
+            <text class="label" x="170" y="86" text-anchor="middle">add health-check v1</text>
+            <text class="label" x="170" y="118" text-anchor="middle">finally: ok or failed</text>
+          </g>
+          <g data-step="2">
+            <path class="flow" d="M260 150 H438" stroke="#1d1d1f" fill="none" marker-end="url(#open-hc)" />
+            <text class="label" x="350" y="143" text-anchor="middle">{ feedName: playgama }</text>
+          </g>
+          <g data-step="3">
+            <rect class="box" x="435" y="170" width="10" height="440" fill="#fff" stroke="#1d1d1f" />
+            <path class="flow" d="M445 190 H798" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-hc)" />
+            <text class="label" x="710" y="183" text-anchor="middle">active + broken Playgama Games</text>
+          </g>
+          <g data-step="4">
+            <path class="flow" d="M445 240 H618" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-hc)" />
+            <text class="label" x="532" y="233" text-anchor="middle">probe 1: GET embed URL</text>
+            <path class="flow dashed" d="M620 262 H447" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-hc)" />
+            <text class="label" x="532" y="280" text-anchor="middle">2xx passes · else fails</text>
+          </g>
+          <g data-step="5">
+            <rect class="lane" x="280" y="296" width="420" height="56" fill="none" stroke="#d6d3cb" />
+            <text class="label" x="288" y="311">opt [failed probe 1]</text>
+            <path class="flow" d="M445 332 H618" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-hc)" />
+            <text class="label" x="560" y="325" text-anchor="middle">probe 2, end of pass</text>
+          </g>
+          <g data-step="6">
+            <rect class="lane" x="280" y="370" width="600" height="130" fill="none" stroke="#d6d3cb" />
+            <text class="label" x="288" y="385">alt [≤ 20% failed twice]</text>
+            <path class="flow" d="M445 412 H798" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-hc)" />
+            <text class="label" x="660" y="405" text-anchor="middle">2 failures → broken · broken + a pass → active</text>
+            <line class="lane" x1="280" y1="432" x2="880" y2="432" stroke="#d6d3cb" stroke-dasharray="6 4" />
+          </g>
+          <g data-step="7">
+            <text class="label" x="288" y="448">[&gt; 20%] safety stop</text>
+            <path class="flow" d="M445 478 H798" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-hc)" />
+            <text class="label" x="660" y="471" text-anchor="middle">recoveries only · nothing marked broken</text>
+          </g>
+          <g data-step="8">
+            <path class="flow" d="M445 540 H798" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-hc)" />
+            <text class="label" x="620" y="533" text-anchor="middle">upsert game_health_checks · insert health_check_runs</text>
+            <text class="label" x="620" y="558" text-anchor="middle">ok, or failed + safety-stop</text>
+          </g>
+          <g data-step="9">
+            <path class="flow" d="M435 600 H262" stroke="#1d1d1f" fill="none" marker-end="url(#open-hc)" />
+            <text class="label" x="350" y="593" text-anchor="middle">add cache-purge</text>
+            <text class="label" x="350" y="618" text-anchor="middle">[any Game changed]</text>
+          </g>
+          <g data-step="10">
+            <path class="flow" d="M260 650 H978" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-hc)" />
+            <text class="label" x="620" y="643" text-anchor="middle">cache-purge job: mark catalog data stale · IndexNow when indexing is on</text>
+          </g>
+        </svg>
+        <figcaption>
+          Boxes across the top are the participants; dashed vertical lines are their lifelines. Solid
+          arrows with a filled head are calls; an open head is a queued job that does not wait for
+          an answer; dashed arrows are responses. The thin bar is the health-check job at work.
+          Framed <code>opt</code> and <code>alt</code> blocks run only when their
+          <code>[guard]</code> holds; the dashed line splits the two branches of the
+          <code>alt</code>. Time runs top to bottom.
+        </figcaption>
+        <ol class="steps">
+          <li>
+            <b>Every Feed sync queues a health check.</b> The <code>feed-sync</code> job adds a
+            <code>health-check</code> job in a <code>finally</code> block, so it is queued after an
+            ok run and after a failed one. A sync that fails all 3 attempts queues 3 checks; each is
+            idempotent. <code>pnpm health-check</code> queues one by hand.
+          </li>
+          <li>
+            <b>The worker takes the job</b>, <code>{ version: 1, feedName }</code>. A Feed other than
+            Playgama is skipped with a warning, because other Feeds' terms may forbid the check.
+          </li>
+          <li>
+            <b>It loads the Games to check:</b> every Playgama Game with status
+            <code>active</code> or <code>broken</code>. Hidden Games are never probed or changed.
+          </li>
+          <li>
+            <b>Probe 1 for every Game,</b> 4 at a time: <code>GET</code> the embed URL on
+            <code>PLAYGAMA_GAME_ORIGIN</code> (the fake Playgama in CI), following redirects, with a
+            15-second timeout, a generic user agent and no cookies. A final 2xx passes; any other
+            status, a timeout or a network error fails.
+          </li>
+          <li>
+            <b>Probe 2 for the Games that failed,</b> at the end of the pass, so a one-off blip
+            changes nothing.
+          </li>
+          <li>
+            <b>Normal run:</b> Games that failed both probes and are <code>active</code> become
+            <code>broken</code>; <code>broken</code> Games that did not fail twice become
+            <code>active</code> again (recovered). Exactly 20% failing is still a normal run.
+          </li>
+          <li>
+            <b>Safety stop:</b> when more than 20% of the probed Games (broken ones included) fail
+            both probes, Playgama or our network is probably down. Nothing is marked broken, so an
+            outage can never empty the Catalog; recoveries still apply.
+          </li>
+          <li>
+            <b>Results are saved.</b> Each probed Game's latest result is upserted into
+            <code>game_health_checks</code> (with <code>broken_at</code> when it was just marked
+            broken), and one <code>health_check_runs</code> row records checked, failed, newly
+            broken and recovered. A safety stop is a <code>failed</code> run with cause
+            <code>safety-stop</code> and an <code>error</code>-level log line; it does not throw, so
+            the job is not retried.
+          </li>
+          <li>
+            <b>Changed Games are purged together.</b> If any Game changed status, the job queues one
+            <code>cache-purge</code> job with their slugs.
+          </li>
+          <li>
+            <b>The existing <code>cache-purge</code> job</b> tells <code>web</code> to mark its
+            cached catalog data stale and pings IndexNow when indexing is on. Lists, search and
+            "Play next" drop broken Games at once, because the API only serves
+            <code>active</code> Games.
+          </li>
+        </ol>
+      </figure>
+
+      <h2>2. A Player's report and the 15-minute re-check</h2>
+      <figure class="diagram" data-animated>
+        <svg
+          viewBox="0 0 1120 640"
+          role="img"
+          aria-label="Sequence diagram: the browser posts a report to web, which forwards it to the API; the API checks the rate limit in Redis, checks the Game is active and stores the report in Postgres, then answers 202; every 15 minutes the reported-games-check job reads recently reported Games, probes each on Playgama, a second time 30 seconds later if needed, marks two failures broken and queues a cache-purge job."
+        >
+          <defs>
+            <marker id="arrow-rp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="currentColor" />
+            </marker>
+            <marker id="open-rp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10" fill="none" stroke="currentColor" stroke-width="1.5" />
+            </marker>
+          </defs>
+
+          <g class="participants">
+            <rect class="object" x="10" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="80" y="29" text-anchor="middle">Browser</text>
+            <text class="sub" x="80" y="45" text-anchor="middle">Game page island</text>
+            <rect class="object" x="170" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="240" y="29" text-anchor="middle">web</text>
+            <text class="sub" x="240" y="45" text-anchor="middle">/v1 forwarder</text>
+            <rect class="object" x="330" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="400" y="29" text-anchor="middle">api</text>
+            <text class="sub" x="400" y="45" text-anchor="middle">reports module</text>
+            <rect class="object" x="490" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="560" y="29" text-anchor="middle">Redis</text>
+            <text class="sub" x="560" y="45" text-anchor="middle">limits · BullMQ</text>
+            <rect class="object" x="650" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="720" y="29" text-anchor="middle">worker</text>
+            <text class="sub" x="720" y="45" text-anchor="middle">re-check job</text>
+            <rect class="object" x="810" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="880" y="29" text-anchor="middle">Playgama</text>
+            <text class="sub" x="880" y="45" text-anchor="middle">Game pages</text>
+            <rect class="object" x="970" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="1040" y="29" text-anchor="middle">Postgres</text>
+            <text class="sub" x="1040" y="45" text-anchor="middle">via Prisma</text>
+            <line class="lane" x1="80" y1="54" x2="80" y2="630" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="240" y1="54" x2="240" y2="630" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="400" y1="54" x2="400" y2="630" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="560" y1="54" x2="560" y2="630" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="720" y1="54" x2="720" y2="630" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="880" y1="54" x2="880" y2="630" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="1040" y1="54" x2="1040" y2="630" stroke="#d6d3cb" stroke-dasharray="6 4" />
+          </g>
+
+          <g data-step="1">
+            <path class="flow" d="M80 100 H238" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-rp)" />
+            <text class="label" x="160" y="86" text-anchor="middle">POST /v1/reports</text>
+            <text class="label" x="160" y="118" text-anchor="middle">{ gameSlug, reason }</text>
+          </g>
+          <g data-step="2">
+            <path class="flow" d="M240 150 H398" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-rp)" />
+            <text class="label" x="320" y="143" text-anchor="middle">+ Origin, Sec-Fetch-Site</text>
+          </g>
+          <g data-step="3">
+            <rect class="box" x="395" y="170" width="10" height="120" fill="#fff" stroke="#1d1d1f" />
+            <path class="flow" d="M405 190 H558" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-rp)" />
+            <text class="label" x="482" y="183" text-anchor="middle">10 / IP / hour</text>
+          </g>
+          <g data-step="4">
+            <path class="flow" d="M405 240 H1038" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-rp)" />
+            <text class="label" x="800" y="233" text-anchor="middle">active Game? · INSERT reports (no IP, no Account)</text>
+          </g>
+          <g data-step="5">
+            <path class="flow dashed" d="M400 300 H82" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-rp)" />
+            <text class="label" x="240" y="293" text-anchor="middle">202, no body · 404 · 429 · 403</text>
+          </g>
+          <g data-step="6">
+            <rect class="lane" x="520" y="330" width="590" height="290" fill="none" stroke="#d6d3cb" />
+            <text class="label" x="528" y="346">loop [every 15 minutes]</text>
+            <path class="flow" d="M560 370 H718" stroke="#1d1d1f" fill="none" marker-end="url(#open-rp)" />
+            <text class="label" x="640" y="363" text-anchor="middle">reported-games-check</text>
+          </g>
+          <g data-step="7">
+            <rect class="box" x="715" y="390" width="10" height="200" fill="#fff" stroke="#1d1d1f" />
+            <path class="flow" d="M725 410 H1038" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-rp)" />
+            <text class="label" x="880" y="403" text-anchor="middle">not-loading / stuck after last check · max 20</text>
+          </g>
+          <g data-step="8">
+            <path class="flow" d="M725 460 H878" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-rp)" />
+            <text class="label" x="800" y="453" text-anchor="middle">probe</text>
+            <text class="label" x="732" y="480">fails: wait 30 s, probe again</text>
+          </g>
+          <g data-step="9">
+            <path class="flow" d="M725 520 H1038" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-rp)" />
+            <text class="label" x="880" y="513" text-anchor="middle">2 failures → broken · upsert game_health_checks</text>
+          </g>
+          <g data-step="10">
+            <path class="flow" d="M715 580 H562" stroke="#1d1d1f" fill="none" marker-end="url(#open-rp)" />
+            <text class="label" x="640" y="573" text-anchor="middle">add cache-purge</text>
+            <text class="label" x="640" y="598" text-anchor="middle">[any Game broken]</text>
+          </g>
+        </svg>
+        <figcaption>
+          Same notation as figure 1. The framed <code>loop</code> block runs on its own schedule,
+          independent of any one report: the report is only a row the next run reads.
+        </figcaption>
+        <ol class="steps">
+          <li>
+            <b>The Player picks a reason</b> in "Report a problem" (or taps "Not loading? Tell us"
+            in the loading moment). The island sends <code>{ gameSlug, reason }</code> with
+            <code>fetch</code> + <code>keepalive</code> and a 5-second timeout, so the report goes
+            out even if the Player leaves. Reasons: <code>not-loading</code>, <code>stuck</code>,
+            <code>not-family-safe</code>, <code>other</code>; no free text.
+          </li>
+          <li>
+            <b><code>web</code> forwards it</b> to the API on the site's own origin (ADR 0016),
+            passing <code>Origin</code> and <code>Sec-Fetch-Site</code>. A cross-site write gets 403
+            <code>FORBIDDEN_ORIGIN</code>.
+          </li>
+          <li>
+            <b>Rate limit:</b> 10 reports per IP per hour in Redis, then 429
+            <code>RATE_LIMITED</code>. The IP is only the short-lived Redis key; it is never stored
+            or logged.
+          </li>
+          <li>
+            <b>The API stores the report</b> if the Game is <code>active</code>; an unknown, Hidden
+            or broken Game answers 404 <code>GAME_NOT_FOUND</code>. The row holds the Game, the
+            reason, <code>open</code> and the time: no Account, IP, cookie or user agent.
+          </li>
+          <li>
+            <b>The API answers 202 with no body</b> and <code>Cache-Control: no-store</code>. The
+            Player sees a thank-you (with three other picks after <code>not-loading</code>); a
+            failure shows "Couldn't send, try again" and never touches the Game. The API does
+            nothing else: a report never hides a Game by itself.
+          </li>
+          <li>
+            <b>Every 15 minutes</b> (cron, UTC) the scheduled <code>reported-games-check</code> job
+            runs in the worker. <code>pnpm reported-games-check</code> queues one by hand.
+          </li>
+          <li>
+            <b>It reads the reported Games:</b> active Playgama Games with a
+            <code>not-loading</code> or <code>stuck</code> report newer than their last check (or
+            never checked), skipping any checked in the last 15 minutes, oldest report first, at
+            most 20. <code>not-family-safe</code> and <code>other</code> reports trigger nothing;
+            they wait for the admin panel.
+          </li>
+          <li>
+            <b>Each Game gets a probe,</b> 4 Games at a time. If it fails, a second probe follows 30
+            seconds later. There is no safety stop for a handful of Games.
+          </li>
+          <li>
+            <b>Two failures mark the Game <code>broken</code></b> (with <code>broken_at</code>) and
+            log one <code>warn</code> line. Every checked Game's <code>game_health_checks</code> row
+            is upserted, which also stops the same reports from triggering another check. Reports
+            stay <code>open</code>.
+          </li>
+          <li>
+            <b>Broken Games are purged together</b> through the existing <code>cache-purge</code>
+            job, as in figure 1. Worst case, a report is checked about 30 minutes after it arrives:
+            it waits until the last check is 15 minutes old, then for the next run.
+          </li>
+        </ol>
+      </figure>
+
+      <h2>3. A Game's status</h2>
+      <figure class="diagram" data-animated>
+        <svg
+          viewBox="0 0 900 400"
+          role="img"
+          aria-label="State machine: a Game added by the Feed sync starts active; two failed probes in a health check make it broken; a passing probe brings a broken Game back to active; a Feed sync filter reason, removal from the Feed or a person hides an active Game; a sync reason also replaces broken; when a sync reason no longer applies a Hidden Game becomes active again, except a manually hidden one."
+        >
+          <defs>
+            <marker id="arrow-st" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="currentColor" />
+            </marker>
+          </defs>
+
+          <g class="states">
+            <rect class="box" x="80" y="70" width="200" height="60" rx="24" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="180" y="98" text-anchor="middle">active</text>
+            <text class="sub" x="180" y="115" text-anchor="middle">listed, playable</text>
+            <rect class="box" x="640" y="70" width="200" height="60" rx="24" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="740" y="98" text-anchor="middle">broken</text>
+            <text class="sub" x="740" y="115" text-anchor="middle">not shown · re-probed</text>
+            <rect class="box" x="360" y="300" width="200" height="60" rx="24" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="460" y="328" text-anchor="middle">Hidden</text>
+            <text class="sub" x="460" y="345" text-anchor="middle">with a reason · never probed</text>
+          </g>
+
+          <g data-step="1">
+            <circle class="solid" cx="30" cy="100" r="8" fill="#1d1d1f" />
+            <path class="flow" d="M38 100 H78" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-st)" />
+            <text class="label" x="10" y="58">Feed sync adds</text>
+          </g>
+          <g data-step="2">
+            <path class="flow" d="M280 86 H638" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-st)" />
+            <text class="label" x="460" y="76" text-anchor="middle">2 failed probes [no safety stop] / cache-purge</text>
+          </g>
+          <g data-step="3">
+            <path class="flow" d="M640 116 H282" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-st)" />
+            <text class="label" x="460" y="136" text-anchor="middle">health check: not 2 failures / cache-purge</text>
+          </g>
+          <g data-step="4">
+            <path class="flow" d="M240 130 L410 298" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-st)" />
+            <text class="label" x="345" y="196">filter reason · removed-from-feed</text>
+            <text class="label" x="345" y="212">· a person: manual</text>
+          </g>
+          <g data-step="5">
+            <path class="flow" d="M700 130 L530 298" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-st)" />
+            <text class="label" x="640" y="230">Feed sync reason</text>
+            <text class="label" x="640" y="246">replaces broken</text>
+          </g>
+          <g data-step="6">
+            <path class="flow" d="M360 320 L162 132" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-st)" />
+            <text class="label" x="250" y="250" text-anchor="end">sync reason gone</text>
+            <text class="label" x="250" y="266" text-anchor="end">[not manual]</text>
+          </g>
+        </svg>
+        <figcaption>
+          UML state machine: rounded boxes are statuses (<code>games.status</code>), the filled dot
+          is where a Game starts, and each arrow is a transition labelled
+          <code>event [guard] / action</code>.
+        </figcaption>
+        <ol class="steps">
+          <li>
+            <b>A new Game starts <code>active</code></b> when the Feed sync adds it, unless a filter
+            gives it a Hidden reason straight away.
+          </li>
+          <li>
+            <b><code>active</code> → <code>broken</code>:</b> its page fails two probes in the same
+            check (full run or report re-check). In a full run, a safety stop blocks this transition
+            for every Game. Broken Games leave every list and search, and the API answers
+            <code>GAME_NOT_FOUND</code> for them. (Known gap: <code>web</code> can keep serving a
+            Game page it cached before the change; see #57.)
+          </li>
+          <li>
+            <b><code>broken</code> → <code>active</code>:</b> a full run in which the page does not
+            fail both probes. One passing probe is enough, even if the first failed; this applies
+            during a safety stop too. The report re-check never recovers a Game.
+          </li>
+          <li>
+            <b><code>active</code> → Hidden:</b> the Feed sync finds a filter reason
+            (<code>brand</code>, <code>not-family-safe</code>, <code>unsupported-host</code>) or the
+            Game left the download (<code>removed-from-feed</code>), or a person hides it
+            (<code>manual</code>). A report never causes this.
+          </li>
+          <li>
+            <b><code>broken</code> → Hidden:</b> a sync reason replaces <code>broken</code>, so a
+            Game that is both broken and filtered out stays Hidden when its page recovers. A broken
+            Game with no sync reason stays <code>broken</code>; the sync never makes it
+            <code>active</code>.
+          </li>
+          <li>
+            <b>Hidden → <code>active</code>:</b> the next Feed sync finds the reason gone (the
+            filter no longer matches, or the Game is back in the download). The health check never
+            touches a Hidden Game, and a <code>manual</code> Game stays Hidden whatever the Feed or
+            the health check do.
+          </li>
+        </ol>
+      </figure>
+
+      <ul>
+        <li>
+          Tables: <code>health_check_runs</code> (one row per full run, for the history of counts),
+          <code>game_health_checks</code> (the latest result per Game, not a history) and
+          <code>reports</code> (one row per report, <code>open</code> until the admin panel). The
+          owner reads them with the two SQL queries in <code>docs/technical-design.md</code> §10.
+        </li>
+        <li>
+          Everything is tested against the fake Playgama in <code>infra/ci/fake-playgama.mjs</code>,
+          because the cloud network blocks playgama.com. Before the beta, run
+          <code>pnpm health-check</code> once where playgama.com is reachable and confirm a removed
+          Game answers an error status, not a <code>200</code> page.
+        </li>
+      </ul>
+    </main>
+    <script src="assets/player.js"></script>
+  </body>
+</html>

@@ -7,6 +7,7 @@ import {
   type GameDetail,
   type ListGamesQuery,
   type RankedGame,
+  type ReportReason,
   type SimilarGame,
 } from '@wgp/api-contract';
 import { notFound } from 'next/navigation';
@@ -38,6 +39,9 @@ export function isGameMissing(slug: string): Promise<boolean> {
     (error: unknown) => error instanceof ApiError && error.code === 'GAME_NOT_FOUND',
   );
 }
+export const listReportReasonsOrNone = cache((): Promise<ReportReason[]> =>
+  loadOptional('Report reasons', (api) => api.listReportReasons()),
+);
 
 export function listSimilarGamesOrNone(slug: string, limit: number): Promise<SimilarGame[]> {
   return loadOptional('Similar games', async (api) => {

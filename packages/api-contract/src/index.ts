@@ -26,6 +26,9 @@ export type OwnRating = Schemas['OwnRating'];
 export type RatingValue = OwnRating['value'];
 export type PlayEvent = Schemas['PlayEvent'];
 export type PlayEventBatch = Schemas['PlayEventBatch'];
+export type CreateReport = Schemas['CreateReport'];
+export type ReportReason = Schemas['ReportReason'];
+export type ReportReasonKey = Schemas['ReportReasonKey'];
 export type ListGamesQuery = NonNullable<paths['/v1/games']['get']['parameters']['query']>;
 export type ListTagsQuery = NonNullable<paths['/v1/tags']['get']['parameters']['query']>;
 export type SearchGamesQuery = paths['/v1/search']['get']['parameters']['query'];
@@ -189,6 +192,13 @@ export function createApiClient(options: ClientOptions) {
       return unwrap(
         await client.GET('/v1/me/ratings', { params: { query: { slugs: slugs.join(',') } } }),
       ).data;
+    },
+    async createReport(body: CreateReport): Promise<void> {
+      const { error, response } = await client.POST('/v1/reports', { body });
+      if (!response.ok) throw toApiError(error, response);
+    },
+    async listReportReasons(): Promise<ReportReason[]> {
+      return unwrap(await client.GET('/v1/reports/reasons')).data;
     },
   };
 }

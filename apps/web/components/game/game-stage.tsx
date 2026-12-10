@@ -4,15 +4,15 @@ import type { GameDetail, SimilarGame } from '@wgp/api-contract';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import type { CategoryLook } from '../../lib/category-looks';
 import { Button } from '../ui/button';
-import { GameTile } from '../ui/game-tile';
 import { Icon } from '../ui/icon';
 import { useGameSession } from './game-session';
 import { usePlayEvents } from './use-play-events';
+import { QuickPicks } from './quick-picks';
+import { TellUs } from './report-problem';
 import type { WhatNextSheet } from './what-next-sheet';
 
 const slowAfterMs = 10_000;
 const whatNextAfterMs = 60_000;
-const quickPickSizes = '(min-width: 768px) 260px, 33vw';
 
 const stageShapes = {
   landscape: 'max-md:aspect-[16/10.5]',
@@ -144,13 +144,8 @@ export function GameStage({
             <p className="mt-0.5 mb-2 text-xs font-bold md:mb-3.5 md:text-base">
               {game.title} keeps loading in the background.
             </p>
-            <ul className="grid grid-cols-3 gap-2 md:gap-3.5">
-              {picks.map((pick) => (
-                <li key={pick.slug}>
-                  <GameTile game={pick} look="quick" sizes={quickPickSizes} />
-                </li>
-              ))}
-            </ul>
+            <QuickPicks picks={picks} />
+            <TellUs />
           </div>
         ) : null}
 

@@ -367,6 +367,12 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
         <li>Opening a Game page while signed in upserts <code>play_history</code>; <code>/recent</code> becomes <code>/library</code>.</li>
         <li>Only an Account's Ratings count; a Guest's waits on the device until sign-in. Totals: one count cached 1 min; "N% liked" from 20 Ratings.</li>
       </ol></div>
+    <div class="panel"><h3>Favorite, Rating, history</h3>
+      <ol class="seq">
+        <li>Favorites need an Account; a Guest's heart opens sign-in.</li>
+        <li>Opening a Game page while signed in upserts <code>play_history</code>; <code>/recent</code> becomes <code>/library</code>.</li>
+        <li>Only an Account's Ratings count; a Guest's waits on the device until sign-in. Totals: one count cached 1 min; "N% liked" from 20 Ratings.</li>
+      </ol></div>
     <div class="panel"><h3>Challenge a friend</h3>
       <ol class="seq">
         <li>"Play this with me" creates <code>/c/&lt;code&gt;</code>: 8 lowercase characters, no lookalikes; anyone can create one; never expires.</li>
@@ -379,7 +385,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
         <li>Adds or updates games (one copy per game); thumbnails copied to R2.</li>
         <li>Queues health checks; purges the cache for changed pages.</li>
       </ol>
-      <p class="small"><b>GameDistribution's terms</b> bar access "for monitoring availability" without consent. Open question: does that cover our health check? If yes, its games rely on player reports + feed status. <span class="chip open">Ask</span></p>
+      <p class="small"><b>GameDistribution's terms</b> bar access "for monitoring availability" without consent. Open question: does that cover our health check? If yes, its games rely on player reports + feed status. Until it is answered, the health check covers Playgama only. <span class="chip open">Ask</span></p>
       <p class="small">Brand-name filter at import; when a game is on several feeds, keep the copy that pays us most. <span class="chip ok">Decided</span></p>
       <p class="small"><b>Feed order</b> (business B6, work in progress): Playgama first, plus GamePix if its terms are acceptable; GameDistribution and GameSnacks once AdSense is approved.</p></div>
   </div>
@@ -392,6 +398,19 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
       <li><b>17 Categories</b> of our own from a versioned genre mapping (a Game can be in several; unmapped Games stay active; names follow the mapping file). <b>Tags</b> from Playgama's tags minus brand, platform and boys/girls tags.</li>
       <li><b>Hidden with a reason:</b> brand, not-family-safe, unsupported-host, removed-from-feed, manual. Filters are recomputed every run; manual is never touched; an allowlist, a hand list of lookalikes and (month 2) the hand list of Same-screen 2-player Games live in one filter file. 163 hidden, 2,928 active (1 Dec 2026).</li>
       <li><b>Safety:</b> valid entries under 80% of the last good run's <code>entries</code>, or none at all (even on the first run), change nothing; a download whose pages stop before <code>totalCount</code> fails; invalid entries are skipped and counted; each run writes <code>feed_sync_runs</code>, and a failed run logs its cause and counts as one JSON line.</li>
+      <li><b>Broken Games</b> (month 2 spec 12): manual wins over everything; a filter reason or <code>removed-from-feed</code> replaces <code>broken</code>; a broken Game with no sync reason stays broken until the health check recovers it. Every sync attempt, ok or failed, queues a <code>health-check</code>.</li>
+    </ul>
+  </div>
+  <div class="panel" style="margin-top:1rem">
+    <h3>Health check (month 2 spec 12) <span class="chip sketch">Provisional</span> <span class="small muted">built 10 Dec 2026 · ADR 0018 · diagram <code>docs/diagrams/health-check.html</code></span></h3>
+    <ul class="small">
+      <li><b>Scope:</b> active and broken Games of the Playgama Feed only; Hidden Games are never probed or changed; other Feeds are skipped with a warning until their terms allow it.</li>
+      <li><b>Probe:</b> <code>GET</code> the embed URL on the worker's <code>PLAYGAMA_GAME_ORIGIN</code> (default <code>https://playgama.com</code>, the fake in CI), follow redirects, 15 s timeout, user agent <code>Mozilla/5.0 (compatible; GameHealthCheck/1.0)</code>, no cookies, 4 at a time. A final 2xx passes. It proves the page is served, not that the Game runs.</li>
+      <li><b>Full run</b> after every Feed sync: each Game that fails is probed again at the end of the pass; two failures mark it <code>broken</code>; a broken Game that does not fail twice comes back <code>active</code>.</li>
+      <li><b>Safety stop:</b> more than 20% of probed Games failing twice marks nothing broken, still applies recoveries, and records the run as <code>failed</code> with <code>safety-stop</code>, so a Playgama or network outage never empties the Catalog.</li>
+      <li><b>Records:</b> one <code>health_check_runs</code> row and one JSON log line per full run; each Game's latest result in <code>game_health_checks</code>.</li>
+      <li><b>Reported Games:</b> every 15 min, up to 20 active Games with a <code>not-loading</code> or <code>stuck</code> report newer than their last check (and not checked in the last 15 min) get a probe, and a second one 30 s later if it fails. A report alone never hides a Game.</li>
+      <li><b>Changes</b> go into one <code>cache-purge</code> job. <code>pnpm health-check</code> and <code>pnpm reported-games-check</code> run them by hand. Before the beta, run it once where playgama.com is reachable and confirm a removed Game answers an error status, not a <code>200</code> page.</li>
     </ul>
   </div>
   <h3 style="margin-top:1.5rem">Feed catalog endpoints <span class="small muted">(found 2026-11-28)</span></h3>
@@ -441,7 +460,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
       <li><b>Scales:</b> Tailwind 4 px spacing; radius sm 10, md 16, lg 24, xl 32, pill; ink outlines 2.5 px (3 px on the hero and the VS panel); hard offset shadow only on the yellow call-to-action buttons.</li>
       <li><b>Navigation:</b> phone has a bottom tab bar (Home, Browse, Search, Recent; the last tab opens <code>/library</code> from month 2); desktop has a top bar plus a Category chip row; the Game page has a slim top bar and no tab bar. <b>Icons:</b> <code>lucide-react</code> (T20).</li>
       <li><b>Home:</b> Today's pick (tomato band) → Keep playing (on this device) → mood chips → New this week (cobalt band) → Two players, one screen (curated; from month 2 the <code>same_screen_two_player</code> flag and a <code>/two-player</code> page) → a themed grid → Category blocks → Show more games → family-safe footer.</li>
-      <li><b>Game page:</b> one tap starts loading. The loading moment shows the Category colour and a sound word, with no fake percentage. Phones get a sideways hint. After 10 s, three other picks appear. Below the frame, games first and text last (changed 2026-12-02 in spec 5, #29): the title, Category chip and Play this with me; Play next; More games like this; then a short About with How to play at the bottom, and a Back to game pill. Report a problem waits for month 2. A What next sheet shows after fullscreen, with no countdown.</li>
+      <li><b>Game page:</b> one tap starts loading. The loading moment shows the Category colour and a sound word, with no fake percentage. Phones get a sideways hint. After 10 s, three other picks appear, with a "Not loading? Tell us" link. Below the frame, games first and text last (changed 2026-12-02 in spec 5, #29): the title, Category chip and Play this with me; Play next; More games like this; then a short About with How to play at the bottom, and a Back to game pill. Report a problem (month 2 spec 12, provisional pick A): a text button under the title opens four reasons in the page; one tap sends; a thank-you (with three picks for "doesn't load") and "Reported, thanks" for the page view; nothing stored on the device. A What next sheet shows after fullscreen, with no countdown.</li>
       <li><b>Reuse:</b> tokens once in <code>globals.css</code>, primitives in <code>components/ui/</code>, one game tile, one Category registry; no copied code in the frontend or backend.</li>
     </ul>
   </div>
@@ -514,7 +533,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
       <div class="panel"><code>ratings</code><p class="small">Likes, dislikes, scores</p></div>
       <div class="panel"><code>challenges</code><p class="small">Short share links</p></div>
       <div class="panel"><code>events</code><p class="small">Play events → queue</p></div>
-      <div class="panel"><code>reports</code><p class="small">Broken or content reports</p></div>
+      <div class="panel"><code>reports</code><p class="small"><code>POST /v1/reports</code> (202, 10 per IP per hour, same-origin writes) and <code>GET /v1/reports/reasons</code>; stores Game reports only, never read back until the admin panel</p></div>
       <div class="panel"><code>admin</code><p class="small">Hide/feature games; role + 2FA</p></div>
       <div class="panel"><code>health</code><p class="small"><code>/health</code>, <code>/ready</code> (database, migrations, Redis)</p></div>
     </div>
@@ -561,7 +580,9 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
         <tr><td><code>challenges</code></td><td>code, game_id, creator_user_id, message_key, opens</td><td>Preset line only; creator null for Guests; never expires</td></tr>
         <tr><td><code>play_events</code></td><td>id, ts, game_id, type, view_id, seq, duration_ms</td><td>Unique (view_id, seq); no Account or device data; plain table, 30 days (ADR 0017)</td></tr>
         <tr><td><code>game_stats_daily</code></td><td>game_id, date (UTC), plays, minutes</td><td>Recomputed every minute, kept; Trending, Popular, admin</td></tr>
-        <tr><td><code>reports</code> · <code>feed_sync_runs</code></td><td>target (game / message / user), reason, status · status, entries, added, updated, hidden, failed, uncategorised, warning</td><td>Ops; the 80% safety stop reads the last good run</td></tr>
+        <tr><td><code>reports</code></td><td>target_type (<code>game</code>), game_id, reason (not-loading / stuck / not-family-safe / other), status (open / resolved)</td><td>Built month 2 spec 12 (ADR 0018); nothing identifying stored; message and user targets added in phase 2</td></tr>
+        <tr><td><code>feed_sync_runs</code></td><td>status, entries, added, updated, hidden, failed, uncategorised, warning</td><td>Ops; the 80% safety stop reads the last good run</td></tr>
+        <tr><td><code>health_check_runs</code> · <code>game_health_checks</code></td><td>feed, status (ok / failed), checked, failed, newly_broken, recovered, cause · game_id, checked_at, passed, failed_probes, last_status, last_error, broken_at</td><td>One row per full run · latest result per Game, not a history</td></tr>
         <tr><td><code>rooms</code> · <code>room_members</code></td><td>code, game_id, owner · user, role, joined/left</td><td>Phase 2</td></tr>
         <tr><td><code>chat_messages</code> · <code>user_blocks</code></td><td>room_id, user_id, body, hidden · blocked user</td><td><b>Deleted after 30 days</b>; phase 2</td></tr>
       </tbody>
@@ -569,6 +590,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
   </div>
   <p class="small muted" style="margin-top:0.6rem">Indexes: <code>games(slug)</code>, <code>games(status, published_at)</code>, GIN full-text on title + description, trigram on title, <code>game_stats_daily(date, plays)</code>.</p>
   <p class="small" style="margin-top:0.4rem"><b>Conventions (ADR 0006):</b> snake_case plural tables; UUID v7 keys generated by Postgres; constraints in the database; <code>created_at</code>/<code>updated_at</code>; each API module owns its tables; soft delete only for <code>users</code>; Squawk lints migrations in CI.</p>
+  <p class="small" style="margin-top:0.4rem"><b>Until the admin panel:</b> the owner reads open reports of the last 7 days (grouped by Game and reason, with each Game's latest check) and the last 14 health check runs with the two SQL queries in <code>technical-design.md</code> §10.</p>
 </section>
 
 <section id="cache">
@@ -603,10 +625,11 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
         <tr><td><code>email</code></td><td>Login link</td><td>Send via provider</td><td>5 retries</td></tr>
         <tr><td><code>thumbnails</code></td><td>Sync / upload</td><td>Resize, convert, upload to R2</td><td>3 retries</td></tr>
         <tr><td><code>feed-sync</code></td><td>Nightly</td><td>Import or update games from each feed</td><td>Logged; alert</td></tr>
-        <tr><td><code>health-check</code></td><td>Nightly + after sync</td><td>Check each game URL; mark <code>broken</code> after 2 failures</td><td>Broken games hidden</td></tr>
+        <tr><td><code>health-check</code></td><td>After every Feed sync (so nightly); by hand</td><td>Probe active and broken Playgama Games; <code>broken</code> after 2 failed probes in one run; recover on a pass; safety stop above 20%</td><td><code>health_check_runs</code> + log line; 3 attempts, dead-letter queue</td></tr>
+        <tr><td><code>reported-games-check</code></td><td>Every 15 min; by hand</td><td>Re-check up to 20 Games with a not-loading or stuck report; 2 failures 30 s apart mark <code>broken</code></td><td>3 attempts, dead-letter queue</td></tr>
         <tr><td><code>stats-rollup</code></td><td>Every minute</td><td>Recompute today's <code>game_stats_daily</code> from raw events (and yesterday just after midnight UTC)</td><td>Idempotent; dead-letter queue</td></tr>
         <tr><td><code>play-events-retention</code></td><td>Nightly 03:30 UTC</td><td>Delete raw events older than 30 days in batches; keep daily stats</td><td>Idempotent; dead-letter queue</td></tr>
-        <tr><td><code>cache-purge</code></td><td>Feed sync changed a Game</td><td>Mark <code>web</code>'s catalog data stale; IndexNow when indexing is on; later purge Cloudflare URLs</td><td>3 retries, dead-letter queue</td></tr>
+        <tr><td><code>cache-purge</code></td><td>Feed sync or health check changed a Game</td><td>Mark <code>web</code>'s catalog data stale; IndexNow when indexing is on; later purge Cloudflare URLs</td><td>3 retries, dead-letter queue</td></tr>
       </tbody>
     </table>
   </div>
@@ -803,7 +826,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
         <tr><td>PostgreSQL down</td><td>Cached pages work; login and favorites pause; signed-in parts show the device copy read-only, taps answer "couldn't save"</td><td>Managed failover; friendly errors; alert</td></tr>
         <tr><td>Redis down</td><td>Slower pages; queues pause</td><td>API reads Postgres directly; non-critical events dropped; alert</td></tr>
         <tr><td>API down</td><td>Pages viewed before keep their last good data; others show the self-retrying error page; signed-in parts show the device copy read-only</td><td>Health checks + auto-restart; data cache on a volume; second instance later</td></tr>
-        <tr><td>A feed is down</td><td>Its games don't load</td><td>Marked broken and hidden (GameDistribution: player reports unless it allows the check); other feeds unaffected</td></tr>
+        <tr><td>A feed is down</td><td>Its games don't load</td><td>Playgama: the health check's safety stop marks nothing broken and records a failed run, so the Catalog is never emptied; single dead Games are still hidden (ADR 0018). Other feeds: player reports until their terms allow the check</td></tr>
         <tr><td>Viral spike</td><td>Little change</td><td>Cloudflare absorbs pages; rate limits; add containers</td></tr>
         <tr><td>Bad deployment</td><td>Errors after release</td><td>Smoke test + automatic rollback</td></tr>
         <tr><td>DDoS / bots</td><td>Little change</td><td>Cloudflare protection; stricter rules</td></tr>

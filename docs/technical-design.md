@@ -3,7 +3,7 @@
 > **Purpose of this file:** the single source of truth for the technical side: architecture, every technical decision with its reason, load estimates, caching, queues, failure handling, monitoring, security, a rough deployment sketch, costs and the scaling path.
 > **Audience:** the developer and AI agents building the project.
 > **Companion file:** `business-plan.md` (goals, product scope, monthly plan).
-> **Last updated:** 2026-12-10 (play-events pipeline as built in month 2 spec 11, ADR 0017; earlier: accounts grilling: sign-in, Library, Ratings, Challenge links and the 2-player section for month 2 specs 8–10, ADRs 0012, 0013 and 0016; earlier: spec 6: page caching through API outages (ADR 0011), service worker scope, SEO foundation; earlier: spec 3 Feed sync, spec 2 design system)
+> **Last updated:** 2026-12-10 (play-events pipeline as built in month 2 spec 11, ADR 0017; broken-game health check and player reports as built in month 2 spec 12, ADR 0018; earlier: accounts grilling: sign-in, Library, Ratings, Challenge links and the 2-player section for month 2 specs 8–10, ADRs 0012, 0013 and 0016; earlier: spec 6: page caching through API outages (ADR 0011), service worker scope, SEO foundation; earlier: spec 3 Feed sync, spec 2 design system)
 
 ---
 
@@ -222,7 +222,7 @@ Catalog endpoints found in the feeds research (2026-11-28; full terms in `busine
 
 Rules from the feed contracts:
 - Games must be shown unmodified from the feed's own URL (no self-hosting or rewriting). Settled.
-- GameDistribution's terms say no access "for monitoring availability, performance, or functionality" without written consent. **Open question for GameDistribution:** does that cover our health check? If yes, its games rely on player reports plus the feed's `Status` field.
+- GameDistribution's terms say no access "for monitoring availability, performance, or functionality" without written consent. **Open question for GameDistribution:** does that cover our health check? If yes, its games rely on player reports plus the feed's `Status` field. Until it is answered, the health check covers Playgama only (below).
 
 Decided with business B6 (work in progress): an import filter that blocks titles using known brands (feeds include such games), and, when the same game is on several feeds, keeping the copy from the feed that pays us most.
 
@@ -240,6 +240,20 @@ Decided with business B6 (work in progress): an import filter that blocks titles
 - **Removals:** a Game missing from the download is hidden as `removed-from-feed`, and comes back if it returns. **Safety stop:** a download whose valid entries are under 80% of the previous successful run's (its `entries` count) changes nothing and is recorded as failed. A download with no valid entries is treated the same way, even on the first run, so a broken download can never empty the Catalog; otherwise the first run, with no earlier successful run, proceeds. The download itself fails when Playgama's pages stop before its `totalCount`, so a partial catalog never reaches the sync.
 - **Bad entries:** each entry is validated with `class-validator`; an invalid one is skipped and counted as failed without stopping the run.
 - **Runs:** each run writes a `feed_sync_runs` row (entries, added, updated, hidden, failed, uncategorised, status). A failed run also writes one structured JSON log line with its cause (download error, write error or safety stop) and its counts; a run that fails after a good download keeps that download's counts. Alerts on failed runs arrive with monitoring in month 2.
+- **Broken Games (month 2 spec 12):** `manual` wins over everything. A filter reason or `removed-from-feed` replaces `broken`, so a broken Game that is also filtered out, or gone from the download, becomes Hidden with that reason. A broken Game with no sync reason stays broken until the health check recovers it.
+- **Health check queued:** every Feed sync attempt, ok or failed, queues one `health-check` job for its Feed when it ends.
+
+**Health check (month 2 spec 12, built 2026-12-10).** The choices that differ from the first sketch in §12 and §21 are in ADR 0018, each still **PROVISIONAL** for the owner. Terms: Broken, Health check and Report in `GLOSSARY.md`. Diagram: `docs/diagrams/health-check.html`.
+
+- **Scope:** Games of the Playgama Feed with status `active` or `broken`. Hidden Games are never probed or changed. A `health-check` job for any other Feed logs a warning and does nothing, until that Feed's terms allow the check (GameDistribution above, business plan §6.3).
+- **Probe:** `GET` the Game's `embed_url` with its origin swapped for the worker's `PLAYGAMA_GAME_ORIGIN` setting (optional, default `https://playgama.com`; CI points it at `infra/ci/fake-playgama.mjs`), following redirects, with a 15-second timeout, the user agent `Mozilla/5.0 (compatible; GameHealthCheck/1.0)` and no cookies. A final 2xx passes; any other status, a timeout or a network error fails and records the status or the error name. A pass proves the page is served, not that the Game runs; player reports cover the rest. At most 4 probes run at a time.
+- **Full run** (`health-check` job): every Game is probed once; every Game that failed is probed again at the end of the pass. A Game that fails both probes is marked `broken`; a `broken` Game that does not fail both becomes `active` again (recovered).
+- **Safety stop:** when more than 20% of the probed Games (broken ones included) fail both probes, the run marks nothing broken, still applies recoveries and still writes each Game's `game_health_checks` row, and is recorded as `failed` with the cause `safety-stop`. Exactly 20% still marks Games broken. A safety stop does not throw, so the job does not retry.
+- **Records:** each full run writes one `health_check_runs` row (checked, failed = Games that failed both probes, newly broken, recovered, status, cause) and one structured JSON log line with the same counts (`error` level when it fails). Every probed Game's latest result is upserted into `game_health_checks`. A run that throws is recorded as `failed` with the error message as its cause and retried.
+- **Re-check of reported Games** (`reported-games-check` job, every 15 minutes, UTC): it finds active Playgama Games with a `not-loading` or `stuck` report newer than their last check (or never checked), skipping Games checked in the last 15 minutes, oldest report first, at most 20 per run. Each gets a probe and, if it fails, a second probe 30 seconds later; two failures mark it `broken`. No safety stop, no recovery, one `warn` log line per Game it marks broken. It only reads `reports`. A report therefore leads to a check 15 to about 30 minutes after it arrives (ADR 0018).
+- **Status changes:** every Game that changed (to `broken` or back to `active`) goes into one `cache-purge` job, so `web`'s cached catalog data is marked stale and IndexNow is pinged when indexing is on. `broken` Games leave every list, search and "Play next" at once, and the API answers `GAME_NOT_FOUND` for them like a Hidden Game.
+- **By hand:** `pnpm health-check` and `pnpm reported-games-check` queue one job each, like `pnpm feed-sync`. The fake Playgama breaks and fixes Games with `POST /__fake/games/<playgama-slug or all>/broken` and `/fixed`.
+- **Reality check before the beta:** run `pnpm health-check` once on a machine that can reach playgama.com and confirm that a removed Game answers an error status, not a `200` "not found" page or a redirect to Playgama's home. If it answers `200`, the probe needs one more rule behind the same function.
 
 Feed order (business B6, work in progress): **Playgama** first, plus **GamePix** if its terms are acceptable. **GameDistribution** and **GameSnacks** once AdSense is approved.
 
@@ -357,14 +371,14 @@ Display sizes are 20, 26, 32, 44 and 72 px. Big headings scale between the phone
 - **Start:** one tap on a tile opens the page and starts the game loading.
 - **Loading moment:** the Category colour, the sound word and the game's name, with no fake percentage.
   - **Landscape games on phones:** a "Turn your phone sideways" hint with a Play fullscreen button.
-  - **After 10 seconds:** three other picks appear while the game keeps loading.
+  - **After 10 seconds:** three other picks appear while the game keeps loading, with a "Not loading? Tell us" link that sends a `not-loading` report in one tap (month 2 spec 12).
 - **Below the frame**, games first and text last, after checking Poki and CrazyGames (changed 2026-12-02 in spec 5, #29, approved by the owner):
   - the title, Category chip and platform line, and a "Play this with me" button
   - Play next: six similar Games in a 2-column grid on phones, which becomes a side column on desktop
   - More games like this: up to 24 similar Games
   - About, at the bottom: the description cut to three lines with "Show more", then How to play, Plays on, Screen and In-game purchases
   - a floating "Back to game" pill once the frame scrolls out of view
-  - Report a problem waits for broken-game reports (month 2)
+  - Report a problem (month 2 spec 12, provisional design pick A): a text button under the title row opens an in-page list of four reasons (the game doesn't load, it freezes or gets stuck, it isn't suitable for everyone, something else); tapping one sends it. The page reads the reasons from `GET /v1/reports/reasons` (cacheable); if that fails at render time, the button is left out. The control is a small client island. The report is sent to `POST /v1/reports` with `fetch` + `keepalive` and a 5-second timeout. A thank-you follows (for "doesn't load", with the loading moment's three picks), and the button reads "Reported, thanks" for the rest of the page view; a failed send shows "Couldn't send, try again" and leaves the list open. Nothing is written to cookies or storage, and the server HTML stays the same for everyone
 - **What next sheet:** shown when the player leaves fullscreen, once per game per visit. It has no countdown and equal "Back to the game" and "Home" buttons. It is the only dialog for now.
 
 **Reuse.**
@@ -395,7 +409,7 @@ Display sizes are 20, 26, 32, 44 and 72 px. Big headings scale between the phone
 | `ratings` | Likes and dislikes, aggregate scores |
 | `challenges` | Short share links |
 | `events` | Ingests play events → queue |
-| `reports` | Broken-game and content reports |
+| `reports` | Player reports on Games (built in month 2 spec 12): `POST /v1/reports` (`{ gameSlug, reason }`, 202 with no body, `Cache-Control: no-store`, `Origin` / `Sec-Fetch-Site` check of ADR 0016, 10 per IP per hour, then 429 `RATE_LIMITED`; `GAME_NOT_FOUND` for an unknown, Hidden or broken Game) and `GET /v1/reports/reasons` (the reason keys and texts, which live once in the API). It only validates and stores; the worker re-checks. No endpoint reads reports until the admin panel. Logs carry the `requestId`, the Game slug and the reason only. Chat-message and user reports come in phase 2 |
 | `admin` | Hide or feature games, edit descriptions, see reports (admin role + 2FA) |
 | `health` | `/health` (alive) and `/ready` (database reachable with every shipped migration applied, Redis reachable) |
 
@@ -438,7 +452,9 @@ Updated in the accounts grilling (2026-12-10); the flow is in §7.3.
 | `challenges` | id, code (unique, 8 characters), game_id, creator_user_id (nullable, `ON DELETE SET NULL`), message_key (a preset line), created_at, opens | No free text. Never expires |
 | `play_events` | id, ts, game_id, type (`play_start` / `play_time`), view_id (random per page view), seq, duration_ms (set only for `play_time`), created_at | unique (view_id, seq); index on ts. No Account, session, country or device column. Plain table, not partitioned; raw events deleted after 30 days (ADR 0017) |
 | `game_stats_daily` | game_id, date (UTC), plays, minutes, created_at, updated_at | primary key (game_id, date); recomputed every minute from `play_events` and kept for good. Powers Trending, Popular and later admin. `unique_players`, likes and dislikes are not stored yet (ADR 0017) |
-| `reports` | target_type (game / message / user), target_id, reason, note, created_at, status | Games, chat messages, users |
+| `reports` | id, target_type (`game`), game_id (nullable, `CHECK` set exactly when target_type is `game`), reason (`not-loading` / `stuck` / `not-family-safe` / `other`), status (`open` / `resolved`, default `open`), created_at, updated_at | Built in month 2 spec 12 (ADR 0018). Index on (game_id, created_at). No note, user, IP or user agent stored. Phase 2 adds `message` and `user` targets as new enum values with their own nullable columns. Stays `open` until the admin panel |
+| `health_check_runs` | id, feed_id, started_at, finished_at, status (`ok` / `failed`), checked, failed, newly_broken, recovered, cause (`safety-stop` or an error message) | One row per full health check run; index on (feed_id, started_at) |
+| `game_health_checks` | game_id (primary key), checked_at, passed, failed_probes (0–2, `CHECK`), last_status, last_error, broken_at, created_at, updated_at | The latest check result per Game, upserted by the full run and the re-check; `broken_at` is when a check last marked it broken. Not a history |
 | `rooms` | id, code (unique), game_id, owner_user_id, created_at, closed_at | Phase 2 |
 | `room_members` | room_id, user_id, role, joined_at, left_at | Phase 2 |
 | `chat_messages` | id, room_id, user_id, body, created_at, hidden | **Deleted after 30 days**; phase 2 |
@@ -446,6 +462,30 @@ Updated in the accounts grilling (2026-12-10); the flow is in §7.3.
 | `feed_sync_runs` | feed_id, started_at, finished_at, status (`ok` / `failed`), entries (valid entries downloaded), added, updated, hidden, failed, uncategorised, warning | One row per Feed sync; the next run's 80% safety stop compares its valid entries with the last successful row's `entries` |
 
 Indexes: `games(slug)`, `games(status, published_at)`, a GIN full-text index on title + description, a trigram index on title, `game_stats_daily(date, plays)`.
+
+**Reading reports and health checks before the admin panel (month 2 spec 12).** Until the admin panel (month 2 deliverable 5) replaces them, the owner reads these tables with two queries in `psql` (locally: `docker compose -f infra/compose/compose.yaml exec postgres psql -U wgp wgp`). Open reports of the last 7 days, grouped by Game and reason, newest first, with each Game's latest check:
+
+```sql
+SELECT g.slug, g.status, r.reason, count(*) AS reports, max(r.created_at) AS latest_report,
+       c.checked_at AS last_checked, c.passed, c.last_status, c.last_error
+FROM reports r
+JOIN games g ON g.id = r.game_id
+LEFT JOIN game_health_checks c ON c.game_id = g.id
+WHERE r.status = 'open' AND r.created_at > now() - interval '7 days'
+GROUP BY g.id, r.reason, c.game_id
+ORDER BY latest_report DESC;
+```
+
+The last 14 health check runs, newest first:
+
+```sql
+SELECT f.name AS feed, h.started_at, h.finished_at - h.started_at AS took, h.status, h.cause,
+       h.checked, h.failed, h.newly_broken, h.recovered
+FROM health_check_runs h
+JOIN feeds f ON f.id = h.feed_id
+ORDER BY h.started_at DESC
+LIMIT 14;
+```
 
 Conventions (ADR 0006): snake_case plural tables mapped from singular Prisma models; UUID v7 primary keys generated by Postgres; constraints live in the database; every table has `created_at` (`updated_at` where rows change); each API module owns its tables; soft delete only for `users`. Squawk lints every `migration.sql` in CI.
 
@@ -476,10 +516,11 @@ Conventions (ADR 0006): snake_case plural tables mapped from singular Prisma mod
 | `email` | Login link requested | Send the email through a provider | 5 retries |
 | `thumbnails` | Feed sync, admin upload | Resize and convert, upload to R2 | 3 retries |
 | `feed-sync` | Nightly (cron) | Import or update games from each feed | Logged in `feed_sync_runs`; alert on failure |
-| `health-check` | Nightly + after sync | Load each game URL and check it responds; mark `broken` after 2 failures | Broken games hidden automatically |
+| `health-check` | After every Feed sync attempt (ok or failed), so nightly; `pnpm health-check` by hand | `{ version: 1, feedName }`. Probe every active and broken Playgama Game; mark `broken` after two failed probes in the same run; recover a broken Game that passes; safety stop above 20% failing (§7.7, ADR 0018). Changed Games go into one `cache-purge` job | Logged in `health_check_runs` and one JSON log line; 3 attempts with backoff when it throws, then the dead-letter queue. A safety stop is a `failed` run, not a retry |
+| `reported-games-check` | Every 15 min (cron, UTC); `pnpm reported-games-check` by hand | `{ version: 1 }`. Probe up to 20 active Games with a `not-loading` or `stuck` report newer than their last check, twice 30 s apart on failure; two failures mark `broken`. Changed Games go into one `cache-purge` job | 3 attempts with backoff, then the dead-letter queue; one log line per Game marked broken |
 | `stats-rollup` | Every minute (cron, UTC) | Recompute today's `game_stats_daily` from `play_events` (and yesterday in the first 10 minutes after midnight UTC) | Idempotent; 3 retries, then the dead-letter queue |
 | `play-events-retention` | Nightly, 03:30 UTC | Delete `play_events` older than 30 days in batches; never touches `game_stats_daily` | Idempotent; 3 retries, then the dead-letter queue |
-| `cache-purge` | A Feed sync changed at least one Game | Mark `web`'s cached catalog data stale (`POST /api/revalidate`, bearer `REVALIDATE_SECRET`); ping IndexNow with the changed URLs when indexing is on; later also purge Cloudflare URLs | 3 retries, then the dead-letter queue (pages still refresh within 10 min) |
+| `cache-purge` | A Feed sync, health check or re-check changed at least one Game | Mark `web`'s cached catalog data stale (`POST /api/revalidate`, bearer `REVALIDATE_SECRET`); ping IndexNow with the changed URLs when indexing is on; later also purge Cloudflare URLs | 3 retries, then the dead-letter queue (pages still refresh within 10 min) |
 
 **Rules:** jobs are **idempotent** (safe to run twice), payloads are **plain JSON** with a version field, and each job type has a dead-letter queue that is watched by an alert.
 
@@ -679,7 +720,7 @@ Income = MAU × sessions per user (3–6 a month) × $0.6–3 per 1,000 sessions
 | PostgreSQL down | Cached pages still work; login and favorites pause. Signed-in Players see Keep playing and the Library from the device copy, read-only; the heart, Ratings and sign-in answer "Couldn't save right now, try again" (no offline write queue) | Managed failover; API returns friendly errors (503); alert |
 | Redis down | Slower pages; queues pause | API reads Postgres directly; events buffered or dropped (non-critical); alert |
 | API down | Pages viewed before keep their last good data; never-viewed pages, search and unknown Games show the error page, which retries by itself; signed-in parts show the device copy, read-only, and taps answer "couldn't save" | Health checks + auto-restart; second instance at growth stage. Data cache on a volume (ADR 0011) |
-| A feed is down | Its games don't load | Health check marks them broken and hides them (GameDistribution: player reports unless it allows the check); other feeds unaffected |
+| A feed is down | Its games don't load | Playgama: the health check's safety stop (more than 20% of its Games failing) marks nothing broken and records a failed run, so a whole-Feed outage never empties the Catalog; single dead Games are still hidden (ADR 0018). Other Feeds: player reports until their terms allow the check; other feeds unaffected |
 | Viral traffic spike | Little change for players | Cloudflare absorbs page traffic; rate limits protect the API; add containers |
 | Bad deployment | Errors after release | Smoke test + automatic rollback; manual one-command rollback |
 | DDoS or bot attack | Little change | Cloudflare protection; stricter rules if needed |

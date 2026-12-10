@@ -99,7 +99,7 @@ async function syncDownload(
     const fields = feedOwnedFields(entry, playgamaClid);
     const existing = games.get(entry.id);
     if (existing) {
-      const data = { ...fields, ...(keepsStatus(existing) ? {} : filteredStatus(entry)) };
+      const data = { ...fields, ...syncedStatus(existing, entry) };
       const changed = (Object.keys(data) as (keyof typeof data)[]).some(
         (key) => existing[key] !== data[key],
       );
@@ -147,7 +147,7 @@ async function syncDownload(
     where: {
       feedId,
       feedGameId: { notIn: download.flatMap((raw) => feedEntryId(raw) ?? []) },
-      OR: [{ status: 'active' }, { hiddenReason: { in: [...filterReasons] } }],
+      OR: [{ status: { in: ['active', 'broken'] } }, { hiddenReason: { in: [...filterReasons] } }],
     },
     data: { status: 'hidden', hiddenReason: 'removedFromFeed' },
     select: { slug: true },
@@ -194,8 +194,15 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function keepsStatus(game: Game): boolean {
-  return game.status === 'broken' || game.hiddenReason === 'manual';
+function syncedStatus(
+  game: Game,
+  entry: PlaygamaEntry,
+): Partial<ReturnType<typeof filteredStatus>> {
+  if (game.hiddenReason === 'manual') {
+    return {};
+  }
+  const status = filteredStatus(entry);
+  return game.status === 'broken' && status.status === 'active' ? {} : status;
 }
 
 function filteredStatus(entry: PlaygamaEntry): {

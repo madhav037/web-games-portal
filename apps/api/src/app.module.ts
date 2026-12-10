@@ -13,6 +13,7 @@ import { EventsModule } from './modules/events/events.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { LibraryModule } from './modules/library/library.module.js';
 import { RatingsModule } from './modules/ratings/ratings.module.js';
+import { ReportsModule } from './modules/reports/reports.module.js';
 
 @Module({})
 export class AppModule {
@@ -29,6 +30,7 @@ export class AppModule {
         CatalogModule,
         ChallengesModule,
         EventsModule,
+        ReportsModule,
         AuthModule,
         LibraryModule,
         RatingsModule,

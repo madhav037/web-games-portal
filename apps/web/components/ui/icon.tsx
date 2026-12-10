@@ -51,6 +51,7 @@ const glyphs = {
   fullscreen: Maximize,
   exitFullscreen: Minimize,
   share: Share2,
+  report: Flag,
   surprise: Shuffle,
   close: X,
   signOut: LogOut,

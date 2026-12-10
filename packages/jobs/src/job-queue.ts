@@ -28,7 +28,16 @@ export interface StatsRollupPayloadV1 {
   version: 1;
 }
 
+export interface HealthCheckPayloadV1 {
+  version: 1;
+  feedName: string;
+}
+
 export interface PlayEventsRetentionPayloadV1 {
+  version: 1;
+}
+
+export interface ReportedGamesCheckPayloadV1 {
   version: 1;
 }
 
@@ -38,6 +47,8 @@ export interface JobPayloads {
   'play-events': PlayEventsPayloadV1;
   'stats-rollup': StatsRollupPayloadV1;
   'play-events-retention': PlayEventsRetentionPayloadV1;
+  'health-check': HealthCheckPayloadV1;
+  'reported-games-check': ReportedGamesCheckPayloadV1;
 }
 
 export type JobName = keyof JobPayloads;

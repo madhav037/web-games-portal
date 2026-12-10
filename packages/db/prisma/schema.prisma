@@ -48,13 +48,43 @@ enum PlayEventType {
   @@map("play_event_type")
 }
 
+enum HealthCheckRunStatus {
+  ok
+  failed
+
+  @@map("health_check_run_status")
+}
+
+enum ReportTargetType {
+  game
+
+  @@map("report_target_type")
+}
+
+enum ReportReason {
+  notLoading    @map("not-loading")
+  stuck
+  notFamilySafe @map("not-family-safe")
+  other
+
+  @@map("report_reason")
+}
+
+enum ReportStatus {
+  open
+  resolved
+
+  @@map("report_status")
+}
+
 model Feed {
   id        String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
   name      String        @unique
   createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
-  games     Game[]
-  syncRuns  FeedSyncRun[]
+  games           Game[]
+  syncRuns        FeedSyncRun[]
+  healthCheckRuns HealthCheckRun[]
 
   @@map("feeds")
 }
@@ -91,6 +121,8 @@ model Game {
   adminActions        AdminAction[]
   playEvents          PlayEvent[]
   statsDaily          GameStatsDaily[]
+  healthCheck         GameHealthCheck?
+  reports             Report[]
 
   @@unique([feedId, feedGameId])
   @@index([status, publishedAt])
@@ -352,4 +384,51 @@ model GameStatsDaily {
   @@id([gameId, date])
   @@index([date, plays])
   @@map("game_stats_daily")
+}
+
+model HealthCheckRun {
+  id          String               @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  feedId      String               @map("feed_id") @db.Uuid
+  feed        Feed                 @relation(fields: [feedId], references: [id], onDelete: Restrict)
+  startedAt   DateTime             @map("started_at") @db.Timestamptz
+  finishedAt  DateTime             @map("finished_at") @db.Timestamptz
+  status      HealthCheckRunStatus
+  checked     Int                  @default(0)
+  failed      Int                  @default(0)
+  newlyBroken Int                  @default(0) @map("newly_broken")
+  recovered   Int                  @default(0)
+  cause       String?
+  createdAt   DateTime             @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([feedId, startedAt])
+  @@map("health_check_runs")
+}
+
+model GameHealthCheck {
+  gameId       String    @id @map("game_id") @db.Uuid
+  game         Game      @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  checkedAt    DateTime  @map("checked_at") @db.Timestamptz
+  passed       Boolean
+  failedProbes Int       @map("failed_probes")
+  lastStatus   Int?      @map("last_status")
+  lastError    String?   @map("last_error")
+  brokenAt     DateTime? @map("broken_at") @db.Timestamptz
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("game_health_checks")
+}
+
+model Report {
+  id         String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  targetType ReportTargetType @map("target_type")
+  gameId     String?          @map("game_id") @db.Uuid
+  game       Game?            @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  reason     ReportReason
+  status     ReportStatus     @default(open)
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([gameId, createdAt])
+  @@map("reports")
 }

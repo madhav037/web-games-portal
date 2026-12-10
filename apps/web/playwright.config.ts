@@ -5,7 +5,8 @@ const indexingOn = /indexing-on\.spec\.ts/;
 const pwaSpec = /pwa\.spec\.ts/;
 const adminSpec = /admin\.spec\.ts/;
 const seededSpecs = 'seeded/**';
-const specialSpecs = [outageSpecs, indexingOn, pwaSpec, adminSpec, seededSpecs];
+const healthCheck = /health-check\.spec\.ts/;
+const specialSpecs = [outageSpecs, indexingOn, pwaSpec, adminSpec, seededSpecs, healthCheck];
 
 export default defineConfig({
   testDir: './e2e',
@@ -41,6 +42,7 @@ export default defineConfig({
       testMatch: seededSpecs,
       use: { ...devices['Pixel 7'], serviceWorkers: 'block' },
     },
+    { name: 'health-check', testMatch: healthCheck, use: { ...devices['Desktop Chrome'] } },
     { name: 'outage-warm', testMatch: 'outage/warm.spec.ts' },
     { name: 'outage-check', testMatch: 'outage/check.spec.ts' },
   ],

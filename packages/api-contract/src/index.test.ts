@@ -410,4 +410,35 @@ describe('API client', () => {
     expect(requests[1]?.method).toBe('POST');
     expect(requests[1]?.url).toBe('http://api.test/v1/admin/games/golf-orbit/hide');
   });
+
+  it('sends a report and throws RATE_LIMITED when it is refused', async () => {
+    const sent = respondWith(202, '');
+    await sent.client.createReport({ gameSlug: 'master-chess', reason: 'not-loading' });
+    expect(sent.requests[0]?.method).toBe('POST');
+    expect(sent.requests[0]?.url).toBe('http://api.test/v1/reports');
+    expect(await sent.requests[0]?.json()).toEqual({
+      gameSlug: 'master-chess',
+      reason: 'not-loading',
+    });
+
+    const limited = respondWith(
+      429,
+      JSON.stringify({ error: { code: 'RATE_LIMITED', message: 'x', requestId: 'req-5' } }),
+      { 'content-type': 'application/json' },
+    );
+    const failure = await limited.client
+      .createReport({ gameSlug: 'master-chess', reason: 'stuck' })
+      .catch((e: unknown) => e);
+    expect(failure).toMatchObject({ status: 429, code: 'RATE_LIMITED' });
+  });
+
+  it('lists the report reasons unwrapped', async () => {
+    const reasons = [{ key: 'stuck', text: 'It freezes or gets stuck' }];
+    const { client, requests } = respondWith(200, JSON.stringify({ data: reasons }), {
+      'content-type': 'application/json',
+    });
+
+    expect(await client.listReportReasons()).toEqual(reasons);
+    expect(requests[0]?.url).toBe('http://api.test/v1/reports/reasons');
+  });
 });

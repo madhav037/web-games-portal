@@ -914,6 +914,111 @@
         ]
       }
     },
+    "/v1/reports": {
+      "post": {
+        "operationId": "ReportsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReport"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The report was stored"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN_ORIGIN for a cross-site write",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "GAME_NOT_FOUND for an unknown, Hidden or broken Game",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED above 10 per IP per hour",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Reports"
+        ]
+      }
+    },
+    "/v1/reports/reasons": {
+      "get": {
+        "operationId": "ReportsController_listReasons",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Every report reason",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportReasonListResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Reports"
+        ]
+      }
+    },
     "/v1/auth/email-link": {
       "post": {
         "operationId": "AuthController_requestEmailLink",
@@ -3365,6 +3470,68 @@
         },
         "required": [
           "events"
+        ]
+      },
+      "ReportReasonKey": {
+        "type": "string",
+        "enum": [
+          "not-loading",
+          "stuck",
+          "not-family-safe",
+          "other"
+        ]
+      },
+      "CreateReport": {
+        "type": "object",
+        "properties": {
+          "gameSlug": {
+            "type": "string"
+          },
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReportReasonKey"
+              }
+            ]
+          }
+        },
+        "required": [
+          "gameSlug",
+          "reason"
+        ]
+      },
+      "ReportReason": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReportReasonKey"
+              }
+            ]
+          },
+          "text": {
+            "type": "string",
+            "description": "The text shown for this reason"
+          }
+        },
+        "required": [
+          "key",
+          "text"
+        ]
+      },
+      "ReportReasonListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportReason"
+            }
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "RequestEmailLink": {

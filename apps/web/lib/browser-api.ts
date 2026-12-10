@@ -2,12 +2,12 @@ import { type ApiClient, type ChallengeLineKey, createApiClient } from '@wgp/api
 
 export const defaultChallengeLine: ChallengeLineKey = 'play-with-me';
 
-export const browserClientOptions = (signal?: AbortSignal) => ({
+export const browserClientOptions = (signal?: AbortSignal, { keepalive = false } = {}) => ({
   baseUrl: window.location.origin,
   signal,
-  fetch: (request: Request) => fetch(request, { cache: 'no-store' }),
+  fetch: (request: Request) => fetch(request, { cache: 'no-store', keepalive }),
 });
 
-export function browserApi(signal?: AbortSignal): ApiClient {
-  return createApiClient(browserClientOptions(signal));
+export function browserApi(signal?: AbortSignal, options: { keepalive?: boolean } = {}): ApiClient {
+  return createApiClient(browserClientOptions(signal, options));
 }

@@ -46,6 +46,20 @@ _Avoid_: Promoted, pinned
 The identifier a Feed gives us so plays of its games are attributed to us for revenue share (Playgama calls it `clid`).
 _Avoid_: Affiliate code, publisher key
 
+### Keeping the Catalog healthy
+
+**Broken**:
+The status of a Game whose page failed to load twice in the same Health check. A Broken Game is not shown to players, like a Hidden one, but it comes back by itself when a later Health check finds its page working again. A Hidden reason from the Feed sync replaces Broken; a Game hidden by a person stays hidden.
+_Avoid_: Dead, down, offline, hidden (Hidden always has a reason and never comes back through the Health check)
+
+**Health check**:
+The worker loading each active or Broken Game's page from its Feed, the way a browser would, to mark Games Broken or bring them back. It runs after every Feed sync, covers only Feeds whose terms allow it, and changes nothing when too many Games fail at once.
+_Avoid_: Uptime check, ping, crawl, monitoring (those are about our own site)
+
+**Report**:
+A Player telling us something is wrong with a Game, by picking one of a few fixed reasons, with no free text and nothing that identifies them. A Report never hides a Game by itself; a "doesn't load" or "stuck" Report makes the Health check look at that Game again soon.
+_Avoid_: Complaint, flag, feedback, ticket
+
 ### Players and their games
 
 **Player**:

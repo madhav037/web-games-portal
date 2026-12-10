@@ -16,6 +16,8 @@ import { PLAYGAMA } from './feed-sync/sync-feed.js';
 import { PlayEventsJob } from './play-events/play-events.job.js';
 import { PlayEventsRetentionJob } from './play-events-retention/play-events-retention.job.js';
 import { StatsRollupJob } from './stats-rollup/stats-rollup.job.js';
+import { HealthCheckJob } from './health-check/health-check.job.js';
+import { ReportedGamesCheckJob } from './health-check/reported-games-check.job.js';
 
 @Module({})
 export class AppModule implements OnApplicationShutdown {
@@ -48,6 +50,8 @@ export class AppModule implements OnApplicationShutdown {
         PlayEventsJob,
         StatsRollupJob,
         PlayEventsRetentionJob,
+        HealthCheckJob,
+        ReportedGamesCheckJob,
       ],
     };
   }
