@@ -3,30 +3,33 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Playgama Feed sync · Web Games Portal</title>
+    <title>Feed sync · Web Games Portal</title>
     <link rel="stylesheet" href="assets/diagram.css" />
   </head>
   <body>
     <main>
-      <h1>Playgama Feed sync: from Playgama's catalog to active Games</h1>
+      <h1>Feed sync: from Playgama's and GamePix's catalogs to active Games</h1>
       <p class="meta">
-        UML activity and ER diagrams · updated 2026-12-01 · source:
-        <code>docs/technical-design.md</code> §7.7 "Playgama Feed sync (spec 3)" and §10
+        UML activity and ER diagrams · updated 2026-12-10 · source:
+        <code>docs/technical-design.md</code> §7.7 "Playgama Feed sync (spec 3)" and "GamePix Feed
+        sync (month 2 spec #106)", §10, ADR 0021
       </p>
 
       <p>
-        Spec 3 replaces the walking skeleton's ten-game sample file with Playgama's full catalog.
-        The first figure walks one nightly run: what the worker reads, where it can stop, and how
-        each Game ends up active or Hidden with a reason. The second shows the tables the run
-        writes. Press <b>Play</b> to walk the run step by step, or click any step below.
+        One Feed sync serves both Feeds. The steps every Feed shares (the safety stop, the duplicate
+        rule, writing Games, recording the run) live in the shared sync; each Feed brings a small
+        adapter for what differs (download, validation, filters, Category mapping). The first figure
+        walks one nightly run of one Feed and shows which part does each step; the second shows the
+        tables the run writes. Press <b>Play</b> to walk the run step by step, or click any step
+        below.
       </p>
 
-      <h2>1. One nightly run</h2>
+      <h2>1. One nightly run of one Feed</h2>
       <figure class="diagram" data-animated>
         <svg
-          viewBox="0 0 1190 410"
+          viewBox="0 0 1490 530"
           role="img"
-          aria-label="Activity diagram: the worker downloads Playgama's catalog newest-first and validates each entry; if there are no valid entries, or under 80% of the last good run's, it records a failed run and stops; otherwise it applies the filter file, maps genres to Categories and cleans Tags, writes Games to Postgres and records the run."
+          aria-label="Activity diagram: a scheduled job starts one Feed's run; GamePix is off without its sid. The Feed's adapter downloads and validates its catalog; the shared sync stops the run when there are no valid entries or under 80% of that Feed's last good run; the adapter applies its filters and maps Categories; the shared sync hides duplicates of active Games from an earlier Feed, writes Games and records the run."
         >
           <defs>
             <marker id="arrow-pg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -35,173 +38,227 @@
           </defs>
 
           <g class="lanes">
-            <rect class="lane" x="10" y="10" width="1170" height="110" fill="none" stroke="#d6d3cb" />
-            <rect class="lane" x="10" y="120" width="1170" height="170" fill="none" stroke="#d6d3cb" />
-            <rect class="lane" x="10" y="290" width="1170" height="110" fill="none" stroke="#d6d3cb" />
-            <line class="lane" x1="54" y1="10" x2="54" y2="400" stroke="#d6d3cb" />
-            <text class="name" x="32" y="65" text-anchor="middle" transform="rotate(-90 32 65)">Playgama</text>
-            <text class="name" x="32" y="205" text-anchor="middle" transform="rotate(-90 32 205)">worker</text>
-            <text class="name" x="32" y="345" text-anchor="middle" transform="rotate(-90 32 345)">Postgres</text>
+            <rect class="lane" x="10" y="10" width="1470" height="100" fill="none" stroke="#d6d3cb" />
+            <rect class="lane" x="10" y="110" width="1470" height="170" fill="none" stroke="#d6d3cb" />
+            <rect class="lane" x="10" y="280" width="1470" height="140" fill="none" stroke="#d6d3cb" />
+            <rect class="lane" x="10" y="420" width="1470" height="100" fill="none" stroke="#d6d3cb" />
+            <line class="lane" x1="54" y1="10" x2="54" y2="520" stroke="#d6d3cb" />
+            <text class="name" x="32" y="60" text-anchor="middle" transform="rotate(-90 32 60)">Feeds</text>
+            <text class="name" x="32" y="195" text-anchor="middle" transform="rotate(-90 32 195)">adapter</text>
+            <text class="name" x="32" y="350" text-anchor="middle" transform="rotate(-90 32 350)">shared sync</text>
+            <text class="name" x="32" y="470" text-anchor="middle" transform="rotate(-90 32 470)">Postgres</text>
           </g>
 
           <g data-step="1">
-            <circle class="solid" cx="90" cy="172" r="8" fill="#1d1d1f" />
-            <path class="flow" d="M98 172 H120" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
-            <rect class="box" x="120" y="150" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
-            <text class="name" x="180" y="169" text-anchor="middle">Download</text>
-            <text class="sub" x="180" y="185" text-anchor="middle">newest-first</text>
-            <rect class="object" x="120" y="43" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
-            <text class="name" x="180" y="62" text-anchor="middle">Export endpoint</text>
-            <text class="sub" x="180" y="78" text-anchor="middle">3,091 Games</text>
-            <path class="flow dashed" d="M180 87 V150" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-pg)" />
-            <text class="label" x="188" y="124">pages, dedupe by id</text>
+            <circle class="solid" cx="80" cy="182" r="8" fill="#1d1d1f" />
+            <path class="flow" d="M88 182 H100" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
+            <rect class="box" x="100" y="160" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="160" y="179" text-anchor="middle">Scheduled job</text>
+            <text class="sub" x="160" y="195" text-anchor="middle">nightly, UTC</text>
           </g>
 
           <g data-step="2">
-            <path class="flow" d="M240 172 H270" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
-            <rect class="box" x="270" y="150" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
-            <text class="name" x="330" y="169" text-anchor="middle">Validate</text>
-            <text class="sub" x="330" y="185" text-anchor="middle">skip + count bad</text>
+            <path class="flow" d="M220 182 H248" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
+            <polygon class="box" points="270,160 292,182 270,204 248,182" fill="#fff" stroke="#1d1d1f" />
+            <path class="flow dashed" d="M270 204 V238" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-pg)" />
+            <circle cx="270" cy="250" r="11" fill="none" stroke="currentColor" stroke-width="1.5" />
+            <circle class="solid" cx="270" cy="250" r="6" fill="#1d1d1f" />
+            <text class="label" x="290" y="234">[GamePix, no sid]</text>
+            <text class="label" x="290" y="256">Feed off</text>
           </g>
 
           <g data-step="3">
-            <path class="flow" d="M390 172 H420" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
-            <polygon class="box" points="442,150 464,172 442,194 420,172" fill="#fff" stroke="#1d1d1f" />
+            <path class="flow" d="M292 182 H320" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
+            <rect class="box" x="320" y="160" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="380" y="179" text-anchor="middle">Download</text>
+            <text class="sub" x="380" y="195" text-anchor="middle">page by page</text>
+            <rect class="object" x="240" y="38" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="300" y="57" text-anchor="middle">Playgama export</text>
+            <text class="sub" x="300" y="73" text-anchor="middle">~3,000 Games</text>
+            <rect class="object" x="400" y="38" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="460" y="57" text-anchor="middle">GamePix feed</text>
+            <text class="sub" x="460" y="73" text-anchor="middle">~16,900 Games</text>
+            <path class="flow dashed" d="M300 82 L360 160" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-pg)" />
+            <path class="flow dashed" d="M460 82 L400 160" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-pg)" />
+            <text class="label" x="318" y="132" text-anchor="end">offset pages</text>
+            <text class="label" x="442" y="132">next_url · ?sid=</text>
           </g>
 
           <g data-step="4">
-            <path class="flow dashed" d="M442 194 V318" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-pg)" />
-            <text class="label" x="434" y="240" text-anchor="end">[no valid entries, or under</text>
-            <text class="label" x="434" y="254" text-anchor="end">80% of last good run]</text>
-            <rect class="object" x="382" y="318" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
-            <text class="name" x="442" y="337" text-anchor="middle">feed_sync_runs</text>
-            <text class="sub" x="442" y="353" text-anchor="middle">failed, no change</text>
-            <path class="flow" d="M502 340 H532" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
-            <circle cx="544" cy="340" r="11" fill="none" stroke="currentColor" stroke-width="1.5" />
-            <circle class="solid" cx="544" cy="340" r="6" fill="#1d1d1f" />
+            <path class="flow" d="M440 182 H470" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
+            <rect class="box" x="470" y="160" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="530" y="179" text-anchor="middle">Validate</text>
+            <text class="sub" x="530" y="195" text-anchor="middle">count bad ones</text>
           </g>
 
           <g data-step="5">
-            <path class="flow" d="M464 172 H520" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
-            <text class="label" x="492" y="162" text-anchor="middle">[ok]</text>
-            <rect class="box" x="520" y="150" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
-            <text class="name" x="580" y="169" text-anchor="middle">Apply filters</text>
-            <text class="sub" x="580" y="185" text-anchor="middle">active or Hidden</text>
-            <rect class="object" x="520" y="232" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
-            <text class="name" x="580" y="251" text-anchor="middle">Filter file</text>
-            <text class="sub" x="580" y="267" text-anchor="middle">words · ID lists</text>
-            <path class="flow dashed" d="M580 232 V194" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-pg)" />
+            <path class="flow" d="M590 182 H640 V328" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
+            <polygon class="box" points="640,328 662,350 640,372 618,350" fill="#fff" stroke="#1d1d1f" />
+            <text class="label" x="610" y="346" text-anchor="end">safety stop?</text>
           </g>
 
           <g data-step="6">
-            <path class="flow" d="M640 172 H680" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
-            <rect class="box" x="680" y="150" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
-            <text class="name" x="740" y="169" text-anchor="middle">Map Categories</text>
-            <text class="sub" x="740" y="185" text-anchor="middle">+ clean Tags</text>
-            <rect class="object" x="680" y="232" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
-            <text class="name" x="740" y="251" text-anchor="middle">Mapping file</text>
-            <text class="sub" x="740" y="267" text-anchor="middle">genre → Category</text>
-            <path class="flow dashed" d="M740 232 V194" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-pg)" />
+            <path class="flow dashed" d="M640 372 V450" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-pg)" />
+            <text class="label" x="632" y="396" text-anchor="end">[none valid, or under 80%</text>
+            <text class="label" x="632" y="410" text-anchor="end">of this Feed's last good run]</text>
+            <rect class="object" x="580" y="450" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="640" y="469" text-anchor="middle">feed_sync_runs</text>
+            <text class="sub" x="640" y="485" text-anchor="middle">failed</text>
+            <path class="flow" d="M700 472 H730" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
+            <circle cx="742" cy="472" r="11" fill="none" stroke="currentColor" stroke-width="1.5" />
+            <circle class="solid" cx="742" cy="472" r="6" fill="#1d1d1f" />
           </g>
 
           <g data-step="7">
-            <path class="flow" d="M800 172 H840" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
-            <rect class="box" x="840" y="150" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
-            <text class="name" x="900" y="169" text-anchor="middle">Write Games</text>
-            <text class="sub" x="900" y="185" text-anchor="middle">upsert · hide gone</text>
-            <path class="flow" d="M900 194 V318" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
-            <text class="label" x="908" y="300">skips manual</text>
-            <rect class="object" x="840" y="318" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
-            <text class="name" x="900" y="337" text-anchor="middle">games</text>
-            <text class="sub" x="900" y="353" text-anchor="middle">+ Categories, Tags</text>
+            <path class="flow" d="M662 350 H680 V182 H700" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
+            <text class="label" x="688" y="318">[ok]</text>
+            <rect class="box" x="700" y="160" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="760" y="179" text-anchor="middle">Apply filters</text>
+            <text class="sub" x="760" y="195" text-anchor="middle">per Feed</text>
+            <rect class="object" x="700" y="222" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="760" y="241" text-anchor="middle">Filter file</text>
+            <text class="sub" x="760" y="257" text-anchor="middle">keyed by Feed</text>
+            <path class="flow dashed" d="M760 222 V204" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-pg)" />
           </g>
 
           <g data-step="8">
-            <path class="flow" d="M960 172 H1000" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
-            <rect class="box" x="1000" y="150" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
-            <text class="name" x="1060" y="169" text-anchor="middle">Record run</text>
-            <text class="sub" x="1060" y="185" text-anchor="middle">counts</text>
-            <path class="flow" d="M1060 194 V318" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
-            <rect class="object" x="1000" y="318" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
-            <text class="name" x="1060" y="337" text-anchor="middle">feed_sync_runs</text>
-            <text class="sub" x="1060" y="353" text-anchor="middle">ok</text>
-            <path class="flow" d="M1120 340 H1150" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
-            <circle cx="1162" cy="340" r="11" fill="none" stroke="currentColor" stroke-width="1.5" />
-            <circle class="solid" cx="1162" cy="340" r="6" fill="#1d1d1f" />
+            <path class="flow" d="M820 182 H850" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
+            <rect class="box" x="850" y="160" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="910" y="179" text-anchor="middle">Map Categories</text>
+            <text class="sub" x="910" y="195" text-anchor="middle">+ Tags</text>
+            <rect class="object" x="850" y="222" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="910" y="241" text-anchor="middle">Mapping files</text>
+            <text class="sub" x="910" y="257" text-anchor="middle">one per Feed</text>
+            <path class="flow dashed" d="M910 222 V204" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-pg)" />
+          </g>
+
+          <g data-step="9">
+            <path class="flow" d="M970 182 H985 V350 H1000" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
+            <rect class="box" x="1000" y="328" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="1060" y="347" text-anchor="middle">Duplicate rule</text>
+            <text class="sub" x="1060" y="363" text-anchor="middle">Playgama first</text>
+            <rect class="object" x="1000" y="450" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="1060" y="469" text-anchor="middle">games</text>
+            <text class="sub" x="1060" y="485" text-anchor="middle">active titles</text>
+            <path class="flow dashed" d="M1060 450 V372" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-pg)" />
+            <text class="label" x="1068" y="416">titles</text>
+          </g>
+
+          <g data-step="10">
+            <path class="flow" d="M1120 350 H1150" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
+            <rect class="box" x="1150" y="328" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="1210" y="347" text-anchor="middle">Write Games</text>
+            <text class="sub" x="1210" y="363" text-anchor="middle">add · update</text>
+            <path class="flow" d="M1210 372 V450" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
+            <text class="label" x="1218" y="416">skips manual</text>
+            <rect class="object" x="1150" y="450" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="1210" y="469" text-anchor="middle">games</text>
+            <text class="sub" x="1210" y="485" text-anchor="middle">+ links</text>
+          </g>
+
+          <g data-step="11">
+            <path class="flow" d="M1270 350 H1300" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
+            <rect class="box" x="1300" y="328" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="1360" y="347" text-anchor="middle">Record run</text>
+            <text class="sub" x="1360" y="363" text-anchor="middle">counts</text>
+            <path class="flow" d="M1360 372 V450" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
+            <rect class="object" x="1300" y="450" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="1360" y="469" text-anchor="middle">feed_sync_runs</text>
+            <text class="sub" x="1360" y="485" text-anchor="middle">ok</text>
+            <path class="flow" d="M1420 472 H1450" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
+            <circle cx="1462" cy="472" r="11" fill="none" stroke="currentColor" stroke-width="1.5" />
+            <circle class="solid" cx="1462" cy="472" r="6" fill="#1d1d1f" />
           </g>
         </svg>
         <figcaption>
-          Each band (swimlane) is where the work happens. Rounded boxes are actions, square boxes are
-          stored things (an endpoint, a file in the worker, a table), the diamond is a decision.
-          Dashed arrows are inputs read by an action, or the stop path.
+          Each band (swimlane) is where the work happens: the Feed's servers, the Feed's own adapter
+          in the worker, the sync every Feed shares, and the database. Rounded boxes are actions,
+          square boxes are stored things (an endpoint, a file in the worker, a table), diamonds are
+          decisions. Dashed arrows are inputs read by an action, or a stop path.
         </figcaption>
         <ol class="steps">
           <li>
-            <b>The nightly job downloads the catalog</b> from the export endpoint behind Playgama's
-            "Download all Games" button, newest-first in large pages, dropping any id seen twice.
-            Sorting by creation date keeps paging stable while Playgama re-ranks its games. This
-            source is gated: nothing built on it goes public until Playgama confirms in writing, or
-            the job moves to the Partner API. If the pages stop before Playgama's
-            <code>totalCount</code>, the download fails and the run is recorded as failed, so a
-            partial catalog never reaches the next steps.
+            <b>A scheduled job starts one Feed's run.</b> Each Feed has its own nightly scheduler,
+            keyed by its name: Playgama at 03:00 UTC, GamePix at 03:30, so the duplicate rule (step 9)
+            always sees Playgama's latest Catalog. <code>pnpm feed-sync</code> queues one job per
+            configured Feed by hand.
           </li>
           <li>
-            <b>Each entry is validated.</b> An entry with missing or malformed fields is skipped and
-            counted as failed; the rest of the run carries on. A Game whose entry is downloaded but
-            invalid keeps its row as it was and is not treated as removed.
+            <b>The <code>sid</code> gate.</b> Without <code>GAMEPIX_SID</code> the GamePix Feed is
+            off: the worker registers no GamePix sync, removes any GamePix schedule and logs one line
+            at boot, so no GamePix Game is ever written. The owner only gets a <code>sid</code> by
+            signing up with GamePix and reading its terms, so setting it is the go-ahead (ADR 0021).
+            Playgama always runs, with a warning when its <code>clid</code> is missing.
           </li>
           <li>
-            <b>Is the download complete enough?</b> The worker compares the number of valid entries
-            with the <code>entries</code> count of the Feed's last successful run. The first run has
-            no earlier count, so it proceeds, unless it has no valid entries at all.
+            <b>The Feed's adapter downloads its catalog,</b> one page at a time with a 60-second
+            timeout, dropping any id seen twice. Playgama: the export endpoint behind "Download all
+            Games", newest-first, gated until Playgama confirms a nightly pull in writing; the
+            download fails if the pages stop before <code>totalCount</code>. GamePix: JSON Feed
+            pages with our <code>sid</code>, 96 per page, following each <code>next_url</code>; the
+            download fails on a non-2xx page, a page of another shape, an empty page before the
+            last, or a <code>next_url</code> off the feed's origin. Either way a partial catalog never
+            reaches the next steps.
+          </li>
+          <li>
+            <b>Each entry is validated</b> against the Feed's own entry shape. An entry with missing
+            or malformed fields is skipped and counted as failed; the rest of the run carries on. A
+            Game whose entry is downloaded but invalid keeps its row and is not treated as removed.
+          </li>
+          <li>
+            <b>Is the download complete enough?</b> The shared sync compares the number of valid
+            entries with the <code>entries</code> count of <i>this Feed's</i> last successful run.
+            The first run has no earlier count, so it proceeds, unless it has no valid entries.
           </li>
           <li>
             <b>If it holds no valid entries, or under 80% of that count</b>, the download is treated
-            as broken: the run is recorded as failed and nothing in the Catalog changes, so a bad
-            night can never hide hundreds of Games or empty the Catalog.
+            as broken: the run is recorded as failed and nothing changes. The stop is per Feed, so a
+            bad GamePix night never touches Playgama's Games or runs, and the other way round.
           </li>
           <li>
-            <b>The filter file decides active or Hidden.</b> Brand words (title and slug), Family-safe
-            words (title, slug, genres and Tags), embed URLs off playgama.com, and a hand list of
-            lookalike Games each give a Hidden reason. The allowlist overrides all of them. These
-            reasons are recomputed every night, so a Game whose reason no longer applies comes back.
+            <b>The adapter's filters decide active or Hidden.</b> Both Feeds share the brand and
+            Family-safe word lists. Playgama adds embed URLs off playgama.com; GamePix adds embed
+            URLs off gamepix.com and a quality floor: a <code>quality_score</code> under 0.5 is
+            Hidden as <code>low-quality</code> (one constant, provisional). The filter file keys its
+            hand lists (lookalikes to hide, the allowlist) by Feed, so ids never collide; the
+            allowlist overrides every rule. Reasons are recomputed every night.
           </li>
           <li>
-            <b>Genres become Categories and Tags are cleaned.</b> A versioned mapping file turns
-            Playgama's 190 genres into our 17 Categories (a Game can be in several). Tags lose a
-            trailing <code>-games</code>, and brand, platform and boys/girls Tags are dropped.
+            <b>Categories are mapped.</b> Each Feed has its own versioned mapping file onto our 17
+            Categories: Playgama's genres, GamePix's one <code>category</code> value. Only Playgama
+            sends Tags; they lose a trailing <code>-games</code> and brand, platform and boys/girls
+            Tags are dropped.
           </li>
           <li>
-            <b>Games are written to Postgres.</b> New Games get a fixed slug and a published time
-            (spread in Playgama's newest-first order on the very first run). Existing Games get the
-            Feed's fields overwritten, with <code>?clid=</code> on the embed URL when
-            <code>PLAYGAMA_CLID</code> is set. Games missing from the download are Hidden as
-            <code>removed-from-feed</code>. Each Game in the download, Hidden or not, has its Category
-            and Tag links replaced to match it; a Game whose links did not change is left alone. A
-            Game a person hid (<code>manual</code>) never has its status or reason changed. A
-            <code>broken</code> Game that a filter now catches, or that left the Feed, becomes Hidden
-            with that reason; a <code>broken</code> Game with no such reason stays broken until the
-            health check brings it back.
+            <b>The duplicate rule.</b> The Feed priority is one list in the worker: Playgama, then
+            GamePix. The shared sync loads the titles of the active Games of every earlier Feed and
+            hides an entry with the same slug-normalised title as <code>duplicate</code>, so a Player
+            never sees a Game twice and Playgama's URLs never change. Playgama is first, so its runs
+            hide nothing this way. When the Playgama copy stops being active, the GamePix copy comes
+            back on the next GamePix run.
           </li>
           <li>
-            <b>The run is recorded</b> in <code>feed_sync_runs</code> with its valid entries and the
-            added, updated, hidden, failed and uncategorised counts, plus a warning when the partner ID is missing. The next
-            run's 80% check reads this row. A failed run (download error, write error or safety
-            stop) also writes one JSON log line with its cause and counts.
+            <b>Games are written to Postgres.</b> New Games get a fixed slug (a duplicate gets its own,
+            such as <code>backgammon-2</code>) and a published time, spread on a Feed's first run in
+            Playgama's newest-first order or GamePix's best-score-first order. Existing Games get the
+            Feed's fields overwritten, with the Partner ID on the embed URL (<code>?clid=</code> or
+            <code>sid=</code>). Games missing from the download are Hidden as
+            <code>removed-from-feed</code>. Category and Tag links are replaced to match. A
+            <code>manual</code> Game is never changed. A <code>broken</code> Game that a filter now
+            catches, or that left the Feed, becomes Hidden with that reason; otherwise it stays
+            broken until the health check brings it back.
           </li>
           <li>
-            <b>When the run added, updated or hid at least one Game</b>, the worker queues one
-            <code>cache-purge</code> job with the changed Games' slugs, so <code>web</code> marks its
-            cached catalog data stale at once (see <code>page-caching-and-offline.html</code>). A run
-            that changed nothing queues none. Every run, ok or failed, also queues one
-            <code>health-check</code> job for the Feed, which probes each active and broken Game's page,
-            marks a Game that fails twice <code>broken</code> and makes a broken Game that answers
-            again <code>active</code>. When more than 20% fail, it marks none broken (safety stop) but
-            still brings Games back. Separately, a <code>reported-games-check</code> job runs every 15
-            minutes: it takes up to 20 active Playgama Games with a <code>not-loading</code> or
-            <code>stuck</code> report newer than their last check (oldest report first, skipping Games
-            checked in the last 15 minutes), probes each, probes a failure again 30 seconds later, and
-            marks a Game that fails both <code>broken</code>, with no safety stop.
+            <b>The run is recorded</b> in <code>feed_sync_runs</code>, one row per Feed per run, with
+            its valid entries and the added, updated, hidden, failed and uncategorised counts, plus
+            Playgama's missing-<code>clid</code> warning. A failed run (download error, write error or
+            safety stop) also writes one JSON log line with its cause and counts.
+          </li>
+          <li>
+            <b>After the run</b>, the worker queues one <code>cache-purge</code> job with the changed
+            Games' slugs when anything changed, and on every attempt, ok or failed, one
+            <code>health-check</code> job for that Feed. The health check covers both Feeds, each with
+            its own safety stop (see <code>health-check.html</code>).
           </li>
         </ol>
       </figure>
@@ -243,7 +300,7 @@
           <text class="sub" x="342" y="202">+ orientation</text>
           <text class="sub" x="342" y="224">+ phone / PC flags</text>
           <text class="sub" x="342" y="246">+ has_in_game_purchases</text>
-          <text class="sub" x="342" y="268">embed_url (+ ?clid=)</text>
+          <text class="sub" x="342" y="268">embed_url (+ clid / sid)</text>
           <text class="sub" x="342" y="290">thumbnail_url (+ square)</text>
           <text class="sub" x="342" y="312">status (enum)</text>
           <text class="sub" x="342" y="334">+ hidden_reason (enum)</text>
@@ -332,11 +389,15 @@
           <code>status</code> stays <code>active</code>, <code>hidden</code> or <code>broken</code>.
           A hidden Game always has a <code>hidden_reason</code>: <code>brand</code>,
           <code>not-family-safe</code>, <code>unsupported-host</code>,
-          <code>removed-from-feed</code> or <code>manual</code>. Games are never deleted.
+          <code>removed-from-feed</code>, <code>manual</code>, or, from spec #106,
+          <code>low-quality</code> (below the Feed's quality floor) and <code>duplicate</code> (an
+          earlier Feed has the same Game). Games are never deleted.
         </li>
         <li>
           Every column on <code>games</code> except the slug and published time belongs to the Feed
-          and is overwritten on each run. Our own text arrives in separate columns in month 4.
+          and is overwritten on each run. Our own text arrives in separate columns in month 4. A GamePix Game and a Playgama Game are two rows of
+          the same table, each with its own <code>feed_id</code>; the two Feeds' ids never meet
+          because the unique key is <code>(feed_id, feed_game_id)</code>.
         </li>
         <li>
           Category and Tag names are filled by the run itself; there is no admin screen until
