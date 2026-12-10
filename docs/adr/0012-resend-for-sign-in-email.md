@@ -5,3 +5,7 @@ Email-link sign-in (T10) needs a transactional email vendor, which technical des
 Every vendor needs our own verified domain before it will mail real people; Resend's sandbox only mails the account owner's address. Until a domain is bought with the hosting decision (B13, T9/T16), sign-in is built and tested on localhost with the sandbox, and CI uses a small fake of Resend's API (`infra/ci`, like the fake Playgama). The API key is a secret in the env schema, never logged.
 
 Considered and rejected: Postmark (100 a month free, manual account review); Amazon SES (cheapest at scale, but every request must be SigV4-signed, which means the AWS SDK, and leaving its sandbox needs a review); SendGrid (free plan retired in 2025); Mailgun (multipart form API); Brevo (account approval, EU vendor).
+
+## Update 2026-12-11: sign-in emails are plain text only
+
+Resend's shared test sender (`onboarding@resend.dev`) rewrites every link in an email's HTML part through its click-tracking redirect. Ad blockers block that redirect, which broke the sign-in link in a test browser, and it also sent the one-time token through Resend's tracking servers. Click tracking only rewrites HTML links, so sign-in emails now carry only a plain-text part. The link reaches the inbox unchanged, and mail apps still make it tappable. When our own domain is added, its click and open tracking must stay off; Resend leaves them off by default.

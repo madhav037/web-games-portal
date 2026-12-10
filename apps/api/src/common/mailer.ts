@@ -5,7 +5,6 @@ export interface Mail {
   to: string;
   subject: string;
   text: string;
-  html: string;
 }
 
 const sendTimeoutMs = 5_000;

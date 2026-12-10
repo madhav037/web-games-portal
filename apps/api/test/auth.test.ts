@@ -109,6 +109,15 @@ describe('Email-link sign-in over HTTP', () => {
     }
   });
 
+  it('mails the link as plain text only, so no click tracking can rewrite it', async () => {
+    const email = freshEmail();
+    await requestLink(email);
+
+    const sent = resend.emails.filter((mail) => mail.to.includes(email)).at(-1);
+    expect(sent).toBeDefined();
+    expect(sent).not.toHaveProperty('html');
+  });
+
   it('signs in through the link: confirm sets the session cookie and /v1/me answers', async () => {
     const email = freshEmail();
     await requestLink(` ${email.toUpperCase()} `);
