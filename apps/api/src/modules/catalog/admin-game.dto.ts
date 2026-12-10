@@ -1,7 +1,17 @@
 import { ApiProperty, ApiPropertyOptional, ApiSchema } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import type { GameStatus, HiddenReason } from '@wgp/db';
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import {
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+  ValidateIf,
+} from 'class-validator';
 import { PageMeta } from '../../common/api-schemas.js';
 import { BooleanQuery } from '../../common/boolean-query.js';
 
@@ -49,6 +59,20 @@ export class AdminGameDetailDto extends AdminGameDto {
   @ApiProperty({ type: String, nullable: true, description: "The Feed's how-to-play text" })
   howToPlay!: string | null;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: "Our description, shown instead of the Feed's",
+  })
+  descriptionOverride!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: "Our how-to-play text, shown instead of the Feed's",
+  })
+  howToPlayOverride!: string | null;
+
   @ApiProperty()
   feedName!: string;
 
@@ -86,6 +110,40 @@ export class ListAdminGamesQuery {
   @BooleanQuery()
   @IsBoolean()
   featured?: boolean;
+}
+
+export const gameTextMaxLength = 2000;
+
+const trimmedOrNull = ({ value }: { value: unknown }) => {
+  if (typeof value !== 'string') return value;
+  return value.trim() || null;
+};
+
+@ApiSchema({ name: 'GameText' })
+export class GameTextBody {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    maxLength: gameTextMaxLength,
+    description: "Our plain-text description; null or empty goes back to the Feed's",
+  })
+  @Transform(trimmedOrNull)
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  @MaxLength(gameTextMaxLength)
+  description!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    maxLength: gameTextMaxLength,
+    description: "Our plain-text how-to-play; null or empty goes back to the Feed's",
+  })
+  @Transform(trimmedOrNull)
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  @MaxLength(gameTextMaxLength)
+  howToPlay!: string | null;
 }
 
 @ApiSchema({ name: 'AdminGameList' })

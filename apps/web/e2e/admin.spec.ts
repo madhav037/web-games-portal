@@ -8,6 +8,8 @@ import { signInFromHeader, uniqueEmail, useFreshClientIp } from './sign-in-steps
 
 const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
 const hiddenSlug = 'word-finder';
+const textSlug = 'nuts-puzzle-sort-by-color';
+const ownDescription = 'Sort the nuts onto matching bolts, one colour per bolt.';
 
 function grantAdmin(email: string) {
   execFileSync('pnpm', ['--silent', 'admin:grant', email], {
@@ -53,6 +55,13 @@ async function featuredOnHome(page: Page, slug: string): Promise<boolean> {
   const href = `/game/${slug}`;
   if ((await pickHref(page)) === href) return true;
   return (await page.locator(`section[aria-labelledby="our-picks"] a[href="${href}"]`).count()) > 0;
+}
+
+async function gamePageText(page: Page, slug: string): Promise<[string, boolean]> {
+  await page.goto(`/game/${slug}`);
+  const meta = await page.locator('meta[name="description"]').getAttribute('content');
+  const shown = await page.locator('main').getByText(ownDescription, { exact: true }).count();
+  return [meta ?? '', shown > 0];
 }
 
 async function linksTo(page: Page, path: string, slug: string): Promise<number> {
@@ -206,6 +215,33 @@ test('a report from a Game page shows in the queue until it is marked resolved',
 
   await page.goto('/admin');
   await expect(page).toHaveURL('/admin/games');
+});
+
+test("an admin writes our own description, and clearing it brings the Feed's back", async ({
+  page,
+  request,
+}) => {
+  const [feedMeta] = await gamePageText(page, textSlug);
+  await turnOnTwoFactor(page, await openSetUp(page, request));
+  await page.goto(`/admin/games/${textSlug}`);
+  await page
+    .getByRole('textbox', { name: 'Description Ours (Players see this)' })
+    .fill(ownDescription);
+  await page.getByRole('button', { name: 'Save text' }).click();
+  await expect(page.getByText('Saved. Players see it within minutes.')).toBeVisible();
+  await expect
+    .poll(() => gamePageText(page, textSlug), { timeout: 30_000 })
+    .toEqual([ownDescription, true]);
+
+  await page.goto(`/admin/games/${textSlug}`);
+  await page.getByRole('button', { name: 'Clear our text…' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Clear our text' }).click();
+  await expect(
+    page.getByRole('textbox', { name: 'Description Ours (Players see this)' }),
+  ).toHaveValue('');
+  await expect
+    .poll(() => gamePageText(page, textSlug), { timeout: 30_000 })
+    .toEqual([feedMeta, false]);
 });
 
 test('public pages are the same HTML with an admin signed in and signed out', async ({

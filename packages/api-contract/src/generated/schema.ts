@@ -708,6 +708,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/games/{slug}/text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["AdminController_setText"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1079,6 +1095,10 @@ export interface components {
             description: string | null;
             /** @description The Feed's how-to-play text */
             howToPlay: string | null;
+            /** @description Our description, shown instead of the Feed's */
+            descriptionOverride: string | null;
+            /** @description Our how-to-play text, shown instead of the Feed's */
+            howToPlayOverride: string | null;
             feedName: string;
             /**
              * Format: uri
@@ -1118,6 +1138,12 @@ export interface components {
         };
         ResolvedReportsResponse: {
             data: components["schemas"]["ResolvedReports"];
+        };
+        GameText: {
+            /** @description Our plain-text description; null or empty goes back to the Feed's */
+            description: string | null;
+            /** @description Our plain-text how-to-play; null or empty goes back to the Feed's */
+            howToPlay: string | null;
         };
     };
     responses: never;
@@ -3622,6 +3648,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResolvedReportsResponse"];
+                };
+            };
+            /** @description NOT_SIGNED_IN */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SECOND_FACTOR_SETUP_REQUIRED, SECOND_FACTOR_REQUIRED, or FORBIDDEN_ORIGIN for a write from another site */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND for an Account that is not an admin */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ADMIN_NOT_CONFIGURED when the server has no ADMIN_TOTP_KEY */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AdminController_setText: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GameText"];
+            };
+        };
+        responses: {
+            /** @description Our text is saved; null or empty text goes back to the Feed's */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminGameResponse"];
+                };
+            };
+            /** @description VALIDATION_FAILED for text over 2,000 characters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description NOT_SIGNED_IN */

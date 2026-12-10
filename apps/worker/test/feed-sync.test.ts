@@ -322,6 +322,26 @@ describe('feed-sync job', () => {
     ]);
   });
 
+  it("keeps an admin's own text and still refreshes the Feed's text", async () => {
+    catalog = [playgamaEntry('1')];
+    await syncFeed('Playgama');
+    await prisma.game.updateMany({
+      data: { descriptionOverride: 'Our words', howToPlayOverride: 'Our rules' },
+    });
+
+    catalog = [playgamaEntry('1', { description: 'New description', howToPlayText: 'New rules' })];
+    await syncFeed('Playgama');
+
+    expect(await prisma.game.findMany()).toEqual([
+      expect.objectContaining({
+        description: 'New description',
+        howToPlay: 'New rules',
+        descriptionOverride: 'Our words',
+        howToPlayOverride: 'Our rules',
+      }),
+    ]);
+  });
+
   it('picks the square and 16:9 art by the /icon/ path wherever they sit in the list, and stores null without square art', async () => {
     catalog = [
       playgamaEntry('1'),

@@ -3,7 +3,12 @@ import { isCategorySlug, Prisma, PrismaClient } from '@wgp/db';
 import { AppError } from '../../common/errors.js';
 import { Page } from '../../common/page.js';
 import { RatingTotals } from '../ratings/rating-totals.js';
-import type { AdminGameDetailDto, AdminGameDto, ListAdminGamesQuery } from './admin-game.dto.js';
+import type {
+  AdminGameDetailDto,
+  AdminGameDto,
+  GameTextBody,
+  ListAdminGamesQuery,
+} from './admin-game.dto.js';
 import { decodeGameCursor, encodeGameCursor } from './game-cursor.js';
 import type { CatalogSummaryDto } from './catalog-summary.dto.js';
 import type { CategoryDto, CategorySummaryDto } from './category.dto.js';
@@ -162,6 +167,8 @@ export class CatalogService implements OnModuleDestroy {
         ...gameFields,
         description: true,
         howToPlay: true,
+        descriptionOverride: true,
+        howToPlayOverride: true,
         orientation: true,
         playsOnPhone: true,
         playsOnPc: true,
@@ -170,9 +177,11 @@ export class CatalogService implements OnModuleDestroy {
       },
     });
     if (!game) throw new AppError('GAME_NOT_FOUND', 'Game not found');
-    const { id, categories, ...details } = game;
+    const { id, categories, descriptionOverride, howToPlayOverride, ...details } = game;
     return {
       ...details,
+      description: descriptionOverride ?? details.description,
+      howToPlay: howToPlayOverride ?? details.howToPlay,
       categories: mostSpecificFirst(categories),
       likedPercent: await this.ratingTotals.likedPercent(id),
     };
@@ -430,7 +439,14 @@ export class CatalogService implements OnModuleDestroy {
   async anyGame(slug: string): Promise<Omit<AdminGameDetailDto, 'publicUrl'>> {
     const game = await this.prisma.game.findUnique({
       where: { slug },
-      select: { ...adminGameFields, description: true, howToPlay: true, feed: true },
+      select: {
+        ...adminGameFields,
+        description: true,
+        howToPlay: true,
+        descriptionOverride: true,
+        howToPlayOverride: true,
+        feed: true,
+      },
     });
     if (!game) throw new AppError('GAME_NOT_FOUND', 'Game not found');
     const { feed, ...details } = game;
@@ -490,6 +506,27 @@ export class CatalogService implements OnModuleDestroy {
       select: { status: true },
     });
     if (status !== 'active') throw new AppError('GAME_STATUS_LOCKED', message);
+  }
+
+  async setGameText(
+    db: Prisma.TransactionClient,
+    slug: string,
+    { description, howToPlay }: GameTextBody,
+  ): Promise<GameChange> {
+    const game = await db.game.findUnique({
+      where: { slug },
+      select: { id: true, descriptionOverride: true, howToPlayOverride: true },
+    });
+    if (!game) throw new AppError('GAME_NOT_FOUND', 'Game not found');
+    const changed =
+      game.descriptionOverride !== description || game.howToPlayOverride !== howToPlay;
+    if (changed) {
+      await db.game.update({
+        where: { id: game.id },
+        data: { descriptionOverride: description, howToPlayOverride: howToPlay },
+      });
+    }
+    return { gameId: game.id, changed };
   }
 
   async gameIdOf(db: Prisma.TransactionClient, slug: string): Promise<string> {

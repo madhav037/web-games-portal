@@ -10,6 +10,7 @@ import { closeSheet, Sheet } from '../ui/sheet';
 import { Switch } from '../ui/switch';
 import { useAdminRefusal } from './admin-shell';
 import { AdminSkeleton, ErrorLine, Retry } from './admin-states';
+import { GameTextCard } from './game-text-card';
 import { StatusPill } from './status-pill';
 
 type Loaded = AdminGameDetail | 'loading' | 'failed' | 'missing';
@@ -70,6 +71,7 @@ export function AdminGamePage({ slug }: { slug: string }) {
       </div>
       <StatusCard game={game} onChange={setGame} />
       <WhereItShowsCard game={game} onChange={setGame} />
+      <GameTextCard game={game} onChange={setGame} />
     </main>
   );
 }
