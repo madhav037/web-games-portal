@@ -36,6 +36,7 @@ for (const path of [
   '/library',
   '/tag/relaxing',
   '/privacy',
+  '/terms',
   '/contact',
 ]) {
   test(`${path} stays out of the index but its links are followed`, async ({ page }) => {
@@ -110,7 +111,15 @@ test('the pages sitemap lists home, browse, the two-player page, Categories and 
       at('/tag/casual'),
     ]),
   );
-  for (const path of ['/tag/relaxing', '/offline', '/search', '/library', '/privacy', '/contact']) {
+  for (const path of [
+    '/tag/relaxing',
+    '/offline',
+    '/search',
+    '/library',
+    '/privacy',
+    '/terms',
+    '/contact',
+  ]) {
     expect(urls).not.toContain(at(path));
   }
 });
@@ -127,6 +136,14 @@ test('the Contact page shows the Contact address as a large email link', async (
   await page.goto('/contact');
 
   const address = page.getByRole('link', { name: 'hello@ci.example.com' });
+  await expect(address).toHaveAttribute('href', 'mailto:hello@ci.example.com');
+  await expect(page.getByText('Our contact address is being set up.')).toHaveCount(0);
+});
+
+test('the terms show the Contact address as an email link', async ({ page }) => {
+  await page.goto('/terms');
+
+  const address = page.getByRole('link', { name: 'hello@ci.example.com' }).first();
   await expect(address).toHaveAttribute('href', 'mailto:hello@ci.example.com');
   await expect(page.getByText('Our contact address is being set up.')).toHaveCount(0);
 });
