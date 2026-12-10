@@ -10,9 +10,11 @@ import {
   type ReportReason,
   type SimilarGame,
 } from '@wgp/api-contract';
+import { unstable_cache } from 'next/cache';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
-import { apiClient, loadOptional, uncachedApiClient } from './api';
+import { readCatalogRevalidateSeconds } from './env';
+import { apiClient, catalogTag, loadOptional, uncachedApiClient } from './api';
 
 function orNotFound<T>(read: Promise<T>, missing: ErrorCode): Promise<T> {
   return read.catch((error: unknown) => {
@@ -21,9 +23,36 @@ function orNotFound<T>(read: Promise<T>, missing: ErrorCode): Promise<T> {
   });
 }
 
-export const getGameOrNotFound = cache((slug: string): Promise<GameDetail> =>
-  orNotFound(apiClient().getGame(slug), 'GAME_NOT_FOUND'),
-);
+async function hasLeftCatalog(slug: string): Promise<boolean> {
+  try {
+    await uncachedApiClient().getGame(slug);
+    return false;
+  } catch (error) {
+    if (error instanceof ApiError && error.code === 'GAME_NOT_FOUND') return true;
+    throw error;
+  }
+}
+
+function cachedHasLeftCatalog(slug: string): Promise<boolean> {
+  return unstable_cache(hasLeftCatalog, ['game-left-catalog'], {
+    revalidate: readCatalogRevalidateSeconds(process.env.CATALOG_REVALIDATE_SECONDS),
+    tags: [catalogTag],
+  })(slug).catch(() => false);
+}
+
+const findGame = cache(async (slug: string): Promise<GameDetail | null> => {
+  try {
+    const game = await apiClient().getGame(slug);
+    return (await cachedHasLeftCatalog(slug)) ? null : game;
+  } catch (error) {
+    if (error instanceof ApiError && error.code === 'GAME_NOT_FOUND') return null;
+    throw error;
+  }
+});
+
+export async function getGameOrNotFound(slug: string): Promise<GameDetail> {
+  return (await findGame(slug)) ?? notFound();
+}
 
 export const getChallengeOrNotFound = cache((code: string): Promise<Challenge> =>
   orNotFound(apiClient().getChallenge(code), 'CHALLENGE_NOT_FOUND'),
@@ -34,12 +63,10 @@ export const listChallengeLinesOrNone = cache((): Promise<ChallengeLine[]> =>
 );
 
 export function isGameMissing(slug: string): Promise<boolean> {
-  return apiClient()
-    .getGame(slug)
-    .then(
-      () => false,
-      (error: unknown) => error instanceof ApiError && error.code === 'GAME_NOT_FOUND',
-    );
+  return findGame(slug).then(
+    (game) => game === null,
+    () => false,
+  );
 }
 
 export const listReportReasonsOrNone = cache((): Promise<ReportReason[]> =>
