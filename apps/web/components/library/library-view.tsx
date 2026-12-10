@@ -1,10 +1,10 @@
 'use client';
 
-import { ApiError, type Game } from '@wgp/api-contract';
+import type { Game } from '@wgp/api-contract';
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { forgetSignedIn, readSignedInLetter, subscribeToSignedIn } from '../../lib/account';
-import { browserApi } from '../../lib/browser-api';
+import { readSignedInLetter, subscribeToSignedIn } from '../../lib/account';
 import { deviceStorage } from '../../lib/device-list';
+import { refreshLibrary } from '../../lib/library-mirror';
 import { useSignInSheet } from '../account/use-sign-in-sheet';
 import { RecentGamesGrid } from '../discovery/recent-games-grid';
 import { Button } from '../ui/button';
@@ -47,15 +47,10 @@ function FavoritesSection() {
   useEffect(() => {
     if (!signedIn) return;
     const controller = new AbortController();
-    browserApi(controller.signal)
-      .getLibrary()
+    refreshLibrary(controller.signal)
       .then(({ favorites: games }) => setFavorites({ name: 'ready', games }))
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) return;
-        if (error instanceof ApiError && error.code === 'NOT_SIGNED_IN') {
-          return forgetSignedIn(deviceStorage());
-        }
-        setFavorites({ name: 'failed' });
+      .catch(() => {
+        if (!controller.signal.aborted && signedInSnapshot()) setFavorites({ name: 'failed' });
       });
     return () => controller.abort();
   }, [signedIn]);

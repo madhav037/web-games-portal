@@ -1,5 +1,18 @@
-import { Controller, Delete, Get, Header, HttpCode, Param, Put, Req, Res } from '@nestjs/common';
 import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Header,
+  HttpCode,
+  Param,
+  Post,
+  Put,
+  Req,
+  Res,
+} from '@nestjs/common';
+import {
+  ApiBadRequestResponse,
   ApiDefaultResponse,
   ApiForbiddenResponse,
   ApiNoContentResponse,
@@ -12,11 +25,15 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { ErrorResponse } from '../../common/api-schemas.js';
 import { SessionsService } from '../auth/sessions.service.js';
 import { signedInAccount } from '../auth/signed-in.js';
-import { type LibraryDto, LibraryResponse } from './library.dto.js';
+import { type LibraryDto, LibraryResponse, MergeLibraryBody } from './library.dto.js';
 import { LibraryService } from './library.service.js';
 
+const crossSite = {
+  description: 'FORBIDDEN_ORIGIN for a write from another site',
+  type: ErrorResponse,
+};
 const rateLimited = {
-  description: 'RATE_LIMITED above 60 Favorite writes per Account per minute',
+  description: 'RATE_LIMITED above 60 Favorite and history writes per Account per minute',
   type: ErrorResponse,
 };
 
@@ -48,10 +65,7 @@ export class LibraryController {
     description: 'GAME_NOT_FOUND for an unknown or Hidden Game',
     type: ErrorResponse,
   })
-  @ApiForbiddenResponse({
-    description: 'FORBIDDEN_ORIGIN for a write from another site',
-    type: ErrorResponse,
-  })
+  @ApiForbiddenResponse(crossSite)
   @ApiTooManyRequestsResponse(rateLimited)
   async addFavorite(
     @Param('slug') slug: string,
@@ -66,10 +80,7 @@ export class LibraryController {
   @HttpCode(204)
   @Header('Cache-Control', 'private, no-store')
   @ApiNoContentResponse({ description: 'The Game is not a Favorite' })
-  @ApiForbiddenResponse({
-    description: 'FORBIDDEN_ORIGIN for a write from another site',
-    type: ErrorResponse,
-  })
+  @ApiForbiddenResponse(crossSite)
   @ApiTooManyRequestsResponse(rateLimited)
   async removeFavorite(
     @Param('slug') slug: string,
@@ -78,5 +89,43 @@ export class LibraryController {
   ): Promise<void> {
     const { userId } = await signedInAccount(this.sessions, request, response);
     await this.library.removeFavorite(userId, slug);
+  }
+
+  @Put('history/:slug')
+  @HttpCode(204)
+  @Header('Cache-Control', 'private, no-store')
+  @ApiNoContentResponse({ description: 'The Game is the newest in Recently played' })
+  @ApiNotFoundResponse({
+    description: 'GAME_NOT_FOUND for an unknown or Hidden Game',
+    type: ErrorResponse,
+  })
+  @ApiForbiddenResponse(crossSite)
+  @ApiTooManyRequestsResponse(rateLimited)
+  async played(
+    @Param('slug') slug: string,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<void> {
+    const { userId } = await signedInAccount(this.sessions, request, response);
+    await this.library.played(userId, slug);
+  }
+
+  @Post('merge')
+  @HttpCode(200)
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOkResponse({
+    description: "The device's Recently played is merged; the answer is the Library to mirror",
+    type: LibraryResponse,
+  })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
+  @ApiForbiddenResponse(crossSite)
+  @ApiTooManyRequestsResponse(rateLimited)
+  async merge(
+    @Body() body: MergeLibraryBody,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<LibraryDto> {
+    const session = await signedInAccount(this.sessions, request, response);
+    return this.library.merge(session, body.recentlyPlayed);
   }
 }
