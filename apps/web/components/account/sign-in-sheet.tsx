@@ -9,6 +9,8 @@ import { closeSheet, Sheet } from '../ui/sheet';
 import { AgeQuestion, ageQuestion, NoAccountYet } from './age-question';
 import { EmailLinkForm } from './email-link-form';
 
+export type SignInReason = 'heart';
+
 type Step =
   { name: 'age' } | { name: 'refused' } | { name: 'email' } | { name: 'sent'; email: string };
 
@@ -25,11 +27,18 @@ const titles = {
   sent: 'Check your email',
 };
 
-export function SignInSheet({ onClose }: { onClose: () => void }) {
+const heartTitle = 'Save it to your Favorites';
+
+export function SignInSheet({ reason, onClose }: { reason?: SignInReason; onClose: () => void }) {
   const [step, setStep] = useState<Step>(firstStep);
+  const fromHeart = reason === 'heart' && step.name === 'email';
 
   return (
-    <Sheet titleId="sign-in-title" title={titles[step.name]} onClose={onClose}>
+    <Sheet
+      titleId="sign-in-title"
+      title={fromHeart ? heartTitle : titles[step.name]}
+      onClose={onClose}
+    >
       <div className="mt-2 grid gap-3.5">
         {step.name === 'age' ? (
           <AgeQuestion
@@ -49,7 +58,11 @@ export function SignInSheet({ onClose }: { onClose: () => void }) {
         ) : null}
         {step.name === 'email' ? (
           <>
-            <p className="text-soft">Keep Favorites and Recently played on every device.</p>
+            <p className="text-soft">
+              {fromHeart
+                ? "Favorites need an account, so they follow you to any device. It's free, with no password."
+                : 'Keep Favorites and Recently played on every device.'}
+            </p>
             <EmailLinkForm
               submitLabel="Email me a sign-in link"
               onSent={(email) => setStep({ name: 'sent', email })}

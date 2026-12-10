@@ -5,7 +5,7 @@ export type RecentGame = TileGame;
 
 export const recentGamesKey = 'recent-games';
 const maxRecentGames = 24;
-const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 function isRecentGame(value: unknown): value is RecentGame {
   if (typeof value !== 'object' || value === null) return false;
