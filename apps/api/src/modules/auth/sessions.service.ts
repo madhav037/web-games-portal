@@ -87,6 +87,21 @@ export class SessionsService implements OnModuleDestroy {
     await this.evict(tokenHashes);
   }
 
+  async secondFactorAt(token: string): Promise<Date | null> {
+    const row = await this.prisma.session.findUnique({
+      where: { tokenHash: sha256(token) },
+      select: { secondFactorAt: true },
+    });
+    return row?.secondFactorAt ?? null;
+  }
+
+  async markSecondFactor(token: string): Promise<void> {
+    await this.prisma.session.updateMany({
+      where: { tokenHash: sha256(token) },
+      data: { secondFactorAt: this.clock.now() },
+    });
+  }
+
   async onModuleDestroy(): Promise<void> {
     this.redis.disconnect();
     await this.prisma.$disconnect();

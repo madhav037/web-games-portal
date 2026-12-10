@@ -68,6 +68,13 @@ export class Env {
   @Expose()
   @IsUrl({ protocols: ['http', 'https'], require_protocol: true, require_tld: false })
   GOOGLE_USERINFO_URL: string = 'https://openidconnect.googleapis.com/v1/userinfo';
+
+  @Expose()
+  @IsOptional()
+  @Matches(/^[A-Za-z0-9+/]{43}=$/, {
+    message: 'ADMIN_TOTP_KEY must be 32 random bytes in base64 (openssl rand -base64 32)',
+  })
+  ADMIN_TOTP_KEY?: string;
 }
 
 function withoutEmptyValues(
