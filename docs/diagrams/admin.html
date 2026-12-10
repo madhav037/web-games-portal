@@ -273,7 +273,7 @@
           <li><b>The check lasts 12 hours on the session it was made on.</b> After that, or on a new session after signing out or "Sign out everywhere", every admin endpoint except verify answers <code>SECOND_FACTOR_REQUIRED</code>.</li>
           <li><b>A right code from a step not used before verifies the session again</b> for 12 hours. 5 tries per Account per 15 minutes cover enable and verify together.</li>
           <li><b>The owner runs <code>pnpm admin:reset-2fa &lt;email&gt;</code></b> when an admin loses their phone; it deletes the set-up from any state, so the next visit starts set-up again. There are no recovery codes.</li>
-          <li><b><code>pnpm admin:revoke &lt;email&gt;</code> ends it from any state:</b> the role goes back to <code>player</code>, the set-up is deleted and every session of the Account ends. Deleting the Account also sets the role back to <code>player</code>, but keeps the sealed set-up row on the tombstone (a known gap in ADR 0022), so revoke first. Each command logs one line with the Account ID, never the email.</li>
+          <li><b><code>pnpm admin:revoke &lt;email&gt;</code> ends it from any state:</b> the role goes back to <code>player</code>, the set-up is deleted and every session of the Account ends. Deleting the Account also sets the role back to <code>player</code> and deletes the set-up row in the same transaction. Each command logs one line with the Account ID, never the email.</li>
         </ol>
       </figure>
 
@@ -359,8 +359,8 @@
         <li>
           <code>admin_second_factors</code> and <code>admin_actions</code> are owned by the
           <code>admin</code> module. The set-up row has <code>ON DELETE CASCADE</code>, but Accounts
-          are never deleted, only made tombstones, so Account deletion leaves it behind (known gap,
-          ADR 0022); the action log keeps its rows.
+          are never deleted, only made tombstones, so Account deletion deletes it in its own
+          transaction; the action log keeps its rows.
         </li>
         <li>
           <code>sessions.second_factor_at</code> is owned by <code>auth</code>; the admin module
