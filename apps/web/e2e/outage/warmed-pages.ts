@@ -5,6 +5,7 @@ import { join } from 'node:path';
 type WarmedPages = Record<string, string[]>;
 
 const warmedPagesFile = join(tmpdir(), 'wgp-e2e-outage-warmed-pages.json');
+export const signedInDeviceFile = join(tmpdir(), 'wgp-e2e-outage-signed-in-device.json');
 
 export function catalogLinks(html: string): string[] {
   return [...html.matchAll(/href="(\/(?:game|category|tag)\/[^"?#]+)"/g)].map(

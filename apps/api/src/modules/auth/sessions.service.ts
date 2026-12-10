@@ -15,12 +15,14 @@ interface CachedSession {
   email: string | null;
   expiresAt: number;
   lastSeenAt: number;
+  startedAt: number;
 }
 
 export interface ActiveSession {
   userId: string;
   email: string | null;
   extended: boolean;
+  startedAt: Date;
 }
 
 const cacheKey = (tokenHash: string) => `session:${tokenHash}`;
@@ -59,7 +61,12 @@ export class SessionsService implements OnModuleDestroy {
     }
     const extended = now - session.lastSeenAt >= day;
     if (extended) await this.extend(tokenHash, session, now);
-    return { userId: session.userId, email: session.email, extended };
+    return {
+      userId: session.userId,
+      email: session.email,
+      extended,
+      startedAt: new Date(session.startedAt),
+    };
   }
 
   async end(token: string): Promise<void> {
@@ -85,6 +92,7 @@ export class SessionsService implements OnModuleDestroy {
       email: await this.users.email(row.userId),
       expiresAt: row.expiresAt.getTime(),
       lastSeenAt: row.lastSeenAt.getTime(),
+      startedAt: row.createdAt.getTime(),
     };
     await this.cache(tokenHash, session);
     return session;

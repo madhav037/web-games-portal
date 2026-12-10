@@ -1,12 +1,6 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { blockGameHosts } from './block-game-hosts';
-
-async function playOnThisDevice(page: Page, slug: string) {
-  await page.goto(`/game/${slug}`);
-  await expect
-    .poll(() => page.evaluate(() => localStorage.getItem('recent-games')))
-    .toContain(`"slug":"${slug}"`);
-}
+import { playOnThisDevice } from './sign-in-steps';
 
 test.beforeEach(blockGameHosts);
 

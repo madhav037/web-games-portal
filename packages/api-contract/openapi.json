@@ -1124,7 +1124,7 @@
             }
           },
           "429": {
-            "description": "RATE_LIMITED above 60 Favorite writes per Account per minute",
+            "description": "RATE_LIMITED above 60 Favorite and history writes per Account per minute",
             "content": {
               "application/json": {
                 "schema": {
@@ -1185,7 +1185,161 @@
             }
           },
           "429": {
-            "description": "RATE_LIMITED above 60 Favorite writes per Account per minute",
+            "description": "RATE_LIMITED above 60 Favorite and history writes per Account per minute",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Library"
+        ]
+      }
+    },
+    "/v1/library/history/{slug}": {
+      "put": {
+        "operationId": "LibraryController_played",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The Game is the newest in Recently played"
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN_ORIGIN for a write from another site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "GAME_NOT_FOUND for an unknown or Hidden Game",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED above 60 Favorite and history writes per Account per minute",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Library"
+        ]
+      }
+    },
+    "/v1/library/merge": {
+      "post": {
+        "operationId": "LibraryController_merge",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeLibrary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The device's Recently played is merged; the answer is the Library to mirror",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN_ORIGIN for a write from another site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED above 60 Favorite and history writes per Account per minute",
             "content": {
               "application/json": {
                 "schema": {
@@ -1926,10 +2080,18 @@
             "items": {
               "$ref": "#/components/schemas/Game"
             }
+          },
+          "recentlyPlayed": {
+            "description": "The newest 24 Games played, newest first; Hidden Games are left out",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Game"
+            }
           }
         },
         "required": [
-          "favorites"
+          "favorites",
+          "recentlyPlayed"
         ]
       },
       "LibraryResponse": {
@@ -1941,6 +2103,22 @@
         },
         "required": [
           "data"
+        ]
+      },
+      "MergeLibrary": {
+        "type": "object",
+        "properties": {
+          "recentlyPlayed": {
+            "maxItems": 24,
+            "description": "The device's Recently played slugs, newest first. Unknown or Hidden slugs are skipped",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "recentlyPlayed"
         ]
       }
     }

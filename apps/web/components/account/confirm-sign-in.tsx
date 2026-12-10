@@ -3,9 +3,10 @@
 import { ApiError } from '@wgp/api-contract';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { readAgeAnswer, rememberSignedIn } from '../../lib/account';
+import { readAgeAnswer } from '../../lib/account';
 import { browserApi } from '../../lib/browser-api';
 import { deviceStorage } from '../../lib/device-list';
+import { finishSignIn } from '../../lib/finish-sign-in';
 import { siteName } from '../../lib/site';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
@@ -40,7 +41,7 @@ export function ConfirmSignIn() {
     try {
       const api = browserApi();
       await api.confirmEmailLink({ token: linkToken(), ageConfirmed: ageConfirmed || undefined });
-      rememberSignedIn(deviceStorage(), (await api.getMe()).email);
+      await finishSignIn(api);
       router.replace('/');
     } catch (error) {
       setSigningIn(false);

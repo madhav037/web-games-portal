@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { catalogLinks, loadWarmedPages } from './warmed-pages';
+import { blockGameHosts } from '../block-game-hosts';
+import { catalogLinks, loadWarmedPages, signedInDeviceFile } from './warmed-pages';
 
 test('pages viewed before the outage keep answering with their full content after a refresh call', async ({
   request,
@@ -29,3 +30,25 @@ for (const url of ['/game/never-viewed-before-the-outage', '/search?q=outage']) 
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hit a snag');
   });
 }
+
+test.describe('a signed-in device while the API is down', () => {
+  test.use({ storageState: signedInDeviceFile });
+
+  test('Keep playing shows the device copy and the heart says the tap did not count', async ({
+    page,
+  }) => {
+    await blockGameHosts({ page });
+    await page.goto('/');
+    const row = page.getByRole('region', { name: 'Keep playing' });
+    await expect(row.getByRole('link')).toHaveText(['Master Chess']);
+
+    await page.goto('/game/master-chess');
+    await page.getByRole('button', { name: 'Add to Favorites' }).click();
+    await expect(
+      page.getByRole('status').filter({ hasText: "Couldn't save right now, try again" }),
+    ).toBeAttached();
+
+    await page.goto('/');
+    await expect(row.getByRole('link')).toHaveText(['Master Chess']);
+  });
+});

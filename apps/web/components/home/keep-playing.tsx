@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect } from 'react';
+import { readSignedInLetter } from '../../lib/account';
 import { deviceStorage } from '../../lib/device-list';
+import { refreshLibrary } from '../../lib/library-mirror';
 import { clearRecentGames, recentGames, recentGamesFlag } from '../../lib/recent-games';
 import { useDeviceList } from '../../lib/use-device-list';
 import { Button } from '../ui/button';
@@ -27,6 +29,13 @@ function KeepPlaying() {
   const games = useDeviceList(recentGames);
 
   useEffect(() => {
+    if (readSignedInLetter(deviceStorage()) === null) return;
+    const controller = new AbortController();
+    refreshLibrary(controller.signal).catch(() => undefined);
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
     if (games) recentGamesFlag.set(games.length > 0);
   }, [games]);
 
@@ -36,9 +45,11 @@ function KeepPlaying() {
       <SectionHeading
         id="keep-playing"
         action={
-          <Button variant="text" onClick={() => clearRecentGames(deviceStorage())}>
-            Clear
-          </Button>
+          <span className="[html[data-signed-in]_&]:hidden">
+            <Button variant="text" onClick={() => clearRecentGames(deviceStorage())}>
+              Clear
+            </Button>
+          </span>
         }
       >
         Keep playing
