@@ -87,7 +87,7 @@ describe('reported-games-check job', () => {
   });
 
   beforeEach(async () => {
-    await prisma.$executeRaw`TRUNCATE reports, challenges, game_categories, game_tags, game_health_checks, health_check_runs, feed_sync_runs, games, feeds`;
+    await prisma.$executeRaw`TRUNCATE admin_actions, favorites, play_history, ratings, play_events, game_stats_daily, reports, challenges, game_categories, game_tags, categories, tags, game_health_checks, health_check_runs, feed_sync_runs, games, feeds`;
     await cachePurgeQueue.obliterate({ force: true });
     answers = new Map();
     probes = [];
@@ -211,13 +211,11 @@ describe('reported-games-check job', () => {
       expect(await prisma.healthCheckRun.count()).toBe(0);
       expect(healthCheckLogs()).toEqual([
         expect.objectContaining({
-          message: {
-            message: 'Reported Game marked broken',
-            game: 'dead',
-            failedProbes: 2,
-            lastStatus: 404,
-            lastError: null,
-          },
+          message: 'Reported Game marked broken',
+          game: 'dead',
+          failedProbes: 2,
+          lastStatus: 404,
+          lastError: null,
         }),
       ]);
     },

@@ -86,7 +86,7 @@ describe('health-check job', () => {
   });
 
   beforeEach(async () => {
-    await prisma.$executeRaw`TRUNCATE reports, challenges, game_categories, game_tags, game_health_checks, health_check_runs, feed_sync_runs, games, feeds`;
+    await prisma.$executeRaw`TRUNCATE admin_actions, favorites, play_history, ratings, play_events, game_stats_daily, reports, challenges, game_categories, game_tags, categories, tags, game_health_checks, health_check_runs, feed_sync_runs, games, feeds`;
     await cachePurgeQueue.obliterate({ force: true });
     answers = new Map();
     probes = [];
@@ -214,15 +214,13 @@ describe('health-check job', () => {
     ]);
     expect(healthCheckLogs()).toEqual([
       expect.objectContaining({
-        message: {
-          message: 'Health check run finished',
-          feed: 'Playgama',
-          status: 'ok',
-          checked: 5,
-          failed: 1,
-          newlyBroken: 1,
-          recovered: 0,
-        },
+        message: 'Health check run finished',
+        feed: 'Playgama',
+        status: 'ok',
+        checked: 5,
+        failed: 1,
+        newlyBroken: 1,
+        recovered: 0,
       }),
     ]);
   });
@@ -354,7 +352,9 @@ describe('health-check job', () => {
     ]);
     expect(healthCheckLogs()).toEqual([
       expect.objectContaining({
-        message: expect.objectContaining({ status: 'ok', recovered: 2, newlyBroken: 0 }),
+        status: 'ok',
+        recovered: 2,
+        newlyBroken: 0,
       }),
     ]);
   });
@@ -411,16 +411,14 @@ describe('health-check job', () => {
     expect(healthCheckLogs()).toEqual([
       expect.objectContaining({
         level: 'error',
-        message: {
-          message: 'Health check run failed',
-          feed: 'Playgama',
-          status: 'failed',
-          cause: 'safety-stop',
-          checked: 10,
-          failed: 3,
-          newlyBroken: 0,
-          recovered: 1,
-        },
+        message: 'Health check run failed',
+        feed: 'Playgama',
+        status: 'failed',
+        cause: 'safety-stop',
+        checked: 10,
+        failed: 3,
+        newlyBroken: 0,
+        recovered: 1,
       }),
     ]);
   });

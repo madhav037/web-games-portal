@@ -93,16 +93,14 @@ async function syncDownload<Entry extends FeedEntry>(
   const updatedIds = new Set<string>();
   const synced: [string, Entry][] = [];
   const takenTitles = await titlesActiveInEarlierFeeds(prisma, feedName);
-  const filteredStatus = (entry: Entry) =>
-    statusFor(
-      adapter.filterReason(entry) ?? (takenTitles.has(slugify(entry.title)) ? 'duplicate' : null),
-    );
+  const filterReasonOf = (entry: Entry) =>
+    adapter.filterReason(entry) ?? (takenTitles.has(slugify(entry.title)) ? 'duplicate' : null);
 
   for (const [index, entry] of (firstRun ? adapter.firstRunOrder(entries) : entries).entries()) {
     const fields = adapter.feedOwnedFields(entry);
     const existing = games.get(entry.id);
     if (existing) {
-      const data = { ...fields, ...syncedStatus(existing, adapter.filterReason(entry)) };
+      const data = { ...fields, ...syncedStatus(existing, filterReasonOf(entry)) };
       const changed = (Object.keys(data) as (keyof typeof data)[]).some(
         (key) => existing[key] !== data[key],
       );
@@ -116,7 +114,7 @@ async function syncDownload<Entry extends FeedEntry>(
     const created = await prisma.game.create({
       data: {
         ...fields,
-        ...filteredStatus(entry),
+        ...statusFor(filterReasonOf(entry)),
         feedId,
         feedGameId: entry.id,
         slug: await freeSlug(prisma, slugify(entry.title)),
