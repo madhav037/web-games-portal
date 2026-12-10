@@ -4,7 +4,9 @@ import {
   ApiBadRequestResponse,
   ApiDefaultResponse,
   ApiForbiddenResponse,
+  ApiFoundResponse,
   ApiGoneResponse,
+  ApiQuery,
   ApiNoContentResponse,
   ApiOkResponse,
   ApiServiceUnavailableResponse,
@@ -14,9 +16,21 @@ import {
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { ErrorResponse } from '../../common/api-schemas.js';
 import { clientIp } from '../../common/client-ip.js';
+import { Env } from '../../common/env.js';
 import { ConfirmEmailLinkBody, type MeDto, MeResponse, RequestEmailLinkBody } from './auth.dto.js';
 import { EmailLinkService } from './email-link.service.js';
-import { clearSessionCookie, readSessionCookie, setSessionCookie } from './session-cookie.js';
+import {
+  type GoogleSignInResult,
+  GoogleSignInService,
+  type OAuthRequest,
+} from './google-sign-in.service.js';
+import {
+  clearCookie,
+  oauthStateCookie,
+  readCookie,
+  sessionCookie,
+  setCookie,
+} from './host-cookie.js';
 import { SessionsService, sessionLifetimeSeconds } from './sessions.service.js';
 import { signedInAccount } from './signed-in.js';
 
@@ -32,6 +46,8 @@ export class AuthController {
   constructor(
     private readonly emailLinks: EmailLinkService,
     private readonly sessions: SessionsService,
+    private readonly google: GoogleSignInService,
+    private readonly env: Env,
   ) {}
 
   @Post('auth/email-link')
@@ -73,7 +89,34 @@ export class AuthController {
     @Res({ passthrough: true }) response: ServerResponse,
   ): Promise<void> {
     const token = await this.emailLinks.confirm(body, clientIp(request));
-    setSessionCookie(response, token, sessionLifetimeSeconds);
+    setCookie(response, sessionCookie, token, sessionLifetimeSeconds);
+  }
+
+  @Get('auth/google')
+  @ApiQuery({
+    name: 'ageConfirmed',
+    required: false,
+    type: Boolean,
+    description: "The device's answer to the age screen: true when 13 or older",
+  })
+  @ApiFoundResponse({
+    description: 'Redirects to Google with a state kept in the __Host-oauth-state cookie',
+  })
+  async startGoogle(@Req() request: OAuthRequest, @Res() response: ServerResponse): Promise<void> {
+    response.setHeader(...personal);
+    if (this.google.available) return this.google.start(request, response);
+    this.redirectAfterGoogle(response, { refused: 'unavailable' });
+  }
+
+  @Get('auth/google/callback')
+  @ApiFoundResponse({
+    description:
+      'Redirects to /sign-in/google, setting __Host-session when signed in, or with ?error=refused, rate-limited (above 20 per IP per 15 minutes), age-required, email-unverified or unavailable',
+  })
+  async finishGoogle(@Req() request: OAuthRequest, @Res() response: ServerResponse): Promise<void> {
+    response.setHeader(...personal);
+    clearCookie(response, oauthStateCookie);
+    this.redirectAfterGoogle(response, await this.google.finish(request, response));
   }
 
   @Post('auth/sign-out')
@@ -84,9 +127,9 @@ export class AuthController {
     @Req() request: IncomingMessage,
     @Res({ passthrough: true }) response: ServerResponse,
   ): Promise<void> {
-    const token = readSessionCookie(request);
+    const token = readCookie(request, sessionCookie);
     if (token) await this.sessions.end(token);
-    clearSessionCookie(response);
+    clearCookie(response, sessionCookie);
   }
 
   @Get('me')
@@ -99,5 +142,15 @@ export class AuthController {
   ): Promise<MeDto> {
     const { email } = await signedInAccount(this.sessions, request, response);
     return { email };
+  }
+
+  private redirectAfterGoogle(response: ServerResponse, result: GoogleSignInResult): void {
+    const landing = new URL('/sign-in/google', this.env.WEB_ORIGIN);
+    if ('token' in result) {
+      setCookie(response, sessionCookie, result.token, sessionLifetimeSeconds);
+    } else {
+      landing.searchParams.set('error', result.refused);
+    }
+    response.writeHead(302, { location: landing.href }).end();
   }
 }

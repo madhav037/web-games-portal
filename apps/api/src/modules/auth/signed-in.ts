@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { AppError } from '../../common/errors.js';
-import { readSessionCookie, setSessionCookie } from './session-cookie.js';
+import { readCookie, sessionCookie, setCookie } from './host-cookie.js';
 import {
   type ActiveSession,
   type SessionsService,
@@ -12,9 +12,9 @@ export async function signedInAccount(
   request: IncomingMessage,
   response: ServerResponse,
 ): Promise<ActiveSession> {
-  const token = readSessionCookie(request);
+  const token = readCookie(request, sessionCookie);
   const session = token ? await sessions.resolve(token) : null;
   if (!token || !session) throw new AppError('NOT_SIGNED_IN', 'Not signed in');
-  if (session.extended) setSessionCookie(response, token, sessionLifetimeSeconds);
+  if (session.extended) setCookie(response, sessionCookie, token, sessionLifetimeSeconds);
   return session;
 }
