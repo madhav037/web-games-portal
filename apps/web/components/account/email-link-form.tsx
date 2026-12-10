@@ -4,7 +4,7 @@ import { ApiError } from '@wgp/api-contract';
 import { type FormEvent, useId, useState } from 'react';
 import { readAgeAnswer } from '../../lib/account';
 import { browserApi } from '../../lib/browser-api';
-import { deviceStorage } from '../../lib/recent-games';
+import { deviceStorage } from '../../lib/device-list';
 import { Button } from '../ui/button';
 import { Field, fieldClassName } from '../ui/field';
 

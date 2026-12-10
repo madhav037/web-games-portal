@@ -2,7 +2,7 @@
 
 import { type FormEvent, type ReactNode, useId } from 'react';
 import { type AgeAnswer, ageAnswerFor, saveAgeAnswer } from '../../lib/account';
-import { deviceStorage } from '../../lib/recent-games';
+import { deviceStorage } from '../../lib/device-list';
 import { Button } from '../ui/button';
 import { Field, fieldClassName } from '../ui/field';
 

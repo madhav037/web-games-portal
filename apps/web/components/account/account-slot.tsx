@@ -10,7 +10,7 @@ import {
   subscribeToSignedIn,
 } from '../../lib/account';
 import { browserApi } from '../../lib/browser-api';
-import { deviceStorage } from '../../lib/recent-games';
+import { deviceStorage } from '../../lib/device-list';
 import { Button } from '../ui/button';
 import type { SignInSheet } from './sign-in-sheet';
 

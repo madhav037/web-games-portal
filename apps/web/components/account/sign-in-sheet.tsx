@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { readAgeAnswer } from '../../lib/account';
-import { deviceStorage } from '../../lib/recent-games';
+import { deviceStorage } from '../../lib/device-list';
 import { siteName } from '../../lib/site';
 import { Button } from '../ui/button';
 import { closeSheet, Sheet } from '../ui/sheet';

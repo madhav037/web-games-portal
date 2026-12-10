@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { avatarLetter, forgetSignedIn, rememberSignedIn } from '../../lib/account';
 import { browserApi } from '../../lib/browser-api';
-import { deviceStorage } from '../../lib/recent-games';
+import { deviceStorage } from '../../lib/device-list';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { failureMessage } from './email-link-form';
