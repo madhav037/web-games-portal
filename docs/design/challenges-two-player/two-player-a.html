@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>/two-player A: Arena header</title>
+<link rel="stylesheet" href="base.css">
+<style>.more-row{display:flex;justify-content:center;margin:32px 0}.lede{margin-top:6px;font-weight:700}.arena{position:relative;display:grid;grid-template-columns:1fr 1fr;min-height:200px;margin:8px 0 24px;border:var(--heavy) solid var(--color-ink);border-radius:var(--radius-lg);overflow:hidden}
+.half{position:relative;padding:12px}
+.half.p1{background:var(--color-tomato);margin-right:-22px;clip-path:polygon(0 0,100% 0,calc(100% - 44px) 100%,0 100%)}
+.half.p2{background:var(--color-cobalt);margin-left:-22px;clip-path:polygon(44px 0,100% 0,100% 100%,0 100%);text-align:right}
+.half .mark{font-size:1.5rem}
+.arena>.vs{position:absolute;left:50%;top:38%;translate:-50% -50%;font-size:2rem;box-shadow:var(--shadow-press)}
+.txt{position:absolute;inset:auto 12px 12px;padding:10px 14px;background:var(--color-panel);border-radius:var(--radius-md);color:var(--color-ink)}
+.txt h1{font-size:var(--text-display-lg)}
+@media(min-width:768px){.arena{min-height:260px}.half{padding:16px}.txt{inset:auto auto 20px 20px;max-width:520px;padding:16px 20px}.txt h1{font-size:var(--text-display-xl)}.arena>.vs{top:50%;font-size:2.5rem}}</style>
+</head>
+<body>
+<div class="page"><header class="site-head"><span class="wordmark">playnest</span><span class="search">Search 2,928 games</span><span class="trust">Free · No sign-up · Family-safe games</span></header>
+<header class="arena">
+  <div class="half p1"><span class="mark p1" aria-hidden="true">P1</span></div>
+  <div class="half p2"><span class="mark p2" aria-hidden="true">P2</span></div>
+  <span class="mark vs" aria-hidden="true">VS</span>
+  <div class="txt"><h1>Two players, one screen</h1><p class="lede">12 games for two people on one phone, tablet or keyboard.</p></div>
+</header>
+<main><div class="grid"><a class="tile" href="#"><img src="../canvas/assets/0662d6d5b3e7f5f0f8481614cd74ac52.webp" alt="">Moto X3M</a><a class="tile" href="#"><img src="../canvas/assets/067ae3d25502e034db97dcbf9513410b.webp" alt="">Robot Panic</a><a class="tile" href="#"><img src="../canvas/assets/35496db3efdaa87ab1399354f09b7246.webp" alt="">Fireboy & Watergirl</a><a class="tile" href="#"><img src="../canvas/assets/38952b3929c00b28f4a284f7d3359328.webp" alt="">Basket Champs</a><a class="tile" href="#"><img src="../canvas/assets/48dffd16451942956f46b827a2c9cd85.webp" alt="">Snake Duel</a><a class="tile" href="#"><img src="../canvas/assets/4ff6d2687904e45f37fb61cdf861bea9.webp" alt="">Tank Trouble</a><a class="tile" href="#"><img src="../canvas/assets/690a9e58a0b3f2fa47ca355f1d682eb9.webp" alt="">Sushi Rush</a><a class="tile" href="#"><img src="../canvas/assets/691286e0c410b1022d9ed1b3ff0dd7c3.webp" alt="">Pool Party 2P</a><a class="tile" href="#"><img src="../canvas/assets/734925d828a877fc14f424c83f9d6de0.webp" alt="">Air Hockey</a><a class="tile" href="#"><img src="../canvas/assets/91739e962a86a791f606673343ed8699.webp" alt="">Stickman Fight</a><a class="tile" href="#"><img src="../canvas/assets/93c9a5318440763158b7121563091292.webp" alt="">Bubble Match</a><a class="tile" href="#"><img src="../canvas/assets/957a6fe2cbbd3bf5b1adade5ba6ba0e2.webp" alt="">Penguin Race</a></div><div class="more-row"><a class="btn btn-ink" href="#">Next page</a></div></main>
+<p class="note"><b>A · Arena header.</b> The home panel's tomato/cobalt diagonal becomes the page header, with the title on top and P1 / VS / P2 marks. Then the plain GameGrid, paged like a Category page.</p></div>
+<nav class="tabbar" aria-label="Main"><span>Home</span><span>Browse</span><span>Search</span><span>Recent</span></nav>
+
+</body>
+</html>
