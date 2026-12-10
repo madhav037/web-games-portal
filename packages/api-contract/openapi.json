@@ -1665,6 +1665,720 @@
           "Ratings"
         ]
       }
+    },
+    "/v1/admin/me": {
+      "get": {
+        "operationId": "AdminController_me",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The admin's two-factor state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminMeResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_SETUP_REQUIRED, SECOND_FACTOR_REQUIRED, or FORBIDDEN_ORIGIN for a write from another site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND for an Account that is not an admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ADMIN_NOT_CONFIGURED when the server has no ADMIN_TOTP_KEY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/second-factor/setup": {
+      "post": {
+        "operationId": "AdminController_setUp",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "A new pending key; calling again replaces it until a code enables it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecondFactorSetupResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_SETUP_REQUIRED, SECOND_FACTOR_REQUIRED, or FORBIDDEN_ORIGIN for a write from another site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND for an Account that is not an admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ADMIN_NOT_CONFIGURED when the server has no ADMIN_TOTP_KEY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/second-factor/enable": {
+      "post": {
+        "operationId": "AdminController_enable",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecondFactorCode"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Two-factor is on and this session is verified",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminMeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "SECOND_FACTOR_INVALID for a wrong or already used code, VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_SETUP_REQUIRED, SECOND_FACTOR_REQUIRED, or FORBIDDEN_ORIGIN for a write from another site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND for an Account that is not an admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED after 5 codes per Account in 15 minutes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ADMIN_NOT_CONFIGURED when the server has no ADMIN_TOTP_KEY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/second-factor/verify": {
+      "post": {
+        "operationId": "AdminController_verify",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecondFactorCode"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "This session is verified for 12 hours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminMeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "SECOND_FACTOR_INVALID for a wrong or already used code, VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_SETUP_REQUIRED, SECOND_FACTOR_REQUIRED, or FORBIDDEN_ORIGIN for a write from another site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND for an Account that is not an admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED after 5 codes per Account in 15 minutes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ADMIN_NOT_CONFIGURED when the server has no ADMIN_TOTP_KEY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/games": {
+      "get": {
+        "operationId": "AdminController_listGames",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "`meta.nextCursor` from the previous page",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "integer"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Part of the title or slug",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/GameStatus"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Every Game in the Catalog, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminGameList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_SETUP_REQUIRED, SECOND_FACTOR_REQUIRED, or FORBIDDEN_ORIGIN for a write from another site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND for an Account that is not an admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ADMIN_NOT_CONFIGURED when the server has no ADMIN_TOTP_KEY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/games/{slug}": {
+      "get": {
+        "operationId": "AdminController_game",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One Game, whatever its status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminGameResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_SETUP_REQUIRED, SECOND_FACTOR_REQUIRED, or FORBIDDEN_ORIGIN for a write from another site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND for an Account that is not an admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ADMIN_NOT_CONFIGURED when the server has no ADMIN_TOTP_KEY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/games/{slug}/hide": {
+      "post": {
+        "operationId": "AdminController_hide",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Game is Hidden by an admin and not Featured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminGameResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_SETUP_REQUIRED, SECOND_FACTOR_REQUIRED, or FORBIDDEN_ORIGIN for a write from another site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND for an Account that is not an admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ADMIN_NOT_CONFIGURED when the server has no ADMIN_TOTP_KEY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/games/{slug}/show": {
+      "post": {
+        "operationId": "AdminController_show",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Game is active again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminGameResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_SETUP_REQUIRED, SECOND_FACTOR_REQUIRED, or FORBIDDEN_ORIGIN for a write from another site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND for an Account that is not an admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "GAME_STATUS_LOCKED for a Game hidden by a Feed sync filter, or broken",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ADMIN_NOT_CONFIGURED when the server has no ADMIN_TOTP_KEY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Admin"
+        ]
+      }
     }
   },
   "info": {
@@ -1692,7 +2406,12 @@
           "RATE_LIMITED",
           "INTERNAL_ERROR",
           "SERVICE_UNAVAILABLE",
-          "EMAIL_NOT_SENT"
+          "EMAIL_NOT_SENT",
+          "SECOND_FACTOR_SETUP_REQUIRED",
+          "SECOND_FACTOR_REQUIRED",
+          "SECOND_FACTOR_INVALID",
+          "ADMIN_NOT_CONFIGURED",
+          "GAME_STATUS_LOCKED"
         ]
       },
       "ErrorDetail": {
@@ -2483,6 +3202,252 @@
             "items": {
               "$ref": "#/components/schemas/OwnRating"
             }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "SecondFactorState": {
+        "type": "string",
+        "enum": [
+          "setup-required",
+          "required",
+          "verified"
+        ],
+        "description": "Which two-factor screen the admin needs, or verified for the panel"
+      },
+      "AdminMe": {
+        "type": "object",
+        "properties": {
+          "secondFactor": {
+            "description": "Which two-factor screen the admin needs, or verified for the panel",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SecondFactorState"
+              }
+            ]
+          }
+        },
+        "required": [
+          "secondFactor"
+        ]
+      },
+      "AdminMeResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AdminMe"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "SecondFactorSetup": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The base32 key to type into an authenticator app"
+          },
+          "uri": {
+            "type": "string",
+            "description": "An otpauth:// link that opens the authenticator app"
+          }
+        },
+        "required": [
+          "key",
+          "uri"
+        ]
+      },
+      "SecondFactorSetupResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SecondFactorSetup"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "SecondFactorCode": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^\\d{6}$",
+            "description": "The six digits the authenticator app shows"
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
+      "GameStatus": {
+        "type": "string",
+        "enum": [
+          "active",
+          "hidden",
+          "broken"
+        ]
+      },
+      "HiddenReason": {
+        "type": "string",
+        "enum": [
+          "brand",
+          "notFamilySafe",
+          "unsupportedHost",
+          "removedFromFeed",
+          "manual"
+        ]
+      },
+      "AdminGame": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "thumbnailUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GameStatus"
+              }
+            ]
+          },
+          "hiddenReason": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HiddenReason"
+              }
+            ]
+          },
+          "featured": {
+            "type": "boolean"
+          },
+          "sameScreenTwoPlayer": {
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "thumbnailUrl",
+          "status",
+          "hiddenReason",
+          "featured",
+          "sameScreenTwoPlayer",
+          "updatedAt"
+        ]
+      },
+      "AdminGameList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminGame"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "AdminGameDetail": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "thumbnailUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GameStatus"
+              }
+            ]
+          },
+          "hiddenReason": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HiddenReason"
+              }
+            ]
+          },
+          "featured": {
+            "type": "boolean"
+          },
+          "sameScreenTwoPlayer": {
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "description": "The Feed's description"
+          },
+          "howToPlay": {
+            "type": "string",
+            "nullable": true,
+            "description": "The Feed's how-to-play text"
+          },
+          "feedName": {
+            "type": "string"
+          },
+          "publicUrl": {
+            "type": "string",
+            "format": "uri",
+            "description": "The Game's public page"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "thumbnailUrl",
+          "status",
+          "hiddenReason",
+          "featured",
+          "sameScreenTwoPlayer",
+          "updatedAt",
+          "description",
+          "howToPlay",
+          "feedName",
+          "publicUrl"
+        ]
+      },
+      "AdminGameResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AdminGameDetail"
           }
         },
         "required": [

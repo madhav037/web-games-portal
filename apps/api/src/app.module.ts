@@ -5,6 +5,7 @@ import { Env } from './common/env.js';
 import { EnvelopeInterceptor } from './common/envelope.interceptor.js';
 import { ErrorFilter } from './common/error.filter.js';
 import { validationPipe } from './common/validation.pipe.js';
+import { AdminModule } from './modules/admin/admin.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { ChallengesModule } from './modules/challenges/challenges.module.js';
@@ -29,6 +30,7 @@ export class AppModule {
         AuthModule,
         LibraryModule,
         RatingsModule,
+        AdminModule,
         ...imports,
       ],
       providers: [

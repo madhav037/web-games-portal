@@ -1,0 +1,29 @@
+import { Module } from '@nestjs/common';
+import { prismaProvider } from '../../common/prisma.js';
+import { RateLimiter } from '../../common/rate-limiter.js';
+import { redisProvider } from '../../common/redis.js';
+import { AuthModule } from '../auth/auth.module.js';
+import { CatalogModule } from '../catalog/catalog.module.js';
+import { UsersModule } from '../users/users.module.js';
+import { AdminAccess } from './admin-access.service.js';
+import { AdminActionsService } from './admin-actions.service.js';
+import { AdminController } from './admin.controller.js';
+import { AdminGamesService } from './admin-games.service.js';
+import { CachePurgeQueue } from './cache-purge-queue.js';
+import { SecondFactorService } from './second-factor.service.js';
+
+@Module({
+  imports: [AuthModule, CatalogModule, UsersModule],
+  controllers: [AdminController],
+  providers: [
+    AdminAccess,
+    AdminActionsService,
+    AdminGamesService,
+    CachePurgeQueue,
+    SecondFactorService,
+    RateLimiter,
+    prismaProvider,
+    redisProvider,
+  ],
+})
+export class AdminModule {}

@@ -1,13 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { blockGameHosts } from './block-game-hosts';
-import {
-  comparableHtml,
-  linkMailedTo,
-  openSignIn,
-  signedInCookie,
-  uniqueEmail,
-  useFreshClientIp,
-} from './sign-in-steps';
+import { comparable, signedInCookie } from './same-html';
+import { linkMailedTo, openSignIn, uniqueEmail, useFreshClientIp } from './sign-in-steps';
 
 test.beforeEach(async ({ page }, testInfo) => {
   await blockGameHosts({ page });
@@ -139,7 +133,7 @@ test('public pages are the same HTML signed in and signed out', async ({ playwri
     await signedOut.get(path);
     const without = await (await signedOut.get(path)).text();
     const withCookie = await (await signedIn.get(path, { headers: { cookie } })).text();
-    expect(comparableHtml(withCookie)).toEqual(comparableHtml(without));
+    expect(comparable(withCookie)).toEqual(comparable(without));
   }
   await signedIn.dispose();
   await signedOut.dispose();

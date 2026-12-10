@@ -50,6 +50,15 @@ describe('env schema', () => {
     expect(env.GOOGLE_USERINFO_URL).toBe('https://openidconnect.googleapis.com/v1/userinfo');
   });
 
+  it('boots without an admin two-factor key, and refuses one that is not 32 bytes of base64', () => {
+    expect(loadEnv({ ...base, ADMIN_TOTP_KEY: '' }).ADMIN_TOTP_KEY).toBeUndefined();
+    const key = Buffer.alloc(32, 7).toString('base64');
+    expect(loadEnv({ ...base, ADMIN_TOTP_KEY: key }).ADMIN_TOTP_KEY).toBe(key);
+    expect(() => loadEnv({ ...base, ADMIN_TOTP_KEY: Buffer.alloc(16).toString('base64') })).toThrow(
+      /ADMIN_TOTP_KEY/,
+    );
+  });
+
   it('takes Google endpoint overrides and refuses one that is not a URL', () => {
     const env = loadEnv({ ...base, GOOGLE_TOKEN_URL: 'http://127.0.0.1:3004/token' });
 

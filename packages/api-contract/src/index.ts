@@ -64,7 +64,7 @@ function toApiError(error: unknown, response: Response): ApiError {
   );
 }
 
-function unwrap<T>({
+export function unwrap<T>({
   data,
   error,
   response,

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createAdminApiClient } from './admin.js';
 import { ApiError, createApiClient } from './index.js';
 
 const game = {
@@ -370,5 +371,26 @@ describe('API client', () => {
     expect(read.requests[0]?.url).toBe(
       'http://api.test/v1/me/ratings?slugs=golf-orbit%2Cmaster-chess',
     );
+  });
+
+  it('sends admin two-factor codes and hides Games through the separate admin client', async () => {
+    const requests: Request[] = [];
+    const admin = createAdminApiClient({
+      baseUrl: 'http://api.test',
+      fetch: async (request) => {
+        requests.push(request);
+        return new Response(JSON.stringify({ data: { secondFactor: 'verified' } }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      },
+    });
+    expect(await admin.verifySecondFactor('123456')).toEqual({ secondFactor: 'verified' });
+    expect(requests[0]?.url).toBe('http://api.test/v1/admin/second-factor/verify');
+    expect(await requests[0]?.json()).toEqual({ code: '123456' });
+
+    await admin.hideGame('golf-orbit');
+    expect(requests[1]?.method).toBe('POST');
+    expect(requests[1]?.url).toBe('http://api.test/v1/admin/games/golf-orbit/hide');
   });
 });

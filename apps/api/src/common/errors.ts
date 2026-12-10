@@ -14,6 +14,11 @@ export const errorStatus = {
   INTERNAL_ERROR: HttpStatus.INTERNAL_SERVER_ERROR,
   SERVICE_UNAVAILABLE: HttpStatus.SERVICE_UNAVAILABLE,
   EMAIL_NOT_SENT: HttpStatus.SERVICE_UNAVAILABLE,
+  SECOND_FACTOR_SETUP_REQUIRED: HttpStatus.FORBIDDEN,
+  SECOND_FACTOR_REQUIRED: HttpStatus.FORBIDDEN,
+  SECOND_FACTOR_INVALID: HttpStatus.BAD_REQUEST,
+  ADMIN_NOT_CONFIGURED: HttpStatus.SERVICE_UNAVAILABLE,
+  GAME_STATUS_LOCKED: HttpStatus.CONFLICT,
 } as const satisfies Record<string, HttpStatus>;
 
 export type ErrorCode = keyof typeof errorStatus;

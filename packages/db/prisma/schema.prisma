@@ -81,6 +81,7 @@ model Game {
   favorites           Favorite[]
   playHistory         PlayHistory[]
   ratings             Rating[]
+  adminActions        AdminAction[]
 
   @@unique([feedId, feedGameId])
   @@index([status, publishedAt])
@@ -197,6 +198,8 @@ model User {
   playHistory      PlayHistory[]
   ratings          Rating[]
   challenges       Challenge[]
+  secondFactor     AdminSecondFactor?
+  adminActions     AdminAction[]
 
   @@map("users")
 }
@@ -220,8 +223,9 @@ model Session {
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   tokenHash  String   @unique @map("token_hash")
   expiresAt  DateTime @map("expires_at") @db.Timestamptz
-  lastSeenAt DateTime @map("last_seen_at") @db.Timestamptz
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  lastSeenAt     DateTime  @map("last_seen_at") @db.Timestamptz
+  secondFactorAt DateTime? @map("second_factor_at") @db.Timestamptz
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
 
   @@index([userId])
   @@map("sessions")
@@ -267,4 +271,46 @@ model Rating {
   @@id([userId, gameId])
   @@index([gameId, value])
   @@map("ratings")
+}
+
+enum AdminActionKind {
+  hide
+  show
+  feature
+  unfeature
+  markSameScreen      @map("mark-same-screen")
+  unmarkSameScreen    @map("unmark-same-screen")
+  editText            @map("edit-text")
+  clearText           @map("clear-text")
+  resolveReports      @map("resolve-reports")
+  secondFactorEnabled @map("second-factor-enabled")
+
+  @@map("admin_action")
+}
+
+model AdminSecondFactor {
+  userId           String    @id @map("user_id") @db.Uuid
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  secretCiphertext Bytes     @map("secret_ciphertext")
+  enabledAt        DateTime? @map("enabled_at") @db.Timestamptz
+  lastUsedStep     BigInt?   @map("last_used_step")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("admin_second_factors")
+}
+
+model AdminAction {
+  id        String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId    String          @map("user_id") @db.Uuid
+  user      User            @relation(fields: [userId], references: [id], onDelete: Restrict)
+  action    AdminActionKind
+  gameId    String?         @map("game_id") @db.Uuid
+  game      Game?           @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([createdAt])
+  @@index([userId])
+  @@index([gameId])
+  @@map("admin_actions")
 }

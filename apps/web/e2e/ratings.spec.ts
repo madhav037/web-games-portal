@@ -1,15 +1,14 @@
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
 import { blockGameHosts } from './block-game-hosts';
 import {
-  comparableHtml,
   openSignIn,
-  signedInCookie,
   signInByEmailLink,
   signInFromHeader,
   signInWithSheet,
   uniqueEmail,
   useFreshClientIp,
 } from './sign-in-steps';
+import { comparable, signedInCookie } from './same-html';
 
 test.beforeEach(async ({ page }, testInfo) => {
   await blockGameHosts({ page });
@@ -28,7 +27,7 @@ async function rateAsNewAccount(
   value: 1 | -1,
 ): Promise<string> {
   const ip = randomIp();
-  const cookie = await signedInCookie(request, site, ip);
+  const cookie = await signedInCookie(request, site, uniqueEmail('html'), ip);
   const rated = await request.put(`/v1/ratings/${slug}`, {
     headers: { cookie, origin: site, 'x-forwarded-for': ip },
     data: { value },
@@ -104,7 +103,7 @@ test('a Game with 20 Ratings shows "N% liked", and its HTML is the same signed i
     await raters.get(path, { headers: { cookie: cookies[0] ?? '' } })
   ).text();
   expect(without).toContain('75% liked');
-  expect(comparableHtml(withCookie)).toEqual(comparableHtml(without));
+  expect(comparable(withCookie)).toEqual(comparable(without));
   await raters.dispose();
   await signedOut.dispose();
 });

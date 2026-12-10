@@ -28,6 +28,24 @@ export class UsersService implements OnModuleDestroy {
     return user?.email ?? null;
   }
 
+  async isAdmin(id: string): Promise<boolean> {
+    return (await this.prisma.user.count({ where: { id, role: 'admin', deletedAt: null } })) > 0;
+  }
+
+  async setRole(email: string, role: 'player' | 'admin'): Promise<string | null> {
+    const id = await this.idOf(email);
+    if (id) await this.prisma.user.update({ where: { id }, data: { role } });
+    return id;
+  }
+
+  async idOf(email: string): Promise<string | null> {
+    const user = await this.prisma.user.findUnique({
+      where: { email: email.trim().toLowerCase() },
+      select: { id: true },
+    });
+    return user?.id ?? null;
+  }
+
   async signInWithEmail(email: string, adultConfirmedAt: Date): Promise<string> {
     const { id } = await this.prisma.user.upsert({
       where: { email },
@@ -88,7 +106,7 @@ export class UsersService implements OnModuleDestroy {
       }),
       this.prisma.user.update({
         where: { id },
-        data: { email: null, deletedAt: this.clock.now() },
+        data: { email: null, role: 'player', deletedAt: this.clock.now() },
       }),
     ]);
     await this.ratingTotals.forget(rated.map(({ gameId }) => gameId));

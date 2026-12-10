@@ -4,24 +4,13 @@ import { Redis } from 'ioredis';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type FakeResend, startFakeResend } from '../../../infra/ci/fake-resend.mjs';
 import { captureLogs } from './capture-logs.js';
+import { TestClock } from './test-clock.js';
 import { type StartedApi, startApi, webOrigin } from './start-api.js';
 
 const day = 24 * 60 * 60 * 1000;
 const linkKeyFor = (token: string) =>
   `email-link:${createHash('sha256').update(token).digest('hex')}`;
 const sessionCookie = /^__Host-session=([A-Za-z0-9_-]{43}); /;
-
-class TestClock {
-  current = new Date('2026-12-10T12:00:00Z');
-
-  now(): Date {
-    return new Date(this.current);
-  }
-
-  advance(milliseconds: number): void {
-    this.current = new Date(this.current.getTime() + milliseconds);
-  }
-}
 
 describe('Email-link sign-in over HTTP', () => {
   let api: StartedApi;

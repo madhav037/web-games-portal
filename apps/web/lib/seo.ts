@@ -25,12 +25,14 @@ const aiSearchCrawlers = [
 
 const indexingSwitch = () => readSiteIndexing(process.env.SITE_INDEXING);
 
+const adminPath = '/admin';
+
 export function robotsRules(indexing = indexingSwitch(), siteUrl?: string): MetadataRoute.Robots {
   if (!indexing) return { rules: [{ userAgent: '*', disallow: '/' }] };
   return {
     rules: [
-      { userAgent: '*', allow: '/' },
-      { userAgent: aiSearchCrawlers, allow: '/' },
+      { userAgent: '*', allow: '/', disallow: adminPath },
+      { userAgent: aiSearchCrawlers, allow: '/', disallow: adminPath },
     ],
     sitemap: absoluteUrl('/sitemap.xml', siteUrl),
   };
