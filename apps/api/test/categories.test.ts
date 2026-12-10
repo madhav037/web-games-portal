@@ -1,5 +1,6 @@
 import { applyMigrations, createPrismaClient, type PrismaClient } from '@wgp/db';
-import { PLAYGAMA, syncFeed } from '@wgp/worker/feed-sync';
+import { syncFeed } from '@wgp/worker/feed-sync';
+import { PLAYGAMA, playgamaAdapter } from '@wgp/worker/playgama-source';
 import playgamaSample from '@wgp/worker/playgama-sample' with { type: 'json' };
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -71,7 +72,11 @@ describe('GET /v1/categories', () => {
 
   describe('once a feed sync has created the Categories', () => {
     beforeAll(async () => {
-      await syncFeed(prisma, PLAYGAMA, async () => playgamaSample);
+      await syncFeed(
+        prisma,
+        PLAYGAMA,
+        playgamaAdapter(async () => playgamaSample),
+      );
     });
 
     it('returns every Category, sorted by name, with no next cursor', async () => {

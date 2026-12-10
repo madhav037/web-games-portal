@@ -1,0 +1,29 @@
+import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+
+const [catalogPath, port, pageSize = '5'] = process.argv.slice(2);
+const games = JSON.parse(readFileSync(catalogPath, 'utf8'));
+const perPage = Number(pageSize);
+const lastPage = Math.max(1, Math.ceil(games.length / perPage));
+
+createServer((request, response) => {
+  const url = new URL(request.url, `http://${request.headers.host}`);
+  const page = Number(url.searchParams.get('page') ?? '1');
+  const pageUrl = (number) => {
+    url.searchParams.set('page', String(number));
+    return url.href;
+  };
+  response.writeHead(200, { 'content-type': 'application/json' });
+  response.end(
+    JSON.stringify({
+      version: 'https://jsonfeed.org/version/1.1',
+      title: 'Fake GamePix',
+      home_page_url: url.origin,
+      feed_url: pageUrl(1),
+      next_url: page < lastPage ? pageUrl(page + 1) : null,
+      first_page_url: pageUrl(1),
+      last_page_url: pageUrl(lastPage),
+      items: games.slice((page - 1) * perPage, page * perPage),
+    }),
+  );
+}).listen(Number(port));

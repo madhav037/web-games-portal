@@ -1,5 +1,6 @@
 import { applyMigrations, createPrismaClient, type PrismaClient } from '@wgp/db';
-import { PLAYGAMA, syncFeed } from '@wgp/worker/feed-sync';
+import { syncFeed } from '@wgp/worker/feed-sync';
+import { PLAYGAMA, playgamaAdapter } from '@wgp/worker/playgama-source';
 import playgamaSample from '@wgp/worker/playgama-sample' with { type: 'json' };
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type StartedApi, startApi } from './start-api.js';
@@ -45,7 +46,11 @@ describe('GET /v1/random-game', () => {
 
   describe('with Games in the Catalog', () => {
     beforeAll(async () => {
-      await syncFeed(prisma, PLAYGAMA, async () => playgamaSample);
+      await syncFeed(
+        prisma,
+        PLAYGAMA,
+        playgamaAdapter(async () => playgamaSample),
+      );
     });
 
     it('answers one active Game in the item envelope, never cached', async () => {

@@ -1,21 +1,10 @@
 import { Logger } from '@nestjs/common';
-import type { Game, GameOrientation, GameStatus, HiddenReason, PrismaClient } from '@wgp/db';
-import { categorySlugs } from './categories.js';
-import { filterReason, filterReasons, tagSlugs } from './filters.js';
+import type { Game, GameStatus, HiddenReason, PrismaClient } from '@wgp/db';
+import { type FeedAdapter, type FeedEntry, feedEntryId } from './feed-adapter.js';
+import { filterReasons } from './filters.js';
 import { replaceCategoryLinks, replaceTagLinks } from './game-links.js';
-import {
-  type CatalogSource,
-  feedEntryId,
-  type PlaygamaEntry,
-  validPlaygamaEntry,
-} from './playgama-source.js';
-
-export const PLAYGAMA = 'Playgama';
 
 const safetyStopPercent = 80;
-
-const missingClidWarning =
-  'PLAYGAMA_CLID is not set, so embed URLs carry no Playgama partner ID and plays are not credited to us';
 
 const logger = new Logger('FeedSync');
 
@@ -33,27 +22,26 @@ interface FailureReason {
   lastOkEntries?: number;
 }
 
-export async function syncFeed(
+export async function syncFeed<Entry extends FeedEntry>(
   prisma: PrismaClient,
   feedName: string,
-  source: CatalogSource,
-  playgamaClid?: string,
+  adapter: FeedAdapter<Entry>,
 ): Promise<string[]> {
   await prisma.feed.createMany({ data: [{ name: feedName }], skipDuplicates: true });
   const feed = await prisma.feed.findUniqueOrThrow({ where: { name: feedName } });
   let run: RunFields = { feedId: feed.id, startedAt: new Date() };
   try {
-    const download = await source();
+    const download = await adapter.download();
     const entries = download
-      .map(validPlaygamaEntry)
-      .filter((entry): entry is PlaygamaEntry => entry !== undefined);
+      .map((raw) => adapter.validEntry(raw))
+      .filter((entry) => entry !== undefined);
     run = {
       ...run,
       entries: entries.length,
       failed: download.length - entries.length,
-      warning: playgamaClid ? null : missingClidWarning,
+      warning: adapter.warning,
     };
-    return await syncDownload(prisma, run, download, entries, playgamaClid);
+    return await syncDownload(prisma, run, adapter, download, entries);
   } catch (error) {
     await recordFailedRun(prisma, run, {
       cause: run.entries === undefined ? 'download error' : 'write error',
@@ -69,12 +57,12 @@ export async function syncFeed(
   }
 }
 
-async function syncDownload(
+async function syncDownload<Entry extends FeedEntry>(
   prisma: PrismaClient,
   run: RunFields,
+  adapter: FeedAdapter<Entry>,
   download: readonly unknown[],
-  entries: readonly PlaygamaEntry[],
-  playgamaClid: string | undefined,
+  entries: readonly Entry[],
 ): Promise<string[]> {
   const { feedId, startedAt } = run;
   const lastOkRun = await prisma.feedSyncRun.findFirst({
@@ -93,10 +81,11 @@ async function syncDownload(
   );
   const addedIds = new Set<string>();
   const updatedIds = new Set<string>();
-  const synced: [string, PlaygamaEntry][] = [];
+  const synced: [string, Entry][] = [];
+  const filteredStatus = (entry: Entry) => statusFor(adapter.filterReason(entry));
 
-  for (const [index, entry] of entries.entries()) {
-    const fields = feedOwnedFields(entry, playgamaClid);
+  for (const [index, entry] of (firstRun ? adapter.firstRunOrder(entries) : entries).entries()) {
+    const fields = adapter.feedOwnedFields(entry);
     const existing = games.get(entry.id);
     if (existing) {
       const data = { ...fields, ...(keepsStatus(existing) ? {} : filteredStatus(entry)) };
@@ -125,18 +114,18 @@ async function syncDownload(
     synced.push([created.id, entry]);
   }
 
-  const labelsByGame = (labels: (entry: PlaygamaEntry) => string[]) =>
+  const labelsByGame = (labels: (entry: Entry) => string[]) =>
     new Map(synced.map(([gameId, entry]) => [gameId, labels(entry)]));
   const relinked = [
     ...(await replaceCategoryLinks(
       prisma,
       feedId,
-      labelsByGame((entry) => categorySlugs(entry.genres ?? [])),
+      labelsByGame((entry) => adapter.categorySlugs(entry)),
     )),
     ...(await replaceTagLinks(
       prisma,
       feedId,
-      labelsByGame((entry) => tagSlugs(entry.tags ?? [])),
+      labelsByGame((entry) => adapter.tagSlugs(entry)),
     )),
   ];
   for (const gameId of relinked) {
@@ -198,48 +187,11 @@ function keepsStatus(game: Game): boolean {
   return game.status === 'broken' || game.hiddenReason === 'manual';
 }
 
-function filteredStatus(entry: PlaygamaEntry): {
+function statusFor(hiddenReason: HiddenReason | null): {
   status: GameStatus;
   hiddenReason: HiddenReason | null;
 } {
-  const hiddenReason = filterReason(entry);
   return { status: hiddenReason ? 'hidden' : 'active', hiddenReason };
-}
-
-function isSquareArt(image: string): boolean {
-  return new URL(image).pathname.includes('/icon/');
-}
-
-function feedOwnedFields(entry: PlaygamaEntry, playgamaClid: string | undefined) {
-  const mobileReady = entry.mobileReady ?? [];
-  return {
-    title: entry.title,
-    description: entry.description ?? null,
-    howToPlay: entry.howToPlayText ?? null,
-    orientation: orientationOf(entry.screenOrientation),
-    playsOnPhone: mobileReady.includes('For Android') || mobileReady.includes('For IOS'),
-    playsOnPc: mobileReady.includes('For Desktop'),
-    hasInGamePurchases: entry.inGamePurchases === 'Yes',
-    embedUrl: playgamaClid ? withClid(entry.gameURL, playgamaClid) : entry.gameURL,
-    thumbnailUrl: entry.images.find((image) => !isSquareArt(image)) ?? entry.images[0],
-    squareThumbnailUrl: entry.images.find(isSquareArt) ?? null,
-  };
-}
-
-function withClid(gameUrl: string, clid: string): string {
-  const url = new URL(gameUrl);
-  url.searchParams.set('clid', clid);
-  return url.href;
-}
-
-function orientationOf(screen: PlaygamaEntry['screenOrientation']): GameOrientation | null {
-  if (screen?.horizontal && screen.vertical) {
-    return 'both';
-  }
-  if (screen?.horizontal) {
-    return 'landscape';
-  }
-  return screen?.vertical ? 'portrait' : null;
 }
 
 async function freeSlug(prisma: PrismaClient, base: string): Promise<string> {
