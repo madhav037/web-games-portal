@@ -100,6 +100,8 @@ model Game {
   title               String
   description         String?
   howToPlay           String?          @map("how_to_play")
+  descriptionOverride String?          @map("description_override")
+  howToPlayOverride   String?          @map("how_to_play_override")
   orientation         GameOrientation?
   playsOnPhone        Boolean          @default(false) @map("plays_on_phone")
   playsOnPc           Boolean          @default(false) @map("plays_on_pc")

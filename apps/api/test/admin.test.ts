@@ -33,6 +33,14 @@ interface AdminGame {
   hiddenReason: string | null;
   featured: boolean;
 }
+interface GameText {
+  description: string | null;
+  howToPlay: string | null;
+}
+interface AdminGameText extends GameText {
+  descriptionOverride: string | null;
+  howToPlayOverride: string | null;
+}
 
 describe('Admin API over HTTP', () => {
   let api: StartedApi;
@@ -421,6 +429,83 @@ describe('Admin API over HTTP', () => {
         hiddenReason,
       });
       await prisma.game.update({ where: { slug }, data: { status: 'active', hiddenReason: null } });
+    });
+
+    it("shows our own text in place of the Feed's, and clearing brings the Feed's back", async () => {
+      const { cookie } = await enrolledAdmin();
+      const slug = 'master-chess';
+      const publicGame = async () =>
+        ((await (await call('GET', `/v1/games/${slug}`)).json()) as Envelope<GameText>).data;
+      const feedText = await publicGame();
+      expect(feedText.description).toBeTruthy();
+      const purgesOf = async () =>
+        (await purgedSlugs()).filter((slugs) => slugs.includes(slug)).length;
+      const putText = (body: unknown) => call('PUT', `/v1/admin/games/${slug}/text`, cookie, body);
+
+      const saved = await putText({ description: '  Our words\nline two  ', howToPlay: null });
+      expect(saved.status).toBe(200);
+      expect(saved.headers.get('cache-control')).toBe('private, no-store');
+      expect(((await saved.json()) as Envelope<AdminGameText>).data).toMatchObject({
+        description: feedText.description,
+        howToPlay: feedText.howToPlay,
+        descriptionOverride: 'Our words\nline two',
+        howToPlayOverride: null,
+      });
+      expect(await publicGame()).toMatchObject({
+        description: 'Our words\nline two',
+        howToPlay: feedText.howToPlay,
+      });
+      expect((await actionsFor(slug)).map(({ action }) => action)).toEqual(['editText']);
+      expect(await purgesOf()).toBe(1);
+
+      expect((await putText({ description: 'Our words\nline two', howToPlay: '' })).status).toBe(
+        200,
+      );
+      expect(await actionsFor(slug)).toHaveLength(1);
+      expect(await purgesOf()).toBe(1);
+
+      const search = (await (await call('GET', '/v1/search?q=our%20words')).json()) as Envelope<
+        { slug: string }[]
+      >;
+      expect(search.data.map((game) => game.slug)).not.toContain(slug);
+
+      const cleared = await putText({ description: null, howToPlay: '   ' });
+      expect(((await cleared.json()) as Envelope<AdminGameText>).data).toMatchObject({
+        descriptionOverride: null,
+        howToPlayOverride: null,
+      });
+      expect(await publicGame()).toMatchObject({
+        description: feedText.description,
+        howToPlay: feedText.howToPlay,
+      });
+      expect((await actionsFor(slug)).map(({ action }) => action)).toEqual([
+        'editText',
+        'clearText',
+      ]);
+      expect(await purgesOf()).toBe(2);
+    });
+
+    it('answers VALIDATION_FAILED to text over 2,000 characters and keeps the old text', async () => {
+      const { cookie } = await enrolledAdmin();
+      const slug = 'sudoku-online';
+      for (const body of [
+        { description: 'x'.repeat(2001), howToPlay: null },
+        { description: null, howToPlay: 'x'.repeat(2001) },
+        { description: 5, howToPlay: null },
+      ]) {
+        const response = await call('PUT', `/v1/admin/games/${slug}/text`, cookie, body);
+        expect(response.status).toBe(400);
+        expect(await errorCode(response)).toBe('VALIDATION_FAILED');
+      }
+      const fits = await call('PUT', `/v1/admin/games/${slug}/text`, cookie, {
+        description: ` ${'x'.repeat(2000)} `,
+        howToPlay: null,
+      });
+      expect(fits.status).toBe(200);
+      expect(
+        (await prisma.game.findUniqueOrThrow({ where: { slug } })).descriptionOverride,
+      ).toHaveLength(2000);
+      await prisma.game.update({ where: { slug }, data: { descriptionOverride: null } });
     });
 
     it('refuses a write from another site', async () => {

@@ -9,6 +9,7 @@ export type SecondFactorState = Schemas['SecondFactorState'];
 export type SecondFactorSetup = Schemas['SecondFactorSetup'];
 export type AdminGame = Schemas['AdminGame'];
 export type AdminGameDetail = Schemas['AdminGameDetail'];
+export type GameText = Schemas['GameText'];
 export type GameStatus = Schemas['GameStatus'];
 export type HiddenReason = Schemas['HiddenReason'];
 export type ListAdminGamesQuery = NonNullable<
@@ -45,6 +46,14 @@ export function createAdminApiClient(options: ClientOptions) {
     async showGame(slug: string): Promise<AdminGameDetail> {
       return unwrap(
         await client.POST('/v1/admin/games/{slug}/show', { params: { path: { slug } } }),
+      ).data;
+    },
+    async setGameText(slug: string, text: GameText): Promise<AdminGameDetail> {
+      return unwrap(
+        await client.PUT('/v1/admin/games/{slug}/text', {
+          params: { path: { slug } },
+          body: text,
+        }),
       ).data;
     },
   };

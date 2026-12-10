@@ -2664,6 +2664,106 @@
           "Admin"
         ]
       }
+    },
+    "/v1/admin/games/{slug}/text": {
+      "put": {
+        "operationId": "AdminController_setText",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GameText"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Our text is saved; null or empty text goes back to the Feed's",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminGameResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED for text over 2,000 characters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_SETUP_REQUIRED, SECOND_FACTOR_REQUIRED, or FORBIDDEN_ORIGIN for a write from another site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND for an Account that is not an admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ADMIN_NOT_CONFIGURED when the server has no ADMIN_TOTP_KEY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Admin"
+        ]
+      }
     }
   },
   "info": {
@@ -3909,6 +4009,16 @@
             "nullable": true,
             "description": "The Feed's how-to-play text"
           },
+          "descriptionOverride": {
+            "type": "string",
+            "nullable": true,
+            "description": "Our description, shown instead of the Feed's"
+          },
+          "howToPlayOverride": {
+            "type": "string",
+            "nullable": true,
+            "description": "Our how-to-play text, shown instead of the Feed's"
+          },
           "feedName": {
             "type": "string"
           },
@@ -3929,6 +4039,8 @@
           "updatedAt",
           "description",
           "howToPlay",
+          "descriptionOverride",
+          "howToPlayOverride",
           "feedName",
           "publicUrl"
         ]
@@ -3942,6 +4054,27 @@
         },
         "required": [
           "data"
+        ]
+      },
+      "GameText": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000,
+            "description": "Our plain-text description; null or empty goes back to the Feed's"
+          },
+          "howToPlay": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000,
+            "description": "Our plain-text how-to-play; null or empty goes back to the Feed's"
+          }
+        },
+        "required": [
+          "description",
+          "howToPlay"
         ]
       }
     }

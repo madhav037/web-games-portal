@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { type Prisma, PrismaClient } from '@wgp/db';
 import { Env } from '../../common/env.js';
-import type { AdminGameDetailDto } from '../catalog/admin-game.dto.js';
+import type { AdminGameDetailDto, GameTextBody } from '../catalog/admin-game.dto.js';
 import { CatalogService, type GameChange } from '../catalog/catalog.service.js';
 import { AdminActionsService, type AdminActionRecord } from './admin-actions.service.js';
 import { CachePurgeQueue } from './cache-purge-queue.js';
@@ -29,6 +29,13 @@ export class AdminGamesService {
 
   show(userId: string, slug: string): Promise<AdminGameDetailDto> {
     return this.change(userId, slug, 'show', (db, game) => this.catalog.showGame(db, game));
+  }
+
+  setText(userId: string, slug: string, text: GameTextBody): Promise<AdminGameDetailDto> {
+    const action = (text.description ?? text.howToPlay) ? 'editText' : 'clearText';
+    return this.change(userId, slug, action, (db, game) =>
+      this.catalog.setGameText(db, game, text),
+    );
   }
 
   private async change(

@@ -409,6 +409,11 @@ describe('API client', () => {
     await admin.hideGame('golf-orbit');
     expect(requests[1]?.method).toBe('POST');
     expect(requests[1]?.url).toBe('http://api.test/v1/admin/games/golf-orbit/hide');
+
+    await admin.setGameText('golf-orbit', { description: 'Our words', howToPlay: null });
+    expect(requests[2]?.method).toBe('PUT');
+    expect(requests[2]?.url).toBe('http://api.test/v1/admin/games/golf-orbit/text');
+    expect(await requests[2]?.json()).toEqual({ description: 'Our words', howToPlay: null });
   });
 
   it('sends a report and throws RATE_LIMITED when it is refused', async () => {

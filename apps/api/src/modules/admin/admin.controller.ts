@@ -6,6 +6,7 @@ import {
   HttpCode,
   Param,
   Post,
+  Put,
   Query,
   Req,
   Res,
@@ -29,6 +30,7 @@ import {
   type AdminGameDto,
   AdminGameList,
   AdminGameResponse,
+  GameTextBody,
   ListAdminGamesQuery,
 } from '../catalog/admin-game.dto.js';
 import { CatalogService } from '../catalog/catalog.service.js';
@@ -194,5 +196,25 @@ export class AdminController {
   ): Promise<AdminGameDetailDto> {
     const { userId } = await this.access.admit(request, response, 'panel');
     return this.games.show(userId, slug);
+  }
+
+  @Put('games/:slug/text')
+  @Header(...personal)
+  @ApiOkResponse({
+    description: "Our text is saved; null or empty text goes back to the Feed's",
+    type: AdminGameResponse,
+  })
+  @ApiBadRequestResponse({
+    description: 'VALIDATION_FAILED for text over 2,000 characters',
+    type: ErrorResponse,
+  })
+  async setText(
+    @Param('slug') slug: string,
+    @Body() text: GameTextBody,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<AdminGameDetailDto> {
+    const { userId } = await this.access.admit(request, response, 'panel');
+    return this.games.setText(userId, slug, text);
   }
 }
