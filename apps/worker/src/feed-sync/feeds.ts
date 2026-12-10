@@ -8,6 +8,9 @@ import {
 } from './gamepix-source.js';
 import { PLAYGAMA, playgamaAdapter, playgamaCatalogSource } from './playgama-source.js';
 
+// shortcut: Playgama wins duplicates until GamePix's revenue share is known, reorder once it is
+export const feedPriority = [PLAYGAMA, GAMEPIX];
+
 export interface ConfiguredFeed {
   name: string;
   cron: string;

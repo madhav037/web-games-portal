@@ -60,3 +60,20 @@ test('the low-quality GamePix sample Game is on no page and its Game URL is not 
     'Box Stacker has left the arcade',
   );
 });
+
+test('a Game on both Feeds is listed once, as the Playgama copy, and the GamePix copy is not found', async ({
+  page,
+}) => {
+  await page.goto('/search?q=backgammon');
+
+  const results = page.getByRole('region', { name: 'Results' }).getByRole('link', {
+    name: 'Backgammon',
+    exact: true,
+  });
+  await expect(results).toHaveCount(1);
+  await expect(results).toHaveAttribute('href', '/game/backgammon');
+
+  const response = await page.goto('/game/backgammon-2');
+  expect(response?.status()).toBe(404);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('has left the arcade');
+});

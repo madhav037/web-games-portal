@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import type { Game, GameStatus, HiddenReason, PrismaClient } from '@wgp/db';
 import { type FeedAdapter, type FeedEntry, feedEntryId } from './feed-adapter.js';
+import { feedPriority } from './feeds.js';
 import { filterReasons } from './filters.js';
 import { replaceCategoryLinks, replaceTagLinks } from './game-links.js';
 
@@ -41,7 +42,7 @@ export async function syncFeed<Entry extends FeedEntry>(
       failed: download.length - entries.length,
       warning: adapter.warning,
     };
-    return await syncDownload(prisma, run, adapter, download, entries);
+    return await syncDownload(prisma, run, feedName, adapter, download, entries);
   } catch (error) {
     await recordFailedRun(prisma, run, {
       cause: run.entries === undefined ? 'download error' : 'write error',
@@ -60,6 +61,7 @@ export async function syncFeed<Entry extends FeedEntry>(
 async function syncDownload<Entry extends FeedEntry>(
   prisma: PrismaClient,
   run: RunFields,
+  feedName: string,
   adapter: FeedAdapter<Entry>,
   download: readonly unknown[],
   entries: readonly Entry[],
@@ -82,7 +84,11 @@ async function syncDownload<Entry extends FeedEntry>(
   const addedIds = new Set<string>();
   const updatedIds = new Set<string>();
   const synced: [string, Entry][] = [];
-  const filteredStatus = (entry: Entry) => statusFor(adapter.filterReason(entry));
+  const takenTitles = await titlesActiveInEarlierFeeds(prisma, feedName);
+  const filteredStatus = (entry: Entry) =>
+    statusFor(
+      adapter.filterReason(entry) ?? (takenTitles.has(slugify(entry.title)) ? 'duplicate' : null),
+    );
 
   for (const [index, entry] of (firstRun ? adapter.firstRunOrder(entries) : entries).entries()) {
     const fields = adapter.feedOwnedFields(entry);
@@ -192,6 +198,18 @@ function statusFor(hiddenReason: HiddenReason | null): {
   hiddenReason: HiddenReason | null;
 } {
   return { status: hiddenReason ? 'hidden' : 'active', hiddenReason };
+}
+
+async function titlesActiveInEarlierFeeds(
+  prisma: PrismaClient,
+  feedName: string,
+): Promise<Set<string>> {
+  const earlierFeeds = feedPriority.slice(0, Math.max(0, feedPriority.indexOf(feedName)));
+  const games = await prisma.game.findMany({
+    where: { status: 'active', feed: { name: { in: earlierFeeds } } },
+    select: { title: true },
+  });
+  return new Set(games.map((game) => slugify(game.title)));
 }
 
 async function freeSlug(prisma: PrismaClient, base: string): Promise<string> {

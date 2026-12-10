@@ -1629,6 +1629,123 @@ describe('feed-sync job', () => {
       ]);
     });
 
+    const gamepixBackgammon = () =>
+      prisma.game.findFirstOrThrow({ where: { feedGameId: '40112' } });
+    const playgamaBackgammon = () =>
+      prisma.game.findFirstOrThrow({ where: { feedGameId: '98051' } });
+
+    it('hides the GamePix Backgammon as duplicate while the Playgama Backgammon is active, under its own slug', async () => {
+      await syncFeed('Playgama');
+      await syncFeed('GamePix');
+
+      expect(await playgamaBackgammon()).toMatchObject({
+        slug: 'backgammon',
+        status: 'active',
+        hiddenReason: null,
+      });
+      expect(await gamepixBackgammon()).toMatchObject({
+        slug: 'backgammon-2',
+        status: 'hidden',
+        hiddenReason: 'duplicate',
+      });
+    });
+
+    it.each(['BACKGAMMON', 'Bäckgammon', 'Backgammon!', '  backgammon. '])(
+      'counts the GamePix title %j as the same Game as the Playgama Backgammon',
+      async (title) => {
+        gamepixItems = gamepixSample.map((item) =>
+          item.namespace === 'backgammon-classic' ? { ...item, title } : item,
+        );
+        await syncFeed('Playgama');
+        await syncFeed('GamePix');
+
+        expect(await gamepixBackgammon()).toMatchObject({
+          status: 'hidden',
+          hiddenReason: 'duplicate',
+        });
+      },
+    );
+
+    it('keeps a GamePix Game active when its title only resembles a Playgama title', async () => {
+      gamepixItems = gamepixSample.map((item) =>
+        item.namespace === 'backgammon-classic' ? { ...item, title: 'Backgammon 2' } : item,
+      );
+      await syncFeed('Playgama');
+      await syncFeed('GamePix');
+
+      expect(await gamepixBackgammon()).toMatchObject({ status: 'active', hiddenReason: null });
+    });
+
+    it('gives an earlier reason before duplicate', async () => {
+      gamepixItems = gamepixSample.map((item) =>
+        item.namespace === 'backgammon-classic' ? { ...item, quality_score: 0.1 } : item,
+      );
+      await syncFeed('Playgama');
+      await syncFeed('GamePix');
+
+      expect(await gamepixBackgammon()).toMatchObject({
+        status: 'hidden',
+        hiddenReason: 'lowQuality',
+      });
+    });
+
+    it.each([
+      { status: 'hidden', hiddenReason: 'removedFromFeed' },
+      { status: 'hidden', hiddenReason: 'notFamilySafe' },
+      { status: 'hidden', hiddenReason: 'manual' },
+      { status: 'broken', hiddenReason: null },
+    ] as const)(
+      'brings the GamePix copy back while the Playgama copy is $status $hiddenReason, and hides it again once that is active',
+      async (playgamaState) => {
+        await syncFeed('Playgama');
+        await syncFeed('GamePix');
+        const purgesBefore = (await cachePurgePayloads()).length;
+
+        await prisma.game.update({
+          where: { id: (await playgamaBackgammon()).id },
+          data: playgamaState,
+        });
+        await syncFeed('GamePix');
+
+        expect(await gamepixBackgammon()).toMatchObject({ status: 'active', hiddenReason: null });
+        expect((await cachePurgePayloads()).slice(purgesBefore)).toEqual([
+          { version: 1, gameSlugs: ['backgammon-2'] },
+        ]);
+
+        await prisma.game.update({
+          where: { id: (await playgamaBackgammon()).id },
+          data: { status: 'active', hiddenReason: null },
+        });
+        await syncFeed('GamePix');
+
+        expect(await gamepixBackgammon()).toMatchObject({
+          status: 'hidden',
+          hiddenReason: 'duplicate',
+        });
+        expect((await cachePurgePayloads()).slice(purgesBefore)).toEqual([
+          { version: 1, gameSlugs: ['backgammon-2'] },
+          { version: 1, gameSlugs: ['backgammon-2'] },
+        ]);
+      },
+    );
+
+    it('never hides a Playgama Game as duplicate, even when the GamePix copy came first', async () => {
+      await syncFeed('GamePix');
+      await syncFeed('Playgama');
+      await syncFeed('Playgama');
+
+      expect(await gamepixBackgammon()).toMatchObject({ slug: 'backgammon', status: 'active' });
+      expect(
+        await prisma.game.count({
+          where: { feed: { name: 'Playgama' }, hiddenReason: 'duplicate' },
+        }),
+      ).toBe(0);
+      expect(await playgamaBackgammon()).toMatchObject({
+        slug: 'backgammon-2',
+        status: 'active',
+        hiddenReason: null,
+      });
+    });
     async function gamepixCategories(): Promise<[string, string[]][]> {
       const games = await prisma.game.findMany({
         where: { feed: { name: 'GamePix' } },
