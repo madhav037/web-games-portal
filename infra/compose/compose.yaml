@@ -32,12 +32,16 @@ services:
     build:
       context: ../..
       dockerfile: infra/docker/api.Dockerfile
+      args:
+        SENTRY_RELEASE: ${SENTRY_RELEASE:-}
     environment:
       PORT: '3001'
       DATABASE_URL: postgresql://wgp:wgp@postgres:5432/wgp
       REDIS_URL: redis://redis:6379
       WEB_ORIGIN: http://localhost:3000
       METRICS_PORT: '9464'
+      SENTRY_DSN: ${API_SENTRY_DSN:-}
+      SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-development}
     depends_on:
       postgres:
         condition: service_healthy
@@ -60,6 +64,8 @@ services:
     build:
       context: ../..
       dockerfile: infra/docker/worker.Dockerfile
+      args:
+        SENTRY_RELEASE: ${SENTRY_RELEASE:-}
     environment:
       DATABASE_URL: postgresql://wgp:wgp@postgres:5432/wgp
       REDIS_URL: redis://redis:6379
@@ -71,6 +77,8 @@ services:
       SITE_INDEXING: ${SITE_INDEXING:-off}
       INDEXNOW_KEY: ${INDEXNOW_KEY:-}
       METRICS_PORT: '9464'
+      SENTRY_DSN: ${WORKER_SENTRY_DSN:-}
+      SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-development}
     depends_on:
       postgres:
         condition: service_healthy
@@ -134,6 +142,35 @@ services:
       timeout: 3s
       retries: 20
 
+  alloy:
+    profiles: [monitoring]
+    image: grafana/alloy:v1.22.1
+    command:
+      [
+        'run',
+        '--server.http.listen-addr=0.0.0.0:12345',
+        '--storage.path=/var/lib/alloy/data',
+        '/etc/alloy/config.alloy',
+      ]
+    environment:
+      GRAFANA_CLOUD_PROMETHEUS_URL: ${GRAFANA_CLOUD_PROMETHEUS_URL:-}
+      GRAFANA_CLOUD_PROMETHEUS_USERNAME: ${GRAFANA_CLOUD_PROMETHEUS_USERNAME:-}
+      GRAFANA_CLOUD_LOKI_URL: ${GRAFANA_CLOUD_LOKI_URL:-}
+      GRAFANA_CLOUD_LOKI_USERNAME: ${GRAFANA_CLOUD_LOKI_USERNAME:-}
+      GRAFANA_CLOUD_API_TOKEN: ${GRAFANA_CLOUD_API_TOKEN:-}
+      POSTGRES_EXPORTER_URL: postgresql://wgp:wgp@postgres:5432/wgp?sslmode=disable
+      REDIS_EXPORTER_ADDR: redis:6379
+    volumes:
+      - ../monitoring/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/host/root:ro
+      - alloy-data:/var/lib/alloy/data
+    ports:
+      - '127.0.0.1:12345:12345'
+
 volumes:
+  alloy-data:
   postgres-data:
   web-next-cache:

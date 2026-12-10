@@ -200,7 +200,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
     </div>
     <div class="side" style="margin-top:0.5rem">
       <div class="box"><b>External services</b><span>Game feeds (games load from their CDNs) · ad networks · Google OAuth · email provider</span></div>
-      <div class="box"><b>Monitoring</b><span>Sentry · Grafana Cloud (metrics, logs, alerts) · uptime checks · Cloudflare analytics · GA4</span></div>
+      <div class="box"><b>Monitoring</b><span>Sentry (errors) · Grafana Cloud via an Alloy agent (metrics, logs, alerts) · uptime checks · Cloudflare analytics · GA4</span></div>
     </div>
   </div>
 </section>
@@ -590,7 +590,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
       </tbody>
     </table>
   </div>
-  <p class="small muted" style="margin-top:0.6rem">All jobs are idempotent and use plain versioned JSON. Each job type has a watched dead-letter queue. Real-time (friends, presence) is phase 2: Socket.IO with the Redis adapter, as a separate <code>realtime</code> service.</p>
+  <p class="small muted" style="margin-top:0.6rem">All jobs are idempotent and use plain versioned JSON. Each job type has a watched dead-letter queue: the worker exports <code>wgp_queue_dead_letter_jobs</code>, the <code>DeadLetterJobs</code> rule emails when any queue holds a job for 5 minutes, and the job is reported to Sentry when it lands there. Real-time (friends, presence) is phase 2: Socket.IO with the Redis adapter, as a separate <code>realtime</code> service.</p>
 </section>
 
 <section id="go">
@@ -625,28 +625,49 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
     <h2>Monitoring and alerts</h2>
   </div>
   <div class="stack">
+    <p class="small">Built by spec 13 (#99). Packages and choices: ADR 0019. Picture: <code>docs/diagrams/monitoring.html</code>. Owner's setup steps: <code>infra/monitoring/README.md</code>. Every Sentry and Grafana setting is optional: with no key the feature is off, the app logs one start-up line and runs as before.</p>
     <div class="grid4">
-      <div class="panel"><h3>Sentry</h3><p class="small">Errors in browser, server, API and worker, with stack traces and releases</p></div>
-      <div class="panel"><h3>Grafana Cloud</h3><p class="small">Dashboards + alerts: requests, errors, latency, CPU, DB, Redis, queues. Prometheus metrics, Loki logs.</p></div>
-      <div class="panel"><h3>Uptime checks</h3><p class="small">Every minute: homepage, a game page, <code>/health</code>, <code>/ready</code></p></div>
-      <div class="panel"><h3>Cloudflare + GA4</h3><p class="small">Traffic, cache hit rate, attacks; user behavior</p></div>
+      <div class="panel"><h3>Sentry</h3><p class="small">Unexpected errors from <code>web</code> (browser + server), <code>api</code> and <code>worker</code>, tagged with release, environment and <code>requestId</code>; crash-free sessions in the browser. One project per app, US region. Tracing off by default; no replay. <span class="chip ok">Built</span></p></div>
+      <div class="panel"><h3>Grafana Cloud</h3><p class="small"><code>prom-client</code> metrics on an internal <code>METRICS_PORT</code> in api and worker; an Alloy container (Compose profile <code>monitoring</code>) scrapes them, runs host, Postgres and Redis exporters, ships JSON logs to Loki. Dashboards and rules are files in <code>infra/monitoring/</code>. <span class="chip ok">Built</span></p></div>
+      <div class="panel"><h3>Uptime checks</h3><p class="small">Synthetic Monitoring, every minute: homepage, a game page, <code>/health</code>, <code>/ready</code>; alert after 2 failures. Created when the domain exists.</p></div>
+      <div class="panel"><h3>Cloudflare + GA4</h3><p class="small">Traffic, cache hit rate, attacks (waits for the Cloudflare zone); user behavior (waits for the consent tool)</p></div>
     </div>
+    <p class="small"><b>What reaches Sentry:</b> only unexpected failures: the API's 500 path (never <code>AppError</code>, <code>HttpException</code> or the known 503), worker jobs when they land in their dead-letter queue (tags <code>job</code>, <code>jobId</code>), crashes, and uncaught browser errors. One shared scrubber removes user, IP, cookies, auth and forwarded-IP headers, bodies and query strings, and turns email addresses into <code>[email]</code>. Source maps upload only with <code>SENTRY_AUTH_TOKEN</code> and are then deleted from the build.</p>
+    <div class="tbl">
+      <table>
+        <thead><tr><th>Metric</th><th>Labels</th><th>From</th></tr></thead>
+        <tbody>
+          <tr><td><code>wgp_http_requests_total</code></td><td><code>method</code>, <code>route</code> (template), <code>status</code></td><td>api</td></tr>
+          <tr><td><code>wgp_http_request_duration_seconds</code> (histogram)</td><td><code>method</code>, <code>route</code></td><td>api</td></tr>
+          <tr><td><code>wgp_queue_jobs</code></td><td><code>queue</code>, <code>state</code></td><td>worker, via <code>JobQueue.counts()</code></td></tr>
+          <tr><td><code>wgp_queue_dead_letter_jobs</code></td><td><code>queue</code></td><td>worker, same</td></tr>
+          <tr><td><code>wgp_jobs_total</code></td><td><code>job</code>, <code>outcome</code></td><td>worker</td></tr>
+          <tr><td><code>wgp_feed_sync_runs_total</code></td><td><code>feed</code>, <code>status</code></td><td>worker</td></tr>
+          <tr><td>default <code>process_*</code>, <code>nodejs_*</code></td><td>—</td><td>api, worker</td></tr>
+          <tr><td><code>node_*</code>, <code>pg_*</code>, <code>redis_*</code>, <code>up</code></td><td>—</td><td>Alloy exporters and scrapes</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small"><b>Dashboards:</b> API (request rate, 5xx rate, p95 latency by route), Jobs (queue and dead-letter lengths, job outcomes, Feed sync runs), Capacity (host CPU, memory and disk, app processes, Postgres connections and size, Redis memory).</p>
     <div class="tbl">
       <table>
         <thead><tr><th>Alert</th><th>Threshold</th><th>Sent to</th></tr></thead>
         <tbody>
-          <tr><td>Site or API down</td><td>2 failed checks in a row</td><td><span class="chip bad">Phone</span></td></tr>
-          <tr><td>API 5xx error rate</td><td>&gt; 2% for 5 min</td><td><span class="chip bad">Phone</span></td></tr>
+          <tr><td>Site or API down (outside)</td><td>2 failed uptime checks in a row, once the domain exists</td><td><span class="chip bad">Phone</span></td></tr>
+          <tr><td><code>api</code> or <code>worker</code> down</td><td><code>up == 0</code> for 2 min</td><td><span class="chip bad">Phone</span></td></tr>
+          <tr><td>API 5xx error rate</td><td>&gt; 2% for 5 min, at least 20 requests</td><td><span class="chip bad">Phone</span></td></tr>
           <tr><td>API p95 latency</td><td>&gt; 800 ms for 10 min</td><td>Email</td></tr>
-          <tr><td>Queue backlog</td><td><code>events</code> &gt; 50k waiting, or dead-letter &gt; 0</td><td>Email</td></tr>
-          <tr><td>Database</td><td>connections or storage &gt; 80%</td><td>Email</td></tr>
-          <tr><td>Cache hit rate drop</td><td>&lt; 70% for 30 min</td><td>Email</td></tr>
-          <tr><td>Feed sync failed</td><td>any failed run</td><td>Email</td></tr>
+          <tr><td>Queue backlog</td><td><code>events</code> &gt; 50k waiting for 5 min</td><td>Email</td></tr>
+          <tr><td>Dead-letter queue</td><td>any queue &gt; 0 for 5 min</td><td>Email</td></tr>
+          <tr><td>Database</td><td>connections &gt; 80% of max for 5 min, or storage &gt; 80% of the plan's limit for 15 min</td><td>Email</td></tr>
+          <tr><td>Feed sync failed</td><td>any failed run in the last hour</td><td>Email</td></tr>
+          <tr><td>Host CPU / memory</td><td>CPU &gt; 85% or memory &gt; 90% for 15 min</td><td>Email</td></tr>
+          <tr><td>Cache hit rate drop</td><td>&lt; 70% for 30 min, once the Cloudflare zone exists</td><td>Email</td></tr>
           <tr><td>New error type</td><td>first occurrence in Sentry</td><td>Email</td></tr>
         </tbody>
       </table>
     </div>
-    <p class="small muted">Logs: structured JSON with <code>requestId</code>, route, status, duration. No personal data. Kept 14–30 days.</p>
+    <p class="small muted">Every rule carries <code>severity: phone</code> or <code>email</code>; all go to one email contact point until Telegram is added for the phone rules. Logs: one JSON line per API request with <code>requestId</code>, method, route, status and duration, nothing else; <code>/health</code> and <code>/ready</code> write none. Worker lines carry <code>requestId: "job:&lt;name&gt;:&lt;jobId&gt;"</code>. No user ID and no personal data. In Loki, <code>service</code>, <code>level</code> and <code>context</code> are labels; <code>requestId</code> stays in the line. Kept 14 days on the free tier <span class="chip est">Estimate</span>.</p>
   </div>
 </section>
 
@@ -713,8 +734,10 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
 │   ├── api-contract/   openapi.json (from api, ADR 0001) + generated client
 │   ├── db/             schema.prisma + migrations (plain SQL, ADR 0002)
 │   ├── jobs/           JobQueue interface + job payload types
+│   ├── observability/  Sentry start-up + scrubber, metrics server + names, JSON logger
 │   └── config/         shared tsconfig / eslint / prettier
-├── infra/              Dockerfiles, compose files, Grafana dashboards + alerts
+├── infra/              Dockerfiles, compose, CI fakes, monitoring (Alloy config,
+│                       Grafana dashboards, alert rules, owner's runbook)
 ├── docs/               business-plan + technical-design (.md + .html)
 └── .github/workflows/  CI/CD</pre>
   </div>
@@ -746,6 +769,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
     </table>
   </div>
   <p class="small muted" style="margin-top:0.6rem">Income = MAU × 3–6 sessions per user × $0.6–3 per 1,000 sessions (blended rate after the feeds' costs and share; business plan 6.5). Game files cost nothing (feeds' CDNs). Meta ad spend not included.</p>
+  <p class="small muted" style="margin-top:0.6rem"><b>Monitoring free tiers</b> <span class="chip est">Estimate</span> (checked 2026-12-10 from third-party pricing write-ups; the official pages could not be reached from the build machine, so the owner confirms them at sign-up): Sentry Developer about 5,000 errors a month, one user, 30-day retention, errors past the quota dropped. Grafana Cloud free about 10,000 active series, 50 GB logs, 14-day retention, 3 users, stopping at its limits; since April 2026 free stacks email alerts only to users of their own instance; the Synthetic Monitoring allowance (reported 100,000 API checks a month) is the least certain. The beta should stay free on both.</p>
 </section>
 
 <section id="scale">
