@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { RecentGamesFlag } from '../components/home/keep-playing';
 import { CategoryChipRow } from '../components/layout/category-chip-row';
 import { HiddenOnGamePage } from '../components/layout/hidden-on-game-page';
+import { InstallScript } from '../components/layout/install-script';
 import { ServiceWorkerScript } from '../components/layout/service-worker-script';
 import { SiteFooter } from '../components/layout/site-footer';
 import { SiteHeader } from '../components/layout/site-header';
@@ -23,6 +24,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <RecentGamesFlag />
         <ServiceWorkerScript />
+        <InstallScript />
         <HiddenOnGamePage>
           <SiteHeader />
           <CategoryChipRow />

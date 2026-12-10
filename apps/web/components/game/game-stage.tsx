@@ -7,7 +7,7 @@ import { Button } from '../ui/button';
 import { GameTile } from '../ui/game-tile';
 import { Icon } from '../ui/icon';
 import { useGameSession } from './game-session';
-import { WhatNextSheet } from './what-next-sheet';
+import type { WhatNextSheet } from './what-next-sheet';
 
 const slowAfterMs = 10_000;
 const whatNextAfterMs = 60_000;
@@ -52,7 +52,7 @@ export function GameStage({
   const [loadedAt, setLoadedAt] = useState<number>();
   const [slow, setSlow] = useState(false);
   const [focused, setFocused] = useState(false);
-  const [sheetOpen, setSheetOpen] = useState(false);
+  const [Sheet, setSheet] = useState<typeof WhatNextSheet>();
 
   useEffect(() => setSrc(game.embedUrl), [game.embedUrl]);
 
@@ -77,8 +77,12 @@ export function GameStage({
       const seenKey = `what-next:${game.slug}`;
       const playedLongEnough = loadedAt !== undefined && Date.now() - loadedAt >= whatNextAfterMs;
       if (!playedLongEnough || picks.length === 0 || sessionStorage.getItem(seenKey)) return;
-      sessionStorage.setItem(seenKey, '1');
-      setSheetOpen(true);
+      import('./what-next-sheet')
+        .then((sheet) => {
+          sessionStorage.setItem(seenKey, '1');
+          setSheet(() => sheet.WhatNextSheet);
+        })
+        .catch((error: unknown) => console.warn('The What next sheet did not load', error));
     };
     return () => {
       onFullscreenExit.current = null;
@@ -164,11 +168,11 @@ export function GameStage({
         </div>
       ) : null}
 
-      {sheetOpen ? (
-        <WhatNextSheet
+      {Sheet ? (
+        <Sheet
           games={picks}
           onBackToGame={() => {
-            setSheetOpen(false);
+            setSheet(undefined);
             frame.current?.focus();
           }}
         />
