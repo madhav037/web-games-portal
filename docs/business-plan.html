@@ -159,7 +159,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
 
 <header class="top">
   <div class="wrap">
-    <div class="eyebrow">Business plan · Updated 9 Dec 2026 · Working name: TBD</div>
+    <div class="eyebrow">Business plan · Updated 10 Dec 2026 · Working name: TBD</div>
     <h1>Web Games Portal: Business Plan</h1>
     <p class="lede">A free, instant-play browser games site in the style of Poki, with our own name, UI and brand. How the market works, what we build, how we make money, and the month-by-month plan to 1 million users.</p>
     <div class="legend">
@@ -356,7 +356,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
         <li><b>Game page:</b> framed play, fullscreen, how to play, controls, rating, report broken</li>
         <li><b>Play with friends:</b> challenge links (WhatsApp, copy, share), 2-player section</li>
         <li><b>Mobile:</b> installable PWA, phone-first layout</li>
-        <li><b>Accounts (optional):</b> Google or email link; favorites, history and ratings sync</li>
+        <li><b>Accounts (optional):</b> Google or email link; favorites, history and ratings sync. Guests keep recently played games and ratings on their device; favorites need an account</li>
         <li><b>SEO:</b> server-rendered pages, sitemap, structured data</li>
         <li><b>Trust:</b> privacy, terms, cookie consent, account deletion</li>
         <li><b>Ops:</b> admin panel, analytics, monitoring, broken-game checks</li>
@@ -600,7 +600,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
           <tr><td class="num">4</td><td><b>Discovery pages</b></td><td>Home with new, featured and category rows; category and tag pages; typo-tolerant search. Trending waits for play events (month 2).</td><td>1, 2, 3</td></tr>
           <tr><td class="num">5</td><td><b>Game page</b></td><td>Iframe play, fullscreen, orientation hint; description, how to play, controls; similar games.</td><td>1, 2, 3</td></tr>
           <tr><td class="num">6</td><td><b>PWA + SEO foundation</b></td><td>Manifest, icons, hand-written service worker, offline page, install prompt on the second visit; server-rendered pages with title, description, canonical, Open Graph; <code>robots.txt</code> behind an indexing switch (off until launch). Cached pages that keep their last good copy while the API is down, refreshed every 10 min and right after a feed sync changes a game. Pulled forward from month 2: <code>sitemap.xml</code>, structured data, IndexNow, <code>noindex</code> on thin tag pages.</td><td>4, 5</td></tr>
-          <tr><td class="num">7</td><td><b>Test deployment</b></td><td>Full container stack on the developer's machine through a Cloudflare quick tunnel; 10 testers check the pass mark.</td><td>6</td></tr>
+          <tr><td class="num">7</td><td><b>Test deployment</b></td><td>Full container stack on the developer's machine through a Cloudflare quick tunnel; 10 testers check the pass mark. <b>Deferred (10 Dec)</b> until there is a server; month 2 specs 8–10 go first.</td><td>6</td></tr>
         </tbody></table></div>
         <p class="small"><b>URLs:</b> <code>/game/&lt;slug&gt;</code> · <code>/category/&lt;slug&gt;</code> · <code>/tag/&lt;slug&gt;</code> · <code>/search?q=</code>. Slugs never change once set (<code>-2</code> on a clash); <code>/c/</code> and <code>/r/</code> are reserved for challenge links and rooms. Refined in B11 before launch.</p>
         <p class="small muted"><b>Not in month 1</b> (already month 2): accounts, favorites, history, ratings, challenge links, 2-player section, trending and play events, analytics, legal and consent, admin, broken-game checks, R2 thumbnails, GamePix, the real hosting decision.</p>
@@ -625,6 +625,13 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
           <li>Private beta with friends and local communities<span class="owner po">Owner</span></li>
           <li>First 20–30 short videos ready for launch<span class="owner po">Owner</span></li>
         </ul>
+        <h4 style="margin-top:1rem">Developer specs for deliverable 1, in build order</h4>
+        <div class="tbl"><table><thead><tr><th>#</th><th>Spec</th><th>What it delivers</th><th>Blocked by</th></tr></thead><tbody>
+          <tr><td class="num">8</td><td><b>Challenge links + 2-player section</b></td><td>"Play this with me" makes a <code>/c/&lt;code&gt;</code> link anyone can create, that never expires and carries one preset line; it opens the Game page with a challenge ribbon and its own preview card. A hand-picked Same-screen 2-player flag, a <code>/two-player</code> page and the home panel reading it. Design ticket first.</td><td>Spec 6 merged</td></tr>
+          <tr><td class="num">9</td><td><b>Sign-in + Library</b></td><td>Google and email link (one flow, no passwords), neutral 13+ age screen, sessions, sign-out everywhere, account deletion, favorites (accounts only), server-side recently played, guest merge, <code>/recent</code> → <code>/library</code>. Localhost until a domain comes with hosting; Resend sends email. Design ticket first.</td><td>8</td></tr>
+          <tr><td class="num">10</td><td><b>Ratings</b></td><td>Like and Dislike; only signed-in ratings count, a guest's waits on the device; "N% liked" from 20 ratings. Design ticket first.</td><td>9</td></tr>
+        </tbody></table></div>
+        <p class="small"><b>Sign-in for beta testers needs a domain:</b> Google sign-in can't run on a quick-tunnel address and every email service needs our own verified domain [V]. Sign-in opens to testers when a domain is bought with the hosting decision; Google's Testing mode allows only 100 test users, so the beta needs the app in production status with that domain, a homepage and the privacy policy.</p>
         <div class="tbl"><table><thead><tr><th>Metric</th><th>On pace</th><th>Stretch</th></tr></thead><tbody>
           <tr><td>Games live</td><td class="num">1,000+</td><td class="num">2,000+</td></tr>
           <tr><td>Beta testers</td><td class="num">100+</td><td class="num">300+</td></tr>

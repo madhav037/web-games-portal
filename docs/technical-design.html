@@ -147,7 +147,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
 
 <header class="top">
   <div class="wrap">
-    <div class="eyebrow">Technical design · Updated 9 Dec 2026</div>
+    <div class="eyebrow">Technical design · Updated 10 Dec 2026</div>
     <h1>Web Games Portal: Technical Design</h1>
     <p class="lede">Architecture and every technical decision, with the reason behind it: the stack real game portals use, built for 1 million monthly users, cheap to run, and ready to move to Go later.</p>
     <div class="legend">
@@ -235,6 +235,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
         <tr><td class="num">T18</td><td>Voice</td><td><b>WebRTC peer-to-peer</b> (≤ 4) + STUN/TURN</td><td>Browser standard; audio goes player-to-player, so it's cheap</td><td>Media server (LiveKit) if rooms &gt; 4</td><td><span class="chip ok">Decided · phase 2</span></td></tr>
         <tr><td class="num">T19</td><td>SEO + AEO</td><td>Full server text, structured data, Bing + IndexNow, <b>AI crawlers allowed</b></td><td>AI answers come from search indexes; crawlers don't run JavaScript</td><td>—</td><td><span class="chip ok">Decided</span></td></tr>
         <tr><td class="num">T20</td><td>Icons</td><td><b><code>lucide-react</code></b>, one icon at a time, through one <code>Icon</code> component (ADR 0008)</td><td>One stroke style that covers every Category; only the icons used are bundled</td><td>Hand-drawn SVGs, Heroicons, Phosphor</td><td><span class="chip ok">Decided</span></td></tr>
+        <tr><td class="num">T21</td><td>Sign-in email</td><td><b>Resend</b>, called with <code>fetch</code> through one mail function (ADR 0012)</td><td>Free to 3,000 a month, $20 to 50,000; JSON API, no SDK; US region</td><td>Postmark, Amazon SES, Brevo, Mailgun, SendGrid</td><td><span class="chip ok">Decided</span></td></tr>
       </tbody>
     </table>
   </div>
@@ -340,10 +341,12 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
       </ol></div>
     <div class="panel"><h3>Login</h3>
       <ol class="seq">
-        <li>"Sign in with Google" → API → Google → back to the API.</li>
-        <li>API stores a session (only the token's hash) and sets an <code>httpOnly; Secure</code> cookie on <code>.example.com</code>.</li>
-        <li>Email link: one-time link valid 15 min, sent through a queued job.</li>
-        <li>Guest favorites and history merge into the account on first login.</li>
+        <li>Age screen once per device ("What year were you born?"); under 13 gets no Account; only "13+ confirmed" is stored. Diagrams: <code>docs/diagrams/accounts.html</code>.</li>
+        <li>Google: <code>/v1/auth/google</code> on the site's own origin → Google → callback (Passport); OAuth <code>state</code> in a 10-minute <code>__Host-oauth-state</code> cookie. A matching verified email links to the same Account.</li>
+        <li>Email link: always "Check your email"; random token, hash in Redis 15 min; the link opens a confirm page and a button POSTs it (ADR 0013). The API sends it through Resend during the request (no queue). On another device the year is asked only if a new Account would be created.</li>
+        <li>Session: only the token's hash stored; host-only <code>__Host-session</code> cookie, <code>HttpOnly; Secure; SameSite=Lax</code>; 90-day sliding expiry; new token every sign-in (ADR 0016).</li>
+        <li>Every sign-in merges the device's Recently played and Guest Ratings (the Account's own Rating wins); sign-out clears the device lists.</li>
+        <li>Header: same "Sign in" slot in every page's HTML; a client island swaps in a first-letter avatar, so no LCP cost. Sign-up is asked only in context (heart, Rating, Library), never during or right after play.</li>
       </ol></div>
     <div class="panel"><h3>Play-events pipeline</h3>
       <ol class="seq">
@@ -352,10 +355,17 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
         <li>Redis counters updated; flushed to <code>game_stats_daily</code> every minute.</li>
         <li>Nightly rollups; raw events deleted after retention.</li>
       </ol></div>
+    <div class="panel"><h3>Favorite, Rating, history</h3>
+      <ol class="seq">
+        <li>Favorites need an Account; a Guest's heart opens sign-in.</li>
+        <li>Opening a Game page while signed in upserts <code>play_history</code>; <code>/recent</code> becomes <code>/library</code>.</li>
+        <li>Only an Account's Ratings count; a Guest's waits on the device until sign-in. Totals: one count cached 1 min; "N% liked" from 20 Ratings.</li>
+      </ol></div>
     <div class="panel"><h3>Challenge a friend</h3>
       <ol class="seq">
-        <li>API creates a short code: <code>/c/AbC123</code>.</li>
-        <li>The link opens a cached "your friend challenged you" page with a preview card.</li>
+        <li>"Play this with me" creates <code>/c/&lt;code&gt;</code>: 8 lowercase characters, no lookalikes; anyone can create one; never expires.</li>
+        <li>The sender picks a preset line; no free text, no name.</li>
+        <li>The link renders the Game page with a challenge ribbon and its own preview card; canonical <code>/game/&lt;slug&gt;</code>, <code>noindex</code>; opens counted by a beacon.</li>
       </ol></div>
     <div class="panel"><h3>Nightly feed sync</h3>
       <ol class="seq">
@@ -374,7 +384,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
       <li><b>Partner ID:</b> optional worker setting <code>PLAYGAMA_CLID</code>; the sync appends <code>?clid=</code> to every embed URL, and warns when it is missing. Required before the month-2 beta.</li>
       <li><b>Fields:</b> title, description, how to play, orientation, phone/PC flags, in-game purchases, embed URL, thumbnail. The Feed owns them and every sync overwrites them; slugs never change. First run spreads published times in Playgama's newest-first order.</li>
       <li><b>17 Categories</b> of our own from a versioned genre mapping (a Game can be in several; unmapped Games stay active; names follow the mapping file). <b>Tags</b> from Playgama's tags minus brand, platform and boys/girls tags.</li>
-      <li><b>Hidden with a reason:</b> brand, not-family-safe, unsupported-host, removed-from-feed, manual. Filters are recomputed every run; manual is never touched; an allowlist and a hand list of lookalikes live in one filter file. 163 hidden, 2,928 active (1 Dec 2026).</li>
+      <li><b>Hidden with a reason:</b> brand, not-family-safe, unsupported-host, removed-from-feed, manual. Filters are recomputed every run; manual is never touched; an allowlist, a hand list of lookalikes and (month 2) the hand list of Same-screen 2-player Games live in one filter file. 163 hidden, 2,928 active (1 Dec 2026).</li>
       <li><b>Safety:</b> valid entries under 80% of the last good run's <code>entries</code>, or none at all (even on the first run), change nothing; a download whose pages stop before <code>totalCount</code> fails; invalid entries are skipped and counted; each run writes <code>feed_sync_runs</code>, and a failed run logs its cause and counts as one JSON line.</li>
     </ul>
   </div>
@@ -407,7 +417,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
         <tr><td>Styling</td><td>Tailwind; our own brand tokens; components chosen by the developer. Design system: the spec 2 box below and <code>apps/web/DESIGN.md</code></td></tr>
         <tr><td>PWA</td><td>Manifest, <b>hand-written</b> service worker, no library: caches the offline page, icons, manifest and hashed static files, <b>never HTML or API data</b>; offline page only on a network failure; registered after <code>load</code>. Install prompt after a second visit and after a game, once</td></tr>
         <tr><td>Images</td><td>Thumbnails pre-sized (WebP/AVIF, 1×/2×) by the worker, stored in R2, served via Cloudflare. No Next.js image optimization.</td></tr>
-        <tr><td>SEO</td><td>Metadata, absolute canonical URLs (<code>SITE_URL</code>), split sitemaps, robots.txt behind an indexing switch (off until launch), <code>VideoGame</code>, <code>BreadcrumbList</code>, <code>ItemList</code>, <code>Organization</code>, <code>WebSite</code> structured data, preview cards, IndexNow; search, recent and thin Tag pages <code>noindex</code>; <code>hreflang</code> when languages arrive</td></tr>
+        <tr><td>SEO</td><td>Metadata, absolute canonical URLs (<code>SITE_URL</code>), split sitemaps, robots.txt behind an indexing switch (off until launch), <code>VideoGame</code>, <code>BreadcrumbList</code>, <code>ItemList</code>, <code>Organization</code>, <code>WebSite</code> structured data, preview cards, IndexNow; search, library (was recent) and thin Tag pages <code>noindex</code>; <code>hreflang</code> when languages arrive</td></tr>
         <tr><td>Game iframe</td><td><code>sandbox</code> (scripts, same-origin, popups, forms, adjusted per feed), <code>allow="fullscreen; autoplay; gamepad"</code>, lazy-loaded, fullscreen button</td></tr>
         <tr><td>Ads / ad blockers</td><td>Our ads load only after consent, in reserved space. Site stays fully playable with ad blockers; no walls.</td></tr>
         <tr><td>Performance budget</td><td>≤ 150 KB JavaScript on first load; self-hosted fonts with fallbacks</td></tr>
@@ -423,8 +433,8 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
       <li><b>Colours</b> (all pairs AA): ground <span style="display:inline-block;width:.9em;height:.9em;border-radius:3px;vertical-align:-1px;background:#FFFCF7"></span> #FFFCF7 / <span style="display:inline-block;width:.9em;height:.9em;border-radius:3px;vertical-align:-1px;background:#14111B"></span> #14111B, ink #17131F / #F6F1FF, soft #4A4458 / #CFC7DD, <span style="display:inline-block;width:.9em;height:.9em;border-radius:3px;vertical-align:-1px;background:#FF4F2B"></span> tomato #FF4F2B, <span style="display:inline-block;width:.9em;height:.9em;border-radius:3px;vertical-align:-1px;background:#2B50E8"></span> cobalt #2B50E8 (white text), <span style="display:inline-block;width:.9em;height:.9em;border-radius:3px;vertical-align:-1px;background:#FFC21A"></span> sun #FFC21A; text on brand colours stays dark ink in both themes; focus ring is two-tone (3 px cobalt outside 2 px white).</li>
       <li><b>17 Category colours</b> (ink text ≥ 5.5:1; colour, icon and sound word defined once in the Category registry): <span style="display:inline-block;width:.9em;height:.9em;border-radius:3px;vertical-align:-1px;background:#FF4D6D"></span> Action <code>#FF4D6D</code> · <span style="display:inline-block;width:.9em;height:.9em;border-radius:3px;vertical-align:-1px;background:#FF7043"></span> Racing &amp; Driving <code>#FF7043</code> · <span style="display:inline-block;width:.9em;height:.9em;border-radius:3px;vertical-align:-1px;background:#FF8A1F"></span> Cooking <code>#FF8A1F</code> · <span style="display:inline-block;width:.9em;height:.9em;border-radius:3px;vertical-align:-1px;background:#FFB020"></span> Idle &amp; Clicker <code>#FFB020</code> · <span style="display:inline-block;width:.9em;height:.9em;border-radius:3px;vertical-align:-1px;background:#FFE03A"></span> 2 Player &amp; Multiplayer <code>#FFE03A</code> · <span style="display:inline-block;width:.9em;height:.9em;border-radius:3px;vertical-align:-1px;background:#D4E83A"></span> Arcade <code>#D4E83A</code> · <span style="display:inline-block;width:.9em;height:.9em;border-radius:3px;vertical-align:-1px;background:#8FD14F"></span> Animals <code>#8FD14F</code> · <span style="display:inline-block;width:.9em;height:.9em;border-radius:3px;vertical-align:-1px;background:#2FCB6E"></span> Sports <code>#2FCB6E</code> · <span style="display:inline-block;width:.9em;height:.9em;border-radius:3px;vertical-align:-1px;background:#3CCB9A"></span> Adventure <code>#3CCB9A</code> · <span style="display:inline-block;width:.9em;height:.9em;border-radius:3px;vertical-align:-1px;background:#2EC4B6"></span> Simulation <code>#2EC4B6</code> · <span style="display:inline-block;width:.9em;height:.9em;border-radius:3px;vertical-align:-1px;background:#3BC6E0"></span> Platformer &amp; Obby <code>#3BC6E0</code> · <span style="display:inline-block;width:.9em;height:.9em;border-radius:3px;vertical-align:-1px;background:#3D9BFF"></span> Puzzle <code>#3D9BFF</code> · <span style="display:inline-block;width:.9em;height:.9em;border-radius:3px;vertical-align:-1px;background:#7FA8FF"></span> Word &amp; Quiz <code>#7FA8FF</code> · <span style="display:inline-block;width:.9em;height:.9em;border-radius:3px;vertical-align:-1px;background:#9C9CFF"></span> Strategy <code>#9C9CFF</code> · <span style="display:inline-block;width:.9em;height:.9em;border-radius:3px;vertical-align:-1px;background:#C39BFF"></span> Board &amp; Card <code>#C39BFF</code> · <span style="display:inline-block;width:.9em;height:.9em;border-radius:3px;vertical-align:-1px;background:#E88CF5"></span> Shooting <code>#E88CF5</code> · <span style="display:inline-block;width:.9em;height:.9em;border-radius:3px;vertical-align:-1px;background:#FF7AC8"></span> Dress-up &amp; Makeover <code>#FF7AC8</code></li>
       <li><b>Scales:</b> Tailwind 4 px spacing; radius sm 10, md 16, lg 24, xl 32, pill; ink outlines 2.5 px (3 px on the hero and the VS panel); hard offset shadow only on the yellow call-to-action buttons.</li>
-      <li><b>Navigation:</b> phone has a bottom tab bar (Home, Browse, Search, Recent); desktop has a top bar plus a Category chip row; the Game page has a slim top bar and no tab bar. <b>Icons:</b> <code>lucide-react</code> (T20).</li>
-      <li><b>Home:</b> Today's pick (tomato band) → Keep playing (on this device) → mood chips → New this week (cobalt band) → Two players, one screen (curated) → a themed grid → Category blocks → Show more games → family-safe footer.</li>
+      <li><b>Navigation:</b> phone has a bottom tab bar (Home, Browse, Search, Recent; the last tab opens <code>/library</code> from month 2); desktop has a top bar plus a Category chip row; the Game page has a slim top bar and no tab bar. <b>Icons:</b> <code>lucide-react</code> (T20).</li>
+      <li><b>Home:</b> Today's pick (tomato band) → Keep playing (on this device) → mood chips → New this week (cobalt band) → Two players, one screen (curated; from month 2 the <code>same_screen_two_player</code> flag and a <code>/two-player</code> page) → a themed grid → Category blocks → Show more games → family-safe footer.</li>
       <li><b>Game page:</b> one tap starts loading. The loading moment shows the Category colour and a sound word, with no fake percentage. Phones get a sideways hint. After 10 s, three other picks appear. Below the frame, games first and text last (changed 2026-12-02 in spec 5, #29): the title, Category chip and Play this with me; Play next; More games like this; then a short About with How to play at the bottom, and a Back to game pill. Report a problem waits for month 2. A What next sheet shows after fullscreen, with no countdown.</li>
       <li><b>Reuse:</b> tokens once in <code>globals.css</code>, primitives in <code>components/ui/</code>, one game tile, one Category registry; no copied code in the frontend or backend.</li>
     </ul>
@@ -491,7 +501,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
   <div class="stack">
     <div class="grid4">
       <div class="panel"><code>auth</code><p class="small">Google, email link, sessions, deletion</p></div>
-      <div class="panel"><code>users</code><p class="small">Profile, preferences</p></div>
+      <div class="panel"><code>users</code><p class="small">The Account: email and "13+ confirmed" only</p></div>
       <div class="panel"><code>catalog</code><p class="small">Games, categories, tags, similar, trending</p></div>
       <div class="panel"><code>search</code><p class="small">Full-text + typo-tolerant; inside <code>catalog</code> until it needs its own store (ADR 0009)</p></div>
       <div class="panel"><code>library</code><p class="small">Favorites, history, continue playing</p></div>
@@ -514,10 +524,13 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
         </ul></div>
       <div class="panel"><h3>Login details</h3>
         <ul class="clean small">
-          <li>Passport: Google OAuth 2.0; email link via signed one-time token</li>
-          <li>Random 256-bit session token; DB stores <code>sha256</code> only; Redis cache 5 min</li>
-          <li><b>No passwords stored.</b> Data kept: email, username, avatar.</li>
-          <li>Account deletion within 30 days; play stats anonymized</li>
+          <li>Passport for Google; email link as a plain service: random token, hash in Redis 15 min, redeemed by a POST (ADR 0013); Resend sends it (ADR 0012)</li>
+          <li>One origin: browser calls <code>/v1</code> on the site; host-only <code>__Host-session</code> cookie; <code>Origin</code> check on writes, no CSRF token (ADR 0016)</li>
+          <li>Random 256-bit session token; DB stores <code>sha256</code> only; Redis cache 5 min, evicted at sign-out; 90-day sliding expiry</li>
+          <li><b>No passwords stored.</b> Data kept: email and "13+ confirmed".</li>
+          <li>Rate limits in Redis: email link 3 / address / 15 min and 10 / IP / hour; confirm 10 / IP / 15 min; Challenge links 20 / IP / hour; writes 60 / Account / min</li>
+          <li>Account deletion at once: personal rows deleted, <code>users</code> row kept as a tombstone</li>
+          <li>Logs: <code>requestId</code> + Account id only. Localhost until a domain comes with hosting; CI uses fake Google and Resend servers</li>
         </ul></div>
     </div>
   </div>
@@ -532,14 +545,14 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
     <table>
       <thead><tr><th>Table</th><th>Key columns</th><th>Notes</th></tr></thead>
       <tbody>
-        <tr><td><code>users</code></td><td>id, email, username, avatar_url, role, deleted_at</td><td></td></tr>
-        <tr><td><code>auth_identities</code></td><td>user_id, provider, provider_user_id</td><td>google / email</td></tr>
-        <tr><td><code>sessions</code></td><td>user_id, token_hash, expires_at, last_seen_at</td><td>Readable from any language</td></tr>
+        <tr><td><code>users</code></td><td>id, email, adult_confirmed_at, role, deleted_at</td><td>Email only; tombstone after deletion</td></tr>
+        <tr><td><code>auth_identities</code></td><td>user_id, provider, provider_user_id</td><td>google / email; unique per provider</td></tr>
+        <tr><td><code>sessions</code></td><td>user_id, token_hash, expires_at, last_seen_at</td><td>Readable from any language; no user agent</td></tr>
         <tr><td><code>games</code></td><td>slug, title, description, how_to_play, controls, thumbnail_url (16:9), square_thumbnail_url (the feed’s <code>/icon/</code> image, nullable), orientation, is_multiplayer, phone/PC flags, has_in_game_purchases, status, hidden_reason, feed_id, feed_game_id, embed_url</td><td>One copy per game; thumbnails linked from the feed in month 1, R2 key added in month 2</td></tr>
         <tr><td><code>feeds</code></td><td>name, api_config, revenue_terms_note</td><td>One row per feed</td></tr>
         <tr><td><code>categories</code> · <code>tags</code></td><td>slug, name (+ updated_at on categories; join tables)</td><td>The sync renames a Category when the mapping file does</td></tr>
-        <tr><td><code>favorites</code> · <code>play_history</code> · <code>ratings</code></td><td>user_id, game_id, …</td><td></td></tr>
-        <tr><td><code>challenges</code></td><td>code, game_id, creator_user_id, message, opens</td><td></td></tr>
+        <tr><td><code>favorites</code> · <code>play_history</code> · <code>ratings</code></td><td>user_id, game_id, …</td><td>Accounts only; Rating value +1 / −1 (CHECK)</td></tr>
+        <tr><td><code>challenges</code></td><td>code, game_id, creator_user_id, message_key, opens</td><td>Preset line only; creator null for Guests; never expires</td></tr>
         <tr><td><code>play_events</code></td><td>ts, game_id, session_key, user_id, type, duration_ms, country, device</td><td><b>Partitioned by day</b>, 30–90 days</td></tr>
         <tr><td><code>game_stats_daily</code></td><td>game_id, date, plays, minutes, unique_players, likes</td><td>Trending + admin</td></tr>
         <tr><td><code>reports</code> · <code>feed_sync_runs</code></td><td>target (game / message / user), reason, status · status, entries, added, updated, hidden, failed, uncategorised, warning</td><td>Ops; the 80% safety stop reads the last good run</td></tr>
@@ -669,7 +682,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
     <div class="panel"><h3>Privacy and compliance</h3>
       <div class="rule"><span><b>GDPR:</b> consent before analytics and ads; Google-certified consent tool for EEA ads <span class="chip est">Check</span></span></div>
       <div class="rule"><span><b>CCPA:</b> "Do not sell or share" link; privacy policy wording</span></div>
-      <div class="rule"><span><b>COPPA:</b> general audience, not directed to children; revisit if analytics show many under-13s</span></div>
+      <div class="rule"><span><b>COPPA:</b> general audience, not directed to children; a neutral age screen before sign-in, under 13 gets no Account; revisit if analytics show many under-13s</span></div>
       <div class="rule"><span>Minimal personal data; account deletion</span></div>
       <div class="rule"><span>Family-safe catalog; content ratings checked at import</span></div>
     </div>
@@ -780,9 +793,9 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
     <table>
       <thead><tr><th>Failure</th><th>What players see</th><th>Handling</th></tr></thead>
       <tbody>
-        <tr><td>PostgreSQL down</td><td>Cached pages work; login and favorites pause</td><td>Managed failover; friendly errors; alert</td></tr>
+        <tr><td>PostgreSQL down</td><td>Cached pages work; login and favorites pause; signed-in parts show the device copy read-only, taps answer "couldn't save"</td><td>Managed failover; friendly errors; alert</td></tr>
         <tr><td>Redis down</td><td>Slower pages; queues pause</td><td>API reads Postgres directly; non-critical events dropped; alert</td></tr>
-        <tr><td>API down</td><td>Pages viewed before keep their last good data; others show the self-retrying error page; personal features hidden</td><td>Health checks + auto-restart; data cache on a volume; second instance later</td></tr>
+        <tr><td>API down</td><td>Pages viewed before keep their last good data; others show the self-retrying error page; signed-in parts show the device copy read-only</td><td>Health checks + auto-restart; data cache on a volume; second instance later</td></tr>
         <tr><td>A feed is down</td><td>Its games don't load</td><td>Marked broken and hidden (GameDistribution: player reports unless it allows the check); other feeds unaffected</td></tr>
         <tr><td>Viral spike</td><td>Little change</td><td>Cloudflare absorbs pages; rate limits; add containers</td></tr>
         <tr><td>Bad deployment</td><td>Errors after release</td><td>Smoke test + automatic rollback</td></tr>
@@ -805,7 +818,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
   <div class="grid3">
     <div class="panel"><h3>Unit</h3><p class="small">Vitest (all packages): business logic and helpers, test-first for api/worker</p></div>
     <div class="panel"><h3>API integration</h3><p class="small">Real Postgres + Redis (Testcontainers); every endpoint checked against the OpenAPI contract</p></div>
-    <div class="panel"><h3>End-to-end</h3><p class="small">Playwright: home → search → play, login, favorite, challenge link, PWA install</p></div>
+    <div class="panel"><h3>End-to-end</h3><p class="small">Playwright: home → search → play, login (fake Google and Resend), favorite, challenge link, PWA install; public HTML identical signed in and out; nothing under <code>/v1</code> cached by the service worker</p></div>
     <div class="panel"><h3>Load test (pre-launch)</h3><p class="small">k6: API 200 req/s, events 500/s sustained, cached pages 2,000 req/s</p></div>
     <div class="panel"><h3>Lighthouse CI</h3><p class="small">Performance budget and Core Web Vitals on every pull request</p></div>
   </div>
@@ -818,10 +831,9 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
   </div>
   <div class="grid3">
     <div class="panel"><span class="chip sketch">T9 / T16</span><h3>Hosting + production deploy</h3><p class="small">Before launch (month 3)</p></div>
-    <div class="panel"><span class="chip open">Open</span><h3>Email provider</h3><p class="small">Month 2</p></div>
     <div class="panel"><span class="chip open">Open</span><h3>Consent tool</h3><p class="small">Month 2; must be Google-certified for EEA ads</p></div>
     <div class="panel"><span class="chip open">Open</span><h3>TURN server</h3><p class="small">Self-hosted coturn or managed; month 4</p></div>
-    <div class="panel"><span class="chip open">Open</span><h3>Chat filter + age check</h3><p class="small">Filter library and 13+ confirmation flow; month 4</p></div>
+    <div class="panel"><span class="chip open">Open</span><h3>Chat filter</h3><p class="small">Filter library; month 4 (the 13+ age screen arrives with sign-in in month 2)</p></div>
   </div>
 </section>
 
