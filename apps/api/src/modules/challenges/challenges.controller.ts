@@ -1,0 +1,65 @@
+import { Body, Controller, Get, Header, HttpCode, Param, Post, Req } from '@nestjs/common';
+import {
+  ApiBadRequestResponse,
+  ApiCreatedResponse,
+  ApiDefaultResponse,
+  ApiNoContentResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiTooManyRequestsResponse,
+} from '@nestjs/swagger';
+import type { IncomingMessage } from 'node:http';
+import { ErrorResponse } from '../../common/api-schemas.js';
+import { clientIp } from '../../common/client-ip.js';
+import {
+  type ChallengeDto,
+  ChallengeResponse,
+  CreateChallengeBody,
+  type CreatedChallengeDto,
+  CreatedChallengeResponse,
+} from './challenge.dto.js';
+import { ChallengesService } from './challenges.service.js';
+
+@Controller('challenges')
+@ApiDefaultResponse({ description: 'Error', type: ErrorResponse })
+export class ChallengesController {
+  constructor(private readonly challenges: ChallengesService) {}
+
+  @Post()
+  @Header('Cache-Control', 'no-store')
+  @ApiCreatedResponse({ description: 'A new Challenge link', type: CreatedChallengeResponse })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
+  @ApiNotFoundResponse({
+    description: 'GAME_NOT_FOUND for an unknown or Hidden Game',
+    type: ErrorResponse,
+  })
+  @ApiTooManyRequestsResponse({
+    description: 'RATE_LIMITED above 20 per IP per hour',
+    type: ErrorResponse,
+  })
+  create(
+    @Body() body: CreateChallengeBody,
+    @Req() request: IncomingMessage,
+  ): Promise<CreatedChallengeDto> {
+    return this.challenges.create(body, clientIp(request));
+  }
+
+  @Get(':code')
+  @Header('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=86400')
+  @ApiOkResponse({
+    description: 'The Game and preset line of a Challenge link',
+    type: ChallengeResponse,
+  })
+  @ApiNotFoundResponse({ description: 'CHALLENGE_NOT_FOUND', type: ErrorResponse })
+  read(@Param('code') code: string): Promise<ChallengeDto> {
+    return this.challenges.read(code);
+  }
+
+  @Post(':code/opens')
+  @HttpCode(204)
+  @ApiNoContentResponse({ description: 'The open was counted' })
+  @ApiNotFoundResponse({ description: 'CHALLENGE_NOT_FOUND', type: ErrorResponse })
+  countOpen(@Param('code') code: string): Promise<void> {
+    return this.challenges.countOpen(code);
+  }
+}
