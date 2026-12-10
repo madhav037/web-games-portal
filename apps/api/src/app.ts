@@ -1,11 +1,18 @@
 import 'reflect-metadata';
 import type { DynamicModule, INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { startSentry } from '@wgp/observability';
 import { AppModule } from './app.module.js';
 import type { Env } from './common/env.js';
 import { sendNotFound } from './common/error.filter.js';
 import { JsonLogger } from './common/json-logger.js';
 import { requestIdHeader, requestIdMiddleware } from './common/request-context.js';
+import { requestLogMiddleware } from './common/request-log.js';
+
+export function startApiSentry(env: Env): void {
+  const started = startSentry(env, { app: 'api', release: env.SENTRY_RELEASE });
+  new JsonLogger().log({ sentry: started ? 'on' : 'off' }, 'Sentry');
+}
 
 export async function createApp(
   env: Env,
@@ -17,6 +24,7 @@ export async function createApp(
     preview,
   });
   app.use(requestIdMiddleware);
+  app.use(requestLogMiddleware);
   app.enableCors({ origin: [new URL(env.WEB_ORIGIN).origin], exposedHeaders: [requestIdHeader] });
   app.setGlobalPrefix('v1', { exclude: ['health', 'ready'] });
   app.enableShutdownHooks();

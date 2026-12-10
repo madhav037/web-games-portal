@@ -1,6 +1,10 @@
 import { ConsoleLogger } from '@nestjs/common';
 import { currentRequestId } from './request-context.js';
 
+function isFieldRecord(message: unknown): message is Record<string, unknown> {
+  return typeof message === 'object' && message !== null && !Array.isArray(message);
+}
+
 export class JsonLogger extends ConsoleLogger {
   constructor() {
     super({ json: true });
@@ -10,7 +14,12 @@ export class JsonLogger extends ConsoleLogger {
     ...args: Parameters<ConsoleLogger['getJsonLogObject']>
   ): ReturnType<ConsoleLogger['getJsonLogObject']> {
     const requestId = currentRequestId();
-    const logObject = super.getJsonLogObject(...args);
-    return requestId === undefined ? logObject : { ...logObject, requestId };
+    const { message, ...logObject } = super.getJsonLogObject(...args);
+    const fields = isFieldRecord(message) ? message : { message };
+    return {
+      ...logObject,
+      ...(requestId === undefined ? {} : { requestId }),
+      ...fields,
+    } as ReturnType<ConsoleLogger['getJsonLogObject']>;
   }
 }
