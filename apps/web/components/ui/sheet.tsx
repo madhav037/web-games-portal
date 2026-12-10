@@ -10,9 +10,11 @@ export function Sheet({
   titleId,
   title,
   onClose,
+  role,
   children,
 }: {
   titleId: string;
+  role?: 'alertdialog';
   title: ReactNode;
   onClose: () => void;
   children: ReactNode;
@@ -26,6 +28,7 @@ export function Sheet({
   return (
     <dialog
       ref={dialog}
+      role={role}
       aria-labelledby={titleId}
       onClose={onClose}
       onClick={(event) => {

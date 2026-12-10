@@ -71,14 +71,29 @@ export class SessionsService implements OnModuleDestroy {
 
   async end(token: string): Promise<void> {
     const tokenHash = sha256(token);
-    await this.redis.del(cacheKey(tokenHash));
+    await this.evict([tokenHash]);
     await this.prisma.session.deleteMany({ where: { tokenHash } });
-    await this.redis.del(cacheKey(tokenHash));
+    await this.evict([tokenHash]);
+  }
+
+  async endAll(userId: string): Promise<void> {
+    const sessions = await this.prisma.session.findMany({
+      where: { userId },
+      select: { tokenHash: true },
+    });
+    const tokenHashes = sessions.map(({ tokenHash }) => tokenHash);
+    await this.evict(tokenHashes);
+    await this.prisma.session.deleteMany({ where: { userId } });
+    await this.evict(tokenHashes);
   }
 
   async onModuleDestroy(): Promise<void> {
     this.redis.disconnect();
     await this.prisma.$disconnect();
+  }
+
+  private async evict(tokenHashes: string[]): Promise<void> {
+    if (tokenHashes.length > 0) await this.redis.del(...tokenHashes.map(cacheKey));
   }
 
   private async cached(tokenHash: string): Promise<CachedSession | null> {

@@ -133,15 +133,18 @@ model GameTag {
 }
 
 model Challenge {
-  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  code       String   @unique
-  gameId     String   @map("game_id") @db.Uuid
-  game       Game     @relation(fields: [gameId], references: [id], onDelete: Restrict)
-  messageKey String   @map("message_key")
-  opens      BigInt   @default(0)
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  id            String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  code          String   @unique
+  gameId        String   @map("game_id") @db.Uuid
+  game          Game     @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  creatorUserId String?  @map("creator_user_id") @db.Uuid
+  creator       User?    @relation(fields: [creatorUserId], references: [id], onDelete: SetNull)
+  messageKey    String   @map("message_key")
+  opens         BigInt   @default(0)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   @@index([gameId])
+  @@index([creatorUserId])
   @@map("challenges")
 }
 
@@ -191,6 +194,7 @@ model User {
   sessions         Session[]
   favorites        Favorite[]
   playHistory      PlayHistory[]
+  challenges       Challenge[]
 
   @@map("users")
 }
