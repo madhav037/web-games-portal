@@ -7,6 +7,7 @@ import { adminApi } from '../../lib/admin';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { closeSheet, Sheet } from '../ui/sheet';
+import { Switch } from '../ui/switch';
 import { useAdminRefusal } from './admin-shell';
 import { AdminSkeleton, ErrorLine, Retry } from './admin-states';
 import { StatusPill } from './status-pill';
@@ -68,6 +69,7 @@ export function AdminGamePage({ slug }: { slug: string }) {
         </div>
       </div>
       <StatusCard game={game} onChange={setGame} />
+      <WhereItShowsCard game={game} onChange={setGame} />
     </main>
   );
 }
@@ -80,29 +82,24 @@ const lockedBecause: Partial<Record<string, string>> = {
   removedFromFeed: 'Its Feed no longer lists it, so the Feed sync hides it.',
 };
 
-function StatusCard({
-  game,
-  onChange,
-}: {
-  game: AdminGameDetail;
-  onChange: (game: AdminGameDetail) => void;
-}) {
+function useGameChange(onChange: (game: AdminGameDetail) => void, lockedMessage: string) {
   const refused = useAdminRefusal();
-  const titleId = useId();
-  const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [failure, setFailure] = useState<string>();
 
   const act = async (change: () => Promise<AdminGameDetail>) => {
     setBusy(true);
+    setSaved(false);
     setFailure(undefined);
     try {
       onChange(await change());
+      setSaved(true);
     } catch (error) {
       if (!refused(error)) {
         setFailure(
           error instanceof ApiError && error.code === 'GAME_STATUS_LOCKED'
-            ? 'This Game can’t be shown again from here.'
+            ? lockedMessage
             : 'Couldn’t save that, try again.',
         );
       }
@@ -110,6 +107,22 @@ function StatusCard({
       setBusy(false);
     }
   };
+  return { busy, saved, failure, act };
+}
+
+function StatusCard({
+  game,
+  onChange,
+}: {
+  game: AdminGameDetail;
+  onChange: (game: AdminGameDetail) => void;
+}) {
+  const titleId = useId();
+  const [confirming, setConfirming] = useState(false);
+  const { busy, failure, act } = useGameChange(
+    onChange,
+    'This Game can’t be shown again from here.',
+  );
 
   const manual = game.status === 'hidden' && game.hiddenReason === 'manual';
   const locked = game.status === 'hidden' && !manual;
@@ -167,6 +180,49 @@ function StatusCard({
           </div>
         </Sheet>
       ) : null}
+    </Card>
+  );
+}
+
+function WhereItShowsCard({
+  game,
+  onChange,
+}: {
+  game: AdminGameDetail;
+  onChange: (game: AdminGameDetail) => void;
+}) {
+  const featuredHintId = useId();
+  const { busy, saved, failure, act } = useGameChange(
+    onChange,
+    'Only active Games can be featured.',
+  );
+  const featurable = game.status === 'active';
+  return (
+    <Card>
+      <h2 className="text-display-sm">Where it shows</h2>
+      <div className="flex items-center justify-between gap-3 py-2.5">
+        <div>
+          <p className="font-extrabold">Featured</p>
+          <p id={featuredHintId} className="text-sm font-semibold text-soft">
+            {featurable ? 'In the home page’s featured row.' : 'Only active Games can be featured.'}
+          </p>
+        </div>
+        <Switch
+          label="Featured"
+          checked={game.featured}
+          describedBy={featuredHintId}
+          disabled={busy || (!game.featured && !featurable)}
+          onChange={(featured) =>
+            act(() =>
+              featured ? adminApi().featureGame(game.slug) : adminApi().unfeatureGame(game.slug),
+            )
+          }
+        />
+      </div>
+      {failure ? <ErrorLine>{failure}</ErrorLine> : null}
+      <p role="status" className="text-sm font-bold">
+        {saved ? 'Saved. Players see it within minutes.' : ''}
+      </p>
     </Card>
   );
 }

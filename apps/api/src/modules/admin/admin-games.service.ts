@@ -31,6 +31,16 @@ export class AdminGamesService {
     return this.change(userId, slug, 'show', (db, game) => this.catalog.showGame(db, game));
   }
 
+  feature(userId: string, slug: string): Promise<AdminGameDetailDto> {
+    return this.change(userId, slug, 'feature', (db, game) => this.catalog.featureGame(db, game));
+  }
+
+  unfeature(userId: string, slug: string): Promise<AdminGameDetailDto> {
+    return this.change(userId, slug, 'unfeature', (db, game) =>
+      this.catalog.unfeatureGame(db, game),
+    );
+  }
+
   private async change(
     userId: string,
     slug: string,

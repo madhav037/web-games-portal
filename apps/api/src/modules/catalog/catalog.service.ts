@@ -365,11 +365,13 @@ export class CatalogService implements OnModuleDestroy {
     limit,
     q,
     status,
+    featured,
   }: ListAdminGamesQuery): Promise<Page<AdminGameDto>> {
     const after = cursor === undefined ? undefined : decodeGameCursor(cursor);
     const rows = await this.prisma.game.findMany({
       where: {
         ...(status && { status }),
+        ...(featured !== undefined && { featured }),
         ...(q && {
           OR: [
             { title: { contains: q, mode: 'insensitive' } },
@@ -446,17 +448,40 @@ export class CatalogService implements OnModuleDestroy {
       data: { status: 'active', hiddenReason: null },
     });
     if (count > 0) return { gameId, changed: true };
+    await this.requireActive(db, gameId, 'Only a Game hidden by an admin can be shown again here');
+    return { gameId, changed: false };
+  }
+
+  async featureGame(db: Prisma.TransactionClient, slug: string): Promise<GameChange> {
+    const gameId = await this.gameIdOf(db, slug);
+    const { count } = await db.game.updateMany({
+      where: { id: gameId, status: 'active', featured: false },
+      data: { featured: true },
+    });
+    if (count > 0) return { gameId, changed: true };
+    await this.requireActive(db, gameId, 'Only an active Game can be featured');
+    return { gameId, changed: false };
+  }
+
+  async unfeatureGame(db: Prisma.TransactionClient, slug: string): Promise<GameChange> {
+    const gameId = await this.gameIdOf(db, slug);
+    const { count } = await db.game.updateMany({
+      where: { id: gameId, featured: true },
+      data: { featured: false },
+    });
+    return { gameId, changed: count > 0 };
+  }
+
+  private async requireActive(
+    db: Prisma.TransactionClient,
+    gameId: string,
+    message: string,
+  ): Promise<void> {
     const { status } = await db.game.findUniqueOrThrow({
       where: { id: gameId },
       select: { status: true },
     });
-    if (status !== 'active') {
-      throw new AppError(
-        'GAME_STATUS_LOCKED',
-        'Only a Game hidden by an admin can be shown again here',
-      );
-    }
-    return { gameId, changed: false };
+    if (status !== 'active') throw new AppError('GAME_STATUS_LOCKED', message);
   }
 
   private async gameIdOf(db: Prisma.TransactionClient, slug: string): Promise<string> {

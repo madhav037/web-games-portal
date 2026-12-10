@@ -1,8 +1,9 @@
 import { ApiProperty, ApiPropertyOptional, ApiSchema } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import type { GameStatus, HiddenReason } from '@wgp/db';
-import { IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { PageMeta } from '../../common/api-schemas.js';
+import { BooleanQuery } from '../../common/boolean-query.js';
 
 const gameStatuses = ['active', 'hidden', 'broken'] as const satisfies GameStatus[];
 const hiddenReasons = [
@@ -79,6 +80,12 @@ export class ListAdminGamesQuery {
   @IsOptional()
   @IsIn(gameStatuses)
   status?: GameStatus;
+
+  @ApiPropertyOptional({ type: Boolean, description: 'Only Featured Games, or only the others' })
+  @IsOptional()
+  @BooleanQuery()
+  @IsBoolean()
+  featured?: boolean;
 }
 
 @ApiSchema({ name: 'AdminGameList' })
