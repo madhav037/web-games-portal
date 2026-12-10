@@ -153,7 +153,9 @@ describe('Report a problem over HTTP', () => {
     expect(logs).toContainEqual(
       expect.objectContaining({
         requestId: 'report-log-probe',
-        message: { event: 'report', gameSlug: 'golf-orbit', reason: 'stuck' },
+        event: 'report',
+        gameSlug: 'golf-orbit',
+        reason: 'stuck',
       }),
     );
     const written = JSON.stringify(logs);

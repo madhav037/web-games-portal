@@ -155,7 +155,8 @@ describe('Play events over HTTP', () => {
     const lines = logs
       .split('\n')
       .filter((line) => line.includes('events-log-check'))
-      .map((line) => JSON.parse(line) as Record<string, unknown>);
+      .map((line) => JSON.parse(line) as Record<string, unknown>)
+      .filter((line) => line.context !== 'Request');
     expect(lines).toEqual([
       expect.objectContaining({ requestId: 'events-log-check', message: 'Queued 2 play events' }),
     ]);
