@@ -21,6 +21,7 @@ export type RequestEmailLink = Schemas['RequestEmailLink'];
 export type ConfirmEmailLink = Schemas['ConfirmEmailLink'];
 export type Me = Schemas['Me'];
 export type Library = Schemas['Library'];
+export type MergeLibrary = Schemas['MergeLibrary'];
 export type ListGamesQuery = NonNullable<paths['/v1/games']['get']['parameters']['query']>;
 export type ListTagsQuery = NonNullable<paths['/v1/tags']['get']['parameters']['query']>;
 export type SearchGamesQuery = paths['/v1/search']['get']['parameters']['query'];
@@ -148,6 +149,12 @@ export function createApiClient(options: ClientOptions) {
     },
     async removeFavorite(slug: string): Promise<void> {
       expectOk(await client.DELETE('/v1/library/favorites/{slug}', { params: { path: { slug } } }));
+    },
+    async markPlayed(slug: string): Promise<void> {
+      expectOk(await client.PUT('/v1/library/history/{slug}', { params: { path: { slug } } }));
+    },
+    async mergeLibrary(body: MergeLibrary): Promise<Library> {
+      return unwrap(await client.POST('/v1/library/merge', { body })).data;
     },
   };
 }

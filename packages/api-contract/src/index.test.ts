@@ -286,10 +286,12 @@ describe('API client', () => {
       title: 'Golf Orbit',
       thumbnailUrl: 'https://img.test/g.png',
     };
-    const read = respondWith(200, JSON.stringify({ data: { favorites: [tile] } }), {
-      'content-type': 'application/json',
-    });
-    expect(await read.client.getLibrary()).toEqual({ favorites: [tile] });
+    const read = respondWith(
+      200,
+      JSON.stringify({ data: { favorites: [tile], recentlyPlayed: [tile] } }),
+      { 'content-type': 'application/json' },
+    );
+    expect(await read.client.getLibrary()).toEqual({ favorites: [tile], recentlyPlayed: [tile] });
     expect(read.requests[0]?.url).toBe('http://api.test/v1/library');
 
     const saved = respondWith(204, '');
@@ -309,5 +311,20 @@ describe('API client', () => {
     );
     const failure = await guest.client.addFavorite('golf-orbit').catch((e: unknown) => e);
     expect(failure).toMatchObject({ status: 401, code: 'NOT_SIGNED_IN' });
+  });
+  it('marks a Game played and merges the device list into the Library', async () => {
+    const played = respondWith(204, '');
+    await played.client.markPlayed('golf-orbit');
+    expect(played.requests[0]?.method).toBe('PUT');
+    expect(played.requests[0]?.url).toBe('http://api.test/v1/library/history/golf-orbit');
+
+    const library = { favorites: [], recentlyPlayed: [] };
+    const merged = respondWith(200, JSON.stringify({ data: library }), {
+      'content-type': 'application/json',
+    });
+    expect(await merged.client.mergeLibrary({ recentlyPlayed: ['golf-orbit'] })).toEqual(library);
+    expect(merged.requests[0]?.method).toBe('POST');
+    expect(merged.requests[0]?.url).toBe('http://api.test/v1/library/merge');
+    expect(await merged.requests[0]?.json()).toEqual({ recentlyPlayed: ['golf-orbit'] });
   });
 });
