@@ -447,6 +447,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
         <tr><td>Ads / ad blockers</td><td>Our ads load only after consent, in reserved space. Site stays fully playable with ad blockers; no walls.</td></tr>
         <tr><td>Performance budget</td><td>≤ 150 KB JavaScript on first load; self-hosted fonts with fallbacks</td></tr>
         <tr><td>Accessibility</td><td>Keyboard navigation, visible focus, alt text, AA contrast</td></tr>
+        <tr><td>Legal pages</td><td><code>/privacy</code>, <code>/terms</code>, <code>/contact</code> (spec 16, ADR 0023, provisional). Hand-written TSX on one shared <code>LegalPage</code> layout, no package, no API calls (render during an outage). Linked from every footer, Game page included, and from the sign-in sheet's Terms and Privacy line. <b>Draft switch</b> <code>legalDraft</code> (<code>lib/legal.ts</code>): Draft notice, <code>noindex, follow</code> and out of the pages sitemap until the owner turns it off after the legal review; then they follow <code>SITE_INDEXING</code> and join the pages sitemap. <b>Contact address</b> from the web env value <code>CONTACT_EMAIL</code> as a <code>mailto:</code> link, no form: may be empty while indexing is off ("being set up"), must be a plain email address, and web refuses to start with <code>SITE_INDEXING=on</code> and none.</td></tr>
       </tbody>
     </table>
   </div>
@@ -734,7 +735,8 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
       <div class="rule"><span><b>GDPR:</b> consent before analytics and ads; Google-certified consent tool for EEA ads <span class="chip est">Check</span></span></div>
       <div class="rule"><span><b>CCPA:</b> "Do not sell or share" link; privacy policy wording</span></div>
       <div class="rule"><span><b>COPPA:</b> general audience, not directed to children; a neutral age screen before sign-in, under 13 gets no Account; revisit if analytics show many under-13s</span></div>
-      <div class="rule"><span>Minimal personal data; account deletion</span></div>
+      <div class="rule"><span>Minimal personal data; account deletion; data processing listed in the privacy policy at <code>/privacy</code> (spec 16, ADR 0023), a marked, unindexed draft until the owner and a lawyer review it</span></div>
+      <div class="rule"><span><b>Keep the policy true</b> (ADR 0023): a change that adds or changes a data flow (cookie, vendor, stored Player field, analytics, ads) updates <code>/privacy</code> and its date in the same PR</span></div>
       <div class="rule"><span>Family-safe catalog; content ratings checked at import</span></div>
     </div>
   </div>
