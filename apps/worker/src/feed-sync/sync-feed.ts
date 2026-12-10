@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import type { Game, GameOrientation, GameStatus, HiddenReason, PrismaClient } from '@wgp/db';
 import { categorySlugs } from './categories.js';
-import { filterReason, filterReasons, tagSlugs } from './filters.js';
+import { filterReason, filterReasons, isSameScreenTwoPlayer, tagSlugs } from './filters.js';
 import { replaceCategoryLinks, replaceTagLinks } from './game-links.js';
 import {
   type CatalogSource,
@@ -223,6 +223,7 @@ function feedOwnedFields(entry: PlaygamaEntry, playgamaClid: string | undefined)
     embedUrl: playgamaClid ? withClid(entry.gameURL, playgamaClid) : entry.gameURL,
     thumbnailUrl: entry.images.find((image) => !isSquareArt(image)) ?? entry.images[0],
     squareThumbnailUrl: entry.images.find(isSquareArt) ?? null,
+    sameScreenTwoPlayer: isSameScreenTwoPlayer(entry),
   };
 }
 

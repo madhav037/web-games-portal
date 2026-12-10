@@ -50,6 +50,15 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "name": "sameScreen",
+            "required": false,
+            "in": "query",
+            "description": "Only Same-screen 2-player Games",
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
