@@ -99,14 +99,29 @@ const deniedTags = new Set([
 
 const boysGirlsWords = ['boy', 'boys', 'girl', 'girls'];
 
-const hiddenAsBrandIds = new Set(['112101', '109413']);
+interface HandLists {
+  hiddenAsBrandIds: ReadonlySet<string>;
+  allowlistIds: ReadonlySet<string>;
+}
 
-const allowlistIds = new Set(['108567']);
+export const handLists = {
+  Playgama: {
+    hiddenAsBrandIds: new Set(['112101', '109413']),
+    allowlistIds: new Set(['108567']),
+  },
+  GamePix: {
+    hiddenAsBrandIds: new Set<string>(),
+    allowlistIds: new Set<string>(),
+  },
+} satisfies Record<string, HandLists>;
+
+export const gamepixQualityFloor = 0.5;
 
 export const filterReasons = [
   'brand',
   'notFamilySafe',
   'unsupportedHost',
+  'lowQuality',
 ] as const satisfies readonly HiddenReason[];
 
 function normalisedPadded(text: string): string {
@@ -133,11 +148,14 @@ function onDomain(url: string, domain: string): boolean {
   return hostname === domain || hostname.endsWith(`.${domain}`);
 }
 
-export function filterReason(entry: PlaygamaEntry): FilterReason | null {
-  if (allowlistIds.has(entry.id)) {
+export function filterReason(
+  entry: PlaygamaEntry,
+  lists: HandLists = handLists.Playgama,
+): FilterReason | null {
+  if (lists.allowlistIds.has(entry.id)) {
     return null;
   }
-  if (hiddenAsBrandIds.has(entry.id) || mentions([entry.title, entry.slug], brandPhrases)) {
+  if (lists.hiddenAsBrandIds.has(entry.id) || mentions([entry.title, entry.slug], brandPhrases)) {
     return 'brand';
   }
   const labels = [entry.title, entry.slug, ...(entry.genres ?? []), ...(entry.tags ?? [])];
@@ -147,14 +165,27 @@ export function filterReason(entry: PlaygamaEntry): FilterReason | null {
   return onDomain(entry.gameURL, 'playgama.com') ? null : 'unsupportedHost';
 }
 
-export function gamepixFilterReason(entry: GamepixEntry): FilterReason | null {
-  if (mentions([entry.title, entry.namespace], brandPhrases)) {
+export function gamepixFilterReason(
+  entry: GamepixEntry,
+  lists: HandLists = handLists.GamePix,
+  qualityFloor = gamepixQualityFloor,
+): FilterReason | null {
+  if (lists.allowlistIds.has(entry.id)) {
+    return null;
+  }
+  if (
+    lists.hiddenAsBrandIds.has(entry.id) ||
+    mentions([entry.title, entry.namespace], brandPhrases)
+  ) {
     return 'brand';
   }
   if (mentions([entry.title, entry.namespace, entry.category ?? ''], notFamilySafePhrases)) {
     return 'notFamilySafe';
   }
-  return onDomain(entry.url, 'gamepix.com') ? null : 'unsupportedHost';
+  if (!onDomain(entry.url, 'gamepix.com')) {
+    return 'unsupportedHost';
+  }
+  return (entry.quality_score ?? qualityFloor) < qualityFloor ? 'lowQuality' : null;
 }
 
 const kebabCase = /^[a-z0-9]+(-[a-z0-9]+)*$/;

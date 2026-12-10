@@ -18,6 +18,7 @@ import {
   vi,
 } from 'vitest';
 import { loadEnv } from '../src/common/env.js';
+import { gamepixQualityFloor, handLists } from '../src/feed-sync/filters.js';
 import type { PlaygamaEntry } from '../src/feed-sync/playgama-source.js';
 import { createWorker } from '../src/worker.js';
 import gamepixSample from './fixtures/gamepix-sample.json' with { type: 'json' };
@@ -1613,7 +1614,7 @@ describe('feed-sync job', () => {
       );
     });
 
-    it('hides the brand, not Family-safe and off-host sample Games with their reason', async () => {
+    it('hides the brand, not Family-safe, off-host and low-quality sample Games with their reason', async () => {
       await syncFeed('GamePix');
 
       const hidden = (await gamepixGames())
@@ -1621,10 +1622,85 @@ describe('feed-sync job', () => {
         .map((game) => [game.slug, game.hiddenReason])
         .sort();
       expect(hidden).toEqual([
+        ['box-stacker', 'lowQuality'],
         ['jelly-jump', 'unsupportedHost'],
         ['midnight-manor', 'notFamilySafe'],
         ['skibidi-tower-jump', 'brand'],
       ]);
+    });
+
+    it('keeps a GamePix Game with no quality score active', async () => {
+      gamepixItems = gamepixSample.map((item) =>
+        item.namespace === 'box-stacker' ? { ...item, quality_score: undefined } : item,
+      );
+
+      await syncFeed('GamePix');
+
+      expect(await prisma.game.findUniqueOrThrow({ where: { slug: 'box-stacker' } })).toMatchObject(
+        { status: 'active', hiddenReason: null },
+      );
+    });
+
+    it('recomputes low-quality on every run as a score crosses the quality floor', async () => {
+      const scored = (score: number) =>
+        gamepixSample.map((item) =>
+          item.namespace === 'rocket-rally' ? { ...item, quality_score: score } : item,
+        );
+      const rocketRally = () => prisma.game.findUniqueOrThrow({ where: { slug: 'rocket-rally' } });
+
+      gamepixItems = scored(gamepixQualityFloor - 0.01);
+      await syncFeed('GamePix');
+      expect(await rocketRally()).toMatchObject({ status: 'hidden', hiddenReason: 'lowQuality' });
+
+      gamepixItems = scored(gamepixQualityFloor);
+      await syncFeed('GamePix');
+      expect(await rocketRally()).toMatchObject({ status: 'active', hiddenReason: null });
+
+      gamepixItems = scored(gamepixQualityFloor - 0.01);
+      await syncFeed('GamePix');
+      expect(await rocketRally()).toMatchObject({ status: 'hidden', hiddenReason: 'lowQuality' });
+    });
+
+    it('never overrides a manual hide with low-quality, and gives way to removed-from-feed', async () => {
+      await syncFeed('GamePix');
+      await prisma.game.update({
+        where: { slug: 'rocket-rally' },
+        data: { status: 'hidden', hiddenReason: 'manual' },
+      });
+
+      gamepixItems = gamepixSample
+        .filter((item) => item.namespace !== 'box-stacker')
+        .map((item) =>
+          item.namespace === 'rocket-rally' ? { ...item, quality_score: 0.1 } : item,
+        );
+      await syncFeed('GamePix');
+
+      expect(
+        await prisma.game.findUniqueOrThrow({ where: { slug: 'rocket-rally' } }),
+      ).toMatchObject({ status: 'hidden', hiddenReason: 'manual' });
+      expect(await prisma.game.findUniqueOrThrow({ where: { slug: 'box-stacker' } })).toMatchObject(
+        { status: 'hidden', hiddenReason: 'removedFromFeed' },
+      );
+    });
+
+    it('applies no Playgama hand list to a GamePix Game with the same id', async () => {
+      const [hiddenAsBrandId] = handLists.Playgama.hiddenAsBrandIds;
+      const [allowlistId] = handLists.Playgama.allowlistIds;
+      gamepixItems = gamepixSample.map((item) => {
+        if (item.namespace === 'rocket-rally') {
+          return { ...item, id: hiddenAsBrandId };
+        }
+        return item.namespace === 'midnight-manor' ? { ...item, id: allowlistId } : item;
+      });
+
+      await syncFeed('GamePix');
+
+      expect(
+        await prisma.game.findUniqueOrThrow({ where: { slug: 'rocket-rally' } }),
+      ).toMatchObject({ feedGameId: hiddenAsBrandId, status: 'active', hiddenReason: null });
+      expect(
+        await prisma.game.findUniqueOrThrow({ where: { slug: 'midnight-manor' } }),
+      ).toMatchObject({ feedGameId: allowlistId, status: 'hidden', hiddenReason: 'notFamilySafe' });
     });
 
     it('moves every GamePix embed URL to a changed sid on the next run', async () => {
