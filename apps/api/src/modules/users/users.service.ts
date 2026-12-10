@@ -1,5 +1,6 @@
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { PrismaClient } from '@wgp/db';
+import { Clock } from '../../common/clock.js';
 
 export interface GoogleAccount {
   subject: string;
@@ -11,7 +12,10 @@ export type GoogleSignIn = { userId: string } | { refused: 'email-unverified' | 
 
 @Injectable()
 export class UsersService implements OnModuleDestroy {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(
+    private readonly prisma: PrismaClient,
+    private readonly clock: Clock,
+  ) {}
 
   async exists(email: string): Promise<boolean> {
     return (await this.prisma.user.count({ where: { email } })) > 0;
@@ -64,6 +68,22 @@ export class UsersService implements OnModuleDestroy {
       update: {},
     });
     return { userId };
+  }
+
+  async erase(id: string): Promise<void> {
+    await this.prisma.$transaction([
+      this.prisma.favorite.deleteMany({ where: { userId: id } }),
+      this.prisma.playHistory.deleteMany({ where: { userId: id } }),
+      this.prisma.authIdentity.deleteMany({ where: { userId: id } }),
+      this.prisma.challenge.updateMany({
+        where: { creatorUserId: id },
+        data: { creatorUserId: null },
+      }),
+      this.prisma.user.update({
+        where: { id },
+        data: { email: null, deletedAt: this.clock.now() },
+      }),
+    ]);
   }
 
   async onModuleDestroy(): Promise<void> {

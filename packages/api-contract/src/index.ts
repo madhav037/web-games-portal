@@ -138,6 +138,12 @@ export function createApiClient(options: ClientOptions) {
     async signOut(): Promise<void> {
       expectOk(await client.POST('/v1/auth/sign-out'));
     },
+    async signOutEverywhere(): Promise<void> {
+      expectOk(await client.POST('/v1/auth/sign-out-everywhere'));
+    },
+    async deleteAccount(): Promise<void> {
+      expectOk(await client.DELETE('/v1/me'));
+    },
     async getMe(): Promise<Me> {
       return unwrap(await client.GET('/v1/me')).data;
     },

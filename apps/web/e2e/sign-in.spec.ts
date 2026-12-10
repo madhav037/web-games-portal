@@ -57,7 +57,7 @@ test('signs in through the emailed link, shows the avatar and signs out', async 
   await avatar.click();
   await expect(page).toHaveURL('/account');
   await expect(page.getByRole('main')).toContainText(email);
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
 
   await expect(page).toHaveURL('/');
   await expect(page.getByRole('banner').getByRole('button', { name: 'Sign in' })).toBeVisible();
