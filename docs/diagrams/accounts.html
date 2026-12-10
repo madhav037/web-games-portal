@@ -30,7 +30,7 @@
         <svg
           viewBox="0 0 1180 820"
           role="img"
-          aria-label="Sequence diagram: after a one-time age screen, the browser signs in either with Google, through web and the API to Google and back, or with an email link stored as a hashed token in Redis, mailed by the worker through Resend and redeemed by a POST from a confirm page. Both ways the API stores a hashed session in Postgres, sets a host-only cookie, and the header island reads /v1/me."
+          aria-label="Sequence diagram: after a one-time age screen, the browser signs in either with Google, through web and the API to Google and back, or with an email link stored as a hashed token in Redis, mailed by the API through Resend and redeemed by a POST from a confirm page. Both ways the API stores a hashed session in Postgres, sets a host-only cookie, and the header island reads /v1/me."
         >
           <defs>
             <marker id="arrow-si" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -55,8 +55,8 @@
             <text class="name" x="760" y="29" text-anchor="middle">Postgres</text>
             <text class="sub" x="760" y="45" text-anchor="middle">Accounts, sessions</text>
             <rect class="object" x="860" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
-            <text class="name" x="930" y="29" text-anchor="middle">worker</text>
-            <text class="sub" x="930" y="45" text-anchor="middle">job → Resend</text>
+            <text class="name" x="930" y="29" text-anchor="middle">Resend</text>
+            <text class="sub" x="930" y="45" text-anchor="middle">email API</text>
             <rect class="object" x="1030" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
             <text class="name" x="1100" y="29" text-anchor="middle">Google</text>
             <text class="sub" x="1100" y="45" text-anchor="middle">OAuth</text>
@@ -107,7 +107,7 @@
           </g>
           <g data-step="9">
             <path class="flow" d="M420 460 H928" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-si)" />
-            <text class="label" x="760" y="453" text-anchor="middle">queue sign-in email (Resend)</text>
+            <text class="label" x="760" y="453" text-anchor="middle">POST /emails · the link</text>
           </g>
           <g data-step="10">
             <path class="flow dashed" d="M420 500 H82" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-si)" />
@@ -160,7 +160,7 @@
             <b><code>web</code> forwards every <code>/v1</code> request to the API unchanged</b>, reading the API's address at runtime. It is drawn once here; every later browser call takes the same path. Once hosting is decided, Cloudflare or a reverse proxy routes <code>/v1</code> straight to the API.
           </li>
           <li>
-            <b>Passport redirects the browser to Google</b> with a <code>state</code> value that ties the answer to this sign-in.
+            <b>Passport redirects the browser to Google</b> with a <code>state</code> value that ties the answer to this sign-in. It is kept in a 10-minute <code>__Host-oauth-state</code> cookie, so no server session package is needed.
           </li>
           <li>
             <b>Google sends the browser back to <code>/v1/auth/google/callback</code></b> with a one-time code; Passport swaps it for the Player's verified email.
@@ -175,7 +175,7 @@
             <b>The API stores only the hash of a random 256-bit token in Redis, for 15 minutes.</b> A random stored token, not a signed one, because single use needs storage anyway (ADR 0013).
           </li>
           <li>
-            <b>The link goes out through a queued job</b>: the worker sends it with Resend (ADR 0012), and the job's data is removed once sent.
+            <b>The API sends the link itself, calling Resend during the request</b> (ADR 0012). No job queue ever holds the link; if Resend fails, the Player sees "Couldn't send the email, try again".
           </li>
           <li>
             <b>The answer is always "Check your email"</b>, whether or not an Account exists, so the form never reveals who has one. Sign-up and sign-in are the same flow.
@@ -187,7 +187,7 @@
             <b>Redis returns and deletes the token's hash in one step</b>, so the link works once; an unknown or used token signs nobody in.
           </li>
           <li>
-            <b>The API finds the Account for that email, or creates it</b> with "13+ confirmed".
+            <b>The API finds the Account for that email, or creates it</b> with "13+ confirmed". Opened on a device with no age answer, the confirm page asks the year first, but only when a new Account would be created.
           </li>
           <li>
             <b>Both ways end the same: a new session.</b> Postgres keeps only <code>sha256</code> of a new random token, with a 90-day expiry that slides at most once a day. Every sign-in gets a new token.
@@ -298,7 +298,7 @@
             <b>The browser reads what this device holds:</b> Recently played (up to 24 Games, in order but with no times) and any Guest Ratings. Favorites are not on the device: they need an Account.
           </li>
           <li>
-            <b>The API merges them into the Account.</b> Recently played: the device order becomes times, and for each Game the later time wins. Guest Ratings are added where the Account has none for that Game. Running it twice changes nothing.
+            <b>The API merges them into the Account.</b> Recently played: the device order becomes times, and for each Game the later time wins. Guest Ratings only fill Games the Account has not rated: the Account's own Rating wins. Running it twice changes nothing.
           </li>
           <li>
             <b>The device lists now mirror the Account.</b> While signed in, the Account is the source; the device copy lets Keep playing and the offline page render at once, with no API call.
