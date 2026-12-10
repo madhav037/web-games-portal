@@ -76,6 +76,7 @@ model Game {
   updatedAt          DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
   categories         GameCategory[]
   tags               GameTag[]
+  challenges         Challenge[]
 
   @@unique([feedId, feedGameId])
   @@index([status, publishedAt])
@@ -126,6 +127,19 @@ model GameTag {
   @@id([gameId, tagId])
   @@index([tagId])
   @@map("game_tags")
+}
+
+model Challenge {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  code       String   @unique
+  gameId     String   @map("game_id") @db.Uuid
+  game       Game     @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  messageKey String   @map("message_key")
+  opens      Int      @default(0)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([gameId])
+  @@map("challenges")
 }
 
 model FeedSyncRun {

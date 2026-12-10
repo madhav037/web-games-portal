@@ -153,6 +153,23 @@ export class CatalogService implements OnModuleDestroy {
     return { ...details, categories: mostSpecificFirst(categories) };
   }
 
+  async activeGameId(slug: string): Promise<string> {
+    const game = await this.prisma.game.findFirst({
+      where: { slug, status: 'active' },
+      select: { id: true },
+    });
+    if (!game) throw new AppError('GAME_NOT_FOUND', 'Game not found');
+    return game.id;
+  }
+
+  async gameSlug(id: string): Promise<string> {
+    const { slug } = await this.prisma.game.findUniqueOrThrow({
+      where: { id },
+      select: { slug: true },
+    });
+    return slug;
+  }
+
   async listSimilarGames(
     slug: string,
     { limit }: SimilarGamesQuery,
