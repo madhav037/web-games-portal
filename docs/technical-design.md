@@ -497,7 +497,7 @@ Conventions (ADR 0006): snake_case plural tables mapped from singular Prisma mod
 |---|---|---|---|
 | Browser + service worker | Site shell, JS, CSS, fonts, icons | Long (content-hashed files) | New file names on every release |
 | Cloudflare edge | Pages (HTML), thumbnails, public JSON | Pages: 5–15 min + stale-while-revalidate 1 day. Images: 30 days. | Purge by URL or tag when a game changes. HTML caching is set up with the hosting decision (ADR 0011) |
-| Next.js data cache | API answers for public catalog reads (not search) | 10 min; last good answer kept while the API is down | Background refresh; `revalidateTag('catalog', 'max')` after a Feed sync changes a Game (ADR 0011). Kept on a Docker volume across restarts |
+| Next.js data cache | API answers for public catalog reads (not search) | 10 min; last good answer kept while the API is down | Background refresh; `revalidateTag('catalog', 'max')` after a Feed sync changes a Game (ADR 0011). A Game page also reads a cached "has this Game left the catalog" flag, so a Hidden or broken Game's page answers 404 within one refresh time even though a 404 never replaces its cached answer (ADR 0011 addendum). Kept on a Docker volume across restarts |
 | Redis | Trending and Popular lists (5 min), categories, game details, search results, sessions, rate-limit counts | 1–10 min | Overwritten on change; short time limits |
 | PostgreSQL | Source of truth | — | — |
 

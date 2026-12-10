@@ -1,6 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   countPlays,
+  getGameOrNotFound,
+  isGameMissing,
   listGamePages,
   listRankingsOrNone,
   listingPage,
@@ -8,6 +10,38 @@ import {
   randomGameOrNone,
   searchGamesOrNone,
 } from './games';
+
+const dataCache = vi.hoisted(() => ({
+  entries: new Map<string, unknown>(),
+  options: [] as unknown[],
+}));
+
+vi.mock('next/cache', () => ({
+  unstable_cache:
+    <A extends unknown[], R>(
+      load: (...args: A) => Promise<R>,
+      keyParts: string[],
+      options: unknown,
+    ) =>
+    async (...args: A): Promise<R> => {
+      dataCache.options.push(options);
+      const key = JSON.stringify([keyParts, args]);
+      try {
+        const fresh = await load(...args);
+        dataCache.entries.set(key, fresh);
+        return fresh;
+      } catch (error) {
+        if (dataCache.entries.has(key)) return dataCache.entries.get(key) as R;
+        throw error;
+      }
+    },
+}));
+
+vi.mock('next/navigation', () => ({
+  notFound: () => {
+    throw new Error('NEXT_NOT_FOUND');
+  },
+}));
 
 function game(index: number) {
   return {
@@ -114,6 +148,77 @@ describe('reads that must not be cached', () => {
     await randomGameOrNone();
 
     expect(inits).toEqual([undefined, undefined]);
+  });
+});
+
+describe('a Game read through the catalog cache', () => {
+  let answer: 'game' | 'gone' | 'down';
+
+  beforeEach(() => {
+    dataCache.entries.clear();
+    dataCache.options.length = 0;
+    answer = 'game';
+    vi.stubEnv('API_BASE_URL', 'http://api.test');
+    vi.stubEnv('CATALOG_REVALIDATE_SECONDS', '5');
+    const stored200s = new Map<string, Response>();
+    const api = async (): Promise<Response> => {
+      if (answer === 'down') throw new TypeError('fetch failed');
+      if (answer === 'gone') {
+        return Response.json(
+          { error: { code: 'GAME_NOT_FOUND', message: 'No such Game', requestId: 'r1' } },
+          { status: 404 },
+        );
+      }
+      return Response.json({ data: game(1) });
+    };
+    vi.stubGlobal('fetch', async (request: Request, init?: { next?: unknown }) => {
+      if (!init?.next) return api();
+      const stored = stored200s.get(request.url);
+      const fresh = await api().catch(() => undefined);
+      if (fresh?.status === 200) stored200s.set(request.url, fresh.clone());
+      else if (stored) return stored.clone();
+      if (!fresh) throw new TypeError('fetch failed');
+      return fresh;
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it('turns the page of a Game that left the catalog into not found, though a 404 never replaces a cached Game', async () => {
+    expect((await getGameOrNotFound('game-1')).title).toBe('Game 1');
+
+    answer = 'gone';
+
+    await expect(getGameOrNotFound('game-1')).rejects.toThrow('NEXT_NOT_FOUND');
+    expect(await isGameMissing('game-1')).toBe(true);
+    answer = 'down';
+    await expect(getGameOrNotFound('game-1')).rejects.toThrow('NEXT_NOT_FOUND');
+  });
+
+  it('keeps serving the last Game it read while the API is down', async () => {
+    await getGameOrNotFound('game-1');
+
+    answer = 'down';
+
+    expect((await getGameOrNotFound('game-1')).title).toBe('Game 1');
+    expect(await isGameMissing('game-1')).toBe(false);
+  });
+
+  it('refreshes with the catalog refresh time and the catalog tag', async () => {
+    await getGameOrNotFound('game-1');
+
+    expect(dataCache.options).toEqual([{ revalidate: 5, tags: ['catalog'] }]);
+  });
+
+  it('keeps no cache entry for an address that was never a Game', async () => {
+    answer = 'gone';
+
+    await expect(getGameOrNotFound('no-such-game')).rejects.toThrow('NEXT_NOT_FOUND');
+    expect(await isGameMissing('no-such-game')).toBe(true);
+    expect(dataCache.entries.size).toBe(0);
   });
 });
 
