@@ -50,4 +50,6 @@ The web container renders every page on the server and calls the api over the co
 
 The web container keeps the api's catalog answers in Next's data cache (ADR 0011): fresh for `CATALOG_REVALIDATE_SECONDS` (default 600), then refreshed in the background. The cache lives on the `web-next-cache` volume, so a page viewed before keeps loading while the api is down, even after the web container restarts. `docker volume rm web-games-portal_web-next-cache` (with web stopped) empties it.
 
+The api and the worker serve Prometheus metrics at `/metrics` on port 9464 (`METRICS_PORT`) inside the compose network only: the port is not published to the host and is separate from the api's public port 3001, so web's `/v1` forwarding never reaches it. The worker's health check is a `GET /metrics` on that port. To look at the numbers, run `docker compose exec worker node -e "fetch('http://localhost:9464/metrics').then((r) => r.text()).then(console.log)"` (or `api` instead of `worker`).
+
 The worker downloads the Playgama catalog from the `fake-playgama` container, which serves the 10 sample Games from `apps/worker/test/fixtures/playgama-sample.json` with `infra/ci/fake-playgama.mjs`. It never pulls the live export unless you opt in by setting `PLAYGAMA_EXPORT_URL` before `pnpm dev:full`; use of that endpoint is gated on Playgama's written permission (technical-design §7.7).

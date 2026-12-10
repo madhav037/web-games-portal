@@ -1,12 +1,15 @@
 import 'reflect-metadata';
 import { SentryEnv } from '@wgp/observability';
-import { Expose, plainToInstance } from 'class-transformer';
+import { Expose, plainToInstance, Transform } from 'class-transformer';
 import {
   IsIn,
+  IsInt,
   IsOptional,
   IsString,
   IsUrl,
   Matches,
+  Max,
+  Min,
   MinLength,
   ValidateIf,
   validateSync,
@@ -64,6 +67,14 @@ export class Env extends SentryEnv {
   @ValidateIf((env: Env) => Boolean(env.INDEXNOW_ENDPOINT))
   @IsUrl(httpUrl)
   INDEXNOW_ENDPOINT?: string;
+
+  @Expose()
+  @Transform(({ value }: { value: unknown }) => (value ? Number(value) : undefined))
+  @ValidateIf((env: Env) => env.METRICS_PORT !== undefined)
+  @IsInt()
+  @Min(1)
+  @Max(65535)
+  METRICS_PORT?: number;
 }
 
 export function loadEnv(source: Record<string, string | undefined>): Env {

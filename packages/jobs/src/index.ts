@@ -5,8 +5,10 @@ export type {
   FeedSyncPayloadV1,
   JobHooks,
   JobName,
+  JobOutcome,
   JobPayloads,
   JobProcessor,
   JobQueue,
   JobRef,
+  QueueCounts,
 } from './job-queue.js';

@@ -1,12 +1,14 @@
 import { type JobsOptions, Queue, Worker } from 'bullmq';
-import type {
-  DeadLetter,
-  JobHooks,
-  JobName,
-  JobPayloads,
-  JobProcessor,
-  JobQueue,
-  JobRef,
+import {
+  type DeadLetter,
+  type JobHooks,
+  type JobName,
+  jobNames,
+  type JobPayloads,
+  type JobProcessor,
+  type JobQueue,
+  type JobRef,
+  type QueueCounts,
 } from './job-queue.js';
 
 const jobOptions = {
@@ -52,6 +54,7 @@ export class BullMqJobQueue implements JobQueue {
         const run = () => processor(job.data);
         try {
           await (this.hooks.runInContext ? this.hooks.runInContext(ref, run) : run());
+          this.hooks.onOutcome?.(ref, 'completed');
         } catch (error) {
           const attempts = job.attemptsMade + 1;
           if (attempts >= (job.opts.attempts ?? 1)) {
@@ -61,7 +64,10 @@ export class BullMqJobQueue implements JobQueue {
               attempts,
             };
             await deadLetters.add(name, deadLetter);
+            this.hooks.onOutcome?.(ref, 'dead_lettered');
             this.hooks.onDeadLetter?.(ref, error);
+          } else {
+            this.hooks.onOutcome?.(ref, 'retried');
           }
           throw error;
         }
@@ -69,6 +75,20 @@ export class BullMqJobQueue implements JobQueue {
       { connection: { url: this.redisUrl } },
     ).on('error', this.onError);
     this.workers.push(worker);
+  }
+
+  async counts(): Promise<Record<JobName, QueueCounts>> {
+    const entries = await Promise.all(
+      jobNames.map(async (name) => {
+        const [counts, deadLetter] = await Promise.all([
+          this.queue(name).getJobCounts('waiting', 'active', 'delayed', 'failed'),
+          this.queue(`${name}-dlq`).count(),
+        ]);
+        const { waiting = 0, active = 0, delayed = 0, failed = 0 } = counts;
+        return [name, { waiting, active, delayed, failed, deadLetter }] as const;
+      }),
+    );
+    return Object.fromEntries(entries) as Record<JobName, QueueCounts>;
   }
 
   async close(): Promise<void> {

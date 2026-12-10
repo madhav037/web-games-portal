@@ -5,6 +5,7 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testconta
 import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redis';
 import { applyMigrations, createPrismaClient, type Prisma, type PrismaClient } from '@wgp/db';
 import { BullMqJobQueue, type JobName, type JobPayloads } from '@wgp/jobs';
+import { captureLogs, freePort } from '@wgp/observability/testing';
 import { Job, Queue, QueueEvents } from 'bullmq';
 import {
   afterAll,
@@ -1481,5 +1482,81 @@ describe('feed-sync job', () => {
         '/api/revalidate',
       ]);
     }, 20_000);
+  });
+
+  describe('metrics', () => {
+    let metricsUrl: string;
+
+    beforeEach(async () => {
+      const port = await freePort();
+      metricsUrl = `http://127.0.0.1:${port}/metrics`;
+      await startWorker({ METRICS_PORT: String(port) });
+    });
+
+    afterEach(() => startWorker());
+
+    async function scrape(): Promise<string> {
+      const response = await fetch(metricsUrl);
+      expect(response.status).toBe(200);
+      return response.text();
+    }
+
+    function sample(body: string, series: string): number | undefined {
+      const line = body.split('\n').find((text) => text.startsWith(`${series} `));
+      return line === undefined ? undefined : Number(line.slice(series.length + 1));
+    }
+
+    it('reports queue counts that match the queue, job outcomes and Feed sync runs by status', async () => {
+      await syncFeed('Playgama');
+      downloadError = new Error('Playgama export answered HTTP 503 at offset 0');
+      const deadLetters = new Queue('feed-sync-dlq', {
+        connection: { url: redis.getConnectionUrl() },
+      });
+      try {
+        await deadLetters.drain();
+        await jobQueue.add('feed-sync', { version: 1, feedName: 'Playgama' });
+        await vi.waitFor(
+          async () =>
+            expect(sample(await scrape(), 'wgp_queue_dead_letter_jobs{queue="feed-sync"}')).toBe(1),
+          { timeout: 15_000, interval: 250 },
+        );
+        await feedSyncQueue.pause();
+        await jobQueue.add('feed-sync', { version: 1, feedName: 'Playgama' });
+        await jobQueue.add('feed-sync', { version: 1, feedName: 'Playgama' });
+
+        const body = await scrape();
+        const counts = await feedSyncQueue.getJobCounts('waiting', 'active', 'delayed', 'failed');
+        expect(counts.waiting).toBe(2);
+        for (const [state, count] of Object.entries(counts)) {
+          expect(sample(body, `wgp_queue_jobs{queue="feed-sync",state="${state}"}`)).toBe(count);
+        }
+        expect(sample(body, 'wgp_queue_jobs{queue="cache-purge",state="waiting"}')).toBe(
+          await cachePurgeQueue.getWaitingCount(),
+        );
+        expect(sample(body, 'wgp_queue_dead_letter_jobs{queue="feed-sync"}')).toBe(
+          await deadLetters.count(),
+        );
+        expect(sample(body, 'wgp_queue_dead_letter_jobs{queue="cache-purge"}')).toBe(0);
+        expect(sample(body, 'wgp_jobs_total{job="feed-sync",outcome="completed"}')).toBe(1);
+        expect(sample(body, 'wgp_jobs_total{job="feed-sync",outcome="retried"}')).toBe(2);
+        expect(sample(body, 'wgp_jobs_total{job="feed-sync",outcome="dead_lettered"}')).toBe(1);
+        expect(sample(body, 'wgp_feed_sync_runs_total{feed="Playgama",status="ok"}')).toBe(1);
+        expect(sample(body, 'wgp_feed_sync_runs_total{feed="Playgama",status="failed"}')).toBe(3);
+        expect(body).toContain('process_resident_memory_bytes');
+      } finally {
+        await feedSyncQueue.obliterate({ force: true });
+        await feedSyncQueue.resume();
+        await deadLetters.drain();
+        await deadLetters.close();
+      }
+    }, 30_000);
+
+    it('serves no metrics and says so in one start-up line without METRICS_PORT', async () => {
+      const lines = await captureLogs(startWorker);
+      expect(lines.filter((line) => 'metrics' in line)).toEqual([
+        expect.objectContaining({ level: 'log', context: 'Metrics', metrics: 'off' }),
+      ]);
+      await expect(fetch(metricsUrl)).rejects.toThrow();
+    });
   });
 });
