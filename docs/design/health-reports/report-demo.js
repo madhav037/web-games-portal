@@ -1,5 +1,5 @@
-const { document, location } = globalThis;
-const fail = new URLSearchParams(location.search).has('fail');
+const page = globalThis.document;
+const fail = new URLSearchParams(globalThis.location.search).has('fail');
 const check =
   '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
 const art = [
@@ -17,7 +17,7 @@ function thanks(reason) {
   return `<div class="card thanks">${check}<div><h3>Thanks for telling us</h3><p class="soft" style="margin-top:6px">We'll take a look at this game.</p></div></div>`;
 }
 
-document.querySelectorAll('[data-report]').forEach((root) => {
+page.querySelectorAll('[data-report]').forEach((root) => {
   const open = root.querySelector('[data-open]');
   const panel = root.querySelector('[data-panel]');
   const live = root.querySelector('[data-live]');
@@ -36,7 +36,7 @@ document.querySelectorAll('[data-report]').forEach((root) => {
         '<p class="row err"><span class="err-mark" aria-hidden="true">!</span>Couldn\'t send, try again</p>';
       return;
     }
-    const done = document.createElement('span');
+    const done = page.createElement('span');
     done.className = 'report-done';
     done.innerHTML = `${check}Reported, thanks`;
     (open ?? root.querySelector('[data-done-slot]'))?.replaceWith(done);
