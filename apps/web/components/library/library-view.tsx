@@ -1,10 +1,9 @@
 'use client';
 
 import type { Game } from '@wgp/api-contract';
-import { useEffect, useState, useSyncExternalStore } from 'react';
-import { readSignedInLetter, subscribeToSignedIn } from '../../lib/account';
-import { deviceStorage } from '../../lib/device-list';
+import { useEffect, useState } from 'react';
 import { refreshLibrary } from '../../lib/library-mirror';
+import { signedInOnDevice, useSignedIn } from '../../lib/use-signed-in';
 import { useSignInSheet } from '../account/use-sign-in-sheet';
 import { RecentGamesGrid } from '../discovery/recent-games-grid';
 import { Button } from '../ui/button';
@@ -12,8 +11,6 @@ import { Card } from '../ui/card';
 import { EmptyState } from '../ui/empty-state';
 import { GameGrid, GameGridSkeleton } from '../ui/game-grid';
 import { SectionHeading } from '../ui/section-heading';
-
-const signedInSnapshot = () => readSignedInLetter(deviceStorage()) !== null;
 
 function SignInCard() {
   const signIn = useSignInSheet();
@@ -41,7 +38,7 @@ function SignInCard() {
 type Favorites = { name: 'loading' } | { name: 'ready'; games: Game[] } | { name: 'failed' };
 
 function FavoritesSection() {
-  const signedIn = useSyncExternalStore(subscribeToSignedIn, signedInSnapshot, () => false);
+  const signedIn = useSignedIn();
   const [favorites, setFavorites] = useState<Favorites>({ name: 'loading' });
 
   useEffect(() => {
@@ -50,7 +47,7 @@ function FavoritesSection() {
     refreshLibrary(controller.signal)
       .then(({ favorites: games }) => setFavorites({ name: 'ready', games }))
       .catch(() => {
-        if (!controller.signal.aborted && signedInSnapshot()) setFavorites({ name: 'failed' });
+        if (!controller.signal.aborted && signedInOnDevice()) setFavorites({ name: 'failed' });
       });
     return () => controller.abort();
   }, [signedIn]);

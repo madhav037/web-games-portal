@@ -1,3 +1,5 @@
+export const notSaved = "Couldn't save right now, try again";
+
 export function StatusBubble({ text }: { text: string }) {
   return (
     <>

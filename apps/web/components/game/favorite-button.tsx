@@ -1,21 +1,19 @@
 'use client';
 
 import { ApiError } from '@wgp/api-contract';
-import { useEffect, useState, useSyncExternalStore } from 'react';
-import { forgetSignedIn, readSignedInLetter, subscribeToSignedIn } from '../../lib/account';
+import { useEffect, useState } from 'react';
+import { forgetSignedIn } from '../../lib/account';
 import { browserApi } from '../../lib/browser-api';
 import { deviceStorage } from '../../lib/device-list';
 import { rememberPendingFavorite } from '../../lib/favorites';
+import { useSignedIn } from '../../lib/use-signed-in';
 import { useSignInSheet } from '../account/use-sign-in-sheet';
 import { Button } from '../ui/button';
 import { Icon } from '../ui/icon';
-import { StatusBubble } from '../ui/status-bubble';
-
-const notSaved = "Couldn't save right now, try again";
-const signedInSnapshot = () => readSignedInLetter(deviceStorage()) !== null;
+import { notSaved, StatusBubble } from '../ui/status-bubble';
 
 export function FavoriteButton({ slug }: { slug: string }) {
-  const signedIn = useSyncExternalStore(subscribeToSignedIn, signedInSnapshot, () => false);
+  const signedIn = useSignedIn();
   const [saved, setSaved] = useState<{ slug: string; on: boolean }>();
   const [failed, setFailed] = useState(false);
   const signIn = useSignInSheet();
