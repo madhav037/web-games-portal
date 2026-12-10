@@ -13,6 +13,8 @@ import { FEEDS, JOB_QUEUE } from './common/tokens.js';
 import type { CatalogSource } from './feed-sync/feed-adapter.js';
 import { FeedSyncJob } from './feed-sync/feed-sync.job.js';
 import { configuredFeeds } from './feed-sync/feeds.js';
+import { HealthCheckJob } from './health-check/health-check.job.js';
+import { ReportedGamesCheckJob } from './health-check/reported-games-check.job.js';
 
 @Module({})
 export class AppModule implements OnApplicationShutdown {
@@ -37,6 +39,8 @@ export class AppModule implements OnApplicationShutdown {
         { provide: FEEDS, useValue: configuredFeeds(env, downloads) },
         FeedSyncJob,
         CachePurgeJob,
+        HealthCheckJob,
+        ReportedGamesCheckJob,
       ],
     };
   }

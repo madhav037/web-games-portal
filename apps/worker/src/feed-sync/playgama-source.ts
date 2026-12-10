@@ -21,7 +21,7 @@ import {
   type FeedOwnedFields,
   withSearchParam,
 } from './feed-adapter.js';
-import { filterReason, tagSlugs } from './filters.js';
+import { filterReason, isSameScreenTwoPlayer, tagSlugs } from './filters.js';
 
 export const PLAYGAMA = 'Playgama';
 
@@ -174,6 +174,7 @@ function feedOwnedFields(entry: PlaygamaEntry, clid: string | undefined): FeedOw
     embedUrl: clid ? withSearchParam(entry.gameURL, 'clid', clid) : entry.gameURL,
     thumbnailUrl: entry.images.find((image) => !isSquareArt(image)) ?? entry.images[0],
     squareThumbnailUrl: entry.images.find(isSquareArt) ?? null,
+    sameScreenTwoPlayer: isSameScreenTwoPlayer(entry),
   };
 }
 

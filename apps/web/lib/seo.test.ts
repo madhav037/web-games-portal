@@ -149,7 +149,7 @@ describe('sitemaps', () => {
     ]);
   });
 
-  it('lists home, browse, every Category and only the Tags with enough Games', () => {
+  it('lists home, browse, the two-player page, every Category and only the Tags with enough Games', () => {
     const categories = [{ slug: 'puzzle' }, { slug: 'action' }];
     const tags = [
       { slug: 'casual', gameCount: 4 },
@@ -160,6 +160,7 @@ describe('sitemaps', () => {
     expect(pageSitemap(categories, tags, siteUrl).map(({ url }) => url)).toEqual([
       'https://games.example.com',
       'https://games.example.com/browse',
+      'https://games.example.com/two-player',
       'https://games.example.com/category/puzzle',
       'https://games.example.com/category/action',
       'https://games.example.com/tag/casual',

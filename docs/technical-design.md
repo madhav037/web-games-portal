@@ -3,7 +3,7 @@
 > **Purpose of this file:** the single source of truth for the technical side: architecture, every technical decision with its reason, load estimates, caching, queues, failure handling, monitoring, security, a rough deployment sketch, costs and the scaling path.
 > **Audience:** the developer and AI agents building the project.
 > **Companion file:** `business-plan.md` (goals, product scope, monthly plan).
-> **Last updated:** 2026-12-09 (spec 6: page caching through API outages (ADR 0011), service worker scope, SEO foundation; earlier: spec 3 Feed sync, spec 2 design system)
+> **Last updated:** 2026-12-10 (broken-game health check and player reports as built in month 2 spec 12, ADR 0018; earlier: accounts grilling: sign-in, Library, Ratings, Challenge links and the 2-player section for month 2 specs 8–10, ADRs 0012, 0013 and 0016; earlier: spec 6: page caching through API outages (ADR 0011), service worker scope, SEO foundation; earlier: spec 3 Feed sync, spec 2 design system)
 
 ---
 
@@ -70,6 +70,7 @@ Monitoring: Sentry · Grafana Cloud (metrics, logs, alerts) · uptime checks · 
 | T18 | Voice in friend rooms | **WebRTC peer-to-peer** (up to 4 people), signaling through `realtime`, **STUN + TURN** (self-hosted coturn or a managed TURN service) | Browser standard; audio goes player-to-player, so it's cheap | Media server (SFU, e.g. open-source LiveKit) later if rooms > 4 | DECIDED (phase 2) |
 | T19 | SEO + AEO technical setup | Full server-rendered text, structured data, Bing Webmaster Tools + IndexNow, **AI search crawlers explicitly allowed** (robots.txt + Cloudflare AI crawler settings), AI referral tracking | AI answers are drawn from search indexes; crawlers mostly don't run JavaScript | — | DECIDED |
 | T20 | Icons | **`lucide-react`**, imported one icon at a time through a single `Icon` component (ADR 0008) | Consistent stroke icons that cover every Category; only the icons used reach the bundle | Hand-drawn SVGs, Heroicons, Phosphor | DECIDED |
+| T21 | Sign-in email | **Resend**, called with `fetch` through one mail-sending function (ADR 0012) | Free to 3,000 a month, $20 to 50,000; JSON API with no SDK; US region | Postmark, Amazon SES, Brevo, Mailgun, SendGrid | DECIDED (2026-12-10) |
 
 ---
 
@@ -153,10 +154,9 @@ Assumptions are typical for casual web games [E]:
 | Domain | Points to |
 |---|---|
 | `example.com` | `web` (via Cloudflare) |
-| `api.example.com` | `api` (via Cloudflare; API responses mostly not cached) |
 | `cdn.example.com` | R2 bucket (thumbnails, our own games) |
 
-Session cookie is set on `.example.com` so the website (server side) and the API share the login.
+The browser reaches the API on the site's own origin under `/v1` (ADR 0016): `web` forwards those requests to the API for now, and Cloudflare or a reverse proxy routes `/v1` straight to the API once hosting is decided. There is no `api` subdomain. The session cookie is host-only (`__Host-session`) and only the browser sends it; `web`'s server never reads it.
 
 ---
 
@@ -174,16 +174,29 @@ Session cookie is set on `.example.com` so the website (server side) and the API
 3. The browser sends `game_start`, a heartbeat, and `game_stop` events in batches (`navigator.sendBeacon`).
 
 **7.3 Login**
-1. "Sign in with Google" → `api.example.com/v1/auth/google` → Google → callback to the API.
-2. The API creates or finds the user, stores a session (random token, **only its hash saved** in Postgres, cached in Redis) and sets an `httpOnly; Secure; SameSite=Lax` cookie on `.example.com`.
-3. Email link: the API emails a one-time link (valid for 15 minutes, single use) through a queued job.
-4. Guest favorites and history (kept on the device) are merged into the account on first login.
+Decided in the accounts grilling (2026-12-10, month 2 spec 9). Sign-up and sign-in are one flow; play never waits on it. Diagrams: `docs/diagrams/accounts.html` (sign-in sequence, the device merge and sign-out, the new tables).
+1. **Age screen.** The sign-in sheet first asks "What year were you born?" once per device, with no hint at the cutoff. Under 13: no Account, and the refusal is remembered on the device. 13 or older: the answer is remembered on the device and sent with the sign-in; a new Account stores only "13+ confirmed", never the year. The answer is needed only to create an Account: an email link opened on another device signs an existing Account in at once, and asks the year on the confirm page only when it would create a new Account and that device has no answer (a refusal remembered there stops it).
+2. **Google:** "Sign in with Google" → `/v1/auth/google` on the site's origin → Google → `/v1/auth/google/callback` (Passport). The OAuth `state` lives in a short-lived host-only cookie (`__Host-oauth-state`, 10 minutes) through a small Passport state store, so no server session package is needed. A verified Google email that matches an Account links to it; one Account per email.
+3. **Email link (ADR 0013):** the Player enters an email and always sees "Check your email". The API stores the hash of a random 256-bit token in Redis for 15 minutes and sends the link itself, calling Resend during the request (ADR 0012); if Resend fails the Player sees "Couldn't send the email, try again" (503). The link never sits in a job queue. The link opens `/sign-in/confirm?token=…`, and a "Sign in" button POSTs the token, which is deleted when redeemed. A new email creates the Account at this step.
+4. **Session:** the API stores a new session (random 256-bit token, **only its hash saved** in Postgres, cached in Redis for 5 minutes) and sets `__Host-session` (`HttpOnly; Secure; SameSite=Lax; Path=/`, host-only). Sessions expire 90 days after last use; expiry and `last_seen_at` move at most once a day. Every sign-in gets a new token.
+5. **Merge (every sign-in, not only the first):** the browser uploads the device's Recently played (in device order; the later time wins per Game) and any Guest Ratings, which only fill Games the Account has not rated (the Account's own Rating wins). Running it twice changes nothing. While signed in, the Account is the source and the device lists mirror it, so Keep playing and the offline page render without an API call.
+6. **Sign-out** deletes the session row and its Redis entry at once and clears the device lists (family devices are shared). "Sign out everywhere" deletes every session of the Account.
+7. **Header:** every page's HTML carries the same fixed-size "Sign in" slot. A small client island swaps it for a first-letter avatar from a device hint (the `RecentGamesFlag` pattern), then confirms with `GET /v1/me`, so the header costs no LCP.
+8. **Where we ask:** only in context: the header's "Sign in", the heart (Favorites need an Account), a one-time line under a Guest's Rating ("Sign in so your vote counts") and a card on the Library page. No timed pop-ups or banners, never during or right after play, and never alongside the install prompt or the What-next sheet.
 
 **7.4 Favorite, rating, history**
-Browser → API → Postgres (with a short Redis cache for reads). Ratings are counted into Redis and rolled up into the game's stats.
+Browser → `/v1` → API → Postgres. Decided 2026-12-10 (specs 9 and 10):
+- **Favorites** need an Account; a Guest's heart opens the sign-in sheet.
+- **Recently played:** a Guest's list stays on the device (up to 24 Games). For a signed-in Player, opening a Game page also upserts `play_history` (`last_played_at` = now, `play_count` + 1); the Library shows the newest 24. The events pipeline can take this over later.
+- **Ratings:** one upsert per Account and Game in `ratings`. Only an Account's Ratings count; a Guest's Like or Dislike shows as pressed, waits on the device and is uploaded at sign-in, where it never replaces a Rating the Account already gave. Totals come from one indexed count, cached in Redis for 1 minute; the Game page shows "N% liked" only once a Game has 20 Ratings. `game_stats_daily` gets likes and dislikes from the events work later (no Redis counters for Ratings until then).
+- `/recent` becomes `/library` (Favorites + Recently played), with a redirect.
 
 **7.5 Challenge a friend**
-The API creates a short code (`/c/AbC123`) linked to the game and an optional message. Opening the link shows a "your friend challenged you" page, which is cached and shareable on WhatsApp, Instagram and others, with a preview card.
+Decided 2026-12-10 (month 2 spec 8). "Play this with me" asks the API for a Challenge link and shares `/c/<code>` (Web Share on phones, copy elsewhere); if that fails it shares the plain Game URL.
+- **Code:** 8 random characters from a 31-character lowercase alphabet without lookalikes (no `0 o 1 l i`), about 850 billion codes, case-insensitive. Unique constraint; a clash retries.
+- **Who:** anyone, Guests included (`creator_user_id` is null for them), rate-limited per IP. Links never expire.
+- **Message:** one of a few preset lines picked by the sender ("Play this with me", "Bet you can't beat my score"), stored as a key. No free text and no sender name: our own page and preview card must never carry text a stranger typed.
+- **Page:** `/c/<code>` renders the normal Game page with a "your friend challenged you" ribbon and its own preview card ("Play X with me"), canonical `/game/<slug>`, `noindex`. The HTML is the same for everyone; opens are counted by a browser beacon.
 
 **7.6 Play-events pipeline**
 `POST /v1/events` (batched, validated, rate-limited) → BullMQ `events` queue → the worker inserts batches every ~5 s or every 1,000 events into a partitioned `play_events` table, and updates Redis counters (plays today, minutes played) → every minute, counters are written to `game_stats_daily` → a nightly job creates rollups and deletes raw events older than the retention period.
@@ -203,7 +216,7 @@ Catalog endpoints found in the feeds research (2026-11-28; full terms in `busine
 
 Rules from the feed contracts:
 - Games must be shown unmodified from the feed's own URL (no self-hosting or rewriting). Settled.
-- GameDistribution's terms say no access "for monitoring availability, performance, or functionality" without written consent. **Open question for GameDistribution:** does that cover our health check? If yes, its games rely on player reports plus the feed's `Status` field.
+- GameDistribution's terms say no access "for monitoring availability, performance, or functionality" without written consent. **Open question for GameDistribution:** does that cover our health check? If yes, its games rely on player reports plus the feed's `Status` field. Until it is answered, the health check covers Playgama only (below).
 
 Decided with business B6 (work in progress): an import filter that blocks titles using known brands (feeds include such games), and, when the same game is on several feeds, keeping the copy from the feed that pays us most.
 
@@ -217,9 +230,24 @@ Decided with business B6 (work in progress): an import filter that blocks titles
 - **Tags:** Playgama's tags with a trailing `-games` removed. Brand and competitor tags (`roblox-games`, `crazy-games`, `unblocked`), platform and technology tags (`desktop-games`, `android-games`, `webgl-games` and similar) and boys/girls words are dropped. Which Tags get a page is decided in spec 4.
 - **Hidden reasons:** `brand`, `not-family-safe`, `unsupported-host` (the embed URL is not on playgama.com: 16 Games), `removed-from-feed` and `manual`. Filter reasons are recomputed on every run, so a Game whose reason no longer applies comes back. A `manual` Game is never touched by the sync. One filter file holds the word lists, a hand list of feed game IDs to hide (lookalike names such as "Grand Shift Auto"), and an allowlist of feed game IDs for false positives. On 2026-12-01 the filters hide 163 Games and leave 2,928 active.
 - **Filter words:** matched as whole words or phrases. Not Family-safe (title, slug, genres and tags): horror, scary, gore, blood, casino, gambling, slots, kiss, dating, drunk, beer. Zombie and gun alone are allowed. Brand (title and slug only): Sprunki, Skibidi, Minecraft, Roblox, Among Us, Mario, Sonic, Pokémon, Fortnite, FNAF and Five Nights, Poppy Playtime, Huggy, Squid Game, Plants vs Zombies, Geometry Dash, GTA, Grand Theft, Vice City, Labubu, Tetris, Pac-Man, Subway Surfers, Angry Birds, Flappy Bird, Minion, SpongeBob, Barbie, Hello Kitty, Peppa, Stumble Guys, Fall Guys, and brainrot words.
+- **Same-screen 2-player list (month 2 spec 8, decided 2026-12-10):** the same filter file holds a hand list of feed game IDs for Same-screen 2-player Games (GLOSSARY). The sync sets `games.same_screen_two_player` from it on every run, so the list replaces the web app's hard-coded slugs. `GET /v1/games?sameScreen=true` lists them for the `/two-player` page and the home panel. The admin panel (month 2 deliverable 5) edits the flag later.
 - **Removals:** a Game missing from the download is hidden as `removed-from-feed`, and comes back if it returns. **Safety stop:** a download whose valid entries are under 80% of the previous successful run's (its `entries` count) changes nothing and is recorded as failed. A download with no valid entries is treated the same way, even on the first run, so a broken download can never empty the Catalog; otherwise the first run, with no earlier successful run, proceeds. The download itself fails when Playgama's pages stop before its `totalCount`, so a partial catalog never reaches the sync.
 - **Bad entries:** each entry is validated with `class-validator`; an invalid one is skipped and counted as failed without stopping the run.
 - **Runs:** each run writes a `feed_sync_runs` row (entries, added, updated, hidden, failed, uncategorised, status). A failed run also writes one structured JSON log line with its cause (download error, write error or safety stop) and its counts; a run that fails after a good download keeps that download's counts. Alerts on failed runs arrive with monitoring in month 2.
+- **Broken Games (month 2 spec 12):** `manual` wins over everything. A filter reason or `removed-from-feed` replaces `broken`, so a broken Game that is also filtered out, or gone from the download, becomes Hidden with that reason. A broken Game with no sync reason stays broken until the health check recovers it.
+- **Health check queued:** every Feed sync attempt, ok or failed, queues one `health-check` job for its Feed when it ends.
+
+**Health check (month 2 spec 12, built 2026-12-10).** The choices that differ from the first sketch in §12 and §21 are in ADR 0018, each still **PROVISIONAL** for the owner. Terms: Broken, Health check and Report in `GLOSSARY.md`. Diagram: `docs/diagrams/health-check.html`.
+
+- **Scope:** Games of the Playgama Feed with status `active` or `broken`. Hidden Games are never probed or changed. A `health-check` job for any other Feed logs a warning and does nothing, until that Feed's terms allow the check (GameDistribution above, business plan §6.3).
+- **Probe:** `GET` the Game's `embed_url` with its origin swapped for the worker's `PLAYGAMA_GAME_ORIGIN` setting (optional, default `https://playgama.com`; CI points it at `infra/ci/fake-playgama.mjs`), following redirects, with a 15-second timeout, the user agent `Mozilla/5.0 (compatible; GameHealthCheck/1.0)` and no cookies. A final 2xx passes; any other status, a timeout or a network error fails and records the status or the error name. A pass proves the page is served, not that the Game runs; player reports cover the rest. At most 4 probes run at a time.
+- **Full run** (`health-check` job): every Game is probed once; every Game that failed is probed again at the end of the pass. A Game that fails both probes is marked `broken`; a `broken` Game that does not fail both becomes `active` again (recovered).
+- **Safety stop:** when more than 20% of the probed Games (broken ones included) fail both probes, the run marks nothing broken, still applies recoveries and still writes each Game's `game_health_checks` row, and is recorded as `failed` with the cause `safety-stop`. Exactly 20% still marks Games broken. A safety stop does not throw, so the job does not retry.
+- **Records:** each full run writes one `health_check_runs` row (checked, failed = Games that failed both probes, newly broken, recovered, status, cause) and one structured JSON log line with the same counts (`error` level when it fails). Every probed Game's latest result is upserted into `game_health_checks`. A run that throws is recorded as `failed` with the error message as its cause and retried.
+- **Re-check of reported Games** (`reported-games-check` job, every 15 minutes, UTC): it finds active Playgama Games with a `not-loading` or `stuck` report newer than their last check (or never checked), skipping Games checked in the last 15 minutes, oldest report first, at most 20 per run. Each gets a probe and, if it fails, a second probe 30 seconds later; two failures mark it `broken`. No safety stop, no recovery, one `warn` log line per Game it marks broken. It only reads `reports`. A report therefore leads to a check 15 to about 30 minutes after it arrives (ADR 0018).
+- **Status changes:** every Game that changed (to `broken` or back to `active`) goes into one `cache-purge` job, so `web`'s cached catalog data is marked stale and IndexNow is pinged when indexing is on. `broken` Games leave every list, search and "Play next" at once, and the API answers `GAME_NOT_FOUND` for them like a Hidden Game.
+- **By hand:** `pnpm health-check` and `pnpm reported-games-check` queue one job each, like `pnpm feed-sync`. The fake Playgama breaks and fixes Games with `POST /__fake/games/<playgama-slug or all>/broken` and `/fixed`.
+- **Reality check before the beta:** run `pnpm health-check` once on a machine that can reach playgama.com and confirm that a removed Game answers an error status, not a `200` "not found" page or a redirect to Playgama's home. If it answers `200`, the probe needs one more rule behind the same function.
 
 Feed order (business B6, work in progress): **Playgama** first, plus **GamePix** if its terms are acceptable. **GameDistribution** and **GameSnacks** once AdSense is approved.
 
@@ -234,7 +262,7 @@ Feed order (business B6, work in progress): **Playgama** first, plus **GamePix**
 | Styling | Tailwind CSS; component choices owned by the developer. Our own brand tokens (colors, type, spacing) defined once. The brand and design system are in section 8.2 and `apps/web/DESIGN.md`. |
 | PWA | Web app manifest (`app/manifest.ts`) and a **hand-written** `public/sw.js` (no library, decided 2026-11-29). It caches the offline page, icons, the manifest and Next's content-hashed files (`/_next/static/*`, fonts), cache-first, and **never caches HTML pages or API data** (recent pages dropped in spec 6: cached HTML points at old JS after a deploy, and games need the network anyway). Navigations go to the network; only a network failure shows the offline page, and 5xx answers pass through. Registered after `load`. Install prompt after a second visit and after a game, once (research §15). Serwist only if caching needs outgrow it. |
 | Images | Thumbnails pre-sized (e.g. 1× / 2×, WebP/AVIF) by the worker, stored in R2, served via Cloudflare. Next.js image optimization not used, to avoid server load and cost. |
-| SEO | Metadata per page, absolute canonical URLs without query strings (from the `SITE_URL` env value), `sitemap.xml` split into several files (games; categories, tags and fixed pages), `robots.txt`, structured data (`VideoGame`, `BreadcrumbList`, `ItemList`, `Organization`, `WebSite`), Open Graph and Twitter preview cards, IndexNow pings. An indexing switch (`SITE_INDEXING`) stays off until launch: `robots.txt` then disallows everything and every page is `noindex`. `/search`, `/recent` and Tags with fewer than 3 active Games are `noindex, follow`. `hreflang` added when languages are added. |
+| SEO | Metadata per page, absolute canonical URLs without query strings (from the `SITE_URL` env value), `sitemap.xml` split into several files (games; categories, tags and fixed pages), `robots.txt`, structured data (`VideoGame`, `BreadcrumbList`, `ItemList`, `Organization`, `WebSite`), Open Graph and Twitter preview cards, IndexNow pings. An indexing switch (`SITE_INDEXING`) stays off until launch: `robots.txt` then disallows everything and every page is `noindex`. `/search`, `/library` (was `/recent`) and Tags with fewer than 3 active Games are `noindex, follow`. `hreflang` added when languages are added. |
 | Game iframe | `sandbox="allow-scripts allow-same-origin allow-popups allow-forms"` (adjust per feed requirements), `allow="fullscreen; autoplay; gamepad"`, lazy-loaded, fullscreen button, orientation hint on phones. |
 | Ads on our pages | Loaded only after cookie consent; reserved space so the layout doesn't jump. |
 | Ad blockers | The site and games stay fully playable. No blocking walls (same policy as Poki). |
@@ -318,7 +346,7 @@ Display sizes are 20, 26, 32, 44 and 72 px. Big headings scale between the phone
 - the What next sheet slides up
 
 **Navigation.**
-- **Phone:** the wordmark and a search icon at the top, and a floating bottom tab bar (Home, Browse, Search, Recent).
+- **Phone:** the wordmark and a search icon at the top, and a floating bottom tab bar (Home, Browse, Search, Recent; from month 2 spec 9 the last tab opens `/library`, its label set in that spec's design ticket).
 - **Desktop:** a top bar (wordmark, search field, trust line) and a row of Category chips under it.
 - **Game page:** hides the tab bar and uses a slim top bar (back, wordmark, fullscreen, share).
 
@@ -329,7 +357,7 @@ Display sizes are 20, 26, 32, 44 and 72 px. Big headings scale between the phone
 2. **Keep playing:** recent Games stored on this device, with a Clear button and skeleton tiles while it loads. It renders in the browser.
 3. **Mood chips:** "With a friend", "Brain teasers", "Chill" and similar, each mapped to Categories and Tags.
 4. **New this week:** a cobalt band dated "Added in the last 7 days", in a mixed grid with one 2×2 tile, every tile titled.
-5. **Two players, one screen:** a split P1-vs-P2 panel of hand-picked two-human Games. No Feed field tells real 2-player Games from games against the computer, so this list is curated.
+5. **Two players, one screen:** a split P1-vs-P2 panel of hand-picked Same-screen 2-player Games. No Feed field tells real 2-player Games from games against the computer, so this list is curated. From month 2 spec 8 the panel reads the `same_screen_two_player` flag and links to the `/two-player` page that lists them all.
 6. **More rows:** one more themed grid, then the Category colour blocks.
 7. **The end:** a "Show more games" button, then the family-safe footer.
 
@@ -337,14 +365,14 @@ Display sizes are 20, 26, 32, 44 and 72 px. Big headings scale between the phone
 - **Start:** one tap on a tile opens the page and starts the game loading.
 - **Loading moment:** the Category colour, the sound word and the game's name, with no fake percentage.
   - **Landscape games on phones:** a "Turn your phone sideways" hint with a Play fullscreen button.
-  - **After 10 seconds:** three other picks appear while the game keeps loading.
+  - **After 10 seconds:** three other picks appear while the game keeps loading, with a "Not loading? Tell us" link that sends a `not-loading` report in one tap (month 2 spec 12).
 - **Below the frame**, games first and text last, after checking Poki and CrazyGames (changed 2026-12-02 in spec 5, #29, approved by the owner):
   - the title, Category chip and platform line, and a "Play this with me" button
   - Play next: six similar Games in a 2-column grid on phones, which becomes a side column on desktop
   - More games like this: up to 24 similar Games
   - About, at the bottom: the description cut to three lines with "Show more", then How to play, Plays on, Screen and In-game purchases
   - a floating "Back to game" pill once the frame scrolls out of view
-  - Report a problem waits for broken-game reports (month 2)
+  - Report a problem (month 2 spec 12, provisional design pick A): a text button under the title row opens an in-page list of four reasons (the game doesn't load, it freezes or gets stuck, it isn't suitable for everyone, something else); tapping one sends it. The page reads the reasons from `GET /v1/reports/reasons` (cacheable); if that fails at render time, the button is left out. The control is a small client island. The report is sent to `POST /v1/reports` with `fetch` + `keepalive` and a 5-second timeout. A thank-you follows (for "doesn't load", with the loading moment's three picks), and the button reads "Reported, thanks" for the rest of the page view; a failed send shows "Couldn't send, try again" and leaves the list open. Nothing is written to cookies or storage, and the server HTML stays the same for everyone
 - **What next sheet:** shown when the player leaves fullscreen, once per game per visit. It has no countdown and equal "Back to the game" and "Home" buttons. It is the only dialog for now.
 
 **Reuse.**
@@ -368,14 +396,14 @@ Display sizes are 20, 26, 32, 44 and 72 px. Big headings scale between the phone
 | Module | Responsibility |
 |---|---|
 | `auth` | Google sign-in, email link, sessions, logout, account deletion |
-| `users` | Profile (username, avatar), preferences |
+| `users` | The Account: email and "13+ confirmed" only (no username or avatar until friend rooms) |
 | `catalog` | Games, categories, tags, "similar games", trending lists |
 | `search` | Full-text + typo-tolerant search. Until search needs a store of its own, it lives in the `catalog` module as `GET /v1/search` (ADR 0009) |
 | `library` | Favorites, play history, continue playing |
 | `ratings` | Likes and dislikes, aggregate scores |
 | `challenges` | Short share links |
 | `events` | Ingests play events → queue |
-| `reports` | Broken-game and content reports |
+| `reports` | Player reports on Games (built in month 2 spec 12): `POST /v1/reports` (`{ gameSlug, reason }`, 202 with no body, `Cache-Control: no-store`, `Origin` / `Sec-Fetch-Site` check of ADR 0016, 10 per IP per hour, then 429 `RATE_LIMITED`; `GAME_NOT_FOUND` for an unknown, Hidden or broken Game) and `GET /v1/reports/reasons` (the reason keys and texts, which live once in the API). It only validates and stores; the worker re-checks. No endpoint reads reports until the admin panel. Logs carry the `requestId`, the Game slug and the reason only. Chat-message and user reports come in phase 2 |
 | `admin` | Hide or feature games, edit descriptions, see reports (admin role + 2FA) |
 | `health` | `/health` (alive) and `/ready` (database reachable with every shipped migration applied, Redis reachable) |
 
@@ -389,10 +417,15 @@ Display sizes are 20, 26, 32, 44 and 72 px. Big headings scale between the phone
 - CORS limited to our own domains.
 
 ### 9.3 Login details (T10)
-- Passport strategies: Google OAuth 2.0; email link via a signed one-time token.
-- Sessions: a random 256-bit token in a cookie; `sessions` table stores `sha256(token)`, user, expiry, last seen. Cached in Redis for 5 minutes.
-- **No passwords stored.** Minimal personal data: email, username, avatar.
-- Account deletion removes personal data within 30 days, and play stats are anonymized.
+Updated in the accounts grilling (2026-12-10); the flow is in §7.3.
+- **Google** through Passport (`passport-google-oauth20`), with the OAuth `state` in a 10-minute `__Host-oauth-state` cookie. **Email link** as a plain auth service: a random 256-bit token, its hash in Redis for 15 minutes, redeemed by a POST from a confirm page (ADR 0013). The API sends the email itself through Resend during the request (ADR 0012).
+- **Browser and API share one origin** (`/v1`), with a host-only `__Host-session` cookie (`HttpOnly; Secure; SameSite=Lax`) and an `Origin` / `Sec-Fetch-Site` check on every write instead of a CSRF token (ADR 0016).
+- **Sessions:** a random 256-bit token in the cookie; the `sessions` table stores `sha256(token)`, the Account, expiry and last seen. Cached in Redis for 5 minutes and evicted at sign-out. 90-day sliding expiry; a new token on every sign-in; "Sign out everywhere".
+- **No passwords stored.** Minimal personal data: email only, plus "13+ confirmed". The header shows the email's first letter.
+- **Rate limits** (a small `INCR` + `EXPIRE` helper on the existing Redis client; over the limit answers 429 `RATE_LIMITED`): email-link requests 3 per address per 15 minutes and 10 per IP per hour; confirm POSTs 10 per IP per 15 minutes; the Google callback 20 per IP per 15 minutes; Challenge link creation 20 per IP per hour; Favorite and Rating writes 60 per Account per minute.
+- **Account deletion** runs at once: email, identities, sessions, Favorites, play history and Ratings are deleted (Rating totals drop with them), Challenge links keep working with `creator_user_id` set to null, and the `users` row stays as an empty tombstone with `deleted_at` (ADR 0006). Play events, once they exist, keep no link to a deleted Account.
+- **Logs** carry the `requestId` and the Account id only, never an email, token or IP. Before spec 9's PR, the Semgrep job and the Trail of Bits `static-analysis` skill check the auth code (ADR 0004).
+- **Local and test setup:** until a domain is bought with hosting (B13, T9/T16), sign-in runs on localhost: the Google client is in Testing mode with a localhost redirect, and Resend's sandbox mails only the owner. Google cannot run on a quick tunnel (each `trycloudflare.com` hostname is its own site and must be registered separately). CI and Playwright use small fakes of Google's and Resend's endpoints in `infra/ci`, whose addresses the API reads from its env schema; the API has no test-only login route.
 
 ---
 
@@ -400,20 +433,22 @@ Display sizes are 20, 26, 32, 44 and 72 px. Big headings scale between the phone
 
 | Table | Key columns | Notes |
 |---|---|---|
-| `users` | id (uuid), email (unique, nullable), username, avatar_url, role, created_at, deleted_at | |
-| `auth_identities` | user_id, provider (`google` / `email`), provider_user_id | |
-| `sessions` | id, user_id, token_hash, expires_at, last_seen_at, user_agent | |
-| `games` | id, slug (unique), title, description, how_to_play, controls, thumbnail_url (16:9), square_thumbnail_url (the feed's `/icon/` image, nullable), orientation, is_multiplayer, platform flags (phone, PC), has_in_game_purchases, status (`active` / `hidden` / `broken`), hidden_reason (`brand` / `not-family-safe` / `unsupported-host` / `removed-from-feed` / `manual`), feed_id, feed_game_id, embed_url, published_at | One copy per game. `thumbnail_url` links the feed's image in month 1 (shortcut); `thumbnail_key` (R2) is added in month 2 |
+| `users` | id (uuid), email (unique, nullable), adult_confirmed_at ("13+ confirmed"), role, created_at, updated_at, deleted_at | Email only; no username or avatar until friend rooms (phase 2). Deletion nulls the email and keeps the row as a tombstone |
+| `auth_identities` | user_id, provider (`google` / `email`), provider_user_id, created_at | unique (provider, provider_user_id); deleted with the Account |
+| `sessions` | id, user_id, token_hash (unique), expires_at, last_seen_at, created_at | No user agent stored. Deleted at sign-out, "Sign out everywhere" and Account deletion |
+| `games` | id, slug (unique), title, description, how_to_play, controls, thumbnail_url (16:9), square_thumbnail_url (the feed's `/icon/` image, nullable), orientation, is_multiplayer, platform flags (phone, PC), has_in_game_purchases, status (`active` / `hidden` / `broken`), hidden_reason (`brand` / `not-family-safe` / `unsupported-host` / `removed-from-feed` / `manual`), feed_id, feed_game_id, embed_url, published_at, same_screen_two_player (hand-picked, set by the Feed sync from the filter file; month 2 spec 8) | One copy per game. `thumbnail_url` links the feed's image in month 1 (shortcut); `thumbnail_key` (R2) is added in month 2 |
 | `feeds` | id, name, api_config, revenue_terms_note | One row per Feed (GLOSSARY) |
 | `categories`, `game_categories` | slug, name, updated_at; many-to-many | The sync renames a Category when the mapping file does |
 | `tags`, `game_tags` | | |
-| `favorites` | user_id, game_id, created_at | primary key (user_id, game_id) |
-| `play_history` | user_id, game_id, last_played_at, play_count | |
-| `ratings` | user_id, game_id, value (+1 / −1), created_at | |
-| `challenges` | code (unique), game_id, creator_user_id (nullable), message, created_at, opens | |
+| `favorites` | user_id, game_id, created_at | primary key (user_id, game_id); Accounts only |
+| `play_history` | user_id, game_id, last_played_at, play_count, created_at, updated_at | primary key (user_id, game_id); upserted when a signed-in Player opens a Game page, and by the sign-in merge |
+| `ratings` | user_id, game_id, value (+1 / −1), created_at, updated_at | primary key (user_id, game_id); `CHECK (value IN (1, -1))`; index on (game_id, value) for totals |
+| `challenges` | id, code (unique, 8 characters), game_id, creator_user_id (nullable, `ON DELETE SET NULL`), message_key (a preset line), created_at, opens | No free text. Never expires |
 | `play_events` | ts, game_id, session_key (anonymous), user_id (nullable), type, duration_ms, country, device | **Partitioned by day**; 30–90 day retention |
 | `game_stats_daily` | game_id, date, plays, minutes, unique_players, likes, dislikes | Powers trending and admin |
-| `reports` | target_type (game / message / user), target_id, reason, note, created_at, status | Games, chat messages, users |
+| `reports` | id, target_type (`game`), game_id (nullable, `CHECK` set exactly when target_type is `game`), reason (`not-loading` / `stuck` / `not-family-safe` / `other`), status (`open` / `resolved`, default `open`), created_at, updated_at | Built in month 2 spec 12 (ADR 0018). Index on (game_id, created_at). No note, user, IP or user agent stored. Phase 2 adds `message` and `user` targets as new enum values with their own nullable columns. Stays `open` until the admin panel |
+| `health_check_runs` | id, feed_id, started_at, finished_at, status (`ok` / `failed`), checked, failed, newly_broken, recovered, cause (`safety-stop` or an error message) | One row per full health check run; index on (feed_id, started_at) |
+| `game_health_checks` | game_id (primary key), checked_at, passed, failed_probes (0–2, `CHECK`), last_status, last_error, broken_at, created_at, updated_at | The latest check result per Game, upserted by the full run and the re-check; `broken_at` is when a check last marked it broken. Not a history |
 | `rooms` | id, code (unique), game_id, owner_user_id, created_at, closed_at | Phase 2 |
 | `room_members` | room_id, user_id, role, joined_at, left_at | Phase 2 |
 | `chat_messages` | id, room_id, user_id, body, created_at, hidden | **Deleted after 30 days**; phase 2 |
@@ -421,6 +456,30 @@ Display sizes are 20, 26, 32, 44 and 72 px. Big headings scale between the phone
 | `feed_sync_runs` | feed_id, started_at, finished_at, status (`ok` / `failed`), entries (valid entries downloaded), added, updated, hidden, failed, uncategorised, warning | One row per Feed sync; the next run's 80% safety stop compares its valid entries with the last successful row's `entries` |
 
 Indexes: `games(slug)`, `games(status, published_at)`, a GIN full-text index on title + description, a trigram index on title, `game_stats_daily(date, plays)`.
+
+**Reading reports and health checks before the admin panel (month 2 spec 12).** Until the admin panel (month 2 deliverable 5) replaces them, the owner reads these tables with two queries in `psql` (locally: `docker compose -f infra/compose/compose.yaml exec postgres psql -U wgp wgp`). Open reports of the last 7 days, grouped by Game and reason, newest first, with each Game's latest check:
+
+```sql
+SELECT g.slug, g.status, r.reason, count(*) AS reports, max(r.created_at) AS latest_report,
+       c.checked_at AS last_checked, c.passed, c.last_status, c.last_error
+FROM reports r
+JOIN games g ON g.id = r.game_id
+LEFT JOIN game_health_checks c ON c.game_id = g.id
+WHERE r.status = 'open' AND r.created_at > now() - interval '7 days'
+GROUP BY g.id, r.reason, c.game_id
+ORDER BY latest_report DESC;
+```
+
+The last 14 health check runs, newest first:
+
+```sql
+SELECT f.name AS feed, h.started_at, h.finished_at - h.started_at AS took, h.status, h.cause,
+       h.checked, h.failed, h.newly_broken, h.recovered
+FROM health_check_runs h
+JOIN feeds f ON f.id = h.feed_id
+ORDER BY h.started_at DESC
+LIMIT 14;
+```
 
 Conventions (ADR 0006): snake_case plural tables mapped from singular Prisma models; UUID v7 primary keys generated by Postgres; constraints live in the database; every table has `created_at` (`updated_at` where rows change); each API module owns its tables; soft delete only for `users`. Squawk lints every `migration.sql` in CI.
 
@@ -451,9 +510,10 @@ Conventions (ADR 0006): snake_case plural tables mapped from singular Prisma mod
 | `email` | Login link requested | Send the email through a provider | 5 retries |
 | `thumbnails` | Feed sync, admin upload | Resize and convert, upload to R2 | 3 retries |
 | `feed-sync` | Nightly (cron) | Import or update games from each feed | Logged in `feed_sync_runs`; alert on failure |
-| `health-check` | Nightly + after sync | Load each game URL and check it responds; mark `broken` after 2 failures | Broken games hidden automatically |
+| `health-check` | After every Feed sync attempt (ok or failed), so nightly; `pnpm health-check` by hand | `{ version: 1, feedName }`. Probe every active and broken Playgama Game; mark `broken` after two failed probes in the same run; recover a broken Game that passes; safety stop above 20% failing (§7.7, ADR 0018). Changed Games go into one `cache-purge` job | Logged in `health_check_runs` and one JSON log line; 3 attempts with backoff when it throws, then the dead-letter queue. A safety stop is a `failed` run, not a retry |
+| `reported-games-check` | Every 15 min (cron, UTC); `pnpm reported-games-check` by hand | `{ version: 1 }`. Probe up to 20 active Games with a `not-loading` or `stuck` report newer than their last check, twice 30 s apart on failure; two failures mark `broken`. Changed Games go into one `cache-purge` job | 3 attempts with backoff, then the dead-letter queue; one log line per Game marked broken |
 | `stats-rollup` | Every minute / nightly | Flush counters; daily rollups; delete raw events past retention | Idempotent |
-| `cache-purge` | A Feed sync changed at least one Game | Mark `web`'s cached catalog data stale (`POST /api/revalidate`, bearer `REVALIDATE_SECRET`); ping IndexNow with the changed URLs when indexing is on; later also purge Cloudflare URLs | 3 retries, then the dead-letter queue (pages still refresh within 10 min) |
+| `cache-purge` | A Feed sync, health check or re-check changed at least one Game | Mark `web`'s cached catalog data stale (`POST /api/revalidate`, bearer `REVALIDATE_SECRET`); ping IndexNow with the changed URLs when indexing is on; later also purge Cloudflare URLs | 3 retries, then the dead-letter queue (pages still refresh within 10 min) |
 
 **Rules:** jobs are **idempotent** (safe to run twice), payloads are **plain JSON** with a version field, and each job type has a dead-letter queue that is watched by an alert.
 
@@ -534,7 +594,7 @@ If ~5% of daily users use rooms at 1M MAU: a few thousand rooms at peak and ~5�
 **Privacy and compliance**
 - **GDPR (EU/UK):** cookie consent before analytics and ads. A Google-certified consent tool is required for Google ads in the EEA/UK [E, check at setup].
 - **CCPA (California):** "Do not sell or share" link and privacy policy wording.
-- **COPPA:** general-audience site, not directed to children, with no age-targeted content. Revisit if analytics show a large under-13 audience.
+- **COPPA:** general-audience site, not directed to children, with no age-targeted content. Accounts take a neutral age screen before the first sign-in on a device ("What year were you born?"); under 13 gets no Account and only "13+ confirmed" is stored (§7.3, decided 2026-12-10). Revisit if analytics show a large under-13 audience.
 - Minimal personal data; account deletion; data processing listed in the privacy policy.
 - Family-safe catalog: feed content ratings checked at import; reported games reviewed.
 
@@ -650,10 +710,10 @@ Income = MAU × sessions per user (3–6 a month) × $0.6–3 per 1,000 sessions
 
 | Failure | What players see | Handling |
 |---|---|---|
-| PostgreSQL down | Cached pages still work; login and favorites pause | Managed failover; API returns friendly errors; alert |
+| PostgreSQL down | Cached pages still work; login and favorites pause. Signed-in Players see Keep playing and the Library from the device copy, read-only; the heart, Ratings and sign-in answer "Couldn't save right now, try again" (no offline write queue) | Managed failover; API returns friendly errors (503); alert |
 | Redis down | Slower pages; queues pause | API reads Postgres directly; events buffered or dropped (non-critical); alert |
-| API down | Pages viewed before keep their last good data; never-viewed pages, search and unknown Games show the error page, which retries by itself; personal features hidden | Health checks + auto-restart; second instance at growth stage. Data cache on a volume (ADR 0011) |
-| A feed is down | Its games don't load | Health check marks them broken and hides them (GameDistribution: player reports unless it allows the check); other feeds unaffected |
+| API down | Pages viewed before keep their last good data; never-viewed pages, search and unknown Games show the error page, which retries by itself; signed-in parts show the device copy, read-only, and taps answer "couldn't save" | Health checks + auto-restart; second instance at growth stage. Data cache on a volume (ADR 0011) |
+| A feed is down | Its games don't load | Playgama: the health check's safety stop (more than 20% of its Games failing) marks nothing broken and records a failed run, so a whole-Feed outage never empties the Catalog; single dead Games are still hidden (ADR 0018). Other Feeds: player reports until their terms allow the check; other feeds unaffected |
 | Viral traffic spike | Little change for players | Cloudflare absorbs page traffic; rate limits protect the API; add containers |
 | Bad deployment | Errors after release | Smoke test + automatic rollback; manual one-command rollback |
 | DDoS or bot attack | Little change | Cloudflare protection; stricter rules if needed |
@@ -671,7 +731,7 @@ Income = MAU × sessions per user (3–6 a month) × $0.6–3 per 1,000 sessions
 |---|---|---|
 | Unit | Vitest (all packages; NestJS via SWC) | Business logic, helpers; test-first for api/worker/parsers |
 | API integration | Vitest + a real Postgres and Redis (Testcontainers) | Every endpoint against the OpenAPI contract |
-| End-to-end | Playwright | Key flows: open home → search → play; login; favorite; challenge link; PWA install |
+| End-to-end | Playwright | Key flows: open home → search → play; login (against fake Google and fake Resend servers in `infra/ci`); favorite; challenge link; PWA install. Checks that public HTML is identical signed in and out, and that the service worker caches nothing under `/v1` |
 | Load test | k6, before launch | API 200 req/s and events 500/s sustained; cached pages at 2,000 req/s via Cloudflare |
 | Lighthouse CI | On pull requests | Performance budget and Core Web Vitals |
 
@@ -682,10 +742,9 @@ Income = MAU × sessions per user (3–6 a month) × $0.6–3 per 1,000 sessions
 | ID | Question | When |
 |---|---|---|
 | T9 / T16 | Exact hosting provider and production deployment details | Before launch (month 3) |
-| — | Email provider for login links | Month 2 |
 | — | Consent management tool (must be Google-certified for EEA ads) | Month 2 |
 | — | TURN: self-hosted coturn vs managed TURN service | Month 4 |
-| — | Profanity / abuse filter library and age-confirmation flow for chat | Month 4 |
+| — | Profanity / abuse filter library for chat (the 13+ age screen already exists from month 2 spec 9) | Month 4 |
 
 ---
 

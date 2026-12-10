@@ -1,29 +1,10 @@
 import { Body, Controller, Get, Logger, Module, Post, Query } from '@nestjs/common';
 import { Type } from 'class-transformer';
 import { IsInt, IsNotEmpty, IsString, IsUrl, Max, Min, ValidateNested } from 'class-validator';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Page } from '../src/common/page.js';
+import { captureLogs } from './capture-logs.js';
 import { type StartedApi, startApi, webOrigin } from './start-api.js';
-
-async function captureLogs(run: () => Promise<void>): Promise<Record<string, unknown>[]> {
-  const written: string[] = [];
-  const spies = [process.stdout, process.stderr].map((stream) =>
-    vi.spyOn(stream, 'write').mockImplementation((chunk: string | Uint8Array) => {
-      written.push(String(chunk));
-      return true;
-    }),
-  );
-  try {
-    await run();
-  } finally {
-    for (const spy of spies) spy.mockRestore();
-  }
-  return written
-    .join('')
-    .split('\n')
-    .filter((line) => line !== '')
-    .map((line) => JSON.parse(line) as Record<string, unknown>);
-}
 
 class SearchQuery {
   @Type(() => Number)

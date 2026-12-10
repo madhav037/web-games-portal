@@ -4,7 +4,13 @@ import { PrismaClient } from './generated/client.js';
 export { applyMigrations, migrationNames } from './apply-migrations.js';
 export { type CategorySlug, categories, categorySlugList, isCategorySlug } from './categories.js';
 export { GameStatus, Prisma, PrismaClient } from './generated/client.js';
-export type { Feed, Game, GameOrientation, HiddenReason } from './generated/client.js';
+export type {
+  Feed,
+  Game,
+  GameOrientation,
+  HiddenReason,
+  ReportReason,
+} from './generated/client.js';
 
 export function createPrismaClient(databaseUrl: string): PrismaClient {
   return new PrismaClient({ adapter: new PrismaPg(databaseUrl) });

@@ -17,7 +17,7 @@ function respondWith(status: number, body: string, headers: Record<string, strin
     baseUrl: 'http://api.test',
     fetch: async (request) => {
       requests.push(request);
-      return new Response(body, { status, headers });
+      return new Response(body || null, { status, headers });
     },
   });
   return { client, requests };
@@ -181,5 +181,97 @@ describe('API client', () => {
 
     expect(failure).toBeInstanceOf(ApiError);
     expect(failure).toMatchObject({ status: 502, code: 'INTERNAL_ERROR', requestId: 'req-2' });
+  });
+
+  it('creates a Challenge link with the Game and line and returns it unwrapped', async () => {
+    const created = {
+      code: 'abcd2345',
+      url: 'http://web.test/c/abcd2345',
+      message: 'Play this with me',
+    };
+    const { client, requests } = respondWith(201, JSON.stringify({ data: created }), {
+      'content-type': 'application/json',
+    });
+
+    expect(
+      await client.createChallenge({ gameSlug: 'master-chess', messageKey: 'play-with-me' }),
+    ).toEqual(created);
+    expect(requests[0]?.method).toBe('POST');
+    expect(requests[0]?.url).toBe('http://api.test/v1/challenges');
+    expect(await requests[0]?.json()).toEqual({
+      gameSlug: 'master-chess',
+      messageKey: 'play-with-me',
+    });
+  });
+
+  it('lists the preset lines unwrapped', async () => {
+    const lines = [{ key: 'play-with-me', text: 'Play this with me' }];
+    const { client, requests } = respondWith(200, JSON.stringify({ data: lines }), {
+      'content-type': 'application/json',
+    });
+
+    expect(await client.listChallengeLines()).toEqual(lines);
+    expect(requests[0]?.url).toBe('http://api.test/v1/challenges/lines');
+  });
+
+  it('gets a Challenge link by code and returns it unwrapped', async () => {
+    const challenge = {
+      code: 'abcd2345',
+      gameSlug: 'master-chess',
+      messageKey: 'play-with-me',
+      message: 'Play this with me',
+    };
+    const { client, requests } = respondWith(200, JSON.stringify({ data: challenge }), {
+      'content-type': 'application/json',
+    });
+
+    expect(await client.getChallenge('abcd2345')).toEqual(challenge);
+    expect(requests[0]?.url).toBe('http://api.test/v1/challenges/abcd2345');
+  });
+
+  it('counts an open of a Challenge link and throws CHALLENGE_NOT_FOUND for an unknown one', async () => {
+    const counted = respondWith(204, '');
+    await counted.client.countChallengeOpen('abcd2345');
+    expect(counted.requests[0]?.method).toBe('POST');
+    expect(counted.requests[0]?.url).toBe('http://api.test/v1/challenges/abcd2345/opens');
+
+    const unknown = respondWith(
+      404,
+      JSON.stringify({ error: { code: 'CHALLENGE_NOT_FOUND', message: 'x', requestId: 'req-4' } }),
+      { 'content-type': 'application/json' },
+    );
+    const failure = await unknown.client.countChallengeOpen('zzzz2345').catch((e: unknown) => e);
+    expect(failure).toMatchObject({ status: 404, code: 'CHALLENGE_NOT_FOUND' });
+  });
+
+  it('sends a report and throws RATE_LIMITED when it is refused', async () => {
+    const sent = respondWith(202, '');
+    await sent.client.createReport({ gameSlug: 'master-chess', reason: 'not-loading' });
+    expect(sent.requests[0]?.method).toBe('POST');
+    expect(sent.requests[0]?.url).toBe('http://api.test/v1/reports');
+    expect(await sent.requests[0]?.json()).toEqual({
+      gameSlug: 'master-chess',
+      reason: 'not-loading',
+    });
+
+    const limited = respondWith(
+      429,
+      JSON.stringify({ error: { code: 'RATE_LIMITED', message: 'x', requestId: 'req-5' } }),
+      { 'content-type': 'application/json' },
+    );
+    const failure = await limited.client
+      .createReport({ gameSlug: 'master-chess', reason: 'stuck' })
+      .catch((e: unknown) => e);
+    expect(failure).toMatchObject({ status: 429, code: 'RATE_LIMITED' });
+  });
+
+  it('lists the report reasons unwrapped', async () => {
+    const reasons = [{ key: 'stuck', text: 'It freezes or gets stuck' }];
+    const { client, requests } = respondWith(200, JSON.stringify({ data: reasons }), {
+      'content-type': 'application/json',
+    });
+
+    expect(await client.listReportReasons()).toEqual(reasons);
+    expect(requests[0]?.url).toBe('http://api.test/v1/reports/reasons');
   });
 });

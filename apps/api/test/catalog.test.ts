@@ -263,6 +263,39 @@ describe('the Catalog over HTTP', () => {
       await prisma.game.updateMany({ data: { featured: false } });
     });
 
+    it('lists only active Same-screen 2-player Games, page by page, when asked', async () => {
+      await prisma.game.update({
+        where: { slug: 'mahjong-lines' },
+        data: { sameScreenTwoPlayer: true },
+      });
+
+      const firstPage = await listGames('?sameScreen=true&limit=1');
+      const secondPage = await listGames(
+        `?sameScreen=true&limit=1&cursor=${firstPage.meta.nextCursor}`,
+      );
+
+      expect(Object.keys(firstPage)).toEqual(['data', 'meta']);
+      expect(firstPage.meta.nextCursor).toEqual(expect.any(String));
+      expect(secondPage.meta.nextCursor).toBeNull();
+      expect([...firstPage.data, ...secondPage.data].map((game) => game.slug).sort()).toEqual([
+        'backgammon',
+        'master-chess',
+      ]);
+      await prisma.game.update({
+        where: { slug: 'mahjong-lines' },
+        data: { sameScreenTwoPlayer: false },
+      });
+    });
+
+    it('rejects sameScreen=yes as VALIDATION_FAILED', async () => {
+      const response = await fetch(`${api.baseUrl}/v1/games?sameScreen=yes`);
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({
+        error: { code: 'VALIDATION_FAILED', details: [{ field: 'sameScreen' }] },
+      });
+    });
+
     it('lists only the active Games of one Tag', async () => {
       const { data } = await listGames('?tag=brain-training&limit=100');
 

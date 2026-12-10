@@ -30,6 +30,16 @@ describe('worker env schema', () => {
     ).toThrow(/^Invalid environment variables[^\n]*\n {2}PLAYGAMA_EXPORT_URL: [^\n]*$/);
   });
 
+  it('boots without a Playgama game origin and refuses one that is not http(s)', () => {
+    expect(loadEnv(required).PLAYGAMA_GAME_ORIGIN).toBeUndefined();
+    expect(
+      loadEnv({ ...required, PLAYGAMA_GAME_ORIGIN: 'http://127.0.0.1:3002' }).PLAYGAMA_GAME_ORIGIN,
+    ).toBe('http://127.0.0.1:3002');
+    expect(() => loadEnv({ ...required, PLAYGAMA_GAME_ORIGIN: 'playgama.com' })).toThrow(
+      /^Invalid environment variables[^\n]*\n {2}PLAYGAMA_GAME_ORIGIN: [^\n]*$/,
+    );
+  });
+
   it('boots without a Playgama partner ID and keeps one when set', () => {
     expect(loadEnv(required).PLAYGAMA_CLID).toBeUndefined();
     expect(loadEnv({ ...required, PLAYGAMA_CLID: 'test-clid-123' }).PLAYGAMA_CLID).toBe(

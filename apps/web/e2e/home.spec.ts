@@ -74,12 +74,27 @@ test('no Game shows twice in the rows above the Categories', async ({ page }) =>
   expect(new Set([pickHref, ...hrefs]).size).toBe(hrefs.length + 1);
 });
 
-test('the two-player panel puts two Games side by side', async ({ page }) => {
+test('the two-player panel puts two Same-screen 2-player Games side by side', async ({ page }) => {
   await page.goto('/');
 
-  await expect(
-    page.getByRole('region', { name: 'Two players, one screen' }).getByRole('link'),
-  ).toHaveCount(2);
+  const links = page
+    .getByRole('region', { name: 'Two players, one screen' })
+    .locator('a[href^="/game/"]');
+  await expect(links).toHaveCount(2);
+  expect(
+    (await links.evaluateAll((all) => all.map((link) => link.getAttribute('href')))).sort(),
+  ).toEqual(['/game/backgammon', '/game/master-chess']);
+});
+
+test('the two-player panel leads to every Same-screen 2-player Game', async ({ page }) => {
+  await page.goto('/');
+
+  await page
+    .getByRole('region', { name: 'Two players, one screen' })
+    .getByRole('link', { name: 'See all' })
+    .click();
+
+  await expect(page).toHaveURL('/two-player');
 });
 
 test('the page ends with the Categories and a way to every Game, with no endless scroll', async ({

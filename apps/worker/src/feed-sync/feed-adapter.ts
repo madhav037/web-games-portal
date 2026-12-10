@@ -20,6 +20,7 @@ export type FeedOwnedFields = Pick<
   | 'embedUrl'
   | 'thumbnailUrl'
   | 'squareThumbnailUrl'
+  | 'sameScreenTwoPlayer'
 >;
 
 export type FilterReason = (typeof filterReasons)[number];

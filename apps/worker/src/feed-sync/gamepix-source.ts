@@ -148,6 +148,7 @@ function feedOwnedFields(entry: GamepixEntry, sid: string): FeedOwnedFields {
     embedUrl: withSearchParam(entry.url, 'sid', sid),
     thumbnailUrl: entry.banner_image ?? entry.image ?? '',
     squareThumbnailUrl: entry.banner_image ? (entry.image ?? null) : null,
+    sameScreenTwoPlayer: false,
   };
 }
 

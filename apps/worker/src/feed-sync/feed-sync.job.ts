@@ -23,7 +23,12 @@ export class FeedSyncJob implements OnApplicationBootstrap {
       if (!feed) {
         throw new Error(`No source for Feed "${feedName}"`);
       }
-      const gameSlugs = await syncFeed(this.prisma, feedName, feed.adapter);
+      let gameSlugs: string[];
+      try {
+        gameSlugs = await syncFeed(this.prisma, feedName, feed.adapter);
+      } finally {
+        await this.jobQueue.add('health-check', { version: 1, feedName });
+      }
       if (gameSlugs.length > 0) {
         await this.jobQueue.add('cache-purge', { version: 1, gameSlugs });
       }

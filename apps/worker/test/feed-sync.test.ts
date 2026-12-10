@@ -52,14 +52,20 @@ describe('feed-sync job', () => {
   let feedSyncQueue: Queue;
   let feedSyncEvents: QueueEvents;
   let cachePurgeQueue: Queue;
+  let healthCheckQueue: Queue;
   let catalog: unknown[];
   let downloadError: Error | undefined;
+  let deadGamePages: Set<string>;
   let stderr: MockInstance<typeof process.stderr.write>;
+  const gamePages = createServer((request, response) =>
+    response.writeHead(deadGamePages.has(request.url ?? '') ? 404 : 200).end(),
+  );
 
   beforeAll(async () => {
     [postgres, redis] = await Promise.all([
       new PostgreSqlContainer('postgres:18-alpine').start(),
       new RedisContainer('redis:8-alpine').start(),
+      new Promise<void>((resolve) => gamePages.listen(0, '127.0.0.1', resolve)),
     ]);
     const databaseUrl = postgres.getConnectionUri();
     const connection = { url: redis.getConnectionUrl() };
@@ -70,6 +76,7 @@ describe('feed-sync job', () => {
     feedSyncQueue = new Queue('feed-sync', { connection });
     feedSyncEvents = new QueueEvents('feed-sync', { connection });
     cachePurgeQueue = new Queue('cache-purge', { connection });
+    healthCheckQueue = new Queue('health-check', { connection });
     await feedSyncEvents.waitUntilReady();
   });
 
@@ -79,19 +86,30 @@ describe('feed-sync job', () => {
     await feedSyncQueue?.close();
     await feedSyncEvents?.close();
     await cachePurgeQueue?.close();
+    await healthCheckQueue?.close();
     await prisma?.$disconnect();
+    await new Promise<void>((resolve) => gamePages.close(() => resolve()));
     await Promise.all([postgres?.stop(), redis?.stop()]);
   });
 
   beforeEach(async () => {
-    await prisma.$executeRaw`TRUNCATE game_categories, game_tags, categories, tags, feed_sync_runs, games, feeds`;
+    await prisma.$executeRaw`TRUNCATE reports, challenges, game_categories, game_tags, categories, tags, game_health_checks, health_check_runs, feed_sync_runs, games, feeds`;
     await cachePurgeQueue.obliterate({ force: true });
+    await healthCheckQueue.obliterate({ force: true });
     catalog = playgamaSample;
     downloadError = undefined;
+    deadGamePages = new Set();
     stderr = vi.spyOn(process.stderr, 'write');
   });
 
-  afterEach(() => stderr.mockRestore());
+  afterEach(async () => {
+    stderr.mockRestore();
+    await vi.waitFor(
+      async () =>
+        expect(await healthCheckQueue.getJobCountByTypes('waiting', 'active', 'delayed')).toBe(0),
+      { timeout: 20_000, interval: 100 },
+    );
+  });
 
   function feedSyncLogs(): unknown[] {
     return stderr.mock.calls
@@ -146,6 +164,7 @@ describe('feed-sync job', () => {
         DATABASE_URL: postgres.getConnectionUri(),
         REDIS_URL: redis.getConnectionUrl(),
         INDEXNOW_ENDPOINT: 'http://127.0.0.1:9/indexnow',
+        PLAYGAMA_GAME_ORIGIN: `http://127.0.0.1:${(gamePages.address() as AddressInfo).port}`,
         ...extraEnv,
       }),
       {
@@ -461,7 +480,7 @@ describe('feed-sync job', () => {
     return games.map((game) => [game.feedGameId, game.status, game.hiddenReason]);
   }
 
-  it('never changes a manual or broken Game, whether filtered, clean or gone from the download', async () => {
+  it('never changes a manual Game, and lets a sync reason replace broken while a clean broken Game stays broken', async () => {
     const entries = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((id) => playgamaEntry(id));
     catalog = [...entries, playgamaEntry('x'), playgamaEntry('y')];
     await syncFeed('Playgama');
@@ -471,22 +490,29 @@ describe('feed-sync job', () => {
     await set('b', { status: 'hidden', hiddenReason: 'manual' });
     await set('x', { status: 'hidden', hiddenReason: 'manual' });
     await set('c', { status: 'broken' });
+    await set('d', { status: 'broken' });
     await set('y', { status: 'broken' });
+    deadGamePages.add('/export/game/game-c');
 
     catalog = [
       playgamaEntry('a'),
       playgamaEntry('b', { title: 'Skibidi Mansion' }),
-      ...entries.slice(2),
+      playgamaEntry('c'),
+      playgamaEntry('d', { title: 'Skibidi Tower' }),
+      ...entries.slice(4),
     ];
     await syncFeed('Playgama');
     await syncFeed('Playgama');
 
-    expect((await statuses()).filter(([id]) => ['a', 'b', 'c', 'x', 'y'].includes(id))).toEqual([
+    expect(
+      (await statuses()).filter(([id]) => ['a', 'b', 'c', 'd', 'x', 'y'].includes(id)),
+    ).toEqual([
       ['a', 'hidden', 'manual'],
       ['b', 'hidden', 'manual'],
       ['c', 'broken', null],
+      ['d', 'hidden', 'brand'],
       ['x', 'hidden', 'manual'],
-      ['y', 'broken', null],
+      ['y', 'hidden', 'removedFromFeed'],
     ]);
   });
 
@@ -559,6 +585,36 @@ describe('feed-sync job', () => {
       ['109413', 'hidden', 'brand'],
       ['112101', 'hidden', 'brand'],
     ]);
+  });
+
+  it('flags the hand-listed Same-screen 2-player Games, clears the flag on the rest and changes nothing on a second run', async () => {
+    await syncFeed('Playgama');
+    await prisma.game.update({
+      where: { slug: 'master-chess' },
+      data: { sameScreenTwoPlayer: false },
+    });
+    await prisma.game.update({
+      where: { slug: 'golf-orbit' },
+      data: { sameScreenTwoPlayer: true },
+    });
+    const flagged = async () =>
+      (
+        await prisma.game.findMany({
+          where: { sameScreenTwoPlayer: true },
+          orderBy: { feedGameId: 'asc' },
+          select: { feedGameId: true },
+        })
+      ).map(({ feedGameId }) => feedGameId);
+
+    await syncFeed('Playgama');
+    const afterFirstRun = await prisma.game.findMany({ orderBy: { id: 'asc' } });
+    await syncFeed('Playgama');
+
+    expect(await flagged()).toEqual(['86262', '98051']);
+    expect(await prisma.game.findMany({ orderBy: { id: 'asc' } })).toEqual(afterFirstRun);
+    expect(
+      await prisma.feedSyncRun.findFirstOrThrow({ orderBy: { startedAt: 'desc' } }),
+    ).toMatchObject({ status: 'ok', added: 0, updated: 0 });
   });
 
   it('hides a Game missing from the download as removed-from-feed and recomputes it when it returns', async () => {
@@ -1239,6 +1295,17 @@ describe('feed-sync job', () => {
       gameSlugs: ['game-1', 'mahjong-lines', 'master-chess'],
     });
   });
+
+  it('queues a health-check of the Feed after an ok run and after a failed run', async () => {
+    await syncFeed('Playgama');
+    downloadError = new Error('Playgama export answered HTTP 503 at offset 0');
+    await deadLetterOf('feed-sync', { version: 1, feedName: 'Playgama' });
+
+    const jobs = await healthCheckQueue.getJobs(['waiting', 'active', 'completed', 'failed']);
+    expect(jobs.map((job): unknown => job.data)).toEqual(
+      Array(4).fill({ version: 1, feedName: 'Playgama' }),
+    );
+  }, 20_000);
 
   describe("calling web's revalidate endpoint", () => {
     const revalidateSecret = 'test-revalidate-secret-0123456789abcdef';
