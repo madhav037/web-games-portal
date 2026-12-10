@@ -702,6 +702,229 @@
           "Challenges"
         ]
       }
+    },
+    "/v1/auth/email-link": {
+      "post": {
+        "operationId": "AuthController_requestEmailLink",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestEmailLink"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Answered for every address, known or not"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN_ORIGIN for a write from another site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED above 3 per address per 15 minutes or 10 per IP per hour",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "EMAIL_NOT_SENT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/v1/auth/email-link/confirm": {
+      "post": {
+        "operationId": "AuthController_confirmEmailLink",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmEmailLink"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Signed in: sets the __Host-session cookie"
+          },
+          "403": {
+            "description": "AGE_REQUIRED when the link would create an Account without an age answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "LINK_EXPIRED for a used, expired or unknown link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED above 10 per IP per 15 minutes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/v1/auth/sign-out": {
+      "post": {
+        "operationId": "AuthController_signOut",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "This session has ended and its cookie is cleared"
+          },
+          "403": {
+            "description": "FORBIDDEN_ORIGIN for a write from another site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/v1/me": {
+      "get": {
+        "operationId": "AuthController_me",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The signed-in Account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN_ORIGIN for a write from another site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Auth"
+        ]
+      }
     }
   },
   "info": {
@@ -722,9 +945,14 @@
           "GAME_NOT_FOUND",
           "TAG_NOT_FOUND",
           "CHALLENGE_NOT_FOUND",
+          "NOT_SIGNED_IN",
+          "FORBIDDEN_ORIGIN",
+          "AGE_REQUIRED",
+          "LINK_EXPIRED",
           "RATE_LIMITED",
           "INTERNAL_ERROR",
-          "SERVICE_UNAVAILABLE"
+          "SERVICE_UNAVAILABLE",
+          "EMAIL_NOT_SENT"
         ]
       },
       "ErrorDetail": {
@@ -1309,6 +1537,62 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/Challenge"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "RequestEmailLink": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "ageConfirmed": {
+            "type": "boolean",
+            "description": "The device's answer to the age screen: true when 13 or older. Needed only to create an Account"
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
+      "ConfirmEmailLink": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "The token from the sign-in link"
+          },
+          "ageConfirmed": {
+            "type": "boolean",
+            "description": "The device's answer to the age screen: true when 13 or older. Needed only to create an Account"
+          }
+        },
+        "required": [
+          "token"
+        ]
+      },
+      "Me": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "format": "email"
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
+      "MeResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Me"
           }
         },
         "required": [
