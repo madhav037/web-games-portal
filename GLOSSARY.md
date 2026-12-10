@@ -27,7 +27,7 @@ A finer descriptor of a Game taken from its Feed (e.g. "mahjong solitaire"); a G
 _Avoid_: Keyword, label
 
 **Hidden**:
-A Game kept in the Catalog but not shown to players, always with a reason: it uses another company's brand, it is not Family-safe, it is hosted somewhere its Feed's revenue share may not cover, its Feed removed it, or an Admin hid it. A Game an Admin hid stays hidden whatever its Feed does.
+A Game kept in the Catalog but not shown to players, always with a reason: it uses another company's brand, it is not Family-safe, it is hosted somewhere its Feed's revenue share may not cover, its Feed removed it, it is below the Feed's quality floor, a better copy of the same Game is on another Feed, or an Admin hid it. A Game an Admin hid stays hidden whatever its Feed does.
 _Avoid_: Deleted, blocked, removed
 
 **Family-safe**:
@@ -43,7 +43,7 @@ A Game hand-picked to appear in the home page's featured row.
 _Avoid_: Promoted, pinned
 
 **Partner ID**:
-The identifier a Feed gives us so plays of its games are attributed to us for revenue share (Playgama calls it `clid`).
+The identifier a Feed gives us so plays of its games are attributed to us for revenue share (Playgama calls it `clid`; GamePix calls it `sid`).
 _Avoid_: Affiliate code, publisher key
 
 ### Keeping the Catalog healthy
