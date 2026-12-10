@@ -15,6 +15,7 @@
     "db:migrate": "pnpm --filter @wgp/db migrate:deploy",
     "feed-sync": "pnpm --filter @wgp/worker feed-sync",
     "health-check": "pnpm --filter @wgp/worker health-check",
+    "reported-games-check": "pnpm --filter @wgp/worker reported-games-check",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

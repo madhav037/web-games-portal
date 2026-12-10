@@ -32,6 +32,7 @@
     "start": "node dist/main.js",
     "feed-sync": "tsc -p tsconfig.build.json && node dist/queue-feed-job.js feed-sync",
     "health-check": "tsc -p tsconfig.build.json && node dist/queue-feed-job.js health-check",
+    "reported-games-check": "tsc -p tsconfig.build.json && node dist/queue-feed-job.js reported-games-check",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   }

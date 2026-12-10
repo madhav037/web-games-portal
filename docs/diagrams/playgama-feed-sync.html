@@ -197,7 +197,11 @@
             <code>health-check</code> job for the Feed, which probes each active and broken Game's page,
             marks a Game that fails twice <code>broken</code> and makes a broken Game that answers
             again <code>active</code>. When more than 20% fail, it marks none broken (safety stop) but
-            still brings Games back.
+            still brings Games back. Separately, a <code>reported-games-check</code> job runs every 15
+            minutes: it takes up to 20 active Playgama Games with a <code>not-loading</code> or
+            <code>stuck</code> report newer than their last check (oldest report first, skipping Games
+            checked in the last 15 minutes), probes each, probes a failure again 30 seconds later, and
+            marks a Game that fails both <code>broken</code>, with no safety stop.
           </li>
         </ol>
       </figure>

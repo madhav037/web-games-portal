@@ -8,4 +8,5 @@ export type {
   JobPayloads,
   JobProcessor,
   JobQueue,
+  ReportedGamesCheckPayloadV1,
 } from './job-queue.js';

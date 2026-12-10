@@ -7,7 +7,8 @@ import { apiBaseUrl, fakePlaygamaUrl } from './site';
 
 test.beforeEach(blockGameHosts);
 
-const gameLink = (page: Page) => page.getByRole('main').locator('a[href="/game/tile-valley"]');
+const gameLink = (page: Page, slug = 'tile-valley') =>
+  page.getByRole('main').locator(`a[href="/game/${slug}"]`);
 
 const pagesListingTheGame = ['/', '/category/puzzle', '/search?q=tile%20valley'];
 
@@ -23,8 +24,8 @@ function runHealthCheck() {
   execFileSync('pnpm', ['--workspace-root', 'health-check'], { stdio: 'inherit' });
 }
 
-async function gameStatus(request: APIRequestContext) {
-  return (await request.get(`${apiBaseUrl}/v1/games/tile-valley`)).status();
+async function gameStatus(request: APIRequestContext, slug = 'tile-valley') {
+  return (await request.get(`${apiBaseUrl}/v1/games/${slug}`)).status();
 }
 
 async function listedSlugs(request: APIRequestContext) {
@@ -33,11 +34,23 @@ async function listedSlugs(request: APIRequestContext) {
   return data.map(({ slug }) => slug).sort();
 }
 
-function safetyStops() {
+function workerLogLinesWith(text: string) {
   return readFileSync(workerLog, 'utf8')
     .split('\n')
-    .filter((line) => line.includes('safety-stop')).length;
+    .filter((line) => line.includes(text)).length;
 }
+
+function ageLastCheck(slug: string) {
+  execFileSync('pnpm', ['--filter', '@wgp/db', 'exec', 'prisma', 'db', 'execute', '--stdin'], {
+    input: `UPDATE game_health_checks SET checked_at = now() - interval '16 minutes'
+      WHERE game_id = (SELECT id FROM games WHERE slug = '${slug}')`,
+    stdio: ['pipe', 'inherit', 'inherit'],
+  });
+}
+
+const safetyStops = () => workerLogLinesWith('safety-stop');
+
+const fullHealthCheckRuns = () => workerLogLinesWith('Health check run');
 
 test('a Game whose page stops answering leaves the site after the health check', async ({
   page,
@@ -88,6 +101,45 @@ test('a broken Game whose page answers again comes back after the health check',
     expect(response?.status()).toBe(200);
   }).toPass({ timeout: 30_000 });
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tile Valley');
+});
+
+test('a Game reported as not loading leaves the site after the reported-games check alone', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(180_000);
+  const slug = 'mahjong-lines';
+  const listingPaths = ['/', '/category/puzzle'];
+  expect(await listedSlugs(request)).toContain(slug);
+  const fullRunsBefore = fullHealthCheckRuns();
+
+  await switchInFake(request, slug, 'broken');
+  ageLastCheck(slug);
+  const reported = await request.post(`${apiBaseUrl}/v1/reports`, {
+    data: { gameSlug: slug, reason: 'not-loading' },
+  });
+  expect(reported.status()).toBe(202);
+  execFileSync('pnpm', ['--workspace-root', 'reported-games-check'], { stdio: 'inherit' });
+
+  await expect.poll(() => gameStatus(request, slug), { timeout: 90_000 }).toBe(404);
+  expect(await listedSlugs(request)).not.toContain(slug);
+  for (const path of listingPaths) {
+    await expect(async () => {
+      await page.goto(path);
+      await expect(gameLink(page, slug)).toHaveCount(0);
+    }).toPass({ timeout: 30_000 });
+  }
+  expect(fullHealthCheckRuns()).toBe(fullRunsBefore);
+
+  await switchInFake(request, slug, 'fixed');
+  runHealthCheck();
+  await expect.poll(() => gameStatus(request, slug), { timeout: 60_000 }).toBe(200);
+  for (const path of listingPaths) {
+    await expect(async () => {
+      await page.goto(path);
+      await expect(gameLink(page, slug).first()).toBeVisible();
+    }).toPass({ timeout: 30_000 });
+  }
 });
 
 test('the health check changes nothing when every Game page fails at once', async ({ request }) => {
