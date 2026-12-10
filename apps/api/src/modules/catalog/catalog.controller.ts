@@ -17,6 +17,8 @@ import {
   type GameDto,
   GameList,
   GameResponse,
+  type GamesLikeDto,
+  GamesLikeResponse,
   ListGamesQuery,
   RandomGameResponse,
   type RankedGameDto,
@@ -120,6 +122,21 @@ export class CatalogController {
     @Query() query: SimilarGamesQuery,
   ): Promise<Page<SimilarGameDto>> {
     return this.catalog.listSimilarGames(slug, query);
+  }
+
+  @Get('games/:slug/games-like')
+  @Header('Cache-Control', catalogCacheControl)
+  @ApiOkResponse({
+    description:
+      'The close matches of an active Game for its "games like" page, closest first, with what each shares',
+    type: GamesLikeResponse,
+  })
+  @ApiNotFoundResponse({
+    description: 'GAME_NOT_FOUND for an unknown, Hidden or broken Game, or one with no close match',
+    type: ErrorResponse,
+  })
+  getGamesLike(@Param('slug') slug: string): Promise<GamesLikeDto> {
+    return this.catalog.getGamesLike(slug);
   }
 
   @Get('categories')

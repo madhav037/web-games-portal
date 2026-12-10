@@ -116,6 +116,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/games/{slug}/games-like": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CatalogController_getGamesLike"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/categories": {
         parameters: {
             query?: never;
@@ -894,6 +910,62 @@ export interface components {
             data: components["schemas"]["SimilarGame"][];
             meta: components["schemas"]["PageMeta"];
         };
+        TagName: {
+            slug: string;
+            name: string;
+        };
+        GamesLikeGame: {
+            slug: string;
+            title: string;
+            /** Format: uri */
+            thumbnailUrl: string;
+            /** @description Most specific Category first */
+            categories: components["schemas"]["Category"][];
+            /** @description Most specific Tag first */
+            tags: components["schemas"]["TagName"][];
+        };
+        GamesLikeItem: {
+            slug: string;
+            title: string;
+            /** Format: uri */
+            embedUrl: string;
+            /** Format: uri */
+            thumbnailUrl: string;
+            /**
+             * Format: uri
+             * @description Square art for tiles; fall back to thumbnailUrl when missing
+             */
+            squareThumbnailUrl?: string | null;
+            /** Format: date-time */
+            publishedAt: string;
+            /**
+             * Format: date-time
+             * @description When the Feed last changed the Game
+             */
+            updatedAt: string;
+            /** @description Hand-picked for the home page */
+            featured: boolean;
+            /** @description The Game’s most specific Category */
+            category: components["schemas"]["Category"] | null;
+            /** @description Categories shared with the Game, most specific first */
+            sharedCategories: components["schemas"]["Category"][];
+            /** @description Tags shared with the Game, most specific first */
+            sharedTags: components["schemas"]["TagName"][];
+            playsOnPhone: boolean;
+            playsOnPc: boolean;
+        };
+        GamesLike: {
+            game: components["schemas"]["GamesLikeGame"];
+            /** @description Close matches in the Catalog, before the list is capped */
+            matchCount: number;
+            /** @description Whether the Game has enough close matches for an indexable page */
+            indexable: boolean;
+            /** @description Closest matches first */
+            games: components["schemas"]["GamesLikeItem"][];
+        };
+        GamesLikeResponse: {
+            data: components["schemas"]["GamesLike"];
+        };
         CategorySummary: {
             slug: components["schemas"]["CategorySlug"];
             name: string;
@@ -1447,6 +1519,46 @@ export interface operations {
                 };
             };
             /** @description GAME_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CatalogController_getGamesLike: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The close matches of an active Game for its "games like" page, closest first, with what each shares */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GamesLikeResponse"];
+                };
+            };
+            /** @description GAME_NOT_FOUND for an unknown, Hidden or broken Game, or one with no close match */
             404: {
                 headers: {
                     [name: string]: unknown;

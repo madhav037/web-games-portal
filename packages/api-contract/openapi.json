@@ -407,6 +407,56 @@
         ]
       }
     },
+    "/v1/games/{slug}/games-like": {
+      "get": {
+        "operationId": "CatalogController_getGamesLike",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The close matches of an active Game for its \"games like\" page, closest first, with what each shares",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GamesLikeResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "GAME_NOT_FOUND for an unknown, Hidden or broken Game, or one with no close match",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Catalog"
+        ]
+      }
+    },
     "/v1/categories": {
       "get": {
         "operationId": "CatalogController_listCategories",
@@ -3779,6 +3829,182 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "TagName": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name"
+        ]
+      },
+      "GamesLikeGame": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "thumbnailUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "categories": {
+            "description": "Most specific Category first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Category"
+            }
+          },
+          "tags": {
+            "description": "Most specific Tag first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TagName"
+            }
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "thumbnailUrl",
+          "categories",
+          "tags"
+        ]
+      },
+      "GamesLikeItem": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "embedUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "thumbnailUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "squareThumbnailUrl": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true,
+            "description": "Square art for tiles; fall back to thumbnailUrl when missing"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the Feed last changed the Game"
+          },
+          "featured": {
+            "type": "boolean",
+            "description": "Hand-picked for the home page"
+          },
+          "category": {
+            "nullable": true,
+            "description": "The Game’s most specific Category",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Category"
+              }
+            ]
+          },
+          "sharedCategories": {
+            "description": "Categories shared with the Game, most specific first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Category"
+            }
+          },
+          "sharedTags": {
+            "maxItems": 3,
+            "description": "Tags shared with the Game, most specific first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TagName"
+            }
+          },
+          "playsOnPhone": {
+            "type": "boolean"
+          },
+          "playsOnPc": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "embedUrl",
+          "thumbnailUrl",
+          "publishedAt",
+          "updatedAt",
+          "featured",
+          "category",
+          "sharedCategories",
+          "sharedTags",
+          "playsOnPhone",
+          "playsOnPc"
+        ]
+      },
+      "GamesLike": {
+        "type": "object",
+        "properties": {
+          "game": {
+            "$ref": "#/components/schemas/GamesLikeGame"
+          },
+          "matchCount": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Close matches in the Catalog, before the list is capped"
+          },
+          "indexable": {
+            "type": "boolean",
+            "description": "Whether the Game has enough close matches for an indexable page"
+          },
+          "games": {
+            "maxItems": 24,
+            "description": "Closest matches first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GamesLikeItem"
+            }
+          }
+        },
+        "required": [
+          "game",
+          "matchCount",
+          "indexable",
+          "games"
+        ]
+      },
+      "GamesLikeResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/GamesLike"
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "CategorySummary": {

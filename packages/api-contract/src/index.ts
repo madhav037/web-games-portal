@@ -6,6 +6,8 @@ type Schemas = components['schemas'];
 export type Game = Schemas['Game'];
 export type GameDetail = Schemas['GameDetail'];
 export type SimilarGame = Schemas['SimilarGame'];
+export type GamesLike = Schemas['GamesLike'];
+export type GamesLikeItem = Schemas['GamesLikeItem'];
 export type GameOrientation = Schemas['GameOrientation'];
 export type Category = Schemas['Category'];
 export type CategorySummary = Schemas['CategorySummary'];
@@ -128,6 +130,10 @@ export function createApiClient(options: ClientOptions) {
       return unwrap(
         await client.GET('/v1/games/{slug}/similar', { params: { path: { slug }, query } }),
       );
+    },
+    async getGamesLike(slug: string): Promise<GamesLike> {
+      return unwrap(await client.GET('/v1/games/{slug}/games-like', { params: { path: { slug } } }))
+        .data;
     },
     async listPopularGames(query: RankingQuery = {}): Promise<Schemas['RankedGameList']> {
       return unwrap(await client.GET('/v1/popular-games', { params: { query } }));
