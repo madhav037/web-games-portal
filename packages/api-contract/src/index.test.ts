@@ -349,4 +349,26 @@ describe('API client', () => {
     expect(merged.requests[0]?.url).toBe('http://api.test/v1/library/merge');
     expect(await merged.requests[0]?.json()).toEqual({ recentlyPlayed: ['golf-orbit'] });
   });
+
+  it("rates a Game, takes the Rating back and reads the Account's own Ratings", async () => {
+    const liked = respondWith(204, '');
+    await liked.client.rateGame('golf-orbit', 1);
+    expect(liked.requests[0]?.method).toBe('PUT');
+    expect(liked.requests[0]?.url).toBe('http://api.test/v1/ratings/golf-orbit');
+    expect(await liked.requests[0]?.json()).toEqual({ value: 1 });
+
+    const removed = respondWith(204, '');
+    await removed.client.unrateGame('golf-orbit');
+    expect(removed.requests[0]?.method).toBe('DELETE');
+    expect(removed.requests[0]?.url).toBe('http://api.test/v1/ratings/golf-orbit');
+
+    const own = [{ slug: 'golf-orbit', value: -1 }];
+    const read = respondWith(200, JSON.stringify({ data: own }), {
+      'content-type': 'application/json',
+    });
+    expect(await read.client.getOwnRatings(['golf-orbit', 'master-chess'])).toEqual(own);
+    expect(read.requests[0]?.url).toBe(
+      'http://api.test/v1/me/ratings?slugs=golf-orbit%2Cmaster-chess',
+    );
+  });
 });

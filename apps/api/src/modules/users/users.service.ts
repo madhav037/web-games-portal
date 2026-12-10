@@ -1,6 +1,7 @@
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { PrismaClient } from '@wgp/db';
 import { Clock } from '../../common/clock.js';
+import { RatingTotals } from '../ratings/rating-totals.js';
 
 export interface GoogleAccount {
   subject: string;
@@ -15,6 +16,7 @@ export class UsersService implements OnModuleDestroy {
   constructor(
     private readonly prisma: PrismaClient,
     private readonly clock: Clock,
+    private readonly ratingTotals: RatingTotals,
   ) {}
 
   async exists(email: string): Promise<boolean> {
@@ -71,8 +73,13 @@ export class UsersService implements OnModuleDestroy {
   }
 
   async erase(id: string): Promise<void> {
+    const rated = await this.prisma.rating.findMany({
+      where: { userId: id },
+      select: { gameId: true },
+    });
     await this.prisma.$transaction([
       this.prisma.favorite.deleteMany({ where: { userId: id } }),
+      this.prisma.rating.deleteMany({ where: { userId: id } }),
       this.prisma.playHistory.deleteMany({ where: { userId: id } }),
       this.prisma.authIdentity.deleteMany({ where: { userId: id } }),
       this.prisma.challenge.updateMany({
@@ -84,6 +91,7 @@ export class UsersService implements OnModuleDestroy {
         data: { email: null, deletedAt: this.clock.now() },
       }),
     ]);
+    await this.ratingTotals.forget(rated.map(({ gameId }) => gameId));
   }
 
   async onModuleDestroy(): Promise<void> {

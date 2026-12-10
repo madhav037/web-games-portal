@@ -22,6 +22,8 @@ export type ConfirmEmailLink = Schemas['ConfirmEmailLink'];
 export type Me = Schemas['Me'];
 export type Library = Schemas['Library'];
 export type MergeLibrary = Schemas['MergeLibrary'];
+export type OwnRating = Schemas['OwnRating'];
+export type RatingValue = OwnRating['value'];
 export type ListGamesQuery = NonNullable<paths['/v1/games']['get']['parameters']['query']>;
 export type ListTagsQuery = NonNullable<paths['/v1/tags']['get']['parameters']['query']>;
 export type SearchGamesQuery = paths['/v1/search']['get']['parameters']['query'];
@@ -161,6 +163,19 @@ export function createApiClient(options: ClientOptions) {
     },
     async mergeLibrary(body: MergeLibrary): Promise<Library> {
       return unwrap(await client.POST('/v1/library/merge', { body })).data;
+    },
+    async rateGame(slug: string, value: RatingValue): Promise<void> {
+      expectOk(
+        await client.PUT('/v1/ratings/{slug}', { params: { path: { slug } }, body: { value } }),
+      );
+    },
+    async unrateGame(slug: string): Promise<void> {
+      expectOk(await client.DELETE('/v1/ratings/{slug}', { params: { path: { slug } } }));
+    },
+    async getOwnRatings(slugs: string[]): Promise<OwnRating[]> {
+      return unwrap(
+        await client.GET('/v1/me/ratings', { params: { query: { slugs: slugs.join(',') } } }),
+      ).data;
     },
   };
 }

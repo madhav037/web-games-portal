@@ -1,6 +1,13 @@
-import { type APIRequestContext, expect, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { blockGameHosts } from './block-game-hosts';
-import { linkMailedTo, openSignIn, uniqueEmail, useFreshClientIp } from './sign-in-steps';
+import {
+  comparableHtml,
+  linkMailedTo,
+  openSignIn,
+  signedInCookie,
+  uniqueEmail,
+  useFreshClientIp,
+} from './sign-in-steps';
 
 test.beforeEach(async ({ page }, testInfo) => {
   await blockGameHosts({ page });
@@ -121,57 +128,18 @@ test('a new Account from a device with no age answer asks the year on the confir
   await otherDevice.close();
 });
 
-async function signedInCookie(request: APIRequestContext, baseURL: string): Promise<string> {
-  const email = uniqueEmail('html');
-  const headers = { origin: baseURL, 'x-forwarded-for': '192.0.2.251' };
-  const asked = await request.post('/v1/auth/email-link', {
-    headers,
-    data: { email, ageConfirmed: true },
-  });
-  expect(asked.status()).toBe(202);
-  const token = new URL(await linkMailedTo(request, email)).searchParams.get('token');
-  const confirmed = await request.post('/v1/auth/email-link/confirm', {
-    headers,
-    data: { token },
-  });
-  expect(confirmed.status()).toBe(204);
-  const cookie = confirmed
-    .headersArray()
-    .find(
-      ({ name, value }) =>
-        name.toLowerCase() === 'set-cookie' && value.startsWith('__Host-session='),
-    );
-  return cookie?.value.split(';')[0] ?? '';
-}
-
-const flightChunk = /<script>self\.__next_f\.push\(\[1,"([^]*?)"\]\)<\/script>/g;
-const surprisePick = /\/game\/[a-z0-9-]+(?=(?:(?!\/game\/)[^]){0,160}?icon)/g;
-
-const comparable = (html: string) => {
-  const flight = [...html.matchAll(flightChunk)].map(([, chunk]) => chunk).join('');
-  return [
-    ...html.replace(flightChunk, '').split('<'),
-    ...flight
-      .replace(surprisePick, '/game/surprise')
-      .replace(/\$L?[0-9a-f]+(?::\w+)*/g, '$')
-      .split(/\\n|[0-9a-f]{1,3}:(?:T[0-9a-f]+,)?/),
-  ]
-    .map((part) => part.replace(/\$L?[0-9a-f]+\b/g, '$').replace(/\b([SBP]):\d+\b/g, '$1:'))
-    .sort();
-};
-
 test('public pages are the same HTML signed in and signed out', async ({ playwright, baseURL }) => {
   const site = baseURL ?? 'http://localhost:3000';
   const signedIn = await playwright.request.newContext({ baseURL: site });
   const signedOut = await playwright.request.newContext({ baseURL: site });
-  const cookie = await signedInCookie(signedIn, site);
+  const cookie = await signedInCookie(signedIn, site, '192.0.2.251');
   expect((await signedIn.get('/v1/me', { headers: { cookie } })).status()).toBe(200);
 
   for (const path of ['/', '/game/golf-orbit', '/browse']) {
     await signedOut.get(path);
     const without = await (await signedOut.get(path)).text();
     const withCookie = await (await signedIn.get(path, { headers: { cookie } })).text();
-    expect(comparable(withCookie)).toEqual(comparable(without));
+    expect(comparableHtml(withCookie)).toEqual(comparableHtml(without));
   }
   await signedIn.dispose();
   await signedOut.dispose();

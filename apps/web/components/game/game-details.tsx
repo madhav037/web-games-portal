@@ -3,6 +3,7 @@ import { lookOf } from '../../lib/category-looks';
 import { listChallengeLinesOrNone } from '../../lib/games';
 import { Chip } from '../ui/chip';
 import { ClampedText } from '../ui/clamped-text';
+import { RatingButtons } from './rating-buttons';
 import { PlayWithMeButton } from './share-button';
 
 function devicesOf(game: GameDetail): string | null {
@@ -35,7 +36,10 @@ export async function GameHeading({ game }: { game: GameDetail }) {
           <span className="text-sm font-bold text-soft">{platformLine(game)}</span>
         </div>
       </div>
-      <PlayWithMeButton title={game.title} slug={game.slug} lines={lines} />
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+        <RatingButtons slug={game.slug} likedPercent={game.likedPercent} />
+        <PlayWithMeButton title={game.title} slug={game.slug} lines={lines} />
+      </div>
     </div>
   );
 }

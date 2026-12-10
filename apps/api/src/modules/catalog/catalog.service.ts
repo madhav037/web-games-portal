@@ -2,6 +2,7 @@ import { Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { isCategorySlug, Prisma, PrismaClient } from '@wgp/db';
 import { AppError } from '../../common/errors.js';
 import { Page } from '../../common/page.js';
+import { RatingTotals } from '../ratings/rating-totals.js';
 import { decodeGameCursor, encodeGameCursor } from './game-cursor.js';
 import type { CatalogSummaryDto } from './catalog-summary.dto.js';
 import type { CategoryDto, CategorySummaryDto } from './category.dto.js';
@@ -61,7 +62,10 @@ function mostSpecificFirst(links: SizedCategory[]): CategoryDto[] {
 
 @Injectable()
 export class CatalogService implements OnModuleDestroy {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(
+    private readonly prisma: PrismaClient,
+    private readonly ratingTotals: RatingTotals,
+  ) {}
 
   async listGames({
     cursor,
@@ -140,6 +144,7 @@ export class CatalogService implements OnModuleDestroy {
     const game = await this.prisma.game.findFirst({
       where: { slug, status: 'active' },
       select: {
+        id: true,
         ...gameFields,
         description: true,
         howToPlay: true,
@@ -151,8 +156,12 @@ export class CatalogService implements OnModuleDestroy {
       },
     });
     if (!game) throw new AppError('GAME_NOT_FOUND', 'Game not found');
-    const { categories, ...details } = game;
-    return { ...details, categories: mostSpecificFirst(categories) };
+    const { id, categories, ...details } = game;
+    return {
+      ...details,
+      categories: mostSpecificFirst(categories),
+      likedPercent: await this.ratingTotals.likedPercent(id),
+    };
   }
 
   async activeGameId(slug: string): Promise<string> {

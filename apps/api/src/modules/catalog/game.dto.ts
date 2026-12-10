@@ -77,6 +77,15 @@ export class GameDetailDto extends GameDto {
 
   @ApiProperty({ type: [CategoryDto], description: 'Most specific Category first' })
   categories!: CategoryDto[];
+
+  @ApiProperty({
+    type: 'integer',
+    nullable: true,
+    minimum: 0,
+    maximum: 100,
+    description: 'The whole-number share of Likes among Ratings; null below 20 Ratings',
+  })
+  likedPercent!: number | null;
 }
 
 @ApiSchema({ name: 'GameResponse' })
