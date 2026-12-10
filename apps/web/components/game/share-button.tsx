@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { browserApi, defaultChallengeLine } from '../../lib/browser-api';
+import { gamePath } from '../../lib/seo';
 import { siteName } from '../../lib/site';
 import { Button } from '../ui/button';
 import { Icon } from '../ui/icon';
@@ -13,7 +15,29 @@ const statusText: Record<ShareState, string> = {
   failed: 'Could not copy the link',
 };
 
-function useShareGame(title: string) {
+const createTimeoutMs = 3000;
+
+type Shared = { title: string; text: string; url: string };
+
+async function challengeOrGameLink(title: string, slug: string): Promise<Shared> {
+  try {
+    const { url, message } = await browserApi(AbortSignal.timeout(createTimeoutMs)).createChallenge(
+      {
+        gameSlug: slug,
+        messageKey: defaultChallengeLine,
+      },
+    );
+    return { title, text: message, url };
+  } catch {
+    return {
+      title,
+      text: `Play ${title} with me on ${siteName}`,
+      url: new URL(gamePath(slug), window.location.origin).href,
+    };
+  }
+}
+
+function useShareGame(title: string, slug: string) {
   const [state, setState] = useState<ShareState>('idle');
 
   useEffect(() => {
@@ -23,14 +47,13 @@ function useShareGame(title: string) {
   }, [state]);
 
   async function share() {
-    const url = window.location.href.split('#')[0] ?? window.location.href;
-    const data = { title, text: `Play ${title} with me on ${siteName}`, url };
+    const data = await challengeOrGameLink(title, slug);
     if (navigator.share && navigator.canShare?.(data) && matchMedia('(pointer: coarse)').matches) {
       await navigator.share(data).catch(() => undefined);
       return;
     }
     try {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(data.url);
       setState('copied');
     } catch {
       setState('failed');
@@ -48,8 +71,10 @@ function ShareStatus({ state }: { state: ShareState }) {
   );
 }
 
-export function ShareIconButton({ title }: { title: string }) {
-  const { share, state } = useShareGame(title);
+type ShareProps = { title: string; slug: string };
+
+export function ShareIconButton({ title, slug }: ShareProps) {
+  const { share, state } = useShareGame(title, slug);
   return (
     <span className="relative">
       <Button
@@ -73,8 +98,8 @@ export function ShareIconButton({ title }: { title: string }) {
   );
 }
 
-export function PlayWithMeButton({ title }: { title: string }) {
-  const { share, state } = useShareGame(title);
+export function PlayWithMeButton({ title, slug }: ShareProps) {
+  const { share, state } = useShareGame(title, slug);
   return (
     <div>
       <Button variant="sun" onClick={() => void share()}>

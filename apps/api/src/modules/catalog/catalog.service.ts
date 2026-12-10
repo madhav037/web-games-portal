@@ -69,6 +69,7 @@ export class CatalogService implements OnModuleDestroy {
     category,
     tag,
     featured,
+    sameScreen,
   }: ListGamesQuery): Promise<Page<GameDto>> {
     const after = cursor === undefined ? undefined : decodeGameCursor(cursor);
     const rows = await this.prisma.game.findMany({
@@ -77,6 +78,7 @@ export class CatalogService implements OnModuleDestroy {
         ...(category && { categories: { some: { category: { slug: category } } } }),
         ...(tag && { tags: { some: { tag: { slug: tag } } } }),
         ...(featured !== undefined && { featured }),
+        ...(sameScreen !== undefined && { sameScreenTwoPlayer: sameScreen }),
         ...(after && {
           OR: [
             { publishedAt: { lt: after.publishedAt } },
@@ -151,6 +153,23 @@ export class CatalogService implements OnModuleDestroy {
     if (!game) throw new AppError('GAME_NOT_FOUND', 'Game not found');
     const { categories, ...details } = game;
     return { ...details, categories: mostSpecificFirst(categories) };
+  }
+
+  async activeGameId(slug: string): Promise<string> {
+    const game = await this.prisma.game.findFirst({
+      where: { slug, status: 'active' },
+      select: { id: true },
+    });
+    if (!game) throw new AppError('GAME_NOT_FOUND', 'Game not found');
+    return game.id;
+  }
+
+  async gameSlug(id: string): Promise<string> {
+    const { slug } = await this.prisma.game.findUniqueOrThrow({
+      where: { id },
+      select: { slug: true },
+    });
+    return slug;
   }
 
   async listSimilarGames(

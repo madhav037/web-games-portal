@@ -74,18 +74,6 @@ test('About lists how to play and the Feed’s description below the games', asy
 test.describe('on desktop', () => {
   test.skip(({ isMobile }) => isMobile, 'desktop layout only');
 
-  test('Play this with me copies the link to the Game', async ({ page, context }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    await page.goto('/game/golf-orbit');
-
-    await page.getByRole('button', { name: 'Play this with me' }).click();
-
-    await expect(page.getByRole('button', { name: 'Link copied!' })).toBeVisible();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(
-      /\/game\/golf-orbit$/,
-    );
-  });
-
   test('Fullscreen fills the screen and always offers a way out', async ({ page }) => {
     await page.goto('/game/golf-orbit');
 

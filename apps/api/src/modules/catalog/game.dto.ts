@@ -158,6 +158,14 @@ export class ListGamesQuery {
   )
   @IsBoolean()
   featured?: boolean;
+
+  @ApiPropertyOptional({ type: Boolean, description: 'Only Same-screen 2-player Games' })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
+  @IsBoolean()
+  sameScreen?: boolean;
 }
 
 export class SearchGamesQuery {
