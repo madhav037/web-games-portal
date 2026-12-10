@@ -26,3 +26,15 @@ test('a GamePix Game page frames the GamePix embed URL with our sid', async ({ p
     'https://play.gamepix.com/marble-garden/embed?sid=ci-dummy-sid',
   );
 });
+
+test('a GamePix sample Game is listed on its Category page beside Playgama Games and counted', async ({
+  page,
+}) => {
+  await page.goto('/category/puzzle');
+  const marbleGarden = page.getByRole('link', { name: 'Marble Garden' });
+  const grid = page.getByRole('main').getByRole('list').filter({ has: marbleGarden });
+
+  await expect(grid.getByRole('link', { name: 'Sudoku Online' })).toBeVisible();
+  const listed = await grid.getByRole('listitem').count();
+  await expect(page.getByText(`${listed} games, every one free`)).toBeVisible();
+});

@@ -17,6 +17,7 @@ import {
   withSearchParam,
 } from './feed-adapter.js';
 import { gamepixFilterReason } from './filters.js';
+import { gamepixCategorySlugs } from './gamepix-categories.js';
 
 export const GAMEPIX = 'GamePix';
 
@@ -161,7 +162,7 @@ export function gamepixAdapter(download: CatalogSource, sid: string): FeedAdapte
     validEntry: validGamepixEntry,
     feedOwnedFields: (entry) => feedOwnedFields(entry, sid),
     filterReason: gamepixFilterReason,
-    categorySlugs: () => [],
+    categorySlugs: (entry) => gamepixCategorySlugs(entry.category),
     tagSlugs: () => [],
     firstRunOrder: (entries) => entries.toSorted(bestQualityFirst),
   };
