@@ -25,6 +25,19 @@ const playStart = (gameSlug: string, viewId = randomUUID(), seq = 0): PlayEvent 
   seq,
 });
 
+const playTime = (
+  gameSlug: string,
+  viewId: string,
+  seq: number,
+  durationMs: number,
+): PlayEvent => ({
+  type: 'play_time',
+  gameSlug,
+  viewId,
+  seq,
+  durationMs,
+});
+
 describe('play events and the stats rollup', () => {
   let postgres: StartedPostgreSqlContainer;
   let redis: StartedRedisContainer;
@@ -89,15 +102,22 @@ describe('play events and the stats rollup', () => {
 
   const statsRows = () =>
     prisma.gameStatsDaily.findMany({
-      select: { game: { select: { slug: true } }, date: true, plays: true, updatedAt: true },
+      select: {
+        game: { select: { slug: true } },
+        date: true,
+        plays: true,
+        minutes: true,
+        updatedAt: true,
+      },
       orderBy: [{ date: 'asc' }, { game: { slug: 'asc' } }],
     });
 
   const summary = async () =>
-    (await statsRows()).map(({ game, date, plays }) => ({
+    (await statsRows()).map(({ game, date, plays, minutes }) => ({
       slug: game.slug,
       date: date.toISOString().slice(0, 10),
       plays: Number(plays),
+      minutes: Number(minutes),
     }));
 
   async function insertEvents(receivedAt: string, events: PlayEvent[]): Promise<void> {
@@ -183,8 +203,8 @@ describe('play events and the stats rollup', () => {
 
       const today = new Date().toISOString().slice(0, 10);
       expect(await summary()).toEqual([
-        { slug: 'golf-orbit', date: today, plays: 2 },
-        { slug: 'master-chess', date: today, plays: 1 },
+        { slug: 'golf-orbit', date: today, plays: 2, minutes: 0 },
+        { slug: 'master-chess', date: today, plays: 1, minutes: 0 },
       ]);
     });
 
@@ -208,7 +228,52 @@ describe('play events and the stats rollup', () => {
 
       await rollUpStats(prisma, now);
 
-      expect(await summary()).toEqual([{ slug: 'golf-orbit', date: '2026-03-01', plays: 2 }]);
+      expect(await summary()).toEqual([
+        { slug: 'golf-orbit', date: '2026-03-01', plays: 2, minutes: 0 },
+      ]);
+    });
+
+    it("sets minutes from the day's play_time durations, rounded down to whole minutes", async () => {
+      const golfView = randomUUID();
+      const chessView = randomUUID();
+      await insertEvents('2026-03-01T12:00:00.000Z', [
+        playStart('golf-orbit', golfView),
+        playTime('golf-orbit', golfView, 1, 60_000),
+        playTime('golf-orbit', golfView, 2, 60_000),
+        playTime('golf-orbit', golfView, 3, 59_999),
+        playStart('master-chess', chessView),
+        playTime('master-chess', chessView, 1, 59_999),
+      ]);
+      await insertEvents('2026-02-28T23:59:00.000Z', [
+        playTime('golf-orbit', randomUUID(), 1, 60_000),
+      ]);
+
+      await rollUpStats(prisma, new Date('2026-03-01T12:30:00.000Z'));
+
+      expect(await summary()).toEqual([
+        { slug: 'golf-orbit', date: '2026-03-01', plays: 1, minutes: 2 },
+        { slug: 'master-chess', date: '2026-03-01', plays: 1, minutes: 0 },
+      ]);
+    });
+
+    it('updates minutes from late play_time events and changes nothing when run twice', async () => {
+      const viewId = randomUUID();
+      const now = new Date('2026-03-01T12:30:00.000Z');
+      await insertEvents('2026-03-01T12:00:00.000Z', [
+        playStart('golf-orbit', viewId),
+        playTime('golf-orbit', viewId, 1, 45_000),
+      ]);
+      await rollUpStats(prisma, now);
+      await insertEvents('2026-03-01T12:01:00.000Z', [playTime('golf-orbit', viewId, 2, 30_000)]);
+
+      await rollUpStats(prisma, now);
+      const first = await statsRows();
+      await rollUpStats(prisma, now);
+
+      expect(await statsRows()).toEqual(first);
+      expect(await summary()).toEqual([
+        { slug: 'golf-orbit', date: '2026-03-01', plays: 1, minutes: 1 },
+      ]);
     });
 
     it('also fixes yesterday during the first 10 minutes after midnight UTC, and only then', async () => {
@@ -220,16 +285,16 @@ describe('play events and the stats rollup', () => {
       await rollUpStats(prisma, new Date('2026-03-01T00:05:00.000Z'));
 
       expect(await summary()).toEqual([
-        { slug: 'golf-orbit', date: '2026-02-28', plays: 2 },
-        { slug: 'master-chess', date: '2026-03-01', plays: 1 },
+        { slug: 'golf-orbit', date: '2026-02-28', plays: 2, minutes: 0 },
+        { slug: 'master-chess', date: '2026-03-01', plays: 1, minutes: 0 },
       ]);
 
       await insertEvents('2026-02-28T23:59:50.000Z', [playStart('golf-orbit')]);
       await rollUpStats(prisma, new Date('2026-03-01T00:10:00.000Z'));
 
       expect(await summary()).toEqual([
-        { slug: 'golf-orbit', date: '2026-02-28', plays: 2 },
-        { slug: 'master-chess', date: '2026-03-01', plays: 1 },
+        { slug: 'golf-orbit', date: '2026-02-28', plays: 2, minutes: 0 },
+        { slug: 'master-chess', date: '2026-03-01', plays: 1, minutes: 0 },
       ]);
     });
   });
