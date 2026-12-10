@@ -169,6 +169,20 @@ describe('sitemaps', () => {
     ]);
   });
 
+  it('leaves the Legal pages out while they are a draft', () => {
+    const urls = pageSitemap([], [], siteUrl, true).map(({ url }) => url);
+    expect(urls).not.toContain('https://games.example.com/privacy');
+  });
+
+  it('lists the Legal pages once the draft ends', () => {
+    expect(pageSitemap([], [], siteUrl, false).map(({ url }) => url)).toEqual([
+      'https://games.example.com',
+      'https://games.example.com/browse',
+      'https://games.example.com/two-player',
+      'https://games.example.com/privacy',
+    ]);
+  });
+
   it('points one index at the Games sitemap and the pages sitemap', () => {
     expect(sitemapIndex(siteUrl)).toBe(`<?xml version="1.0" encoding="UTF-8"?>
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

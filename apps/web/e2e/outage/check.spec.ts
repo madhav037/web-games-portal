@@ -32,6 +32,14 @@ for (const url of ['/game/never-viewed-before-the-outage', '/search?q=outage']) 
   });
 }
 
+test('the privacy policy still shows its title and text', async ({ page }) => {
+  const response = await page.goto('/privacy');
+
+  expect(response?.status()).toBe(200);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Privacy policy');
+  await expect(page.getByRole('heading', { name: 'What an Account holds' })).toBeVisible();
+});
+
 test.describe('a signed-in device while the API is down', () => {
   test.use({ storageState: signedInDeviceFile });
 

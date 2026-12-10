@@ -1,0 +1,285 @@
+import { legalPages } from '../../lib/legal';
+import { siteName } from '../../lib/site';
+import { ContactAddress } from './contact-address';
+import { type LegalSection, LegalPage } from './legal-page';
+import { OwnerPlaceholder } from './owner-placeholder';
+import { TextLink } from './text-link';
+
+const [privacy] = legalPages;
+
+const sections: LegalSection[] = [
+  {
+    id: 'who',
+    title: 'Who we are',
+    body: (
+      <>
+        <p>
+          {siteName} is a free website of browser games. It is run by{' '}
+          <OwnerPlaceholder>legal name</OwnerPlaceholder>,{' '}
+          <OwnerPlaceholder>postal address</OwnerPlaceholder>.
+        </p>
+        <p>
+          You can reach us by email: <ContactAddress />
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'short',
+    title: 'The short version',
+    body: (
+      <ul>
+        <li>Every game is free, and you never need an Account to play.</li>
+        <li>If you play as a Guest, we keep nothing about you on our servers.</li>
+        <li>We don&apos;t sell or share your personal information.</li>
+      </ul>
+    ),
+  },
+  {
+    id: 'device',
+    title: 'What stays on your device',
+    body: (
+      <>
+        <p>
+          Your browser keeps a few things in its storage for this site, so the site works the way
+          you left it. We can&apos;t see them unless you sign in, as the next section explains:
+        </p>
+        <ul>
+          <li>
+            <b>Recently played</b>: the last games you opened, with their names and pictures.
+          </li>
+          <li>
+            <b>Guest Ratings</b>: the thumbs up or down you gave while not signed in, and whether we
+            have already told you they stay on this device.
+          </li>
+          <li>
+            <b>Your age-screen answer</b>: only whether you said you are 13 or older. The year you
+            type is never kept, here or on our servers.
+          </li>
+          <li>
+            <b>A visit counter</b> that decides when to offer installing the site, and whether we
+            already offered it.
+          </li>
+          <li>
+            <b>Sign-in hints</b>: the first letter of your email while you are signed in, so the
+            page shows your Account button straight away, and a game you tapped the heart on while
+            signing in, so it can be added to Favorites afterwards.
+          </li>
+          <li>
+            For the length of a visit only: that this visit was counted, and which games already
+            showed you what to play next.
+          </li>
+        </ul>
+        <p>To remove them, clear this site&apos;s data in your browser settings.</p>
+      </>
+    ),
+  },
+  {
+    id: 'account',
+    title: 'What an Account holds',
+    body: (
+      <>
+        <p>You don&apos;t need an Account. If you make one, we keep:</p>
+        <ul>
+          <li>your email address;</li>
+          <li>
+            the time you confirmed you are 13 or older, never the year you typed or your birthday;
+          </li>
+          <li>
+            how you sign in: an email link, or Google (we keep the account number Google gives us
+            for you and your email address, nothing else from Google);
+          </li>
+          <li>
+            your sessions: a scrambled form of each sign-in token, when it was last used and when it
+            ends;
+          </li>
+          <li>
+            your Favorites, your Recently played games and how often you played them, and your
+            Ratings;
+          </li>
+          <li>Challenge links you made while signed in.</li>
+        </ul>
+        <p>
+          When you sign in, the Recently played games and Guest Ratings on your device are added to
+          your Account, and the Guest Ratings are then removed from the device.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'cookies',
+    title: 'Cookies we set',
+    body: (
+      <>
+        <p>We set two cookies, and both are strictly necessary:</p>
+        <ul>
+          <li>
+            <b>__Host-session</b> keeps you signed in. It ends 90 days after you last use the site,
+            or when you sign out.
+          </li>
+          <li>
+            <b>__Host-oauth-state</b> lasts 10 minutes and is only set while you sign in with
+            Google, to make sure the answer comes from the sign-in you started.
+          </li>
+        </ul>
+        <p>
+          We set no analytics or advertising cookies today. If we add any, this policy will say so
+          first and the site will ask for your choice before setting them.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'plays',
+    title: 'Play counts',
+    body: (
+      <p>
+        When a game starts, and while it is on screen, your browser tells us which game it is and
+        for how long it was visible, with a random number made for that page view that is forgotten
+        when you leave it. We use these counts to find popular games. A play count carries no
+        Account, cookie, device id or IP address. Your IP address is used for one minute to limit
+        how many counts one address can send, and is not stored with the count.
+      </p>
+    ),
+  },
+  {
+    id: 'challenge',
+    title: 'Challenge links',
+    body: (
+      <p>
+        A Challenge link holds the game and a line you picked from our list. It carries no name and
+        no free text. If you were signed in, the link is tied to your Account. Your IP address is
+        used for one hour to limit how many links one address can make, and is not stored with the
+        link.
+      </p>
+    ),
+  },
+  {
+    id: 'reports',
+    title: 'Reports',
+    body: (
+      <p>
+        When you report a problem with a game, we keep the game and the reason you picked. Nothing
+        else. Your IP address is used for one hour to limit how many reports one address can send,
+        and is not stored with the report.
+      </p>
+    ),
+  },
+  {
+    id: 'logs',
+    title: 'Logs and error reports',
+    body: (
+      <>
+        <p>
+          Our servers write one log line per request with a request number, the kind of request, the
+          page or API route, the result and how long it took. No IP address, Account or email goes
+          into the logs. Logs are kept for 14 to 30 days.
+        </p>
+        <p>
+          When something breaks, an error report goes to Sentry. Before it leaves, we remove
+          cookies, sign-in tokens, IP addresses, email addresses and the query part of web
+          addresses.
+        </p>
+        <p>
+          To stop abuse, sign-in requests use your IP address, and a scrambled form of your email
+          address, for up to one hour in a counter. An email sign-in link waits for you for 15
+          minutes with your email address and age answer, and is then forgotten.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'services',
+    title: 'Services that handle data for us',
+    body: (
+      <ul>
+        <li>Google, when you choose to sign in with Google.</li>
+        <li>Resend, which sends sign-in emails to the address you type.</li>
+        <li>Sentry, for error reports with personal data removed.</li>
+        <li>
+          Playgama and GamePix, the game Feeds. Each game is served by its Feed inside a frame on
+          our page. The Feed&apos;s own ads, cookies and privacy policy apply inside the game.
+        </li>
+        <li>
+          Our hosting: <OwnerPlaceholder>hosting provider</OwnerPlaceholder>, and Cloudflare when it
+          sits in front of the site.
+        </li>
+      </ul>
+    ),
+  },
+  {
+    id: 'keep',
+    title: 'How long we keep things',
+    body: (
+      <>
+        <ul>
+          <li>Sessions: until 90 days after last use, or until you sign out.</li>
+          <li>
+            Play counts: 30 days, then only daily totals per game, which say nothing about you.
+          </li>
+          <li>Logs: 14 to 30 days. Error reports: as long as Sentry keeps them, about 30 days.</li>
+          <li>Your Account: until you delete it.</li>
+        </ul>
+        <p>
+          You can delete your Account yourself on the{' '}
+          <TextLink href="/account">Account page</TextLink>. That removes your email address,
+          sign-in methods, Favorites, Recently played and Ratings at once, ends every session and
+          unties your Challenge links from you. An empty record with no email stays behind so the
+          deletion is final.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'children',
+    title: 'Children',
+    body: (
+      <>
+        <p>
+          {siteName} is for a general audience and is not directed to children under 13. Before
+          anyone makes an Account, an age screen asks for their birth year. Only people who are 13
+          or older can make an Account; anyone can play as a Guest, which keeps nothing about them
+          on our servers.
+        </p>
+        <p>
+          If we learn that a child under 13 made an Account, we delete it. Parents can tell us at
+          our Contact address: <ContactAddress />
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'rights',
+    title: 'Your rights',
+    body: (
+      <>
+        <p>
+          <b>California (CCPA and CPRA):</b> you can ask to know what we hold about you, to correct
+          it and to delete it. We don&apos;t sell or share personal information, and we won&apos;t
+          treat you differently for asking.
+        </p>
+        <p>
+          <b>EU and UK (GDPR):</b> you can ask for access to your data, to correct it or delete it,
+          and object to how we use it. You can also complain to your data protection regulator.
+        </p>
+        <p>
+          To use any of these rights, write to <ContactAddress />
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'changes',
+    title: 'Changes to this policy',
+    body: (
+      <p>
+        When what we keep or who handles it changes, we update this policy and the date at the top
+        of the page.
+      </p>
+    ),
+  },
+];
+
+export function PrivacyPolicy() {
+  return <LegalPage title="Privacy policy" updated={privacy.updated} sections={sections} />;
+}
