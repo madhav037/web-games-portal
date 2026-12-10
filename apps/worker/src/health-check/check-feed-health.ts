@@ -75,19 +75,7 @@ export async function checkFeedHealth(
     });
     const brokenIds = new Set(broken.map(({ id }) => id));
     for (const { game, failedProbes, last } of results) {
-      const fields = {
-        checkedAt,
-        passed: failedProbes < 2,
-        failedProbes,
-        lastStatus: last.status,
-        lastError: last.error,
-        ...(brokenIds.has(game.id) ? { brokenAt: checkedAt } : {}),
-      };
-      await prisma.gameHealthCheck.upsert({
-        where: { gameId: game.id },
-        create: { gameId: game.id, ...fields },
-        update: fields,
-      });
+      await saveHealthCheck(prisma, game.id, failedProbes, last, checkedAt, brokenIds.has(game.id));
     }
     const counts = {
       checked: results.length,
@@ -119,6 +107,29 @@ export async function checkFeedHealth(
   }
 }
 
+export async function saveHealthCheck(
+  prisma: PrismaClient,
+  gameId: string,
+  failedProbes: number,
+  last: ProbeResult,
+  checkedAt: Date,
+  markedBroken: boolean,
+): Promise<void> {
+  const fields = {
+    checkedAt,
+    passed: failedProbes < 2,
+    failedProbes,
+    lastStatus: last.status,
+    lastError: last.error,
+    ...(markedBroken ? { brokenAt: checkedAt } : {}),
+  };
+  await prisma.gameHealthCheck.upsert({
+    where: { gameId },
+    create: { gameId, ...fields },
+    update: fields,
+  });
+}
+
 async function checkGames(games: CheckedGame[], gameOrigin: string): Promise<GameResult[]> {
   const firstProbes = await inBatches(games, (game) => probe(game.embedUrl, gameOrigin));
   const failedOnce = games.filter((_, index) => !firstProbes[index]?.passed);
@@ -137,7 +148,7 @@ async function checkGames(games: CheckedGame[], gameOrigin: string): Promise<Gam
   });
 }
 
-async function inBatches<T, R>(items: T[], run: (item: T) => Promise<R>): Promise<R[]> {
+export async function inBatches<T, R>(items: T[], run: (item: T) => Promise<R>): Promise<R[]> {
   const results: R[] = [];
   let next = 0;
   const lane = async () => {
@@ -150,7 +161,7 @@ async function inBatches<T, R>(items: T[], run: (item: T) => Promise<R>): Promis
   return results;
 }
 
-async function probe(embedUrl: string, gameOrigin: string): Promise<ProbeResult> {
+export async function probe(embedUrl: string, gameOrigin: string): Promise<ProbeResult> {
   const url = new URL(embedUrl);
   const origin = new URL(gameOrigin);
   url.protocol = origin.protocol;
