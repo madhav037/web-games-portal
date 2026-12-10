@@ -15,7 +15,7 @@ export function SiteFooter() {
               <li key={path}>
                 <Link
                   href={path}
-                  className="inline-flex min-h-11 items-center px-2 text-sm font-extrabold text-ink underline underline-offset-3 focus-ring"
+                  className="inline-flex min-h-11 items-center px-2 text-sm font-extrabold text-ink underline underline-offset-3"
                 >
                   {label}
                 </Link>

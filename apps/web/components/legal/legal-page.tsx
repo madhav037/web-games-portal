@@ -4,7 +4,13 @@ import { Icon } from '../ui/icon';
 
 export type LegalSection = { id: string; title: string; body: ReactNode };
 
-type Props = { title: string; updated: string; sections: LegalSection[] };
+type Props = {
+  title: string;
+  updated: string;
+  sections: LegalSection[];
+  intro?: ReactNode;
+  contents?: boolean;
+};
 
 function DraftNotice() {
   return (
@@ -29,7 +35,7 @@ function Contents({ sections }: { sections: LegalSection[] }) {
         <li key={id}>
           <a
             href={`#${id}`}
-            className="inline-flex min-h-11 items-center font-bold text-ink underline-offset-3 focus-ring hover:underline lg:min-h-9"
+            className="inline-flex min-h-11 items-center font-bold text-ink underline-offset-3 hover:underline lg:min-h-9"
           >
             {title}
           </a>
@@ -39,7 +45,7 @@ function Contents({ sections }: { sections: LegalSection[] }) {
   );
 }
 
-export function LegalPage({ title, updated, sections }: Props) {
+export function LegalPage({ title, updated, sections, intro, contents = true }: Props) {
   return (
     <main className="page-container pt-4 pb-6">
       <h1 className="text-display-xl">{title}</h1>
@@ -47,24 +53,33 @@ export function LegalPage({ title, updated, sections }: Props) {
         Last updated <time dateTime={updated}>{formatUpdated(updated)}</time>
       </p>
       {legalDraft && <DraftNotice />}
-      <div className="mt-4 lg:mt-8 lg:grid lg:grid-cols-[260px_minmax(0,64ch)] lg:items-start lg:gap-14">
-        <nav
-          aria-label="On this page"
-          className="border-b-line border-ink lg:sticky lg:top-4 lg:border-r-line lg:border-b-0 lg:border-skeleton lg:pr-6"
-        >
-          <details className="group lg:hidden">
-            <summary className="flex min-h-13 cursor-pointer list-none items-center justify-between focus-ring [&::-webkit-details-marker]:hidden">
-              <span className="display-title">On this page</span>
-              <Icon name="chevron" size={20} className="group-open:rotate-180" />
-            </summary>
-            <Contents sections={sections} />
-          </details>
-          <div className="max-lg:hidden">
-            <p className="mb-2 display-title">On this page</p>
-            <Contents sections={sections} />
-          </div>
-        </nav>
+      <div
+        className={
+          contents
+            ? 'mt-4 lg:mt-8 lg:grid lg:grid-cols-[260px_minmax(0,64ch)] lg:items-start lg:gap-14'
+            : 'mt-6'
+        }
+      >
+        {contents && (
+          <nav
+            aria-label="On this page"
+            className="border-b-line border-ink lg:sticky lg:top-4 lg:border-r-line lg:border-b-0 lg:border-skeleton lg:pr-6"
+          >
+            <details className="group lg:hidden">
+              <summary className="flex min-h-13 cursor-pointer list-none items-center justify-between [&::-webkit-details-marker]:hidden">
+                <span className="display-title">On this page</span>
+                <Icon name="chevron" size={20} className="group-open:rotate-180" />
+              </summary>
+              <Contents sections={sections} />
+            </details>
+            <div className="max-lg:hidden">
+              <p className="mb-2 display-title">On this page</p>
+              <Contents sections={sections} />
+            </div>
+          </nav>
+        )}
         <div className="max-w-[64ch]">
+          {intro}
           {sections.map(({ id, title: heading, body }) => (
             <section
               key={id}

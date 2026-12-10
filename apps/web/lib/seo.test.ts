@@ -172,6 +172,7 @@ describe('sitemaps', () => {
   it('leaves the Legal pages out while they are a draft', () => {
     const urls = pageSitemap([], [], siteUrl, true).map(({ url }) => url);
     expect(urls).not.toContain('https://games.example.com/privacy');
+    expect(urls).not.toContain('https://games.example.com/contact');
   });
 
   it('lists the Legal pages once the draft ends', () => {
@@ -180,6 +181,7 @@ describe('sitemaps', () => {
       'https://games.example.com/browse',
       'https://games.example.com/two-player',
       'https://games.example.com/privacy',
+      'https://games.example.com/contact',
     ]);
   });
 
