@@ -614,6 +614,66 @@ describe('Admin API over HTTP', () => {
       await prisma.game.update({ where: { slug }, data: { descriptionOverride: null } });
     });
 
+    it('marks and unmarks a Game Same-screen 2-player once, logging and purging each change', async () => {
+      const { cookie } = await enrolledAdmin();
+      const slug = 'golf-orbit';
+      const jobsBefore = (await purgedSlugs()).length;
+      const actionsBefore = (await actionsFor(slug)).length;
+      const newActions = async () =>
+        (await actionsFor(slug)).slice(actionsBefore).map(({ action }) => action);
+      const sameScreenSlugs = async (path: string, auth?: string) =>
+        ((await (await call('GET', path, auth)).json()) as Envelope<{ slug: string }[]>).data.map(
+          (game) => game.slug,
+        );
+
+      const marked = await call('POST', `/v1/admin/games/${slug}/same-screen`, cookie);
+      expect(marked.status).toBe(200);
+      expect(marked.headers.get('cache-control')).toBe('private, no-store');
+      expect(((await marked.json()) as Envelope<AdminGame>).data).toMatchObject({
+        sameScreenTwoPlayer: true,
+      });
+      expect(await prisma.game.findUniqueOrThrow({ where: { slug } })).toMatchObject({
+        sameScreenTwoPlayer: true,
+        sameScreenTwoPlayerOverride: true,
+      });
+      expect(await newActions()).toEqual(['markSameScreen']);
+      expect((await purgedSlugs()).slice(jobsBefore)).toEqual([[slug]]);
+      expect(await sameScreenSlugs('/v1/games?sameScreen=true&limit=100')).toContain(slug);
+      expect(await sameScreenSlugs('/v1/admin/games?sameScreen=true&limit=100', cookie)).toContain(
+        slug,
+      );
+      expect(
+        await sameScreenSlugs('/v1/admin/games?sameScreen=false&limit=100', cookie),
+      ).not.toContain(slug);
+
+      expect((await call('POST', `/v1/admin/games/${slug}/same-screen`, cookie)).status).toBe(200);
+      expect(await newActions()).toHaveLength(1);
+      expect((await purgedSlugs()).slice(jobsBefore)).toHaveLength(1);
+
+      const unmarked = await call('DELETE', `/v1/admin/games/${slug}/same-screen`, cookie);
+      expect(unmarked.status).toBe(200);
+      expect(((await unmarked.json()) as Envelope<AdminGame>).data).toMatchObject({
+        sameScreenTwoPlayer: false,
+      });
+      expect(await prisma.game.findUniqueOrThrow({ where: { slug } })).toMatchObject({
+        sameScreenTwoPlayer: false,
+        sameScreenTwoPlayerOverride: false,
+      });
+      expect(await newActions()).toEqual(['markSameScreen', 'unmarkSameScreen']);
+      expect((await purgedSlugs()).slice(jobsBefore)).toEqual([[slug], [slug]]);
+      expect(await sameScreenSlugs('/v1/games?sameScreen=true&limit=100')).not.toContain(slug);
+      expect(await sameScreenSlugs('/v1/admin/games?sameScreen=false&limit=100', cookie)).toContain(
+        slug,
+      );
+
+      expect((await call('DELETE', `/v1/admin/games/${slug}/same-screen`, cookie)).status).toBe(
+        200,
+      );
+      expect(await newActions()).toHaveLength(2);
+      expect((await purgedSlugs()).slice(jobsBefore)).toHaveLength(2);
+      await prisma.game.update({ where: { slug }, data: { sameScreenTwoPlayerOverride: null } });
+    });
+
     it('refuses a write from another site', async () => {
       const { cookie } = await enrolledAdmin();
       const response = await call('POST', '/v1/admin/games/golf-orbit/hide', cookie, undefined, {

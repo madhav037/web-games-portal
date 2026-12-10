@@ -100,7 +100,11 @@ async function syncDownload<Entry extends FeedEntry>(
     const fields = adapter.feedOwnedFields(entry);
     const existing = games.get(entry.id);
     if (existing) {
-      const data = { ...fields, ...syncedStatus(existing, filterReasonOf(entry)) };
+      const data = {
+        ...fields,
+        sameScreenTwoPlayer: existing.sameScreenTwoPlayerOverride ?? fields.sameScreenTwoPlayer,
+        ...syncedStatus(existing, filterReasonOf(entry)),
+      };
       const changed = (Object.keys(data) as (keyof typeof data)[]).some(
         (key) => existing[key] !== data[key],
       );

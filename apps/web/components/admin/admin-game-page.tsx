@@ -194,6 +194,7 @@ function WhereItShowsCard({
   onChange: (game: AdminGameDetail) => void;
 }) {
   const featuredHintId = useId();
+  const sameScreenHintId = useId();
   const { busy, saved, failure, act } = useGameChange(
     onChange,
     'Only active Games can be featured.',
@@ -210,13 +211,36 @@ function WhereItShowsCard({
           </p>
         </div>
         <Switch
-          label="Featured"
+          aria-label="Featured"
           checked={game.featured}
-          describedBy={featuredHintId}
+          aria-describedby={featuredHintId}
           disabled={busy || (!game.featured && !featurable)}
-          onChange={(featured) =>
+          onClick={() =>
             act(() =>
-              featured ? adminApi().featureGame(game.slug) : adminApi().unfeatureGame(game.slug),
+              game.featured
+                ? adminApi().unfeatureGame(game.slug)
+                : adminApi().featureGame(game.slug),
+            )
+          }
+        />
+      </div>
+      <div className="flex items-center justify-between gap-3 py-2.5">
+        <div>
+          <p className="font-extrabold">Same-screen 2-player</p>
+          <p id={sameScreenHintId} className="text-sm font-semibold text-soft">
+            Listed on /two-player and the home panel. Feed syncs keep your choice.
+          </p>
+        </div>
+        <Switch
+          aria-label="Same-screen 2-player"
+          checked={game.sameScreenTwoPlayer}
+          aria-describedby={sameScreenHintId}
+          disabled={busy}
+          onClick={() =>
+            act(() =>
+              game.sameScreenTwoPlayer
+                ? adminApi().unmarkSameScreen(game.slug)
+                : adminApi().markSameScreen(game.slug),
             )
           }
         />

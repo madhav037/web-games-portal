@@ -10,6 +10,7 @@ const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
 const hiddenSlug = 'word-finder';
 const textSlug = 'nuts-puzzle-sort-by-color';
 const ownDescription = 'Sort the nuts onto matching bolts, one colour per bolt.';
+const sameScreenSlug = 'golf-orbit';
 
 function grantAdmin(email: string) {
   execFileSync('pnpm', ['--silent', 'admin:grant', email], {
@@ -242,6 +243,27 @@ test("an admin writes our own description, and clearing it brings the Feed's bac
   await expect
     .poll(() => gamePageText(page, textSlug), { timeout: 30_000 })
     .toEqual([feedMeta, false]);
+});
+
+test('an admin marks a Game Same-screen 2-player and unmarks it', async ({ page, request }) => {
+  await turnOnTwoFactor(page, await openSetUp(page, request));
+  await page.goto(`/admin/games/${sameScreenSlug}`);
+  const sameScreen = page.getByRole('switch', { name: 'Same-screen 2-player' });
+  await expect(sameScreen).toHaveAttribute('aria-checked', 'false');
+
+  await sameScreen.click();
+  await expect(sameScreen).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByText('Saved. Players see it within minutes.')).toBeVisible();
+  await expect
+    .poll(() => linksTo(page, '/two-player', sameScreenSlug), { timeout: 30_000 })
+    .toBeGreaterThan(0);
+
+  await page.goto(`/admin/games/${sameScreenSlug}`);
+  await sameScreen.click();
+  await expect(sameScreen).toHaveAttribute('aria-checked', 'false');
+  await expect
+    .poll(() => linksTo(page, '/two-player', sameScreenSlug), { timeout: 30_000 })
+    .toBe(0);
 });
 
 test('public pages are the same HTML with an admin signed in and signed out', async ({

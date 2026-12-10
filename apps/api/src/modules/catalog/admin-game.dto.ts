@@ -110,6 +110,15 @@ export class ListAdminGamesQuery {
   @BooleanQuery()
   @IsBoolean()
   featured?: boolean;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description: 'true: only Same-screen 2-player Games; false: only the rest',
+  })
+  @IsOptional()
+  @BooleanQuery()
+  @IsBoolean()
+  sameScreen?: boolean;
 }
 
 export const gameTextMaxLength = 2000;

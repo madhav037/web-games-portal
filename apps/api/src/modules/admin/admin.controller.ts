@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Header,
   HttpCode,
@@ -290,5 +291,37 @@ export class AdminController {
   ): Promise<AdminGameDetailDto> {
     const { userId } = await this.access.admit(request, response, 'panel');
     return this.games.setText(userId, slug, text);
+  }
+
+  @Post('games/:slug/same-screen')
+  @HttpCode(200)
+  @Header(...personal)
+  @ApiOkResponse({
+    description: 'The Game is a Same-screen 2-player Game whatever the Feed sync hand list says',
+    type: AdminGameResponse,
+  })
+  async markSameScreen(
+    @Param('slug') slug: string,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<AdminGameDetailDto> {
+    const { userId } = await this.access.admit(request, response, 'panel');
+    return this.games.setSameScreen(userId, slug, true);
+  }
+
+  @Delete('games/:slug/same-screen')
+  @Header(...personal)
+  @ApiOkResponse({
+    description:
+      'The Game is not a Same-screen 2-player Game whatever the Feed sync hand list says',
+    type: AdminGameResponse,
+  })
+  async unmarkSameScreen(
+    @Param('slug') slug: string,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<AdminGameDetailDto> {
+    const { userId } = await this.access.admit(request, response, 'panel');
+    return this.games.setSameScreen(userId, slug, false);
   }
 }

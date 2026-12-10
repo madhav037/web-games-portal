@@ -83,6 +83,16 @@ export function createAdminApiClient(options: ClientOptions) {
         }),
       ).data;
     },
+    async markSameScreen(slug: string): Promise<AdminGameDetail> {
+      return unwrap(
+        await client.POST('/v1/admin/games/{slug}/same-screen', { params: { path: { slug } } }),
+      ).data;
+    },
+    async unmarkSameScreen(slug: string): Promise<AdminGameDetail> {
+      return unwrap(
+        await client.DELETE('/v1/admin/games/{slug}/same-screen', { params: { path: { slug } } }),
+      ).data;
+    },
   };
 }
 

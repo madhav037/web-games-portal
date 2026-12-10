@@ -439,6 +439,25 @@ describe('API client', () => {
     expect(requests[1]?.url).toBe('http://api.test/v1/admin/games/golf-orbit/reports/resolve');
   });
 
+  it('marks and unmarks a Same-screen 2-player Game through the admin client', async () => {
+    const requests: Request[] = [];
+    const admin = createAdminApiClient({
+      baseUrl: 'http://api.test',
+      fetch: async (request) => {
+        requests.push(request);
+        return Response.json({ data: { slug: 'golf-orbit' } });
+      },
+    });
+
+    await admin.markSameScreen('golf-orbit');
+    await admin.unmarkSameScreen('golf-orbit');
+
+    expect(requests.map(({ method, url }) => `${method} ${url}`)).toEqual([
+      'POST http://api.test/v1/admin/games/golf-orbit/same-screen',
+      'DELETE http://api.test/v1/admin/games/golf-orbit/same-screen',
+    ]);
+  });
+
   it('sends a report and throws RATE_LIMITED when it is refused', async () => {
     const sent = respondWith(202, '');
     await sent.client.createReport({ gameSlug: 'master-chess', reason: 'not-loading' });

@@ -639,6 +639,36 @@ describe('feed-sync job', () => {
     ).toMatchObject({ status: 'ok', added: 0, updated: 0 });
   });
 
+  it("keeps an admin's Same-screen 2-player mark and unmark over the hand list and changes nothing on a second run", async () => {
+    await syncFeed('Playgama');
+    await prisma.game.update({
+      where: { slug: 'golf-orbit' },
+      data: { sameScreenTwoPlayer: false, sameScreenTwoPlayerOverride: true },
+    });
+    await prisma.game.update({
+      where: { slug: 'master-chess' },
+      data: { sameScreenTwoPlayer: true, sameScreenTwoPlayerOverride: false },
+    });
+    const flagged = async () =>
+      (
+        await prisma.game.findMany({
+          where: { sameScreenTwoPlayer: true },
+          orderBy: { slug: 'asc' },
+          select: { slug: true },
+        })
+      ).map(({ slug }) => slug);
+
+    await syncFeed('Playgama');
+    const afterFirstRun = await prisma.game.findMany({ orderBy: { id: 'asc' } });
+    await syncFeed('Playgama');
+
+    expect(await flagged()).toEqual(['backgammon', 'golf-orbit']);
+    expect(await prisma.game.findMany({ orderBy: { id: 'asc' } })).toEqual(afterFirstRun);
+    expect(
+      await prisma.feedSyncRun.findFirstOrThrow({ orderBy: { startedAt: 'desc' } }),
+    ).toMatchObject({ status: 'ok', added: 0, updated: 0 });
+  });
+
   it('hides a Game missing from the download as removed-from-feed and recomputes it when it returns', async () => {
     const kept = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((id) => playgamaEntry(id));
     const returning = [playgamaEntry('i'), playgamaEntry('j', { title: 'Casino Royale' })];
