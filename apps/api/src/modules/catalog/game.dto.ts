@@ -15,7 +15,7 @@ import {
 } from 'class-validator';
 import { PageMeta } from '../../common/api-schemas.js';
 import { CategoryDto } from './category.dto.js';
-import { tagSlugPattern } from './tag.dto.js';
+import { slugPattern } from '../../common/slug.js';
 
 @ApiSchema({ name: 'Game' })
 export class GameDto {
@@ -148,7 +148,7 @@ export class ListGamesQuery {
 
   @ApiPropertyOptional({ description: 'A Tag slug' })
   @IsOptional()
-  @Matches(tagSlugPattern, { message: 'tag must be a Tag slug' })
+  @Matches(slugPattern, { message: 'tag must be a Tag slug' })
   tag?: string;
 
   @ApiPropertyOptional({ type: Boolean, description: 'Only Featured Games' })

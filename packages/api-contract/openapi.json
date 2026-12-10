@@ -733,6 +733,80 @@
           "Challenges"
         ]
       }
+    },
+    "/v1/events": {
+      "post": {
+        "operationId": "EventsController_accept",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlayEventBatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The batch is queued for counting"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN_ORIGIN from another site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED above 30 per IP per minute",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE when the batch cannot be queued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Events"
+        ]
+      }
     }
   },
   "info": {
@@ -753,6 +827,7 @@
           "GAME_NOT_FOUND",
           "TAG_NOT_FOUND",
           "CHALLENGE_NOT_FOUND",
+          "FORBIDDEN_ORIGIN",
           "RATE_LIMITED",
           "INTERNAL_ERROR",
           "SERVICE_UNAVAILABLE"
@@ -1378,6 +1453,69 @@
         },
         "required": [
           "data"
+        ]
+      },
+      "PlayEventType": {
+        "type": "string",
+        "enum": [
+          "play_start",
+          "play_time"
+        ]
+      },
+      "PlayEvent": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PlayEventType"
+              }
+            ]
+          },
+          "gameSlug": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "maxLength": 200
+          },
+          "viewId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Random per page view, kept only in memory"
+          },
+          "seq": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "Counts up from 0 within a page view"
+          },
+          "durationMs": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 65000,
+            "description": "Visible milliseconds, required for play_time only"
+          }
+        },
+        "required": [
+          "type",
+          "gameSlug",
+          "viewId",
+          "seq"
+        ]
+      },
+      "PlayEventBatch": {
+        "type": "object",
+        "properties": {
+          "events": {
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlayEvent"
+            }
+          }
+        },
+        "required": [
+          "events"
         ]
       }
     }
