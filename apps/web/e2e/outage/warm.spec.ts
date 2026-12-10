@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { apiBaseUrl } from '../site';
 import { catalogLinks, saveWarmedPages } from './warmed-pages';
 
 const pagesToWarm = [
@@ -11,8 +12,13 @@ const pagesToWarm = [
 ];
 
 test('viewing pages with the API up stores their data for an outage', async ({ request }) => {
+  const challenge = await request.post(`${apiBaseUrl}/v1/challenges`, {
+    data: { gameSlug: 'master-chess', messageKey: 'play-with-me' },
+  });
+  expect(challenge.status()).toBe(201);
+  const { code } = ((await challenge.json()) as { data: { code: string } }).data;
   const warmed: Record<string, string[]> = {};
-  for (const url of pagesToWarm) {
+  for (const url of [...pagesToWarm, `/c/${code}`]) {
     const response = await request.get(url);
     expect(response.status(), url).toBe(200);
     warmed[url] = catalogLinks(await response.text());

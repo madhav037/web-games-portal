@@ -33,7 +33,7 @@ export function GameHeading({ game }: { game: GameDetail }) {
           <span className="text-sm font-bold text-soft">{platformLine(game)}</span>
         </div>
       </div>
-      <PlayWithMeButton title={game.title} />
+      <PlayWithMeButton title={game.title} slug={game.slug} />
     </div>
   );
 }

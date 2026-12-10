@@ -6,8 +6,10 @@ const fillerWords = new Set(['game', 'games', 'play', 'online', 'free']);
 const maxWords = 6;
 const maxWordLength = 20;
 
+const gamePagePath = /^\/(game|c)\//;
+
 export function isGamePath(path: string | null): boolean {
-  return path?.startsWith('/game/') ?? false;
+  return path !== null && gamePagePath.test(path);
 }
 
 function titleCase(word: string): string {
