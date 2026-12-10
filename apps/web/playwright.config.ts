@@ -3,7 +3,8 @@ import { defineConfig, devices } from '@playwright/test';
 const outageSpecs = 'outage/**';
 const indexingOn = /indexing-on\.spec\.ts/;
 const pwaSpec = /pwa\.spec\.ts/;
-const specialSpecs = [outageSpecs, indexingOn, pwaSpec];
+const sentryOff = /sentry-off\.spec\.ts/;
+const specialSpecs = [outageSpecs, indexingOn, pwaSpec, sentryOff];
 
 export default defineConfig({
   testDir: './e2e',
@@ -23,6 +24,7 @@ export default defineConfig({
     },
     { name: 'pwa', testMatch: pwaSpec, use: { ...devices['Desktop Chrome'] } },
     { name: 'indexing-on', testMatch: indexingOn, use: { ...devices['Desktop Chrome'] } },
+    { name: 'sentry-off', testMatch: sentryOff, use: { ...devices['Desktop Chrome'] } },
     { name: 'outage-warm', testMatch: 'outage/warm.spec.ts' },
     { name: 'outage-check', testMatch: 'outage/check.spec.ts' },
   ],

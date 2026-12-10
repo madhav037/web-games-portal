@@ -1,12 +1,13 @@
 import { Expose, Transform } from 'class-transformer';
 import { IsNumber, Matches, Max, Min, ValidateIf } from 'class-validator';
-
-const sentryDsn = /^https?:\/\/\w+(?::\w*)?@[\w.-]+(?::\d+)?\/(?:.+\/)?\d+$/;
+import { sentryDsnPattern } from './sentry-options.js';
 
 export class SentryEnv {
   @Expose()
   @ValidateIf((env: SentryEnv) => Boolean(env.SENTRY_DSN))
-  @Matches(sentryDsn, { message: 'SENTRY_DSN must look like https://<key>@<host>/<project id>' })
+  @Matches(sentryDsnPattern, {
+    message: 'SENTRY_DSN must look like https://<key>@<host>/<project id>',
+  })
   SENTRY_DSN?: string;
 
   @Expose()

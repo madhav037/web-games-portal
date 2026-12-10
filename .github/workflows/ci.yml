@@ -89,6 +89,10 @@ jobs:
       REDIS_URL: redis://localhost:6379
       REVALIDATE_SECRET: ci-only-revalidate-secret-not-real
       CATALOG_REVALIDATE_SECONDS: '5'
+      SENTRY_DSN: http://public@127.0.0.1:3003/1
+      NEXT_PUBLIC_SENTRY_DSN: http://public@127.0.0.1:3003/1
+      SENTRY_ENVIRONMENT: ci
+      SENTRY_RELEASE: ${{ github.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
@@ -102,6 +106,16 @@ jobs:
       - run: pnpm e2e
       - run: SITE_INDEXING=on bash infra/ci/restart-web.sh
       - run: pnpm --filter @wgp/web exec playwright test --project=indexing-on
+      - name: Rebuild web without the browser DSN but with a source-map upload to the fake, then check no request goes to Sentry and no source map is served
+        env:
+          NEXT_PUBLIC_SENTRY_DSN: ''
+          SENTRY_AUTH_TOKEN: ci-only-sentry-token-not-real
+          SENTRY_ORG: ci
+          SENTRY_PROJECT: web
+          SENTRY_URL: http://127.0.0.1:3003
+        run: >-
+          bash infra/ci/build-web.sh && bash infra/ci/restart-web.sh
+          && pnpm --filter @wgp/web exec playwright test --project=sentry-off
       - name: Outage 1/3, last because it stops the API, warm pages with the API up
         run: pnpm --filter @wgp/web exec playwright test --project=outage-warm
       - name: Outage 2/3, stop the API and wait past the 5 second catalog refresh time
@@ -143,6 +157,8 @@ jobs:
       DATABASE_URL: postgresql://wgp:wgp@localhost:5432/wgp
       REDIS_URL: redis://localhost:6379
       SITE_INDEXING: 'on'
+      NEXT_PUBLIC_SENTRY_DSN: http://public@127.0.0.1:3003/1
+      SENTRY_RELEASE: ${{ github.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
