@@ -44,6 +44,21 @@ export class ChallengeDto {
   message!: string;
 }
 
+@ApiSchema({ name: 'ChallengeLine' })
+export class ChallengeLineDto {
+  @ApiProperty(lineKeyProperty)
+  key!: ChallengeLineKey;
+
+  @ApiProperty({ description: 'The text shown and shared for this line' })
+  text!: string;
+}
+
+@ApiSchema({ name: 'ChallengeLineListResponse' })
+export class ChallengeLineListResponse {
+  @ApiProperty({ type: [ChallengeLineDto] })
+  data!: ChallengeLineDto[];
+}
+
 @ApiSchema({ name: 'CreatedChallengeResponse' })
 export class CreatedChallengeResponse {
   @ApiProperty()
