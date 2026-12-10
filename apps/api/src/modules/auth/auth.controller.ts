@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, HttpCode, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, Post, Req, Res } from '@nestjs/common';
 import {
   ApiAcceptedResponse,
   ApiBadRequestResponse,
@@ -31,6 +31,7 @@ import {
   sessionCookie,
   setCookie,
 } from './host-cookie.js';
+import { UsersService } from '../users/users.service.js';
 import { SessionsService, sessionLifetimeSeconds } from './sessions.service.js';
 import { signedInAccount } from './signed-in.js';
 
@@ -47,6 +48,7 @@ export class AuthController {
     private readonly emailLinks: EmailLinkService,
     private readonly sessions: SessionsService,
     private readonly google: GoogleSignInService,
+    private readonly users: UsersService,
     private readonly env: Env,
   ) {}
 
@@ -132,6 +134,22 @@ export class AuthController {
     clearCookie(response, sessionCookie);
   }
 
+  @Post('auth/sign-out-everywhere')
+  @HttpCode(204)
+  @Header(...personal)
+  @ApiNoContentResponse({
+    description: 'Every session of the Account has ended and this cookie is cleared',
+  })
+  @ApiUnauthorizedResponse({ description: 'NOT_SIGNED_IN', type: ErrorResponse })
+  async signOutEverywhere(
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<void> {
+    const { userId } = await signedInAccount(this.sessions, request, response);
+    await this.sessions.endAll(userId);
+    clearCookie(response, sessionCookie);
+  }
+
   @Get('me')
   @Header(...personal)
   @ApiOkResponse({ description: 'The signed-in Account', type: MeResponse })
@@ -142,6 +160,24 @@ export class AuthController {
   ): Promise<MeDto> {
     const { email } = await signedInAccount(this.sessions, request, response);
     return { email };
+  }
+
+  @Delete('me')
+  @HttpCode(204)
+  @Header(...personal)
+  @ApiNoContentResponse({
+    description:
+      'The Account is erased down to an empty tombstone, every session has ended and this cookie is cleared',
+  })
+  @ApiUnauthorizedResponse({ description: 'NOT_SIGNED_IN', type: ErrorResponse })
+  async deleteMe(
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<void> {
+    const { userId } = await signedInAccount(this.sessions, request, response);
+    await this.users.erase(userId);
+    await this.sessions.endAll(userId);
+    clearCookie(response, sessionCookie);
   }
 
   private redirectAfterGoogle(response: ServerResponse, result: GoogleSignInResult): void {

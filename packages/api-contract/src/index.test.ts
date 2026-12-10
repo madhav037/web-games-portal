@@ -280,6 +280,28 @@ describe('API client', () => {
       code: 'NOT_SIGNED_IN',
     });
   });
+  it('signs out everywhere and deletes the Account, throwing NOT_SIGNED_IN for a Guest', async () => {
+    const everywhere = respondWith(204, '');
+    await everywhere.client.signOutEverywhere();
+    expect(everywhere.requests[0]?.method).toBe('POST');
+    expect(everywhere.requests[0]?.url).toBe('http://api.test/v1/auth/sign-out-everywhere');
+
+    const deleted = respondWith(204, '');
+    await deleted.client.deleteAccount();
+    expect(deleted.requests[0]?.method).toBe('DELETE');
+    expect(deleted.requests[0]?.url).toBe('http://api.test/v1/me');
+
+    const guest = respondWith(
+      401,
+      JSON.stringify({ error: { code: 'NOT_SIGNED_IN', message: 'x', requestId: 'req-7' } }),
+      { 'content-type': 'application/json' },
+    );
+    expect(await guest.client.deleteAccount().catch((e: unknown) => e)).toMatchObject({
+      status: 401,
+      code: 'NOT_SIGNED_IN',
+    });
+  });
+
   it('reads the Library and saves or removes a Favorite by slug', async () => {
     const tile = {
       slug: 'golf-orbit',

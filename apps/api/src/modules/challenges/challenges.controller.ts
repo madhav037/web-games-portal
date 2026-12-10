@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, HttpCode, Param, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpCode, Param, Post, Req, Res } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiCreatedResponse,
@@ -8,9 +8,11 @@ import {
   ApiOkResponse,
   ApiTooManyRequestsResponse,
 } from '@nestjs/swagger';
-import type { IncomingMessage } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { ErrorResponse } from '../../common/api-schemas.js';
 import { clientIp } from '../../common/client-ip.js';
+import { SessionsService } from '../auth/sessions.service.js';
+import { signedInAccountOrGuest } from '../auth/signed-in.js';
 import { challengeLineList } from './challenge-lines.js';
 import {
   type ChallengeDto,
@@ -26,11 +28,17 @@ import { ChallengesService } from './challenges.service.js';
 @Controller('challenges')
 @ApiDefaultResponse({ description: 'Error', type: ErrorResponse })
 export class ChallengesController {
-  constructor(private readonly challenges: ChallengesService) {}
+  constructor(
+    private readonly challenges: ChallengesService,
+    private readonly sessions: SessionsService,
+  ) {}
 
   @Post()
   @Header('Cache-Control', 'no-store')
-  @ApiCreatedResponse({ description: 'A new Challenge link', type: CreatedChallengeResponse })
+  @ApiCreatedResponse({
+    description: 'A new Challenge link, recording the signed-in Account as its creator',
+    type: CreatedChallengeResponse,
+  })
   @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
   @ApiNotFoundResponse({
     description: 'GAME_NOT_FOUND for an unknown or Hidden Game',
@@ -40,11 +48,13 @@ export class ChallengesController {
     description: 'RATE_LIMITED above 20 per IP per hour',
     type: ErrorResponse,
   })
-  create(
+  async create(
     @Body() body: CreateChallengeBody,
     @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
   ): Promise<CreatedChallengeDto> {
-    return this.challenges.create(body, clientIp(request));
+    const account = await signedInAccountOrGuest(this.sessions, request, response);
+    return this.challenges.create(body, clientIp(request), account?.userId ?? null);
   }
 
   @Get('lines')

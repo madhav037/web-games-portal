@@ -1,0 +1,179 @@
+import { applyMigrations, createPrismaClient, type PrismaClient } from '@wgp/db';
+import { PLAYGAMA, syncFeed } from '@wgp/worker/feed-sync';
+import playgamaSample from '@wgp/worker/playgama-sample' with { type: 'json' };
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { type FakeResend, startFakeResend } from '../../../infra/ci/fake-resend.mjs';
+import { type StartedApi, startApi, webOrigin } from './start-api.js';
+
+describe('Signing out everywhere and deleting the Account over HTTP', () => {
+  let api: StartedApi;
+  let prisma: PrismaClient;
+  let resend: FakeResend;
+  let nextIp = 1;
+  let nextEmail = 1;
+
+  const freshIp = () => `203.0.113.${nextIp++}`;
+  const freshEmail = () => `account${nextEmail++}@example.com`;
+
+  function call(method: string, path: string, cookie?: string, body?: unknown) {
+    return fetch(`${api.baseUrl}${path}`, {
+      method,
+      headers: {
+        'x-forwarded-for': freshIp(),
+        origin: webOrigin,
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+        ...(cookie ? { cookie } : {}),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  }
+
+  async function signIn(email: string): Promise<string> {
+    expect(
+      (await call('POST', '/v1/auth/email-link', undefined, { email, ageConfirmed: true })).status,
+    ).toBe(202);
+    const link = resend.emails
+      .filter((mail) => mail.to.includes(email))
+      .at(-1)
+      ?.text.match(/https?:\S+/)?.[0];
+    const token = new URL(link ?? webOrigin).searchParams.get('token');
+    const confirmed = await call('POST', '/v1/auth/email-link/confirm', undefined, { token });
+    expect(confirmed.status).toBe(204);
+    return confirmed.headers.getSetCookie()[0]?.split(';')[0] ?? '';
+  }
+
+  const me = (cookie: string) => call('GET', '/v1/me', cookie);
+
+  async function createChallenge(cookie?: string): Promise<string> {
+    const response = await call('POST', '/v1/challenges', cookie, {
+      gameSlug: 'golf-orbit',
+      messageKey: 'play-with-me',
+    });
+    expect(response.status).toBe(201);
+    return ((await response.json()) as { data: { code: string } }).data.code;
+  }
+
+  const userOf = (email: string) => prisma.user.findUniqueOrThrow({ where: { email } });
+
+  beforeAll(async () => {
+    resend = await startFakeResend();
+    api = await startApi([], {
+      env: {
+        RESEND_BASE_URL: resend.url,
+        RESEND_API_KEY: 're_test_fake',
+        RESEND_FROM: 'playnest <sign-in@example.com>',
+      },
+    });
+    const databaseUrl = api.postgres.getConnectionUri();
+    applyMigrations(databaseUrl);
+    prisma = createPrismaClient(databaseUrl);
+    await syncFeed(prisma, PLAYGAMA, async () => playgamaSample);
+  });
+
+  afterAll(async () => {
+    await prisma?.$disconnect();
+    await api?.stop();
+    await resend?.stop();
+  });
+
+  it('signs every session of the Account out at once, despite the Redis cache', async () => {
+    const email = freshEmail();
+    const laptop = await signIn(email);
+    const phone = await signIn(email);
+    const someoneElse = await signIn(freshEmail());
+    for (const cookie of [laptop, phone, someoneElse]) expect((await me(cookie)).status).toBe(200);
+
+    const response = await call('POST', '/v1/auth/sign-out-everywhere', phone);
+
+    expect(response.status).toBe(204);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    expect(response.headers.getSetCookie()[0]).toMatch(/^__Host-session=; .*Max-Age=0/);
+    expect((await me(laptop)).status).toBe(401);
+    expect((await me(phone)).status).toBe(401);
+    expect((await me(someoneElse)).status).toBe(200);
+    expect(await prisma.session.count({ where: { user: { email } } })).toBe(0);
+  });
+
+  it('answers NOT_SIGNED_IN to sign out everywhere and to deletion without a session', async () => {
+    for (const [method, path] of [
+      ['POST', '/v1/auth/sign-out-everywhere'],
+      ['DELETE', '/v1/me'],
+    ] as const) {
+      const response = await call(method, path);
+      expect(response.status).toBe(401);
+      expect(((await response.json()) as { error: { code: string } }).error.code).toBe(
+        'NOT_SIGNED_IN',
+      );
+    }
+  });
+
+  it('records the creator of a Challenge link made while signed in, and none for a Guest', async () => {
+    const email = freshEmail();
+    const cookie = await signIn(email);
+
+    const mine = await createChallenge(cookie);
+    const guests = await createChallenge();
+
+    const { id } = await userOf(email);
+    expect(
+      (await prisma.challenge.findUniqueOrThrow({ where: { code: mine } })).creatorUserId,
+    ).toBe(id);
+    expect(
+      (await prisma.challenge.findUniqueOrThrow({ where: { code: guests } })).creatorUserId,
+    ).toBeNull();
+  });
+
+  it('erases the personal rows, keeps a tombstone, ends every session and keeps Challenge links working', async () => {
+    const email = freshEmail();
+    const laptop = await signIn(email);
+    const phone = await signIn(email);
+    expect((await call('PUT', '/v1/library/favorites/golf-orbit', laptop)).status).toBe(204);
+    expect((await call('PUT', '/v1/library/history/golf-orbit', laptop)).status).toBe(204);
+    const code = await createChallenge(laptop);
+    const { id } = await userOf(email);
+    const bystander = freshEmail();
+    const bystanderCookie = await signIn(bystander);
+    expect((await call('PUT', '/v1/library/favorites/golf-orbit', bystanderCookie)).status).toBe(
+      204,
+    );
+
+    const response = await call('DELETE', '/v1/me', phone);
+
+    expect(response.status).toBe(204);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    expect(response.headers.getSetCookie()[0]).toMatch(/^__Host-session=; .*Max-Age=0/);
+    expect((await me(laptop)).status).toBe(401);
+    expect((await me(phone)).status).toBe(401);
+
+    const tombstone = await prisma.user.findUniqueOrThrow({ where: { id } });
+    expect(tombstone.email).toBeNull();
+    expect(tombstone.deletedAt).toBeInstanceOf(Date);
+    expect(await prisma.authIdentity.count({ where: { userId: id } })).toBe(0);
+    expect(await prisma.session.count({ where: { userId: id } })).toBe(0);
+    expect(await prisma.favorite.count({ where: { userId: id } })).toBe(0);
+    expect(await prisma.playHistory.count({ where: { userId: id } })).toBe(0);
+    expect(
+      (await prisma.challenge.findUniqueOrThrow({ where: { code } })).creatorUserId,
+    ).toBeNull();
+    expect((await call('GET', `/v1/challenges/${code}`)).status).toBe(200);
+
+    expect((await me(bystanderCookie)).status).toBe(200);
+    expect(await prisma.favorite.count({ where: { user: { email: bystander } } })).toBe(1);
+  });
+
+  it('lets a deleted Account’s email sign up again as a new Account', async () => {
+    const email = freshEmail();
+    const before = await signIn(email);
+    const { id: oldId } = await userOf(email);
+    expect((await call('DELETE', '/v1/me', before)).status).toBe(204);
+
+    const after = await signIn(email);
+
+    const meNow = (await (await me(after)).json()) as { data: { email: string } };
+    expect(meNow.data.email).toBe(email);
+    const fresh = await userOf(email);
+    expect(fresh.id).not.toBe(oldId);
+    expect(fresh.deletedAt).toBeNull();
+    expect((await call('GET', '/v1/library', after)).status).toBe(200);
+  });
+});
