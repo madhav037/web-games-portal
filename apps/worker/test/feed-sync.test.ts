@@ -88,7 +88,7 @@ describe('feed-sync job', () => {
   });
 
   beforeEach(async () => {
-    await prisma.$executeRaw`TRUNCATE challenges, game_categories, game_tags, categories, tags, game_health_checks, health_check_runs, feed_sync_runs, games, feeds`;
+    await prisma.$executeRaw`TRUNCATE reports, challenges, game_categories, game_tags, categories, tags, game_health_checks, health_check_runs, feed_sync_runs, games, feeds`;
     await cachePurgeQueue.obliterate({ force: true });
     await healthCheckQueue.obliterate({ force: true });
     catalog = playgamaSample;

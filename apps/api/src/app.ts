@@ -5,6 +5,7 @@ import { AppModule } from './app.module.js';
 import type { Env } from './common/env.js';
 import { sendNotFound } from './common/error.filter.js';
 import { JsonLogger } from './common/json-logger.js';
+import { sameOriginWrites } from './common/same-origin-writes.js';
 import { requestIdHeader, requestIdMiddleware } from './common/request-context.js';
 
 export async function createApp(
@@ -17,6 +18,7 @@ export async function createApp(
     preview,
   });
   app.use(requestIdMiddleware);
+  app.use(sameOriginWrites(new URL(env.WEB_ORIGIN).origin));
   app.enableCors({ origin: [new URL(env.WEB_ORIGIN).origin], exposedHeaders: [requestIdHeader] });
   app.setGlobalPrefix('v1', { exclude: ['health', 'ready'] });
   app.enableShutdownHooks();
