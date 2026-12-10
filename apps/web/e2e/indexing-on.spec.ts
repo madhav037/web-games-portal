@@ -86,7 +86,7 @@ test('the Games sitemap lists every active Game with its last change', async ({
   expect(listed).toHaveProperty([new URL('/game/master-chess', baseURL).href]);
 });
 
-test('the pages sitemap lists home, browse, Categories and only indexable Tags', async ({
+test('the pages sitemap lists home, browse, the two-player page, Categories and only indexable Tags', async ({
   request,
   baseURL,
 }) => {
@@ -95,7 +95,13 @@ test('the pages sitemap lists home, browse, Categories and only indexable Tags',
   const at = (path: string) => new URL(path, baseURL).href.replace(/\/$/, '');
 
   expect(urls).toEqual(
-    expect.arrayContaining([at('/'), at('/browse'), at('/category/puzzle'), at('/tag/casual')]),
+    expect.arrayContaining([
+      at('/'),
+      at('/browse'),
+      at('/two-player'),
+      at('/category/puzzle'),
+      at('/tag/casual'),
+    ]),
   );
   for (const path of ['/tag/relaxing', '/offline', '/search', '/recent']) {
     expect(urls).not.toContain(at(path));

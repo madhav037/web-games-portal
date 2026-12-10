@@ -12,6 +12,11 @@ export type CategorySummary = Schemas['CategorySummary'];
 export type Tag = Schemas['Tag'];
 export type CategorySlug = Schemas['CategorySlug'];
 export type ErrorCode = Schemas['ErrorCode'];
+export type Challenge = Schemas['Challenge'];
+export type ChallengeLine = Schemas['ChallengeLine'];
+export type ChallengeLineKey = Schemas['ChallengeLineKey'];
+export type CreateChallenge = Schemas['CreateChallenge'];
+export type CreatedChallenge = Schemas['CreatedChallenge'];
 export type ListGamesQuery = NonNullable<paths['/v1/games']['get']['parameters']['query']>;
 export type ListTagsQuery = NonNullable<paths['/v1/tags']['get']['parameters']['query']>;
 export type SearchGamesQuery = paths['/v1/search']['get']['parameters']['query'];
@@ -102,6 +107,21 @@ export function createApiClient(options: ClientOptions) {
       return unwrap(
         await client.GET('/v1/games/{slug}/similar', { params: { path: { slug }, query } }),
       );
+    },
+    async createChallenge(body: CreateChallenge): Promise<CreatedChallenge> {
+      return unwrap(await client.POST('/v1/challenges', { body })).data;
+    },
+    async listChallengeLines(): Promise<ChallengeLine[]> {
+      return unwrap(await client.GET('/v1/challenges/lines')).data;
+    },
+    async getChallenge(code: string): Promise<Challenge> {
+      return unwrap(await client.GET('/v1/challenges/{code}', { params: { path: { code } } })).data;
+    },
+    async countChallengeOpen(code: string): Promise<void> {
+      const { error, response } = await client.POST('/v1/challenges/{code}/opens', {
+        params: { path: { code } },
+      });
+      if (!response.ok) throw toApiError(error, response);
     },
   };
 }

@@ -4,7 +4,9 @@ import { isGamePath, lostGameOf, slugOf } from './game-path';
 describe('isGamePath', () => {
   it.each([
     ['/game/master-chess', true],
+    ['/c/abcd2345', true],
     ['/games/master-chess', false],
+    ['/category/c', false],
     ['/', false],
     [null, false],
   ])('%s is a Game page: %s', (path, expected) => {

@@ -1,18 +1,11 @@
 import { Module } from '@nestjs/common';
-import { createPrismaClient, PrismaClient } from '@wgp/db';
-import { Env } from '../../common/env.js';
+import { prismaProvider } from '../../common/prisma.js';
 import { CatalogController } from './catalog.controller.js';
 import { CatalogService } from './catalog.service.js';
 
 @Module({
   controllers: [CatalogController],
-  providers: [
-    CatalogService,
-    {
-      provide: PrismaClient,
-      inject: [Env],
-      useFactory: (env: Env) => createPrismaClient(env.DATABASE_URL),
-    },
-  ],
+  providers: [CatalogService, prismaProvider],
+  exports: [CatalogService],
 })
 export class CatalogModule {}

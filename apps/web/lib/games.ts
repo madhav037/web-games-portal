@@ -1,14 +1,35 @@
 import {
   ApiError,
+  type Challenge,
+  type ChallengeLine,
+  type ErrorCode,
   type Game,
   type GameDetail,
   type ListGamesQuery,
   type SimilarGame,
 } from '@wgp/api-contract';
+import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { apiClient, loadOptional, uncachedApiClient } from './api';
 
-export const getGame = cache((slug: string): Promise<GameDetail> => apiClient().getGame(slug));
+function orNotFound<T>(read: Promise<T>, missing: ErrorCode): Promise<T> {
+  return read.catch((error: unknown) => {
+    if (error instanceof ApiError && error.code === missing) notFound();
+    throw error;
+  });
+}
+
+export const getGameOrNotFound = cache((slug: string): Promise<GameDetail> =>
+  orNotFound(apiClient().getGame(slug), 'GAME_NOT_FOUND'),
+);
+
+export const getChallengeOrNotFound = cache((code: string): Promise<Challenge> =>
+  orNotFound(apiClient().getChallenge(code), 'CHALLENGE_NOT_FOUND'),
+);
+
+export const listChallengeLinesOrNone = cache((): Promise<ChallengeLine[]> =>
+  loadOptional('Challenge lines', (api) => api.listChallengeLines()),
+);
 
 export function isGameMissing(slug: string): Promise<boolean> {
   return getGame(slug).then(

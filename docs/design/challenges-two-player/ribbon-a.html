@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ribbon A: Strip</title>
+<link rel="stylesheet" href="base.css">
+<style>.strip{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px;margin:0 -16px;padding:6px 4px 6px 16px;background:var(--color-sun);color:var(--color-on-brand)}
+.strip .from{display:inline-flex;gap:8px;align-items:center;font:800 .875rem/1.2 var(--font-sans)}
+.strip .line{flex:1;min-width:0;font:700 1.25rem/1.1 var(--font-display);quotes:"\201C" "\201D";order:3;flex-basis:100%;padding-bottom:6px}
+.strip button{margin-left:auto}
+@media(min-width:768px){.strip{margin:12px 0 0;border-radius:var(--radius-lg);padding:6px 6px 6px 20px}.strip .line{order:0;flex-basis:auto;padding:0}}</style>
+</head>
+<body>
+<div class="page">
+<section data-ribbon aria-label="Message from a friend" class="strip">
+  <span class="from"><svg class="i" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>A friend sent you this game</span>
+  <q class="line">Play this with me</q>
+  <button data-close class="icon-btn" aria-label="Close the message"><svg class="i" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</section>
+<header class="topbar">
+  <a class="icon-btn sun" href="#" aria-label="Back to games"><svg class="i" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+  <div class="wm"><span class="wordmark">playnest</span></div>
+  <h1 class="title">Fireboy &amp; Watergirl</h1>
+  <div class="acts"><button class="icon-btn outline" aria-label="Fullscreen"><svg class="i" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><button class="icon-btn outline" aria-label="Share this game"><svg class="i" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg></button></div>
+</header>
+
+<div class="layout"><div class="main-col"><div class="stage"><img src="../canvas/assets/35496db3efdaa87ab1399354f09b7246.webp" alt=""><span class="disc">Play</span></div><div class="heading-row">
+  <div><div class="meta"><a class="chip sm" style="--cat:var(--cat-2p)" href="#">2 Player &amp; Multiplayer</a><span class="small soft">Phone and PC · 2 players on one keyboard</span></div></div>
+  <div><button class="btn btn-sun"><svg class="i" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5a5 5 0 0 1 5.5 5"/></svg>Play this with me</button></div>
+</div><p class="note"><b>A · Strip.</b> A sun strip above the top bar. It pushes the stage down by one line on desktop, two on phone, and never covers the game. Closing removes it for this page view.</p></div><aside class="side-col"><h2 class="section-h">Play next</h2><div class="grid"><a class="tile wide" href="#"><img src="../canvas/assets/38952b3929c00b28f4a284f7d3359328.webp" alt="">Basket Champs</a><a class="tile wide" href="#"><img src="../canvas/assets/48dffd16451942956f46b827a2c9cd85.webp" alt="">Snake Duel</a><a class="tile wide" href="#"><img src="../canvas/assets/4ff6d2687904e45f37fb61cdf861bea9.webp" alt="">Tank Trouble</a><a class="tile wide" href="#"><img src="../canvas/assets/690a9e58a0b3f2fa47ca355f1d682eb9.webp" alt="">Sushi Rush</a><a class="tile wide" href="#"><img src="../canvas/assets/691286e0c410b1022d9ed1b3ff0dd7c3.webp" alt="">Pool Party 2P</a><a class="tile wide" href="#"><img src="../canvas/assets/734925d828a877fc14f424c83f9d6de0.webp" alt="">Air Hockey</a></div></aside></div>
+</div>
+<nav class="tabbar" aria-label="Main"><span>Home</span><span>Browse</span><span>Search</span><span>Recent</span></nav>
+<script>document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>b.closest("[data-ribbon]").remove()))</script>
+</body>
+</html>

@@ -50,6 +50,15 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "name": "sameScreen",
+            "required": false,
+            "in": "query",
+            "description": "Only Same-screen 2-player Games",
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -529,6 +538,201 @@
           "Catalog"
         ]
       }
+    },
+    "/v1/challenges": {
+      "post": {
+        "operationId": "ChallengesController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateChallenge"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "A new Challenge link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedChallengeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "GAME_NOT_FOUND for an unknown or Hidden Game",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED above 20 per IP per hour",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Challenges"
+        ]
+      }
+    },
+    "/v1/challenges/lines": {
+      "get": {
+        "operationId": "ChallengesController_listLines",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Every preset line, the default first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChallengeLineListResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Challenges"
+        ]
+      }
+    },
+    "/v1/challenges/{code}": {
+      "get": {
+        "operationId": "ChallengesController_read",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Game and preset line of a Challenge link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChallengeResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "CHALLENGE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Challenges"
+        ]
+      }
+    },
+    "/v1/challenges/{code}/opens": {
+      "post": {
+        "operationId": "ChallengesController_countOpen",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The open was counted"
+          },
+          "404": {
+            "description": "CHALLENGE_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Challenges"
+        ]
+      }
     }
   },
   "info": {
@@ -548,6 +752,8 @@
           "NOT_FOUND",
           "GAME_NOT_FOUND",
           "TAG_NOT_FOUND",
+          "CHALLENGE_NOT_FOUND",
+          "RATE_LIMITED",
           "INTERNAL_ERROR",
           "SERVICE_UNAVAILABLE"
         ]
@@ -1033,6 +1239,141 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/CatalogSummary"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ChallengeLineKey": {
+        "type": "string",
+        "enum": [
+          "play-with-me",
+          "try-this-one",
+          "your-turn",
+          "beat-me"
+        ]
+      },
+      "CreateChallenge": {
+        "type": "object",
+        "properties": {
+          "gameSlug": {
+            "type": "string"
+          },
+          "messageKey": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChallengeLineKey"
+              }
+            ]
+          }
+        },
+        "required": [
+          "gameSlug",
+          "messageKey"
+        ]
+      },
+      "CreatedChallenge": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "8 lowercase characters without lookalikes"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "The Challenge link to share"
+          },
+          "message": {
+            "type": "string",
+            "description": "The preset line, to share with the link"
+          }
+        },
+        "required": [
+          "code",
+          "url",
+          "message"
+        ]
+      },
+      "CreatedChallengeResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CreatedChallenge"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ChallengeLine": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChallengeLineKey"
+              }
+            ]
+          },
+          "text": {
+            "type": "string",
+            "description": "The text shown and shared for this line"
+          }
+        },
+        "required": [
+          "key",
+          "text"
+        ]
+      },
+      "ChallengeLineListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChallengeLine"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "Challenge": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "gameSlug": {
+            "type": "string"
+          },
+          "messageKey": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChallengeLineKey"
+              }
+            ]
+          },
+          "message": {
+            "type": "string",
+            "description": "The preset line the sender picked"
+          }
+        },
+        "required": [
+          "code",
+          "gameSlug",
+          "messageKey",
+          "message"
+        ]
+      },
+      "ChallengeResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Challenge"
           }
         },
         "required": [

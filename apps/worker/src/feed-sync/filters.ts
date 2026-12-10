@@ -101,6 +101,12 @@ const hiddenAsBrandIds = new Set(['112101', '109413']);
 
 const allowlistIds = new Set(['108567']);
 
+const sameScreenTwoPlayerIds = new Set(['86262', '98051']);
+
+export function isSameScreenTwoPlayer(entry: PlaygamaEntry): boolean {
+  return sameScreenTwoPlayerIds.has(entry.id);
+}
+
 export const filterReasons = [
   'brand',
   'notFamilySafe',
