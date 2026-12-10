@@ -1,0 +1,481 @@
+import { randomBytes } from 'node:crypto';
+import { applyMigrations, createPrismaClient, type PrismaClient } from '@wgp/db';
+import { syncFeed } from '@wgp/worker/feed-sync';
+import { PLAYGAMA, playgamaAdapter } from '@wgp/worker/playgama-source';
+import playgamaSample from '@wgp/worker/playgama-sample' with { type: 'json' };
+import { Redis } from 'ioredis';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { type FakeResend, startFakeResend } from '../../../infra/ci/fake-resend.mjs';
+import { runAdminCommand } from '../src/admin-command.js';
+import { base32Decode, totpCode, totpStep } from '../src/modules/admin/totp.js';
+import { captureLogs } from '@wgp/observability/testing';
+import { signInByEmail } from './sign-in.js';
+import { type StartedApi, startApi, testEnv } from './start-api.js';
+import { TestClock } from './test-clock.js';
+
+const hour = 60 * 60 * 1000;
+const stepMs = 30_000;
+
+interface Envelope<T> {
+  data: T;
+}
+interface ErrorBody {
+  error: { code: string };
+}
+interface Setup {
+  key: string;
+  uri: string;
+}
+interface AdminGame {
+  slug: string;
+  title: string;
+  status: string;
+  hiddenReason: string | null;
+  featured: boolean;
+}
+
+describe('Admin API over HTTP', () => {
+  let api: StartedApi;
+  let prisma: PrismaClient;
+  let redis: Redis;
+  let resend: FakeResend;
+  const clock = new TestClock();
+  let nextIp = 1;
+  let nextEmail = 1;
+
+  function call(
+    method: string,
+    path: string,
+    cookie?: string,
+    body?: unknown,
+    headers: Record<string, string> = {},
+  ) {
+    return fetch(`${api.baseUrl}${path}`, {
+      method,
+      headers: {
+        'x-forwarded-for': `198.51.100.${nextIp++ % 250}`,
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+        ...(cookie ? { cookie } : {}),
+        ...headers,
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  }
+
+  const errorCode = async (response: Response) => ((await response.json()) as ErrorBody).error.code;
+
+  async function player(): Promise<{ cookie: string; email: string }> {
+    const email = `admin${nextEmail++}@example.com`;
+    return { cookie: await signInByEmail(call, resend, email), email };
+  }
+
+  async function admin(): Promise<{ cookie: string; email: string }> {
+    const account = await player();
+    await prisma.user.update({ where: { email: account.email }, data: { role: 'admin' } });
+    return account;
+  }
+
+  async function setUp(cookie: string): Promise<Buffer> {
+    const response = await call('POST', '/v1/admin/second-factor/setup', cookie);
+    expect(response.status).toBe(200);
+    const { data } = (await response.json()) as Envelope<Setup>;
+    return base32Decode(data.key);
+  }
+
+  const codeAt = (secret: Buffer, offsetSteps = 0) =>
+    totpCode(secret, totpStep(clock.now()) + offsetSteps);
+
+  const enable = (cookie: string, code: string) =>
+    call('POST', '/v1/admin/second-factor/enable', cookie, { code });
+  const verify = (cookie: string, code: string) =>
+    call('POST', '/v1/admin/second-factor/verify', cookie, { code });
+
+  async function enrolledAdmin(): Promise<{ cookie: string; email: string; secret: Buffer }> {
+    const account = await admin();
+    const secret = await setUp(account.cookie);
+    expect((await enable(account.cookie, codeAt(secret))).status).toBe(200);
+    clock.advance(stepMs);
+    return { ...account, secret };
+  }
+
+  async function secondFactorState(cookie: string): Promise<string> {
+    const response = await call('GET', '/v1/admin/me', cookie);
+    expect(response.status).toBe(200);
+    return ((await response.json()) as Envelope<{ secondFactor: string }>).data.secondFactor;
+  }
+
+  async function purgedSlugs(): Promise<string[][]> {
+    const ids = await redis.lrange('bull:cache-purge:wait', 0, -1);
+    const payloads = await Promise.all(
+      ids.map((id) => redis.hget(`bull:cache-purge:${id}`, 'data')),
+    );
+    return payloads.map((data) => (JSON.parse(data ?? '{}') as { gameSlugs: string[] }).gameSlugs);
+  }
+
+  const actionsFor = (slug: string) =>
+    prisma.adminAction.findMany({ where: { game: { slug } }, orderBy: { id: 'asc' } });
+
+  beforeAll(async () => {
+    resend = await startFakeResend();
+    api = await startApi([], {
+      env: {
+        RESEND_BASE_URL: resend.url,
+        RESEND_API_KEY: 're_test_fake',
+        RESEND_FROM: 'playnest <sign-in@example.com>',
+        ADMIN_TOTP_KEY: randomBytes(32).toString('base64'),
+      },
+      clock,
+    });
+    const databaseUrl = api.postgres.getConnectionUri();
+    applyMigrations(databaseUrl);
+    prisma = createPrismaClient(databaseUrl);
+    redis = new Redis(api.redis.getConnectionUrl());
+    await syncFeed(
+      prisma,
+      PLAYGAMA,
+      playgamaAdapter(async () => playgamaSample),
+    );
+  });
+
+  afterAll(async () => {
+    redis?.disconnect();
+    await prisma?.$disconnect();
+    await api?.stop();
+    await resend?.stop();
+  });
+
+  describe('the guard', () => {
+    it('answers 401 to a Guest', async () => {
+      const response = await call('GET', '/v1/admin/games');
+      expect(response.status).toBe(401);
+      expect(await errorCode(response)).toBe('NOT_SIGNED_IN');
+      expect(response.headers.get('cache-control')).toMatch(/no-store/);
+    });
+
+    it('answers 404 to a signed-in Player', async () => {
+      const { cookie } = await player();
+      for (const path of ['/v1/admin/me', '/v1/admin/games']) {
+        const response = await call('GET', path, cookie);
+        expect(response.status).toBe(404);
+        expect(await errorCode(response)).toBe('NOT_FOUND');
+      }
+      expect((await call('POST', '/v1/admin/second-factor/setup', cookie)).status).toBe(404);
+    });
+
+    it('asks an admin without two-factor to set it up', async () => {
+      const { cookie } = await admin();
+      const response = await call('GET', '/v1/admin/games', cookie);
+      expect(response.status).toBe(403);
+      expect(await errorCode(response)).toBe('SECOND_FACTOR_SETUP_REQUIRED');
+      expect(await secondFactorState(cookie)).toBe('setup-required');
+      const verifying = await verify(cookie, '000000');
+      expect(await errorCode(verifying)).toBe('SECOND_FACTOR_SETUP_REQUIRED');
+    });
+
+    it('asks an enrolled admin for a code on a new session, and again after 12 hours', async () => {
+      const { email, secret } = await enrolledAdmin();
+      const cookie = await signInByEmail(call, resend, email);
+      const refused = await call('GET', '/v1/admin/games', cookie);
+      expect(refused.status).toBe(403);
+      expect(await errorCode(refused)).toBe('SECOND_FACTOR_REQUIRED');
+      expect(await secondFactorState(cookie)).toBe('required');
+      expect((await call('POST', '/v1/admin/second-factor/setup', cookie)).status).toBe(403);
+
+      expect((await verify(cookie, codeAt(secret))).status).toBe(200);
+      expect((await call('GET', '/v1/admin/games', cookie)).status).toBe(200);
+      expect(await secondFactorState(cookie)).toBe('verified');
+
+      clock.advance(12 * hour - 1000);
+      expect((await call('GET', '/v1/admin/games', cookie)).status).toBe(200);
+      clock.advance(2000);
+      const expired = await call('GET', '/v1/admin/games', cookie);
+      expect(await errorCode(expired)).toBe('SECOND_FACTOR_REQUIRED');
+    });
+
+    it('sends private, no-store on every admin answer', async () => {
+      const { cookie } = await enrolledAdmin();
+      for (const path of ['/v1/admin/me', '/v1/admin/games', '/v1/admin/games/golf-orbit']) {
+        const response = await call('GET', path, cookie);
+        expect(response.status).toBe(200);
+        expect(response.headers.get('cache-control')).toBe('private, no-store');
+      }
+    });
+  });
+
+  describe('two-factor set-up and codes', () => {
+    it('returns a key and an authenticator link labelled admin, never the email', async () => {
+      const { cookie, email } = await admin();
+      const response = await call('POST', '/v1/admin/second-factor/setup', cookie);
+      expect(response.headers.get('cache-control')).toBe('private, no-store');
+      const { data } = (await response.json()) as Envelope<Setup>;
+      expect(data.key).toMatch(/^[A-Z2-7]{32}$/);
+      expect(base32Decode(data.key)).toHaveLength(20);
+      const uri = new URL(data.uri);
+      expect(uri.protocol).toBe('otpauth:');
+      expect(data.uri).toMatch(/^otpauth:\/\/totp\/[^:/]+:admin\?/);
+      expect(uri.searchParams.get('secret')).toBe(data.key);
+      expect(uri.searchParams.get('issuer')).toBeTruthy();
+      expect(data.uri).not.toContain(email.split('@')[0]);
+    });
+
+    it('enables two-factor with a code from the returned key and logs it', async () => {
+      const { cookie, email } = await admin();
+      const secret = await setUp(cookie);
+      const enabled = await enable(cookie, codeAt(secret));
+      expect(enabled.status).toBe(200);
+      expect(((await enabled.json()) as Envelope<{ secondFactor: string }>).data).toEqual({
+        secondFactor: 'verified',
+      });
+      expect((await call('GET', '/v1/admin/games', cookie)).status).toBe(200);
+      const actions = await prisma.adminAction.findMany({ where: { user: { email } } });
+      expect(actions.map(({ action, gameId }) => [action, gameId])).toEqual([
+        ['secondFactorEnabled', null],
+      ]);
+    });
+
+    it('replaces a pending key when set-up runs again', async () => {
+      const { cookie } = await admin();
+      const first = await setUp(cookie);
+      const second = await setUp(cookie);
+      expect(await errorCode(await enable(cookie, codeAt(first)))).toBe('SECOND_FACTOR_INVALID');
+      expect((await enable(cookie, codeAt(second))).status).toBe(200);
+    });
+
+    it('answers SECOND_FACTOR_INVALID to a wrong code', async () => {
+      const { cookie } = await admin();
+      const secret = await setUp(cookie);
+      const wrong = String((Number(codeAt(secret)) + 1) % 1_000_000).padStart(6, '0');
+      const response = await enable(cookie, wrong);
+      expect(response.status).toBe(400);
+      expect(await errorCode(response)).toBe('SECOND_FACTOR_INVALID');
+      expect(await errorCode(await enable(cookie, 'abcdef'))).toBe('VALIDATION_FAILED');
+    });
+
+    it('refuses a code that was already used', async () => {
+      const account = await admin();
+      const secret = await setUp(account.cookie);
+      const code = codeAt(secret);
+      expect((await enable(account.cookie, code)).status).toBe(200);
+      const cookie = await signInByEmail(call, resend, account.email);
+      expect(await errorCode(await verify(cookie, code))).toBe('SECOND_FACTOR_INVALID');
+    });
+
+    it('accepts a code one step old or ahead, and refuses two steps', async () => {
+      const { email, secret } = await enrolledAdmin();
+      clock.advance(5 * stepMs);
+      const cookie = await signInByEmail(call, resend, email);
+      expect(await errorCode(await verify(cookie, codeAt(secret, -2)))).toBe(
+        'SECOND_FACTOR_INVALID',
+      );
+      expect(await errorCode(await verify(cookie, codeAt(secret, 2)))).toBe(
+        'SECOND_FACTOR_INVALID',
+      );
+      expect((await verify(cookie, codeAt(secret, -1))).status).toBe(200);
+      expect((await verify(cookie, codeAt(secret, 1))).status).toBe(200);
+    });
+
+    it('answers 429 to the sixth attempt in 15 minutes', async () => {
+      const { cookie } = await admin();
+      const secret = await setUp(cookie);
+      for (let attempt = 0; attempt < 5; attempt++) {
+        expect((await enable(cookie, '000000')).status).toBe(400);
+      }
+      const sixth = await enable(cookie, codeAt(secret));
+      expect(sixth.status).toBe(429);
+      expect(await errorCode(sixth)).toBe('RATE_LIMITED');
+    });
+
+    it('ends the check on sign-out', async () => {
+      const { cookie, email } = await enrolledAdmin();
+      expect((await call('POST', '/v1/auth/sign-out', cookie)).status).toBe(204);
+      expect((await call('GET', '/v1/admin/games', cookie)).status).toBe(401);
+      const again = await signInByEmail(call, resend, email);
+      expect(await errorCode(await call('GET', '/v1/admin/games', again))).toBe(
+        'SECOND_FACTOR_REQUIRED',
+      );
+    });
+
+    it('stores the secret encrypted, never as the plain key', async () => {
+      const { cookie, email } = await admin();
+      const secret = await setUp(cookie);
+      const { secretCiphertext } = await prisma.adminSecondFactor.findFirstOrThrow({
+        where: { user: { email } },
+      });
+      const stored = Buffer.from(secretCiphertext);
+      expect(stored.includes(secret)).toBe(false);
+      expect(stored.toString('latin1')).not.toContain(
+        (await import('../src/modules/admin/totp.js')).base32Encode(secret),
+      );
+    });
+  });
+
+  describe('Games', () => {
+    it('lists every Game with search and a status filter', async () => {
+      const { cookie } = await enrolledAdmin();
+      await prisma.game.update({
+        where: { slug: 'sudoku-online' },
+        data: { status: 'broken' },
+      });
+      const all = await call('GET', '/v1/admin/games?limit=100', cookie);
+      const games = ((await all.json()) as Envelope<AdminGame[]>).data;
+      expect(games.map(({ slug }) => slug)).toContain('sudoku-online');
+      const broken = await call('GET', '/v1/admin/games?status=broken', cookie);
+      expect(((await broken.json()) as Envelope<AdminGame[]>).data.map(({ slug }) => slug)).toEqual(
+        ['sudoku-online'],
+      );
+      const found = await call('GET', '/v1/admin/games?q=GOLF-orb', cookie);
+      expect(((await found.json()) as Envelope<AdminGame[]>).data.map(({ slug }) => slug)).toEqual([
+        'golf-orbit',
+      ]);
+      const paged = await call('GET', '/v1/admin/games?limit=2', cookie);
+      const page = (await paged.json()) as Envelope<AdminGame[]> & {
+        meta: { nextCursor: string };
+      };
+      expect(page.data).toHaveLength(2);
+      const next = await call(
+        'GET',
+        `/v1/admin/games?limit=2&cursor=${page.meta.nextCursor}`,
+        cookie,
+      );
+      const nextSlugs = ((await next.json()) as Envelope<AdminGame[]>).data.map(({ slug }) => slug);
+      expect(nextSlugs).toHaveLength(2);
+      expect(nextSlugs).not.toContain(page.data[0]?.slug);
+      await prisma.game.update({
+        where: { slug: 'sudoku-online' },
+        data: { status: 'active' },
+      });
+    });
+
+    it('reads one Game, and answers GAME_NOT_FOUND to an unknown slug', async () => {
+      const { cookie } = await enrolledAdmin();
+      const response = await call('GET', '/v1/admin/games/golf-orbit', cookie);
+      const { data } = (await response.json()) as Envelope<AdminGame & { publicUrl: string }>;
+      expect(data).toMatchObject({ slug: 'golf-orbit', status: 'active', hiddenReason: null });
+      expect(data.publicUrl).toBe('http://localhost:3000/game/golf-orbit');
+      const missing = await call('GET', '/v1/admin/games/no-such-game', cookie);
+      expect(missing.status).toBe(404);
+      expect(await errorCode(missing)).toBe('GAME_NOT_FOUND');
+    });
+
+    it('hides and shows a Game once, logging and purging each change', async () => {
+      const { cookie } = await enrolledAdmin();
+      const slug = 'golf-orbit';
+      await prisma.game.update({ where: { slug }, data: { featured: true } });
+      const jobsBefore = (await purgedSlugs()).length;
+
+      const hidden = await call('POST', `/v1/admin/games/${slug}/hide`, cookie);
+      expect(hidden.status).toBe(200);
+      expect(hidden.headers.get('cache-control')).toBe('private, no-store');
+      expect(((await hidden.json()) as Envelope<AdminGame>).data).toMatchObject({
+        status: 'hidden',
+        hiddenReason: 'manual',
+        featured: false,
+      });
+      expect(await prisma.game.findUniqueOrThrow({ where: { slug } })).toMatchObject({
+        status: 'hidden',
+        hiddenReason: 'manual',
+        featured: false,
+      });
+      expect((await actionsFor(slug)).map(({ action }) => action)).toEqual(['hide']);
+      expect((await purgedSlugs()).slice(jobsBefore)).toEqual([[slug]]);
+      expect((await call('GET', `/v1/games/${slug}`)).status).toBe(404);
+      const listed = (await (await call('GET', '/v1/games?limit=100')).json()) as Envelope<
+        { slug: string }[]
+      >;
+      expect(listed.data.map((game) => game.slug)).not.toContain(slug);
+      const searched = (await (await call('GET', '/v1/search?q=golf')).json()) as Envelope<
+        { slug: string }[]
+      >;
+      expect(searched.data.map((game) => game.slug)).not.toContain(slug);
+
+      expect((await call('POST', `/v1/admin/games/${slug}/hide`, cookie)).status).toBe(200);
+      expect(await actionsFor(slug)).toHaveLength(1);
+      expect((await purgedSlugs()).slice(jobsBefore)).toEqual([[slug]]);
+
+      const shown = await call('POST', `/v1/admin/games/${slug}/show`, cookie);
+      expect(((await shown.json()) as Envelope<AdminGame>).data).toMatchObject({
+        status: 'active',
+        hiddenReason: null,
+      });
+      expect((await actionsFor(slug)).map(({ action }) => action)).toEqual(['hide', 'show']);
+      expect((await purgedSlugs()).slice(jobsBefore)).toEqual([[slug], [slug]]);
+      expect((await call('GET', `/v1/games/${slug}`)).status).toBe(200);
+
+      expect((await call('POST', `/v1/admin/games/${slug}/show`, cookie)).status).toBe(200);
+      expect(await actionsFor(slug)).toHaveLength(2);
+      expect((await purgedSlugs()).slice(jobsBefore)).toHaveLength(2);
+    });
+
+    it.each([
+      ['hidden', 'brand'],
+      ['broken', null],
+    ] as const)('answers GAME_STATUS_LOCKED to showing a %s Game', async (status, hiddenReason) => {
+      const { cookie } = await enrolledAdmin();
+      const slug = 'sudoku-online';
+      await prisma.game.update({ where: { slug }, data: { status, hiddenReason } });
+      const response = await call('POST', `/v1/admin/games/${slug}/show`, cookie);
+      expect(response.status).toBe(409);
+      expect(await errorCode(response)).toBe('GAME_STATUS_LOCKED');
+      expect(await prisma.game.findUniqueOrThrow({ where: { slug } })).toMatchObject({
+        status,
+        hiddenReason,
+      });
+      await prisma.game.update({ where: { slug }, data: { status: 'active', hiddenReason: null } });
+    });
+
+    it('refuses a write from another site', async () => {
+      const { cookie } = await enrolledAdmin();
+      const response = await call('POST', '/v1/admin/games/golf-orbit/hide', cookie, undefined, {
+        origin: 'https://evil.example',
+      });
+      expect(response.status).toBe(403);
+      expect(await errorCode(response)).toBe('FORBIDDEN_ORIGIN');
+      expect((await prisma.game.findUniqueOrThrow({ where: { slug: 'golf-orbit' } })).status).toBe(
+        'active',
+      );
+    });
+  });
+
+  describe('the admin commands', () => {
+    async function command(...args: string[]): Promise<{ code: number; logs: string }> {
+      let code = -1;
+      const env = testEnv(api.postgres.getConnectionUri(), api.redis.getConnectionUrl());
+      const logs = await captureLogs(async () => {
+        code = await runAdminCommand(args, env);
+      });
+      return { code, logs: JSON.stringify(logs) };
+    }
+
+    it('grants, resets and revokes the admin role without logging the email', async () => {
+      const { cookie, email } = await player();
+      const granted = await command('grant', email.toUpperCase());
+      expect(granted.code).toBe(0);
+      expect(granted.logs).toContain('admin-grant');
+      expect(await secondFactorState(cookie)).toBe('setup-required');
+
+      const secret = await setUp(cookie);
+      expect((await enable(cookie, codeAt(secret))).status).toBe(200);
+      clock.advance(stepMs);
+      const reset = await command('reset-2fa', email);
+      expect(reset.code).toBe(0);
+      expect(await secondFactorState(cookie)).toBe('setup-required');
+
+      const revoked = await command('revoke', email);
+      expect(revoked.code).toBe(0);
+      expect((await prisma.user.findUniqueOrThrow({ where: { email } })).role).toBe('player');
+      expect((await call('GET', '/v1/admin/me', cookie)).status).toBe(401);
+      expect(await prisma.adminSecondFactor.count({ where: { user: { email } } })).toBe(0);
+
+      for (const { logs } of [granted, reset, revoked]) {
+        expect(logs.toLowerCase()).not.toContain(email.split('@')[0]);
+      }
+    });
+
+    it('fails without logging the email when no Account has it, or on a bad command', async () => {
+      const missing = await command('grant', 'nobody-here@example.com');
+      expect(missing.code).toBe(1);
+      expect(missing.logs).not.toContain('nobody-here');
+      expect((await command('promote', 'someone@example.com')).code).toBe(2);
+    });
+  });
+});

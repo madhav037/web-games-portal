@@ -1,7 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
-import { blockGameHosts } from './block-game-hosts';
-
-const gameHosts = /^https:\/\/([a-z0-9-]+\.)?playgama\.com\//;
+import { blockGameHosts, gameHosts } from './block-game-hosts';
+import { playThenLeaveFullscreen } from './what-next';
 
 function holdGameHosts(page: Page, ms: number) {
   return page.route(gameHosts, async (route) => {
@@ -73,18 +72,6 @@ test('About lists how to play and the Feed’s description below the games', asy
 test.describe('on desktop', () => {
   test.skip(({ isMobile }) => isMobile, 'desktop layout only');
 
-  test('Play this with me copies the link to the Game', async ({ page, context }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    await page.goto('/game/golf-orbit');
-
-    await page.getByRole('button', { name: 'Play this with me' }).click();
-
-    await expect(page.getByRole('button', { name: 'Link copied!' })).toBeVisible();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(
-      /\/game\/golf-orbit$/,
-    );
-  });
-
   test('Fullscreen fills the screen and always offers a way out', async ({ page }) => {
     await page.goto('/game/golf-orbit');
 
@@ -99,12 +86,6 @@ test.describe('on desktop', () => {
 
 test.describe('the What next sheet', () => {
   test.skip(({ isMobile }) => isMobile, 'desktop layout only');
-
-  async function playThenLeaveFullscreen(page: Page) {
-    await page.getByRole('button', { name: 'Fullscreen', exact: true }).click();
-    await page.getByRole('button', { name: 'Exit fullscreen' }).click();
-    await expect(page.getByRole('button', { name: 'Exit fullscreen' })).toBeHidden();
-  }
 
   test('shows once after a minute of play, never sooner, with equal ways back', async ({
     page,

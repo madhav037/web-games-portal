@@ -1,25 +1,37 @@
 import { ApiError, type Game, type GameDetail } from '@wgp/api-contract';
+import type { Metadata } from 'next';
 import { MoreCategories } from '../components/discovery/more-categories';
 import { KeepPlayingAndMoods } from '../components/home/keep-playing-and-moods';
 import { MosaicSection } from '../components/home/mosaic-section';
 import { NewThisWeek } from '../components/home/new-this-week';
 import { TodaysPick } from '../components/home/todays-pick';
+import { TrendingAndPopular } from '../components/home/trending-and-popular';
 import { TwoPlayerPanel } from '../components/home/two-player-panel';
 import { Button } from '../components/ui/button';
 import { EmptyState } from '../components/ui/empty-state';
+import { JsonLd } from '../components/ui/json-ld';
 import { apiClient, loadOptional } from '../lib/api';
-import { countGames } from '../lib/games';
+import { countGames, listRankingsOrNone } from '../lib/games';
 import { isAddedThisWeek } from '../lib/new-games';
+import { pageMetadata } from '../lib/seo';
 import { siteName } from '../lib/site';
-import { twoPlayerSlugs } from '../lib/two-player';
+import { homePageGraph } from '../lib/structured-data';
 
-// shortcut: rendered on every request so the build needs no running API, spec 6 switches to ISR
+// shortcut: rendered on every request so the build needs no running API (catalog reads are cached instead, ADR 0011), revisit page ISR or edge caching at the hosting decision (T9/T16)
 export const dynamic = 'force-dynamic';
+
+export function generateMetadata(): Metadata {
+  return pageMetadata({
+    path: '/',
+    title: `${siteName}: free online games, instant play`,
+    description: `Play free browser games instantly on ${siteName}: puzzle, racing, 2 player and more. No downloads, no sign-up.`,
+  });
+}
 
 const mosaicSize = 9;
 const fetchSize = 24;
 
-function takeUnseen(games: Game[], seen: Set<string>): Game[] {
+function takeUnseen<T extends Pick<Game, 'slug'>>(games: T[], seen: Set<string>): T[] {
   const fresh = games.filter(({ slug }) => !seen.has(slug)).slice(0, mosaicSize);
   fresh.forEach(({ slug }) => seen.add(slug));
   return fresh;
@@ -37,7 +49,7 @@ async function todaysPickOrNone(): Promise<GameDetail | null> {
 export default async function HomePage() {
   const now = new Date();
   const client = apiClient();
-  const [pick, newest, picks, teasers, duo, [gameCount]] = await Promise.all([
+  const [pick, newest, picks, teasers, duo, [gameCount], rankings] = await Promise.all([
     todaysPickOrNone(),
     client.listGames({ limit: fetchSize }),
     loadOptional(
@@ -48,18 +60,19 @@ export default async function HomePage() {
       'Brain teasers',
       async (api) => (await api.listGames({ tag: 'brain-training', limit: fetchSize })).data,
     ),
-    loadOptional('Two-player Games', async (api) => {
-      const found = await Promise.allSettled(twoPlayerSlugs.map((slug) => api.getGame(slug)));
-      return found
-        .flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []))
-        .slice(0, 2);
-    }),
+    loadOptional(
+      'Two-player Games',
+      async (api) => (await api.listGames({ sameScreen: true, limit: 2 })).data,
+    ),
     loadOptional('The Game count', async (api) => [(await api.getCatalogSummary()).gameCount]),
+    listRankingsOrNone(fetchSize),
   ]);
 
+  const structuredData = <JsonLd items={homePageGraph()} />;
   if (!pick) {
     return (
       <main className="page-container py-6">
+        {structuredData}
         <h1 className="sr-only">{siteName}</h1>
         <EmptyState title="No games yet">New games are on their way. Check back soon.</EmptyState>
       </main>
@@ -76,8 +89,11 @@ export default async function HomePage() {
   );
   const ourPicks = takeUnseen(picks, seen);
   const brainTeasers = takeUnseen(teasers, seen);
+  const trending = takeUnseen(rankings.trending, seen);
+  const popular = takeUnseen(rankings.popular, seen);
   return (
     <main className="pb-6">
+      {structuredData}
       <TodaysPick game={pick} now={now} />
       <div className="page-container">
         <KeepPlayingAndMoods className="pt-17 md:pt-22" />
@@ -88,6 +104,7 @@ export default async function HomePage() {
           <TwoPlayerPanel games={duo} />
           <MosaicSection id="our-picks" title="Our picks" games={ourPicks} now={now.getTime()} />
         </div>
+        <TrendingAndPopular trending={trending} popular={popular} />
         <div className="mt-12 md:mt-14">
           <MosaicSection
             id="brain-teasers"

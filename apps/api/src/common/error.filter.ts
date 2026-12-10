@@ -6,9 +6,10 @@ import {
   HttpStatus,
   Logger,
 } from '@nestjs/common';
-import type { ServerResponse } from 'node:http';
+import { captureError } from '@wgp/observability';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { AppError, errorStatus } from './errors.js';
-import { requestIdHeader } from './request-context.js';
+import { requestIdHeader, routeTemplate } from './request-context.js';
 
 const prismaUnreachableCodes = ['P1001', 'P1002', 'P1008', 'P1017'];
 const socketFailureCodes = ['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT'];
@@ -65,11 +66,15 @@ export class ErrorFilter implements ExceptionFilter {
       }
     }
     this.logger.error(exception);
-    sendError(
-      response,
-      isDatabaseUnreachable(exception)
-        ? new AppError('SERVICE_UNAVAILABLE', 'Service unavailable')
-        : new AppError('INTERNAL_ERROR', 'Internal server error'),
-    );
+    if (isDatabaseUnreachable(exception)) {
+      return sendError(response, new AppError('SERVICE_UNAVAILABLE', 'Service unavailable'));
+    }
+    const request = host.switchToHttp().getRequest<IncomingMessage>();
+    captureError(exception, {
+      requestId: String(response.getHeader(requestIdHeader)),
+      method: request.method ?? 'unknown',
+      route: routeTemplate(request),
+    });
+    sendError(response, new AppError('INTERNAL_ERROR', 'Internal server error'));
   }
 }

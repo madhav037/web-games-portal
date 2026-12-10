@@ -12,11 +12,34 @@ export type CategorySummary = Schemas['CategorySummary'];
 export type Tag = Schemas['Tag'];
 export type CategorySlug = Schemas['CategorySlug'];
 export type ErrorCode = Schemas['ErrorCode'];
+export type Challenge = Schemas['Challenge'];
+export type ChallengeLine = Schemas['ChallengeLine'];
+export type ChallengeLineKey = Schemas['ChallengeLineKey'];
+export type CreateChallenge = Schemas['CreateChallenge'];
+export type CreatedChallenge = Schemas['CreatedChallenge'];
+export type RequestEmailLink = Schemas['RequestEmailLink'];
+export type ConfirmEmailLink = Schemas['ConfirmEmailLink'];
+export type Me = Schemas['Me'];
+export type Library = Schemas['Library'];
+export type MergeLibrary = Schemas['MergeLibrary'];
+export type OwnRating = Schemas['OwnRating'];
+export type RatingValue = OwnRating['value'];
+export type PlayEvent = Schemas['PlayEvent'];
+export type PlayEventBatch = Schemas['PlayEventBatch'];
+export type CreateReport = Schemas['CreateReport'];
+export type ReportReason = Schemas['ReportReason'];
+export type ReportReasonKey = Schemas['ReportReasonKey'];
 export type ListGamesQuery = NonNullable<paths['/v1/games']['get']['parameters']['query']>;
+export type ListTagsQuery = NonNullable<paths['/v1/tags']['get']['parameters']['query']>;
 export type SearchGamesQuery = paths['/v1/search']['get']['parameters']['query'];
 export type SimilarGamesQuery = NonNullable<
   paths['/v1/games/{slug}/similar']['get']['parameters']['query']
 >;
+
+export type RankedGame = Schemas['RankedGame'];
+export type RankingQuery = NonNullable<paths['/v1/popular-games']['get']['parameters']['query']>;
+
+export const playEventsPath = '/v1/events' satisfies keyof paths;
 
 export class ApiError extends Error {
   constructor(
@@ -51,7 +74,7 @@ function toApiError(error: unknown, response: Response): ApiError {
   );
 }
 
-function unwrap<T>({
+export function unwrap<T>({
   data,
   error,
   response,
@@ -62,6 +85,10 @@ function unwrap<T>({
 }): T {
   if (data === undefined) throw toApiError(error, response);
   return data;
+}
+
+function expectOk({ error, response }: { error?: unknown; response: Response }): void {
+  if (!response.ok) throw toApiError(error, response);
 }
 
 export function createApiClient(options: ClientOptions) {
@@ -78,6 +105,9 @@ export function createApiClient(options: ClientOptions) {
     },
     async searchGames(query: SearchGamesQuery): Promise<Schemas['GameList']> {
       return unwrap(await client.GET('/v1/search', { params: { query } }));
+    },
+    async listTags(query: ListTagsQuery = {}): Promise<Schemas['TagList']> {
+      return unwrap(await client.GET('/v1/tags', { params: { query } }));
     },
     async getTag(slug: string): Promise<Tag> {
       return unwrap(await client.GET('/v1/tags/{slug}', { params: { path: { slug } } })).data;
@@ -98,6 +128,77 @@ export function createApiClient(options: ClientOptions) {
       return unwrap(
         await client.GET('/v1/games/{slug}/similar', { params: { path: { slug }, query } }),
       );
+    },
+    async listPopularGames(query: RankingQuery = {}): Promise<Schemas['RankedGameList']> {
+      return unwrap(await client.GET('/v1/popular-games', { params: { query } }));
+    },
+    async listTrendingGames(query: RankingQuery = {}): Promise<Schemas['RankedGameList']> {
+      return unwrap(await client.GET('/v1/trending-games', { params: { query } }));
+    },
+    async createChallenge(body: CreateChallenge): Promise<CreatedChallenge> {
+      return unwrap(await client.POST('/v1/challenges', { body })).data;
+    },
+    async listChallengeLines(): Promise<ChallengeLine[]> {
+      return unwrap(await client.GET('/v1/challenges/lines')).data;
+    },
+    async getChallenge(code: string): Promise<Challenge> {
+      return unwrap(await client.GET('/v1/challenges/{code}', { params: { path: { code } } })).data;
+    },
+    async countChallengeOpen(code: string): Promise<void> {
+      expectOk(await client.POST('/v1/challenges/{code}/opens', { params: { path: { code } } }));
+    },
+    async requestEmailLink(body: RequestEmailLink): Promise<void> {
+      expectOk(await client.POST('/v1/auth/email-link', { body }));
+    },
+    async confirmEmailLink(body: ConfirmEmailLink): Promise<void> {
+      expectOk(await client.POST('/v1/auth/email-link/confirm', { body }));
+    },
+    async signOut(): Promise<void> {
+      expectOk(await client.POST('/v1/auth/sign-out'));
+    },
+    async signOutEverywhere(): Promise<void> {
+      expectOk(await client.POST('/v1/auth/sign-out-everywhere'));
+    },
+    async deleteAccount(): Promise<void> {
+      expectOk(await client.DELETE('/v1/me'));
+    },
+    async getMe(): Promise<Me> {
+      return unwrap(await client.GET('/v1/me')).data;
+    },
+    async getLibrary(): Promise<Library> {
+      return unwrap(await client.GET('/v1/library')).data;
+    },
+    async addFavorite(slug: string): Promise<void> {
+      expectOk(await client.PUT('/v1/library/favorites/{slug}', { params: { path: { slug } } }));
+    },
+    async removeFavorite(slug: string): Promise<void> {
+      expectOk(await client.DELETE('/v1/library/favorites/{slug}', { params: { path: { slug } } }));
+    },
+    async markPlayed(slug: string): Promise<void> {
+      expectOk(await client.PUT('/v1/library/history/{slug}', { params: { path: { slug } } }));
+    },
+    async mergeLibrary(body: MergeLibrary): Promise<Library> {
+      return unwrap(await client.POST('/v1/library/merge', { body })).data;
+    },
+    async rateGame(slug: string, value: RatingValue): Promise<void> {
+      expectOk(
+        await client.PUT('/v1/ratings/{slug}', { params: { path: { slug } }, body: { value } }),
+      );
+    },
+    async unrateGame(slug: string): Promise<void> {
+      expectOk(await client.DELETE('/v1/ratings/{slug}', { params: { path: { slug } } }));
+    },
+    async getOwnRatings(slugs: string[]): Promise<OwnRating[]> {
+      return unwrap(
+        await client.GET('/v1/me/ratings', { params: { query: { slugs: slugs.join(',') } } }),
+      ).data;
+    },
+    async createReport(body: CreateReport): Promise<void> {
+      const { error, response } = await client.POST('/v1/reports', { body });
+      if (!response.ok) throw toApiError(error, response);
+    },
+    async listReportReasons(): Promise<ReportReason[]> {
+      return unwrap(await client.GET('/v1/reports/reasons')).data;
     },
   };
 }

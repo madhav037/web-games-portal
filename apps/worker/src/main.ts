@@ -1,5 +1,5 @@
 import { type Env, loadEnv } from './common/env.js';
-import { createWorker } from './worker.js';
+import { createWorker, startWorkerSentry } from './worker.js';
 
 let env: Env;
 try {
@@ -9,4 +9,5 @@ try {
   process.exit(1);
 }
 
+startWorkerSentry(env);
 await createWorker(env);

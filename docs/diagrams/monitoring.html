@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Monitoring and alerts · Web Games Portal</title>
+    <link rel="stylesheet" href="assets/diagram.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Monitoring and alerts (spec 13)</h1>
+      <p class="meta">
+        UML component and sequence diagrams · updated 2026-12-10 · source:
+        <code>docs/adr/0019-monitoring-sentry-prometheus-alloy.md</code>,
+        <code>docs/technical-design.md</code> §12, §14, <code>infra/monitoring/</code>
+      </p>
+
+      <p>
+        Errors go straight from each app to Sentry, scrubbed first. Numbers and log lines take a
+        second path: a Grafana Alloy container collects them inside the Compose network and pushes
+        them to Grafana Cloud, where the alert rules run. The first figure shows which part talks
+        to which; the second follows one job that fails for good until the owner reads its logs.
+      </p>
+
+      <h2>1. Who sends what, where</h2>
+      <figure class="diagram">
+        <svg
+          viewBox="0 0 960 440"
+          role="img"
+          aria-label="Component diagram: web, api and worker send scrubbed errors to Sentry. The Alloy container scrapes the api's and worker's metrics port, reads Postgres and Redis through built-in exporters and the containers' logs through the Docker socket, and pushes metrics to Grafana Cloud Prometheus and logs to Loki. Alert rules read Prometheus and notify the owner by email or Telegram; Sentry emails the owner about new issues."
+        >
+          <defs>
+            <marker id="arrow-mc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="currentColor" />
+            </marker>
+          </defs>
+
+          <rect class="lane" x="10" y="20" width="470" height="410" fill="none" stroke="#d6d3cb" stroke-dasharray="6 4" />
+          <text class="label" x="20" y="36">Our containers · Docker Compose</text>
+          <rect class="lane" x="520" y="20" width="250" height="260" fill="none" stroke="#d6d3cb" stroke-dasharray="6 4" />
+          <text class="label" x="530" y="36">Grafana Cloud (free tier)</text>
+          <rect class="lane" x="520" y="320" width="250" height="110" fill="none" stroke="#d6d3cb" stroke-dasharray="6 4" />
+          <text class="label" x="530" y="336">Sentry (US, free plan)</text>
+
+          <rect class="box" x="30" y="60" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+          <text class="name" x="100" y="79" text-anchor="middle">web</text>
+          <text class="sub" x="100" y="95" text-anchor="middle">browser + server</text>
+          <rect class="box" x="30" y="140" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+          <text class="name" x="100" y="159" text-anchor="middle">api</text>
+          <text class="sub" x="100" y="175" text-anchor="middle">/metrics on :9464</text>
+          <rect class="box" x="30" y="220" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+          <text class="name" x="100" y="239" text-anchor="middle">worker</text>
+          <text class="sub" x="100" y="255" text-anchor="middle">/metrics on :9464</text>
+          <rect class="box" x="300" y="160" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+          <text class="name" x="370" y="179" text-anchor="middle">Alloy</text>
+          <text class="sub" x="370" y="195" text-anchor="middle">monitoring profile</text>
+          <text class="label" x="370" y="222" text-anchor="middle">+ host exporter</text>
+          <text class="label" x="370" y="236" text-anchor="middle">+ docker.sock logs</text>
+          <rect class="object" x="30" y="350" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+          <text class="name" x="100" y="369" text-anchor="middle">Postgres</text>
+          <text class="sub" x="100" y="385" text-anchor="middle">pg_ exporter</text>
+          <rect class="object" x="300" y="350" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+          <text class="name" x="370" y="369" text-anchor="middle">Redis</text>
+          <text class="sub" x="370" y="385" text-anchor="middle">redis_ exporter</text>
+
+          <rect class="box" x="560" y="60" width="170" height="44" fill="#fff" stroke="#1d1d1f" />
+          <text class="name" x="645" y="79" text-anchor="middle">Prometheus</text>
+          <text class="sub" x="645" y="95" text-anchor="middle">3 dashboards</text>
+          <rect class="box" x="560" y="140" width="170" height="44" fill="#fff" stroke="#1d1d1f" />
+          <text class="name" x="645" y="159" text-anchor="middle">Alert rules</text>
+          <text class="sub" x="645" y="175" text-anchor="middle">portal.yaml</text>
+          <rect class="box" x="560" y="220" width="170" height="44" fill="#fff" stroke="#1d1d1f" />
+          <text class="name" x="645" y="239" text-anchor="middle">Loki</text>
+          <text class="sub" x="645" y="255" text-anchor="middle">JSON log lines</text>
+          <rect class="box" x="560" y="360" width="170" height="44" fill="#fff" stroke="#1d1d1f" />
+          <text class="name" x="645" y="379" text-anchor="middle">3 projects</text>
+          <text class="sub" x="645" y="395" text-anchor="middle">web · api · worker</text>
+          <rect class="object" x="810" y="140" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+          <text class="name" x="880" y="159" text-anchor="middle">Owner</text>
+          <text class="sub" x="880" y="175" text-anchor="middle">email · Telegram</text>
+
+          <path class="flow" d="M170 82 H200 V300 H700 V358" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-mc)" />
+          <path class="flow" d="M170 162 H200" stroke="#1d1d1f" fill="none" />
+          <path class="flow" d="M170 242 H200" stroke="#1d1d1f" fill="none" />
+          <text class="label" x="530" y="294" text-anchor="middle">errors, scrubbed · HTTPS</text>
+
+          <path class="flow" d="M300 176 L172 164" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-mc)" />
+          <path class="flow" d="M300 196 L172 240" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-mc)" />
+          <text class="label" x="236" y="140" text-anchor="middle">GET /metrics</text>
+          <text class="label" x="236" y="154" text-anchor="middle">every 30 s</text>
+          <path class="flow" d="M370 246 V348" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-mc)" />
+          <path class="flow" d="M330 246 V270 H130 V348" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-mc)" />
+
+          <path class="flow" d="M440 172 H500 V82 H558" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-mc)" />
+          <text class="label" x="500" y="56" text-anchor="middle">remote_write</text>
+          <path class="flow" d="M440 192 H500 V242 H558" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-mc)" />
+          <text class="label" x="530" y="258" text-anchor="middle">Loki push</text>
+          <path class="flow" d="M645 104 V138" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-mc)" />
+          <path class="flow" d="M730 162 H808" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-mc)" />
+          <text class="label" x="769" y="154" text-anchor="middle">firing</text>
+          <path class="flow dashed" d="M730 382 H880 V186" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-mc)" />
+          <text class="label" x="805" y="374" text-anchor="middle">new issue → email</text>
+        </svg>
+        <figcaption>
+          Square boxes are our components and the services they report to; dashed frames are the
+          boundaries they run in. Solid arrows carry data in the direction shown; the dashed arrow
+          is Sentry's own notification. Postgres and Redis are drawn as stores.
+        </figcaption>
+      </figure>
+      <ul>
+        <li>
+          <b>Errors</b> leave each app directly: the API's 500 path, a job when it lands in its
+          dead-letter queue, crashes, and uncaught browser errors. The shared scrubber removes user,
+          IP, cookies, auth headers, bodies, query strings and email addresses before sending.
+        </li>
+        <li>
+          <b>Metrics</b> sit on port 9464 inside the Compose network only; nothing publishes it and
+          <code>web</code>'s <code>/v1</code> forwarding never reaches it. Alloy also reads host,
+          Postgres and Redis numbers itself, so no extra exporter containers run.
+        </li>
+        <li>
+          <b>Logs</b> are the containers' own JSON lines, read through the Docker socket. Loki labels
+          them by <code>service</code>, <code>level</code> and <code>context</code>; the
+          <code>requestId</code> stays in the line.
+        </li>
+        <li>
+          <b>Everything is off until its key is set</b>: no DSN, no Sentry; no Grafana Cloud keys,
+          leave the <code>monitoring</code> profile off. Uptime checks join later, with the domain.
+        </li>
+      </ul>
+
+      <h2>2. A job that fails for good, until the owner reads its logs</h2>
+      <figure class="diagram" data-animated>
+        <svg
+          viewBox="0 0 860 420"
+          role="img"
+          aria-label="Sequence diagram: the worker dead-letters a job and sends one scrubbed event to Sentry, which emails the owner about the new issue. Alloy scrapes the worker's metrics and sees one dead-letter job, pushes it to Grafana Cloud, where the DeadLetterJobs rule fires after 5 minutes and emails the owner. The owner searches Loki for the job's requestId and reads its log lines."
+        >
+          <defs>
+            <marker id="arrow-dl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="currentColor" />
+            </marker>
+          </defs>
+
+          <g class="participants">
+            <rect class="object" x="10" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="80" y="29" text-anchor="middle">worker</text>
+            <text class="sub" x="80" y="45" text-anchor="middle">BullMQ job</text>
+            <rect class="object" x="180" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="250" y="29" text-anchor="middle">Sentry</text>
+            <text class="sub" x="250" y="45" text-anchor="middle">worker project</text>
+            <rect class="object" x="350" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="420" y="29" text-anchor="middle">Alloy</text>
+            <text class="sub" x="420" y="45" text-anchor="middle">in Compose</text>
+            <rect class="object" x="520" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="590" y="29" text-anchor="middle">Grafana Cloud</text>
+            <text class="sub" x="590" y="45" text-anchor="middle">rules · Loki</text>
+            <rect class="object" x="690" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="760" y="29" text-anchor="middle">Owner</text>
+            <text class="sub" x="760" y="45" text-anchor="middle">inbox</text>
+            <line class="lane" x1="80" y1="54" x2="80" y2="410" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="250" y1="54" x2="250" y2="410" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="420" y1="54" x2="420" y2="410" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="590" y1="54" x2="590" y2="410" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="760" y1="54" x2="760" y2="410" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <rect class="lane" x="440" y="266" width="410" height="52" fill="none" stroke="#d6d3cb" />
+            <text class="label" x="448" y="282">opt [dead-letter &gt; 0 for 5 min]</text>
+          </g>
+
+          <g data-step="1">
+            <path class="flow" d="M80 90 H248" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-dl)" />
+            <text class="label" x="165" y="83" text-anchor="middle">event · tags job, jobId</text>
+          </g>
+          <g data-step="2">
+            <path class="flow dashed" d="M250 130 H758" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-dl)" />
+            <text class="label" x="505" y="123" text-anchor="middle">first of its kind: new issue email</text>
+          </g>
+          <g data-step="3">
+            <path class="flow" d="M420 170 H82" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-dl)" />
+            <text class="label" x="250" y="163" text-anchor="middle">GET :9464/metrics · every 30 s</text>
+          </g>
+          <g data-step="4">
+            <path class="flow dashed" d="M80 210 H418" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-dl)" />
+            <text class="label" x="250" y="203" text-anchor="middle">wgp_queue_dead_letter_jobs 1</text>
+          </g>
+          <g data-step="5">
+            <path class="flow" d="M420 250 H588" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-dl)" />
+            <text class="label" x="505" y="243" text-anchor="middle">remote_write · Loki push</text>
+          </g>
+          <g data-step="6">
+            <path class="flow" d="M590 305 H758" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-dl)" />
+            <text class="label" x="675" y="298" text-anchor="middle">DeadLetterJobs (email)</text>
+          </g>
+          <g data-step="7">
+            <path class="flow" d="M760 350 H592" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-dl)" />
+            <text class="label" x="675" y="343" text-anchor="middle">|= "job:feed-sync:42"</text>
+          </g>
+          <g data-step="8">
+            <path class="flow dashed" d="M590 390 H758" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-dl)" />
+            <text class="label" x="675" y="383" text-anchor="middle">the job's log lines</text>
+          </g>
+        </svg>
+        <figcaption>
+          Boxes across the top are the participants; dashed vertical lines are their lifelines.
+          Solid arrows are calls or pushes, dashed arrows are answers or notifications. Time runs top
+          to bottom. The <code>opt</code> frame holds the message that happens only when its
+          condition holds.
+        </figcaption>
+        <ol class="steps">
+          <li>
+            <b>A job uses its last retry and the worker moves it to its dead-letter queue.</b> Only
+            after that write succeeds does the worker send one Sentry event, scrubbed, tagged with
+            the job name and id. Earlier attempts that will be retried send nothing; they are only
+            counted as <code>retried</code> in <code>wgp_jobs_total</code>.
+          </li>
+          <li>
+            <b>Sentry emails the owner if this kind of error is new.</b> That is the project's
+            "new issue → email" alert from the runbook; repeats of the same error group quietly.
+          </li>
+          <li>
+            <b>Alloy scrapes the worker's metrics port every 30 seconds.</b> The worker reads its
+            queue counts through <code>JobQueue.counts()</code> on each scrape, so the numbers are
+            never stale.
+          </li>
+          <li>
+            <b>The answer includes the dead-letter count per queue</b>, along with queue lengths,
+            job outcomes, Feed sync runs and Node runtime numbers.
+          </li>
+          <li>
+            <b>Alloy pushes the samples to Grafana Cloud's Prometheus and the worker's log lines to
+            Loki.</b> The same token, scoped to metrics and logs write only, is used for both.
+          </li>
+          <li>
+            <b>When any dead-letter queue has held a job for 5 minutes, the
+            <code>DeadLetterJobs</code> rule fires</b> and its <code>severity: email</code> routes
+            it to the owner's email contact point. Phone rules (API down, high 5xx rate) also go to
+            Telegram once it is added.
+          </li>
+          <li>
+            <b>The owner searches Loki for the job's <code>requestId</code></b>, which every worker
+            line written during a job carries as <code>job:&lt;name&gt;:&lt;jobId&gt;</code>. The
+            Sentry event carries the same name and id as its <code>job</code> and
+            <code>jobId</code> tags.
+          </li>
+          <li>
+            <b>Loki returns every line the job wrote</b>, across all its attempts, without any
+            personal data in them.
+          </li>
+        </ol>
+      </figure>
+    </main>
+    <script src="assets/player.js"></script>
+  </body>
+</html>

@@ -8,6 +8,7 @@
     "@nestjs/core": "^12.6.3",
     "@wgp/db": "workspace:*",
     "@wgp/jobs": "workspace:*",
+    "@wgp/observability": "workspace:*",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "reflect-metadata": "^0.2.2",
@@ -25,12 +26,15 @@
   },
   "exports": {
     "./feed-sync": "./src/feed-sync/sync-feed.ts",
+    "./playgama-source": "./src/feed-sync/playgama-source.ts",
     "./playgama-sample": "./test/fixtures/playgama-sample.json"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
-    "feed-sync": "tsc -p tsconfig.build.json && node dist/queue-feed-sync.js",
+    "feed-sync": "tsc -p tsconfig.build.json && node dist/queue-feed-job.js feed-sync",
+    "health-check": "tsc -p tsconfig.build.json && node dist/queue-feed-job.js health-check",
+    "reported-games-check": "tsc -p tsconfig.build.json && node dist/queue-feed-job.js reported-games-check",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   }

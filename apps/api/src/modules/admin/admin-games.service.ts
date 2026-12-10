@@ -1,0 +1,48 @@
+import { Injectable } from '@nestjs/common';
+import { type Prisma, PrismaClient } from '@wgp/db';
+import { Env } from '../../common/env.js';
+import type { AdminGameDetailDto } from '../catalog/admin-game.dto.js';
+import { CatalogService, type GameChange } from '../catalog/catalog.service.js';
+import { AdminActionsService, type AdminActionRecord } from './admin-actions.service.js';
+import { CachePurgeQueue } from './cache-purge-queue.js';
+
+type GameAction = (db: Prisma.TransactionClient, slug: string) => Promise<GameChange>;
+
+@Injectable()
+export class AdminGamesService {
+  constructor(
+    private readonly prisma: PrismaClient,
+    private readonly catalog: CatalogService,
+    private readonly actions: AdminActionsService,
+    private readonly cachePurge: CachePurgeQueue,
+    private readonly env: Env,
+  ) {}
+
+  async game(slug: string): Promise<AdminGameDetailDto> {
+    const game = await this.catalog.anyGame(slug);
+    return { ...game, publicUrl: new URL(`/game/${game.slug}`, this.env.WEB_ORIGIN).href };
+  }
+
+  hide(userId: string, slug: string): Promise<AdminGameDetailDto> {
+    return this.change(userId, slug, 'hide', (db, game) => this.catalog.hideGame(db, game));
+  }
+
+  show(userId: string, slug: string): Promise<AdminGameDetailDto> {
+    return this.change(userId, slug, 'show', (db, game) => this.catalog.showGame(db, game));
+  }
+
+  private async change(
+    userId: string,
+    slug: string,
+    action: AdminActionRecord['action'],
+    apply: GameAction,
+  ): Promise<AdminGameDetailDto> {
+    await this.prisma.$transaction(async (db) => {
+      const { gameId, changed } = await apply(db, slug);
+      if (!changed) return;
+      await this.actions.record(db, { userId, action, game: { id: gameId, slug } });
+      await this.cachePurge.purge(slug);
+    });
+    return this.game(slug);
+  }
+}

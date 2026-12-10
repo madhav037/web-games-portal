@@ -5,15 +5,20 @@ import { EmptyState } from '../../components/ui/empty-state';
 import { GameGrid } from '../../components/ui/game-grid';
 import { SectionHeading } from '../../components/ui/section-heading';
 import { countGames } from '../../lib/games';
-import { apiClient } from '../../lib/api';
+import { apiClient, uncachedApiClient } from '../../lib/api';
+import { pageMetadata } from '../../lib/seo';
 import { siteName } from '../../lib/site';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = {
-  title: `Search games: ${siteName}`,
-  robots: { index: false },
-};
+export function generateMetadata(): Metadata {
+  return pageMetadata({
+    path: '/search',
+    title: `Search games: ${siteName}`,
+    description: `Search every free game on ${siteName} by name.`,
+    indexable: false,
+  });
+}
 
 const maxQueryLength = 100;
 const resultCount = 48;
@@ -24,7 +29,7 @@ type Props = { searchParams: Promise<{ q?: string | string[] }> };
 export default async function SearchPage({ searchParams }: Props) {
   const raw = (await searchParams).q;
   const q = (typeof raw === 'string' ? raw : '').trim().slice(0, maxQueryLength);
-  const games = q ? (await apiClient().searchGames({ q, limit: resultCount })).data : [];
+  const games = q ? (await uncachedApiClient().searchGames({ q, limit: resultCount })).data : [];
   const suggestions =
     q && games.length === 0 ? (await apiClient().listGames({ limit: suggestionCount })).data : [];
   return (

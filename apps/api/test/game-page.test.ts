@@ -1,5 +1,6 @@
 import { applyMigrations, createPrismaClient, type PrismaClient } from '@wgp/db';
-import { PLAYGAMA, syncFeed } from '@wgp/worker/feed-sync';
+import { syncFeed } from '@wgp/worker/feed-sync';
+import { PLAYGAMA, playgamaAdapter } from '@wgp/worker/playgama-source';
 import playgamaSample from '@wgp/worker/playgama-sample' with { type: 'json' };
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type StartedApi, startApi } from './start-api.js';
@@ -40,7 +41,11 @@ describe('the Game page data over HTTP', () => {
     const databaseUrl = api.postgres.getConnectionUri();
     applyMigrations(databaseUrl);
     prisma = createPrismaClient(databaseUrl);
-    await syncFeed(prisma, PLAYGAMA, async () => playgamaSample);
+    await syncFeed(
+      prisma,
+      PLAYGAMA,
+      playgamaAdapter(async () => playgamaSample),
+    );
     await prisma.game.update({
       where: { slug: 'sudoku-online' },
       data: { status: 'hidden', hiddenReason: 'manual' },
@@ -78,6 +83,7 @@ describe('the Game page data over HTTP', () => {
         thumbnailUrl: expect.stringContaining('golf-orbit'),
         squareThumbnailUrl: expect.stringContaining('/icon/'),
         publishedAt: expect.any(String),
+        updatedAt: expect.any(String),
         description: expect.stringContaining('golf'),
         howToPlay: expect.stringContaining('shot'),
         orientation: 'landscape',
@@ -89,6 +95,7 @@ describe('the Game page data over HTTP', () => {
           { slug: 'sports', name: 'Sports' },
           { slug: 'arcade', name: 'Arcade' },
         ],
+        likedPercent: null,
       });
     });
 
@@ -132,6 +139,7 @@ describe('the Game page data over HTTP', () => {
         'squareThumbnailUrl',
         'thumbnailUrl',
         'title',
+        'updatedAt',
       ]);
     });
 

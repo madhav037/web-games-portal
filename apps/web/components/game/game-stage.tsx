@@ -4,14 +4,15 @@ import type { GameDetail, SimilarGame } from '@wgp/api-contract';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import type { CategoryLook } from '../../lib/category-looks';
 import { Button } from '../ui/button';
-import { GameTile } from '../ui/game-tile';
 import { Icon } from '../ui/icon';
 import { useGameSession } from './game-session';
-import { WhatNextSheet } from './what-next-sheet';
+import { usePlayEvents } from './use-play-events';
+import { QuickPicks } from './quick-picks';
+import { TellUs } from './report-problem';
+import type { WhatNextSheet } from './what-next-sheet';
 
 const slowAfterMs = 10_000;
 const whatNextAfterMs = 60_000;
-const quickPickSizes = '(min-width: 768px) 260px, 33vw';
 
 const stageShapes = {
   landscape: 'max-md:aspect-[16/10.5]',
@@ -52,7 +53,8 @@ export function GameStage({
   const [loadedAt, setLoadedAt] = useState<number>();
   const [slow, setSlow] = useState(false);
   const [focused, setFocused] = useState(false);
-  const [sheetOpen, setSheetOpen] = useState(false);
+  const [Sheet, setSheet] = useState<typeof WhatNextSheet>();
+  usePlayEvents(game.slug, loadedAt);
 
   useEffect(() => setSrc(game.embedUrl), [game.embedUrl]);
 
@@ -77,8 +79,12 @@ export function GameStage({
       const seenKey = `what-next:${game.slug}`;
       const playedLongEnough = loadedAt !== undefined && Date.now() - loadedAt >= whatNextAfterMs;
       if (!playedLongEnough || picks.length === 0 || sessionStorage.getItem(seenKey)) return;
-      sessionStorage.setItem(seenKey, '1');
-      setSheetOpen(true);
+      import('./what-next-sheet')
+        .then((sheet) => {
+          sessionStorage.setItem(seenKey, '1');
+          setSheet(() => sheet.WhatNextSheet);
+        })
+        .catch((error: unknown) => console.warn('The What next sheet did not load', error));
     };
     return () => {
       onFullscreenExit.current = null;
@@ -138,13 +144,8 @@ export function GameStage({
             <p className="mt-0.5 mb-2 text-xs font-bold md:mb-3.5 md:text-base">
               {game.title} keeps loading in the background.
             </p>
-            <ul className="grid grid-cols-3 gap-2 md:gap-3.5">
-              {picks.map((pick) => (
-                <li key={pick.slug}>
-                  <GameTile game={pick} look="quick" sizes={quickPickSizes} />
-                </li>
-              ))}
-            </ul>
+            <QuickPicks picks={picks} />
+            <TellUs />
           </div>
         ) : null}
 
@@ -164,11 +165,11 @@ export function GameStage({
         </div>
       ) : null}
 
-      {sheetOpen ? (
-        <WhatNextSheet
+      {Sheet ? (
+        <Sheet
           games={picks}
           onBackToGame={() => {
-            setSheetOpen(false);
+            setSheet(undefined);
             frame.current?.focus();
           }}
         />

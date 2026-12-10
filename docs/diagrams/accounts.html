@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Accounts: sign-in, merge and data · Web Games Portal</title>
+    <link rel="stylesheet" href="assets/diagram.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Accounts: sign-in, the guest merge and the new tables (month 2 specs 8–10)</h1>
+      <p class="meta">
+        UML sequence, activity and ER diagrams · updated 2026-12-10 · source:
+        <code>docs/adr/0016-api-on-the-site-origin.md</code>,
+        <code>docs/adr/0012-resend-for-sign-in-email.md</code>,
+        <code>docs/adr/0013-email-link-as-a-stored-token.md</code>,
+        <code>docs/technical-design.md</code> §7.3–7.5, §9.3, §10
+      </p>
+
+      <p>
+        Accounts are optional: play never waits on them. The first figure follows a sign-in, by
+        Google or by email link, through the site's own <code>/v1</code> path to a session cookie.
+        The second shows what happens to the device's own lists when a Player signs in, loses the
+        API or signs out. The third shows the tables specs 8–10 add. Press <b>Play</b> to walk the
+        animated figures, or click any step.
+      </p>
+
+      <h2>1. Signing in with Google or an email link</h2>
+      <figure class="diagram" data-animated>
+        <svg
+          viewBox="0 0 1180 820"
+          role="img"
+          aria-label="Sequence diagram: after a one-time age screen, the browser signs in either with Google, through web and the API to Google and back, or with an email link stored as a hashed token in Redis, mailed by the API through Resend and redeemed by a POST from a confirm page. Both ways the API stores a hashed session in Postgres, sets a host-only cookie, and the header island reads /v1/me."
+        >
+          <defs>
+            <marker id="arrow-si" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="currentColor" />
+            </marker>
+          </defs>
+
+          <g class="participants">
+            <rect class="object" x="10" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="80" y="29" text-anchor="middle">Browser</text>
+            <text class="sub" x="80" y="45" text-anchor="middle">phone or PC</text>
+            <rect class="object" x="180" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="250" y="29" text-anchor="middle">web</text>
+            <text class="sub" x="250" y="45" text-anchor="middle">forwards /v1</text>
+            <rect class="object" x="350" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="420" y="29" text-anchor="middle">api</text>
+            <text class="sub" x="420" y="45" text-anchor="middle">NestJS /v1/auth</text>
+            <rect class="object" x="520" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="590" y="29" text-anchor="middle">Redis</text>
+            <text class="sub" x="590" y="45" text-anchor="middle">tokens, cache</text>
+            <rect class="object" x="690" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="760" y="29" text-anchor="middle">Postgres</text>
+            <text class="sub" x="760" y="45" text-anchor="middle">Accounts, sessions</text>
+            <rect class="object" x="860" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="930" y="29" text-anchor="middle">Resend</text>
+            <text class="sub" x="930" y="45" text-anchor="middle">email API</text>
+            <rect class="object" x="1030" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="1100" y="29" text-anchor="middle">Google</text>
+            <text class="sub" x="1100" y="45" text-anchor="middle">OAuth</text>
+            <line class="lane" x1="80" y1="54" x2="80" y2="810" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="250" y1="54" x2="250" y2="810" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="420" y1="54" x2="420" y2="810" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="590" y1="54" x2="590" y2="810" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="760" y1="54" x2="760" y2="810" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="930" y1="54" x2="930" y2="810" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="1100" y1="54" x2="1100" y2="810" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <rect class="lane" x="30" y="116" width="1120" height="524" fill="none" stroke="#d6d3cb" />
+            <text class="label" x="38" y="132">alt [Google]</text>
+            <line class="lane" x1="30" y1="340" x2="1150" y2="340" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <text class="label" x="38" y="356">[email link]</text>
+          </g>
+
+          <g data-step="1">
+            <path class="flow" d="M80 80 H120 V98 H82" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-si)" />
+            <text class="label" x="128" y="93">age screen, once per device</text>
+          </g>
+          <g data-step="2">
+            <path class="flow" d="M80 160 H248" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-si)" />
+            <text class="label" x="165" y="153" text-anchor="middle">GET /v1/auth/google</text>
+          </g>
+          <g data-step="3">
+            <path class="flow" d="M250 200 H418" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-si)" />
+            <text class="label" x="335" y="193" text-anchor="middle">forward /v1/* as is</text>
+          </g>
+          <g data-step="4">
+            <path class="flow" d="M420 240 H1098" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-si)" />
+            <text class="label" x="760" y="233" text-anchor="middle">302 to Google · state (via browser)</text>
+          </g>
+          <g data-step="5">
+            <path class="flow dashed" d="M1100 280 H422" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-si)" />
+            <text class="label" x="760" y="273" text-anchor="middle">callback ?code · state (via browser, web)</text>
+          </g>
+          <g data-step="6">
+            <path class="flow" d="M420 320 H758" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-si)" />
+            <text class="label" x="590" y="313" text-anchor="middle">find, link or create Account</text>
+          </g>
+          <g data-step="7">
+            <path class="flow" d="M80 380 H418" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-si)" />
+            <text class="label" x="290" y="373" text-anchor="middle">POST /v1/auth/email-link { email }</text>
+          </g>
+          <g data-step="8">
+            <path class="flow" d="M420 420 H588" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-si)" />
+            <text class="label" x="505" y="413" text-anchor="middle">SET sha256(token) · 15 min</text>
+          </g>
+          <g data-step="9">
+            <path class="flow" d="M420 460 H928" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-si)" />
+            <text class="label" x="760" y="453" text-anchor="middle">POST /emails · the link</text>
+          </g>
+          <g data-step="10">
+            <path class="flow dashed" d="M420 500 H82" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-si)" />
+            <text class="label" x="250" y="493" text-anchor="middle">202 "Check your email" (always)</text>
+          </g>
+          <g data-step="11">
+            <path class="flow" d="M80 540 H418" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-si)" />
+            <text class="label" x="290" y="533" text-anchor="middle">confirm page: POST token</text>
+          </g>
+          <g data-step="12">
+            <path class="flow" d="M420 580 H588" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-si)" />
+            <text class="label" x="505" y="573" text-anchor="middle">GETDEL sha256(token)</text>
+          </g>
+          <g data-step="13">
+            <path class="flow" d="M420 620 H758" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-si)" />
+            <text class="label" x="590" y="613" text-anchor="middle">find or create Account</text>
+          </g>
+          <g data-step="14">
+            <path class="flow" d="M420 670 H758" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-si)" />
+            <text class="label" x="590" y="663" text-anchor="middle">INSERT session · sha256 · 90 days</text>
+          </g>
+          <g data-step="15">
+            <path class="flow dashed" d="M420 710 H82" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-si)" />
+            <text class="label" x="250" y="703" text-anchor="middle">Set-Cookie __Host-session · HttpOnly Secure Lax</text>
+          </g>
+          <g data-step="16">
+            <path class="flow" d="M80 750 H418" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-si)" />
+            <text class="label" x="290" y="743" text-anchor="middle">GET /v1/me (header island)</text>
+          </g>
+          <g data-step="17">
+            <path class="flow dashed" d="M420 790 H82" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-si)" />
+            <text class="label" x="250" y="783" text-anchor="middle">200 { email } · private, no-store</text>
+          </g>
+        </svg>
+        <figcaption>
+          Boxes across the top are the participants; dashed vertical lines are their lifelines.
+          Solid arrows are calls, dashed arrows are answers, and time runs top to bottom. The
+          <code>alt</code> frame holds the two ways to sign in, split by the dashed line. Every
+          browser call goes through <code>web</code>'s <code>/v1</code> forwarding, drawn once in
+          step 3.
+        </figcaption>
+        <ol class="steps">
+          <li>
+            <b>Before the first sign-in on this device, the sign-in sheet asks "What year were you born?"</b> with no hint at the cutoff. Under 13 gets no Account and the refusal is remembered on the device; 13 or older is remembered too and travels with the sign-in, so a new Account stores only "13+ confirmed", never the year.
+          </li>
+          <li>
+            <b>Google: the browser opens <code>/v1/auth/google</code> on the site's own origin.</b> There is no <code>api</code> subdomain: two quick-tunnel hostnames would be different sites and the cookie would never travel between them (ADR 0016).
+          </li>
+          <li>
+            <b><code>web</code> forwards every <code>/v1</code> request to the API unchanged</b>, reading the API's address at runtime. It is drawn once here; every later browser call takes the same path. Once hosting is decided, Cloudflare or a reverse proxy routes <code>/v1</code> straight to the API.
+          </li>
+          <li>
+            <b>Passport redirects the browser to Google</b> with a <code>state</code> value that ties the answer to this sign-in. It is kept in a 10-minute <code>__Host-oauth-state</code> cookie, so no server session package is needed.
+          </li>
+          <li>
+            <b>Google sends the browser back to <code>/v1/auth/google/callback</code></b> with a one-time code; Passport swaps it for the Player's verified email.
+          </li>
+          <li>
+            <b>The API finds the Account with that email and links Google to it, or creates a new Account.</b> One Account per email, whichever way the Player first signed in.
+          </li>
+          <li>
+            <b>Email link: the Player enters an email and the browser POSTs it.</b> Rate limits: 3 per address per 15 minutes, 10 per IP per hour.
+          </li>
+          <li>
+            <b>The API stores only the hash of a random 256-bit token in Redis, for 15 minutes.</b> A random stored token, not a signed one, because single use needs storage anyway (ADR 0013).
+          </li>
+          <li>
+            <b>The API sends the link itself, calling Resend during the request</b> (ADR 0012). No job queue ever holds the link; if Resend fails, the Player sees "Couldn't send the email, try again".
+          </li>
+          <li>
+            <b>The answer is always "Check your email"</b>, whether or not an Account exists, so the form never reveals who has one. Sign-up and sign-in are the same flow.
+          </li>
+          <li>
+            <b>The link opens <code>/sign-in/confirm</code>, and a "Sign in" button POSTs the token.</b> Mail scanners that open links cannot burn it, and nobody can sign a Player into someone else's Account with a mailed link (login CSRF). It works on any device.
+          </li>
+          <li>
+            <b>Redis returns and deletes the token's hash in one step</b>, so the link works once; an unknown or used token signs nobody in.
+          </li>
+          <li>
+            <b>The API finds the Account for that email, or creates it</b> with "13+ confirmed". Opened on a device with no age answer, the confirm page asks the year first, but only when a new Account would be created.
+          </li>
+          <li>
+            <b>Both ways end the same: a new session.</b> Postgres keeps only <code>sha256</code> of a new random token, with a 90-day expiry that slides at most once a day. Every sign-in gets a new token.
+          </li>
+          <li>
+            <b>The API sets the host-only <code>__Host-session</code> cookie</b>: <code>HttpOnly; Secure; SameSite=Lax; Path=/</code>. Writes are also refused when <code>Origin</code> or <code>Sec-Fetch-Site</code> is not our site, instead of a CSRF token.
+          </li>
+          <li>
+            <b>The header island asks who is signed in.</b> Every page's HTML carries the same "Sign in" slot; the island swaps in a first-letter avatar from a device hint at once and confirms here, so the header never costs LCP.
+          </li>
+          <li>
+            <b>Personal answers are <code>private, no-store</code></b> and go through the browser's own client, never the server's cached client (ADR 0011); the service worker caches nothing under <code>/v1</code>. Next comes the merge in figure 2.
+          </li>
+        </ol>
+      </figure>
+
+      <h2>2. The device's lists: merge, outage and sign-out</h2>
+      <figure class="diagram" data-animated>
+        <svg
+          viewBox="0 0 1100 300"
+          role="img"
+          aria-label="Activity diagram: after sign-in the browser reads the device's recently played games and guest ratings, the API merges them into the Account, and the device mirrors the Account. While the API is down the device copy is read-only. Sign-out or deletion ends the sessions in the API and the browser clears the device lists."
+        >
+          <defs>
+            <marker id="arrow-mg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="currentColor" />
+            </marker>
+          </defs>
+
+          <g class="lanes">
+            <rect class="lane" x="10" y="10" width="1080" height="160" fill="none" stroke="#d6d3cb" />
+            <rect class="lane" x="10" y="170" width="1080" height="120" fill="none" stroke="#d6d3cb" />
+            <line class="lane" x1="54" y1="10" x2="54" y2="290" stroke="#d6d3cb" />
+            <text class="name" x="32" y="90" text-anchor="middle" transform="rotate(-90 32 90)">Browser</text>
+            <text class="name" x="32" y="230" text-anchor="middle" transform="rotate(-90 32 230)">api</text>
+          </g>
+
+          <g data-step="1">
+            <circle class="solid" cx="90" cy="110" r="8" fill="#1d1d1f" />
+            <path class="flow" d="M98 110 H118" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-mg)" />
+            <rect class="box" x="120" y="88" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="180" y="107" text-anchor="middle">Signed in</text>
+            <text class="sub" x="180" y="123" text-anchor="middle">new session</text>
+          </g>
+          <g data-step="2">
+            <path class="flow" d="M240 110 H268" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-mg)" />
+            <rect class="box" x="270" y="88" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="330" y="107" text-anchor="middle">Read device</text>
+            <text class="sub" x="330" y="123" text-anchor="middle">recents, Ratings</text>
+          </g>
+          <g data-step="3">
+            <path class="flow" d="M390 110 H480 V206" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-mg)" />
+            <text class="label" x="472" y="160" text-anchor="end">POST /v1/library/merge</text>
+            <rect class="box" x="420" y="208" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="480" y="227" text-anchor="middle">Merge up</text>
+            <text class="sub" x="480" y="243" text-anchor="middle">union, later wins</text>
+          </g>
+          <g data-step="4">
+            <path class="flow" d="M540 230 H630 V134" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-mg)" />
+            <text class="label" x="638" y="160" text-anchor="start">Library</text>
+            <rect class="box" x="570" y="88" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="630" y="107" text-anchor="middle">Mirror Account</text>
+            <text class="sub" x="630" y="123" text-anchor="middle">device = Account</text>
+          </g>
+          <g data-step="5">
+            <path class="flow" d="M690 110 H726" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-mg)" />
+            <polygon class="box" points="750,88 772,110 750,132 728,110" fill="#fff" stroke="#1d1d1f" />
+            <text class="label" x="780" y="108" text-anchor="start">next?</text>
+          </g>
+          <g data-step="6">
+            <path class="flow" d="M750 88 V66" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-mg)" />
+            <text class="label" x="758" y="80" text-anchor="start">[API down]</text>
+            <rect class="box" x="690" y="20" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="750" y="39" text-anchor="middle">Read-only</text>
+            <text class="sub" x="750" y="55" text-anchor="middle">device copy</text>
+          </g>
+          <g data-step="7">
+            <path class="flow dashed" d="M690 42 H630 V86" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-mg)" />
+            <text class="label" x="622" y="36" text-anchor="end">[API back]</text>
+          </g>
+          <g data-step="8">
+            <path class="flow" d="M750 132 V230 H778" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-mg)" />
+            <text class="label" x="758" y="160" text-anchor="start">[sign out · delete]</text>
+            <rect class="box" x="780" y="208" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="840" y="227" text-anchor="middle">End sessions</text>
+            <text class="sub" x="840" y="243" text-anchor="middle">row + Redis key</text>
+          </g>
+          <g data-step="9">
+            <path class="flow" d="M900 230 H990 V134" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-mg)" />
+            <rect class="box" x="930" y="88" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="990" y="107" text-anchor="middle">Clear device</text>
+            <text class="sub" x="990" y="123" text-anchor="middle">lists emptied</text>
+            <path class="flow" d="M1050 110 H1062" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-mg)" />
+            <circle cx="1074" cy="110" r="11" fill="none" stroke="currentColor" stroke-width="1.5" />
+            <circle class="solid" cx="1074" cy="110" r="6" fill="#1d1d1f" />
+          </g>
+        </svg>
+        <figcaption>
+          Each band (swimlane) is who does the work. Rounded boxes are actions, the diamond is a
+          decision with its guards in brackets, the filled dot is the start and the ringed dot the
+          end. The dashed arrow is the return once the API answers again.
+        </figcaption>
+        <ol class="steps">
+          <li>
+            <b>A new session exists</b> (figure 1). The merge runs on every sign-in, not only the first, because a shared device keeps collecting Guest play between sign-ins.
+          </li>
+          <li>
+            <b>The browser reads what this device holds:</b> Recently played (up to 24 Games, in order but with no times) and any Guest Ratings. Favorites are not on the device: they need an Account.
+          </li>
+          <li>
+            <b>The API merges them into the Account.</b> Recently played: the device order becomes times, and for each Game the later time wins. Guest Ratings only fill Games the Account has not rated: the Account's own Rating wins. Running it twice changes nothing.
+          </li>
+          <li>
+            <b>The device lists now mirror the Account.</b> While signed in, the Account is the source; the device copy lets Keep playing and the offline page render at once, with no API call.
+          </li>
+          <li>
+            <b>What happens next?</b> Usually nothing: the Player keeps playing, and opening a Game page also upserts <code>play_history</code>.
+          </li>
+          <li>
+            <b>If Postgres or the API is down</b>, Keep playing and the Library show the device copy, read-only. The heart, Ratings and sign-in answer "Couldn't save right now, try again"; there is no offline write queue.
+          </li>
+          <li>
+            <b>When the API answers again</b>, the mirror refreshes and taps work.
+          </li>
+          <li>
+            <b>Sign-out, "Sign out everywhere" and Account deletion end sessions</b>: the API deletes the session rows and their Redis entries at once, so a cached session never outlives sign-out. Deletion also erases email, identities, Favorites, play history and Ratings, and keeps the <code>users</code> row as a tombstone.
+          </li>
+          <li>
+            <b>The browser clears the device lists</b>, because family devices are shared. The device is a fresh Guest again.
+          </li>
+        </ol>
+      </figure>
+
+      <h2>3. The tables specs 8–10 add</h2>
+      <figure class="diagram">
+        <svg
+          viewBox="0 0 1080 660"
+          role="img"
+          aria-label="ER diagram: a user has zero or many auth identities, sessions, favorites, play history rows and ratings; a game has zero or many favorites, play history rows, ratings and challenges; a challenge has zero or one creating user."
+        >
+          <rect class="object" x="10" y="20" width="230" height="148" fill="#fff" stroke="#1d1d1f" />
+          <line class="lane" x1="10" y1="50" x2="240" y2="50" stroke="#d6d3cb" />
+          <text class="name" x="125" y="40" text-anchor="middle">auth_identities</text>
+          <text class="sub" x="22" y="70">PK id uuid v7</text>
+          <text class="sub" x="22" y="92">FK user_id</text>
+          <text class="sub" x="22" y="114">provider (google / email)</text>
+          <text class="sub" x="22" y="136">provider_user_id</text>
+          <text class="sub" x="22" y="158">unique (provider, provider id)</text>
+          <rect class="object" x="10" y="220" width="230" height="148" fill="#fff" stroke="#1d1d1f" />
+          <line class="lane" x1="10" y1="250" x2="240" y2="250" stroke="#d6d3cb" />
+          <text class="name" x="125" y="240" text-anchor="middle">sessions</text>
+          <text class="sub" x="22" y="270">PK id uuid v7</text>
+          <text class="sub" x="22" y="292">FK user_id</text>
+          <text class="sub" x="22" y="314">token_hash (unique, sha256)</text>
+          <text class="sub" x="22" y="336">expires_at (90 days, sliding)</text>
+          <text class="sub" x="22" y="358">last_seen_at</text>
+          <rect class="object" x="300" y="130" width="220" height="148" fill="#fff" stroke="#1d1d1f" />
+          <line class="lane" x1="300" y1="160" x2="520" y2="160" stroke="#d6d3cb" />
+          <text class="name" x="410" y="150" text-anchor="middle">users</text>
+          <text class="sub" x="312" y="180">PK id uuid v7</text>
+          <text class="sub" x="312" y="202">email (unique, nullable)</text>
+          <text class="sub" x="312" y="224">adult_confirmed_at (13+)</text>
+          <text class="sub" x="312" y="246">role</text>
+          <text class="sub" x="312" y="268">deleted_at (tombstone)</text>
+          <rect class="object" x="580" y="20" width="200" height="104" fill="#fff" stroke="#1d1d1f" />
+          <line class="lane" x1="580" y1="50" x2="780" y2="50" stroke="#d6d3cb" />
+          <text class="name" x="680" y="40" text-anchor="middle">favorites</text>
+          <text class="sub" x="592" y="70">PK, FK user_id</text>
+          <text class="sub" x="592" y="92">PK, FK game_id</text>
+          <text class="sub" x="592" y="114">created_at</text>
+          <rect class="object" x="580" y="160" width="200" height="126" fill="#fff" stroke="#1d1d1f" />
+          <line class="lane" x1="580" y1="190" x2="780" y2="190" stroke="#d6d3cb" />
+          <text class="name" x="680" y="180" text-anchor="middle">play_history</text>
+          <text class="sub" x="592" y="210">PK, FK user_id</text>
+          <text class="sub" x="592" y="232">PK, FK game_id</text>
+          <text class="sub" x="592" y="254">last_played_at</text>
+          <text class="sub" x="592" y="276">play_count</text>
+          <rect class="object" x="580" y="320" width="200" height="126" fill="#fff" stroke="#1d1d1f" />
+          <line class="lane" x1="580" y1="350" x2="780" y2="350" stroke="#d6d3cb" />
+          <text class="name" x="680" y="340" text-anchor="middle">ratings</text>
+          <text class="sub" x="592" y="370">PK, FK user_id</text>
+          <text class="sub" x="592" y="392">PK, FK game_id</text>
+          <text class="sub" x="592" y="414">value +1 / −1 (CHECK)</text>
+          <text class="sub" x="592" y="436">index (game_id, value)</text>
+          <rect class="object" x="840" y="170" width="220" height="104" fill="#fff" stroke="#1d1d1f" />
+          <line class="lane" x1="840" y1="200" x2="1060" y2="200" stroke="#d6d3cb" />
+          <text class="name" x="950" y="190" text-anchor="middle">games</text>
+          <text class="sub" x="852" y="220">PK id uuid v7</text>
+          <text class="sub" x="852" y="242">slug (unique)</text>
+          <text class="sub" x="852" y="264">same_screen_two_player</text>
+          <rect class="object" x="300" y="470" width="240" height="170" fill="#fff" stroke="#1d1d1f" />
+          <line class="lane" x1="300" y1="500" x2="540" y2="500" stroke="#d6d3cb" />
+          <text class="name" x="420" y="490" text-anchor="middle">challenges</text>
+          <text class="sub" x="312" y="520">PK id uuid v7</text>
+          <text class="sub" x="312" y="542">code (unique, 8 characters)</text>
+          <text class="sub" x="312" y="564">FK game_id</text>
+          <text class="sub" x="312" y="586">FK creator_user_id (nullable)</text>
+          <text class="sub" x="312" y="608">message_key (preset line)</text>
+          <text class="sub" x="312" y="630">opens</text>
+          <path class="flow" d="M300 150 L240 150" stroke="#1d1d1f" fill="none" />
+          <line class="flow" x1="290" y1="157" x2="290" y2="143" stroke="#1d1d1f" />
+          <line class="flow" x1="284" y1="157" x2="284" y2="143" stroke="#1d1d1f" />
+          <path class="flow" d="M240 142 L254 150 L240 158" stroke="#1d1d1f" fill="none" />
+          <circle class="box" cx="264" cy="150" r="5" fill="#fff" stroke="#1d1d1f" />
+          <text class="label" x="270" y="138" text-anchor="middle">proves</text>
+          <path class="flow" d="M300 250 L240 250" stroke="#1d1d1f" fill="none" />
+          <line class="flow" x1="290" y1="257" x2="290" y2="243" stroke="#1d1d1f" />
+          <line class="flow" x1="284" y1="257" x2="284" y2="243" stroke="#1d1d1f" />
+          <path class="flow" d="M240 242 L254 250 L240 258" stroke="#1d1d1f" fill="none" />
+          <circle class="box" cx="264" cy="250" r="5" fill="#fff" stroke="#1d1d1f" />
+          <text class="label" x="270" y="238" text-anchor="middle">holds</text>
+          <path class="flow" d="M520 160 L550 160 L550 72 L580 72" stroke="#1d1d1f" fill="none" />
+          <line class="flow" x1="530" y1="153" x2="530" y2="167" stroke="#1d1d1f" />
+          <line class="flow" x1="536" y1="153" x2="536" y2="167" stroke="#1d1d1f" />
+          <path class="flow" d="M580 80 L566 72 L580 64" stroke="#1d1d1f" fill="none" />
+          <circle class="box" cx="556" cy="72" r="5" fill="#fff" stroke="#1d1d1f" />
+          <text class="label" x="530" y="118" text-anchor="middle">saves</text>
+          <path class="flow" d="M520 223 L580 223" stroke="#1d1d1f" fill="none" />
+          <line class="flow" x1="530" y1="216" x2="530" y2="230" stroke="#1d1d1f" />
+          <line class="flow" x1="536" y1="216" x2="536" y2="230" stroke="#1d1d1f" />
+          <path class="flow" d="M580 231 L566 223 L580 215" stroke="#1d1d1f" fill="none" />
+          <circle class="box" cx="556" cy="223" r="5" fill="#fff" stroke="#1d1d1f" />
+          <path class="flow" d="M520 260 L550 260 L550 383 L580 383" stroke="#1d1d1f" fill="none" />
+          <line class="flow" x1="530" y1="253" x2="530" y2="267" stroke="#1d1d1f" />
+          <line class="flow" x1="536" y1="253" x2="536" y2="267" stroke="#1d1d1f" />
+          <path class="flow" d="M580 391 L566 383 L580 375" stroke="#1d1d1f" fill="none" />
+          <circle class="box" cx="556" cy="383" r="5" fill="#fff" stroke="#1d1d1f" />
+          <text class="label" x="527" y="330" text-anchor="middle">rates</text>
+          <path class="flow" d="M840 200 L815 200 L815 72 L780 72" stroke="#1d1d1f" fill="none" />
+          <line class="flow" x1="830" y1="207" x2="830" y2="193" stroke="#1d1d1f" />
+          <line class="flow" x1="824" y1="207" x2="824" y2="193" stroke="#1d1d1f" />
+          <path class="flow" d="M780 64 L794 72 L780 80" stroke="#1d1d1f" fill="none" />
+          <circle class="box" cx="804" cy="72" r="5" fill="#fff" stroke="#1d1d1f" />
+          <path class="flow" d="M840 232 L780 232" stroke="#1d1d1f" fill="none" />
+          <line class="flow" x1="830" y1="239" x2="830" y2="225" stroke="#1d1d1f" />
+          <line class="flow" x1="824" y1="239" x2="824" y2="225" stroke="#1d1d1f" />
+          <path class="flow" d="M780 224 L794 232 L780 240" stroke="#1d1d1f" fill="none" />
+          <circle class="box" cx="804" cy="232" r="5" fill="#fff" stroke="#1d1d1f" />
+          <path class="flow" d="M840 262 L815 262 L815 383 L780 383" stroke="#1d1d1f" fill="none" />
+          <line class="flow" x1="830" y1="269" x2="830" y2="255" stroke="#1d1d1f" />
+          <line class="flow" x1="824" y1="269" x2="824" y2="255" stroke="#1d1d1f" />
+          <path class="flow" d="M780 375 L794 383 L780 391" stroke="#1d1d1f" fill="none" />
+          <circle class="box" cx="804" cy="383" r="5" fill="#fff" stroke="#1d1d1f" />
+          <path class="flow" d="M950 274 L950 560 L540 560" stroke="#1d1d1f" fill="none" />
+          <line class="flow" x1="957" y1="284" x2="943" y2="284" stroke="#1d1d1f" />
+          <line class="flow" x1="957" y1="290" x2="943" y2="290" stroke="#1d1d1f" />
+          <path class="flow" d="M540 552 L554 560 L540 568" stroke="#1d1d1f" fill="none" />
+          <circle class="box" cx="564" cy="560" r="5" fill="#fff" stroke="#1d1d1f" />
+          <text class="label" x="745" y="552" text-anchor="middle">invites to</text>
+          <path class="flow" d="M410 278 L410 470" stroke="#1d1d1f" fill="none" />
+          <line class="flow" x1="417" y1="288" x2="403" y2="288" stroke="#1d1d1f" />
+          <circle class="box" cx="410" cy="299" r="5" fill="#fff" stroke="#1d1d1f" />
+          <path class="flow" d="M402 470 L410 456 L418 470" stroke="#1d1d1f" fill="none" />
+          <circle class="box" cx="410" cy="446" r="5" fill="#fff" stroke="#1d1d1f" />
+          <text class="label" x="450" y="380" text-anchor="middle">created by</text>
+        </svg>
+        <figcaption>
+          Crow's-foot notation. Two bars mean exactly one; a bar and a circle mean zero or one; the
+          circle and three-pronged foot mean zero or many. Only key columns and the columns these
+          decisions are about are shown.
+        </figcaption>
+      </figure>
+      <ul>
+        <li>
+          <code>users</code> holds an email and "13+ confirmed", nothing else: no username, no
+          avatar, no birth year. Deletion nulls the email, deletes every row that hangs off the
+          Account and keeps this row as a tombstone (ADR 0006).
+        </li>
+        <li>
+          A Google identity and an email identity with the same verified email belong to one
+          Account.
+        </li>
+        <li>
+          <code>sessions</code> keeps only the token's hash and no user agent; the 5-minute Redis
+          copy is deleted at sign-out.
+        </li>
+        <li>
+          <code>favorites</code>, <code>play_history</code> and <code>ratings</code> are keyed by
+          (Account, Game), so a repeat tap or a repeated merge updates one row. Only Accounts have
+          rows here; a Guest's Recently played and Ratings live on the device.
+        </li>
+        <li>
+          A Challenge link's creator is null for Guests and becomes null when its creator's Account
+          is deleted (<code>ON DELETE SET NULL</code>); the link keeps working and never expires.
+          The message is a preset key, never free text.
+        </li>
+        <li>
+          <code>games.same_screen_two_player</code> is set by the Feed sync from a hand list in the
+          worker's filter file (spec 8).
+        </li>
+        <li>New tables follow ADR 0006: UUID v7 keys, constraints in the database, <code>created_at</code>/<code>updated_at</code>, add-only migrations checked by Squawk.</li>
+      </ul>
+    </main>
+    <script src="assets/player.js"></script>
+  </body>
+</html>

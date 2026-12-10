@@ -25,7 +25,7 @@ export function CategoryChipRow() {
 }
 
 async function CategoryChips() {
-  // shortcut: makes every route dynamic and reads the Categories uncached on each view, cache the read or move the shell into a (site) route group before spec 6 switches to ISR
+  // shortcut: keeps /library and /_not-found rendered per request so the build never prerenders them without chips (no API at build time), drop it when the shell moves into a (site) route group or pages move to ISR at the hosting decision
   await connection();
   const categories = await listCategoriesOrNone();
   if (categories.length === 0) return null;

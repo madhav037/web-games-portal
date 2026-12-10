@@ -4,10 +4,12 @@ import type { ComponentProps } from 'react';
 const variants = {
   ink: 'bg-bar px-7 font-display text-white',
   sun: 'border-heavy border-on-brand sun-surface px-7 font-display shadow-press focus-visible:ring-2 focus-visible:ring-white',
-  outline: 'border-line border-ink bg-panel px-5 font-display text-ink',
+  outline:
+    'border-line border-ink bg-panel px-5 font-display text-ink aria-pressed:bg-ink aria-pressed:text-ground',
   text: 'min-h-11 px-2.5 text-sm text-soft',
   disc: 'size-21.5 flex-col gap-0 border-heavy border-on-brand sun-surface font-display text-lg leading-none shadow-press md:size-32 md:text-2xl',
   icon: 'size-11',
+  avatar: 'size-11 border-line border-on-brand sun-surface font-display text-xl leading-none',
 };
 
 const iconTones = {
@@ -17,15 +19,38 @@ const iconTones = {
 };
 
 const sizes = {
+  sm: 'min-h-11 text-base',
   md: 'min-h-12 text-base',
   lg: 'min-h-14 text-xl',
 };
 
+const segments = {
+  start: 'rounded-r-none',
+  end: 'rounded-l-none border-l-0 px-3.5!',
+};
+
 type Look =
-  | { variant: 'ink' | 'sun' | 'outline'; size?: keyof typeof sizes; tone?: never }
-  | { variant: 'text'; size?: never; tone?: never }
-  | { variant: 'disc'; size?: never; tone?: never; 'aria-label': string }
-  | { variant: 'icon'; size?: never; tone?: keyof typeof iconTones; 'aria-label': string };
+  | {
+      variant: 'ink' | 'sun' | 'outline';
+      size?: keyof typeof sizes;
+      tone?: never;
+      segment?: keyof typeof segments;
+    }
+  | { variant: 'text'; size?: never; tone?: never; segment?: never }
+  | {
+      variant: 'disc' | 'avatar';
+      size?: never;
+      tone?: never;
+      segment?: never;
+      'aria-label': string;
+    }
+  | {
+      variant: 'icon';
+      size?: never;
+      tone?: keyof typeof iconTones;
+      segment?: never;
+      'aria-label': string;
+    };
 
 type Target =
   | Omit<ComponentProps<typeof Link>, 'className'>
@@ -33,13 +58,30 @@ type Target =
 
 type ButtonProps = Look & Target;
 
-export function Button({ variant, size = 'md', tone = 'clear', ...target }: ButtonProps) {
-  const className = [
+interface ButtonLook {
+  variant: keyof typeof variants;
+  size?: keyof typeof sizes;
+  tone?: keyof typeof iconTones;
+  segment?: keyof typeof segments;
+}
+
+export function buttonClassName({
+  variant,
+  size = 'md',
+  tone = 'clear',
+  segment,
+}: ButtonLook): string {
+  return [
     'inline-flex items-center justify-center gap-2 rounded-full font-bold motion-press motion-safe:hover:-translate-y-0.5',
     variants[variant],
     variant === 'ink' || variant === 'sun' || variant === 'outline' ? sizes[size] : '',
     variant === 'icon' ? iconTones[tone] : '',
+    segment ? segments[segment] : '',
   ].join(' ');
+}
+
+export function Button({ variant, size, tone, segment, ...target }: ButtonProps) {
+  const className = buttonClassName({ variant, size, tone, segment });
 
   if (target.href === undefined) return <button type="button" {...target} className={className} />;
   return <Link {...target} className={className} />;

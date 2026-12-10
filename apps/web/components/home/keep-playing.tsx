@@ -1,23 +1,20 @@
 'use client';
 
 import { useEffect } from 'react';
-import {
-  clearRecentGames,
-  deviceStorage,
-  flagRecentGames,
-  recentGamesKey,
-} from '../../lib/recent-games';
-import { useRecentGames } from '../../lib/use-recent-games';
+import { readSignedInLetter } from '../../lib/account';
+import { deviceStorage } from '../../lib/device-list';
+import { refreshLibrary } from '../../lib/library-mirror';
+import { clearRecentGames, recentGames, recentGamesFlag } from '../../lib/recent-games';
+import { useDeviceList } from '../../lib/use-device-list';
 import { Button } from '../ui/button';
 import { Rail, RailTile, railTileClassName } from '../ui/rail';
 import { SectionHeading } from '../ui/section-heading';
 import { TileSkeleton } from '../ui/skeleton';
 
 const shownCount = 8;
-const flagScript = `try{if(JSON.parse(localStorage.getItem(${JSON.stringify(recentGamesKey)})||"[]").length)document.documentElement.dataset.recent=""}catch(e){}`;
 
 export function RecentGamesFlag() {
-  return <script dangerouslySetInnerHTML={{ __html: flagScript }} />;
+  return <script dangerouslySetInnerHTML={{ __html: recentGamesFlag.script }} />;
 }
 
 export function KeepPlayingSlot({ className = '' }: { className?: string }) {
@@ -29,10 +26,17 @@ export function KeepPlayingSlot({ className = '' }: { className?: string }) {
 }
 
 function KeepPlaying() {
-  const games = useRecentGames();
+  const games = useDeviceList(recentGames);
 
   useEffect(() => {
-    if (games) flagRecentGames(games.length > 0);
+    if (readSignedInLetter(deviceStorage()) === null) return;
+    const controller = new AbortController();
+    refreshLibrary(controller.signal).catch(() => undefined);
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    if (games) recentGamesFlag.set(games.length > 0);
   }, [games]);
 
   if (games?.length === 0) return null;
@@ -41,9 +45,11 @@ function KeepPlaying() {
       <SectionHeading
         id="keep-playing"
         action={
-          <Button variant="text" onClick={() => clearRecentGames(deviceStorage())}>
-            Clear
-          </Button>
+          <span className="[html[data-signed-in]_&]:hidden">
+            <Button variant="text" onClick={() => clearRecentGames(deviceStorage())}>
+              Clear
+            </Button>
+          </span>
         }
       >
         Keep playing

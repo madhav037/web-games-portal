@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { blockGameHosts } from './block-game-hosts';
+import { expectEachGameOnce, rankingRows } from './home-page';
 
 const canHover = (page: Page) => page.evaluate(() => matchMedia('(hover: hover)').matches);
 const newThisWeek = (page: Page) => page.getByRole('region', { name: 'New this week' });
@@ -62,24 +63,41 @@ test('Mosaic cells are square on desktop, so square art is not cropped', async (
 test('no Game shows twice in the rows above the Categories', async ({ page }) => {
   await page.goto('/');
 
-  const pickHref = await page
-    .getByRole('region', { name: 'Today’s pick' })
-    .getByRole('link', { name: /^Play / })
-    .first()
-    .getAttribute('href');
-  const hrefs = await page
-    .locator('main section:not([aria-label="Today’s pick"]) a[href^="/game/"]')
-    .evaluateAll((links) => links.map((link) => link.getAttribute('href')));
-  expect(hrefs.length).toBeGreaterThan(0);
-  expect(new Set([pickHref, ...hrefs]).size).toBe(hrefs.length + 1);
+  await expectEachGameOnce(page);
 });
 
-test('the two-player panel puts two Games side by side', async ({ page }) => {
+test('with no play stats the home page shows neither Trending nor Popular this week', async ({
+  page,
+}) => {
   await page.goto('/');
 
-  await expect(
-    page.getByRole('region', { name: 'Two players, one screen' }).getByRole('link'),
-  ).toHaveCount(2);
+  await expect(page.getByRole('region', { name: 'Categories' })).toBeVisible();
+  for (const { name } of rankingRows) {
+    await expect(page.getByRole('region', { name, exact: true })).toHaveCount(0);
+  }
+});
+
+test('the two-player panel puts two Same-screen 2-player Games side by side', async ({ page }) => {
+  await page.goto('/');
+
+  const links = page
+    .getByRole('region', { name: 'Two players, one screen' })
+    .locator('a[href^="/game/"]');
+  await expect(links).toHaveCount(2);
+  expect(
+    (await links.evaluateAll((all) => all.map((link) => link.getAttribute('href')))).sort(),
+  ).toEqual(['/game/backgammon', '/game/master-chess']);
+});
+
+test('the two-player panel leads to every Same-screen 2-player Game', async ({ page }) => {
+  await page.goto('/');
+
+  await page
+    .getByRole('region', { name: 'Two players, one screen' })
+    .getByRole('link', { name: 'See all' })
+    .click();
+
+  await expect(page).toHaveURL('/two-player');
 });
 
 test('the page ends with the Categories and a way to every Game, with no endless scroll', async ({
@@ -125,13 +143,10 @@ test.describe('at 360 px wide', () => {
     page,
   }) => {
     await page.goto('/');
-    const tiles = newThisWeek(page).getByRole('listitem');
-    const [first, second, third, fourth] = await Promise.all(
-      [0, 1, 2, 3].map((index) => tiles.nth(index).boundingBox()),
-    );
-    expect(second?.y).toBe(first?.y);
-    expect(third?.y).toBe(first?.y);
-    expect(fourth?.x).toBe(first?.x);
+    const columns = await newThisWeek(page)
+      .getByRole('list')
+      .evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(' ').length);
+    expect(columns).toBe(3);
 
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

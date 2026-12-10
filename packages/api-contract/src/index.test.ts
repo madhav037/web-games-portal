@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createAdminApiClient } from './admin.js';
 import { ApiError, createApiClient } from './index.js';
 
 const game = {
@@ -7,6 +8,7 @@ const game = {
   embedUrl: 'https://playgama.com/export/game/master-chess',
   thumbnailUrl: 'https://static.playgama.com/master-chess.png',
   publishedAt: '2026-11-29T10:00:00.000Z',
+  updatedAt: '2026-11-30T10:00:00.000Z',
   featured: false,
 };
 
@@ -16,7 +18,7 @@ function respondWith(status: number, body: string, headers: Record<string, strin
     baseUrl: 'http://api.test',
     fetch: async (request) => {
       requests.push(request);
-      return new Response(body, { status, headers });
+      return new Response(body || null, { status, headers });
     },
   });
   return { client, requests };
@@ -88,6 +90,19 @@ describe('API client', () => {
     expect(requests[0]?.url).toBe('http://api.test/v1/tags/brain-training');
   });
 
+  it('lists Tags with the cursor and limit and returns their data and meta', async () => {
+    const list = {
+      data: [{ slug: 'brain-training', name: 'brain training', gameCount: 4 }],
+      meta: { nextCursor: null },
+    };
+    const { client, requests } = respondWith(200, JSON.stringify(list), {
+      'content-type': 'application/json',
+    });
+
+    expect(await client.listTags({ cursor: 'abc', limit: 500 })).toEqual(list);
+    expect(requests[0]?.url).toBe('http://api.test/v1/tags?cursor=abc&limit=500');
+  });
+
   it('throws an ApiError carrying the code, requestId and status from the error envelope', async () => {
     const { client } = respondWith(
       400,
@@ -120,6 +135,23 @@ describe('API client', () => {
 
     expect(page.data).toEqual([similar]);
     expect(requests[0]?.url).toBe('http://api.test/v1/games/golf-orbit/similar?limit=3');
+  });
+
+  it.each([
+    ['listPopularGames', 'popular-games'],
+    ['listTrendingGames', 'trending-games'],
+  ] as const)('%s lists the ranked Games with the limit and their counts', async (method, path) => {
+    const ranked = { ...game, plays: 1380, minutes: 4200 };
+    const { client, requests } = respondWith(
+      200,
+      JSON.stringify({ data: [ranked], meta: { nextCursor: null } }),
+      { 'content-type': 'application/json' },
+    );
+
+    const page = await client[method]({ limit: 24 });
+
+    expect(page.data).toEqual([ranked]);
+    expect(requests[0]?.url).toBe(`http://api.test/v1/${path}?limit=24`);
   });
 
   it('gets one Game by slug and returns it unwrapped', async () => {
@@ -167,5 +199,246 @@ describe('API client', () => {
 
     expect(failure).toBeInstanceOf(ApiError);
     expect(failure).toMatchObject({ status: 502, code: 'INTERNAL_ERROR', requestId: 'req-2' });
+  });
+
+  it('creates a Challenge link with the Game and line and returns it unwrapped', async () => {
+    const created = {
+      code: 'abcd2345',
+      url: 'http://web.test/c/abcd2345',
+      message: 'Play this with me',
+    };
+    const { client, requests } = respondWith(201, JSON.stringify({ data: created }), {
+      'content-type': 'application/json',
+    });
+
+    expect(
+      await client.createChallenge({ gameSlug: 'master-chess', messageKey: 'play-with-me' }),
+    ).toEqual(created);
+    expect(requests[0]?.method).toBe('POST');
+    expect(requests[0]?.url).toBe('http://api.test/v1/challenges');
+    expect(await requests[0]?.json()).toEqual({
+      gameSlug: 'master-chess',
+      messageKey: 'play-with-me',
+    });
+  });
+
+  it('lists the preset lines unwrapped', async () => {
+    const lines = [{ key: 'play-with-me', text: 'Play this with me' }];
+    const { client, requests } = respondWith(200, JSON.stringify({ data: lines }), {
+      'content-type': 'application/json',
+    });
+
+    expect(await client.listChallengeLines()).toEqual(lines);
+    expect(requests[0]?.url).toBe('http://api.test/v1/challenges/lines');
+  });
+
+  it('gets a Challenge link by code and returns it unwrapped', async () => {
+    const challenge = {
+      code: 'abcd2345',
+      gameSlug: 'master-chess',
+      messageKey: 'play-with-me',
+      message: 'Play this with me',
+    };
+    const { client, requests } = respondWith(200, JSON.stringify({ data: challenge }), {
+      'content-type': 'application/json',
+    });
+
+    expect(await client.getChallenge('abcd2345')).toEqual(challenge);
+    expect(requests[0]?.url).toBe('http://api.test/v1/challenges/abcd2345');
+  });
+
+  it('counts an open of a Challenge link and throws CHALLENGE_NOT_FOUND for an unknown one', async () => {
+    const counted = respondWith(204, '');
+    await counted.client.countChallengeOpen('abcd2345');
+    expect(counted.requests[0]?.method).toBe('POST');
+    expect(counted.requests[0]?.url).toBe('http://api.test/v1/challenges/abcd2345/opens');
+
+    const unknown = respondWith(
+      404,
+      JSON.stringify({ error: { code: 'CHALLENGE_NOT_FOUND', message: 'x', requestId: 'req-4' } }),
+      { 'content-type': 'application/json' },
+    );
+    const failure = await unknown.client.countChallengeOpen('zzzz2345').catch((e: unknown) => e);
+    expect(failure).toMatchObject({ status: 404, code: 'CHALLENGE_NOT_FOUND' });
+  });
+
+  it('asks for an email link with an empty 202 and throws RATE_LIMITED when refused', async () => {
+    const accepted = respondWith(202, '');
+    await accepted.client.requestEmailLink({ email: 'sam@example.com', ageConfirmed: true });
+    expect(accepted.requests[0]?.url).toBe('http://api.test/v1/auth/email-link');
+    expect(await accepted.requests[0]?.json()).toEqual({
+      email: 'sam@example.com',
+      ageConfirmed: true,
+    });
+
+    const limited = respondWith(
+      429,
+      JSON.stringify({ error: { code: 'RATE_LIMITED', message: 'x', requestId: 'req-5' } }),
+      { 'content-type': 'application/json' },
+    );
+    const failure = await limited.client
+      .requestEmailLink({ email: 'sam@example.com' })
+      .catch((e: unknown) => e);
+    expect(failure).toMatchObject({ status: 429, code: 'RATE_LIMITED' });
+  });
+
+  it('reads the signed-in Account and throws NOT_SIGNED_IN for a Guest', async () => {
+    const signedIn = respondWith(200, JSON.stringify({ data: { email: 'sam@example.com' } }), {
+      'content-type': 'application/json',
+    });
+    expect(await signedIn.client.getMe()).toEqual({ email: 'sam@example.com' });
+
+    const guest = respondWith(
+      401,
+      JSON.stringify({ error: { code: 'NOT_SIGNED_IN', message: 'x', requestId: 'req-6' } }),
+      { 'content-type': 'application/json' },
+    );
+    expect(await guest.client.getMe().catch((e: unknown) => e)).toMatchObject({
+      status: 401,
+      code: 'NOT_SIGNED_IN',
+    });
+  });
+  it('signs out everywhere and deletes the Account, throwing NOT_SIGNED_IN for a Guest', async () => {
+    const everywhere = respondWith(204, '');
+    await everywhere.client.signOutEverywhere();
+    expect(everywhere.requests[0]?.method).toBe('POST');
+    expect(everywhere.requests[0]?.url).toBe('http://api.test/v1/auth/sign-out-everywhere');
+
+    const deleted = respondWith(204, '');
+    await deleted.client.deleteAccount();
+    expect(deleted.requests[0]?.method).toBe('DELETE');
+    expect(deleted.requests[0]?.url).toBe('http://api.test/v1/me');
+
+    const guest = respondWith(
+      401,
+      JSON.stringify({ error: { code: 'NOT_SIGNED_IN', message: 'x', requestId: 'req-7' } }),
+      { 'content-type': 'application/json' },
+    );
+    expect(await guest.client.deleteAccount().catch((e: unknown) => e)).toMatchObject({
+      status: 401,
+      code: 'NOT_SIGNED_IN',
+    });
+  });
+
+  it('reads the Library and saves or removes a Favorite by slug', async () => {
+    const tile = {
+      slug: 'golf-orbit',
+      title: 'Golf Orbit',
+      thumbnailUrl: 'https://img.test/g.png',
+    };
+    const read = respondWith(
+      200,
+      JSON.stringify({ data: { favorites: [tile], recentlyPlayed: [tile] } }),
+      { 'content-type': 'application/json' },
+    );
+    expect(await read.client.getLibrary()).toEqual({ favorites: [tile], recentlyPlayed: [tile] });
+    expect(read.requests[0]?.url).toBe('http://api.test/v1/library');
+
+    const saved = respondWith(204, '');
+    await saved.client.addFavorite('golf-orbit');
+    expect(saved.requests[0]?.method).toBe('PUT');
+    expect(saved.requests[0]?.url).toBe('http://api.test/v1/library/favorites/golf-orbit');
+
+    const removed = respondWith(204, '');
+    await removed.client.removeFavorite('golf-orbit');
+    expect(removed.requests[0]?.method).toBe('DELETE');
+    expect(removed.requests[0]?.url).toBe('http://api.test/v1/library/favorites/golf-orbit');
+
+    const guest = respondWith(
+      401,
+      JSON.stringify({ error: { code: 'NOT_SIGNED_IN', message: 'x', requestId: 'req-7' } }),
+      { 'content-type': 'application/json' },
+    );
+    const failure = await guest.client.addFavorite('golf-orbit').catch((e: unknown) => e);
+    expect(failure).toMatchObject({ status: 401, code: 'NOT_SIGNED_IN' });
+  });
+  it('marks a Game played and merges the device list into the Library', async () => {
+    const played = respondWith(204, '');
+    await played.client.markPlayed('golf-orbit');
+    expect(played.requests[0]?.method).toBe('PUT');
+    expect(played.requests[0]?.url).toBe('http://api.test/v1/library/history/golf-orbit');
+
+    const library = { favorites: [], recentlyPlayed: [] };
+    const merged = respondWith(200, JSON.stringify({ data: library }), {
+      'content-type': 'application/json',
+    });
+    expect(await merged.client.mergeLibrary({ recentlyPlayed: ['golf-orbit'] })).toEqual(library);
+    expect(merged.requests[0]?.method).toBe('POST');
+    expect(merged.requests[0]?.url).toBe('http://api.test/v1/library/merge');
+    expect(await merged.requests[0]?.json()).toEqual({ recentlyPlayed: ['golf-orbit'] });
+  });
+
+  it("rates a Game, takes the Rating back and reads the Account's own Ratings", async () => {
+    const liked = respondWith(204, '');
+    await liked.client.rateGame('golf-orbit', 1);
+    expect(liked.requests[0]?.method).toBe('PUT');
+    expect(liked.requests[0]?.url).toBe('http://api.test/v1/ratings/golf-orbit');
+    expect(await liked.requests[0]?.json()).toEqual({ value: 1 });
+
+    const removed = respondWith(204, '');
+    await removed.client.unrateGame('golf-orbit');
+    expect(removed.requests[0]?.method).toBe('DELETE');
+    expect(removed.requests[0]?.url).toBe('http://api.test/v1/ratings/golf-orbit');
+
+    const own = [{ slug: 'golf-orbit', value: -1 }];
+    const read = respondWith(200, JSON.stringify({ data: own }), {
+      'content-type': 'application/json',
+    });
+    expect(await read.client.getOwnRatings(['golf-orbit', 'master-chess'])).toEqual(own);
+    expect(read.requests[0]?.url).toBe(
+      'http://api.test/v1/me/ratings?slugs=golf-orbit%2Cmaster-chess',
+    );
+  });
+
+  it('sends admin two-factor codes and hides Games through the separate admin client', async () => {
+    const requests: Request[] = [];
+    const admin = createAdminApiClient({
+      baseUrl: 'http://api.test',
+      fetch: async (request) => {
+        requests.push(request);
+        return new Response(JSON.stringify({ data: { secondFactor: 'verified' } }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      },
+    });
+    expect(await admin.verifySecondFactor('123456')).toEqual({ secondFactor: 'verified' });
+    expect(requests[0]?.url).toBe('http://api.test/v1/admin/second-factor/verify');
+    expect(await requests[0]?.json()).toEqual({ code: '123456' });
+
+    await admin.hideGame('golf-orbit');
+    expect(requests[1]?.method).toBe('POST');
+    expect(requests[1]?.url).toBe('http://api.test/v1/admin/games/golf-orbit/hide');
+  });
+
+  it('sends a report and throws RATE_LIMITED when it is refused', async () => {
+    const sent = respondWith(202, '');
+    await sent.client.createReport({ gameSlug: 'master-chess', reason: 'not-loading' });
+    expect(sent.requests[0]?.method).toBe('POST');
+    expect(sent.requests[0]?.url).toBe('http://api.test/v1/reports');
+    expect(await sent.requests[0]?.json()).toEqual({
+      gameSlug: 'master-chess',
+      reason: 'not-loading',
+    });
+
+    const limited = respondWith(
+      429,
+      JSON.stringify({ error: { code: 'RATE_LIMITED', message: 'x', requestId: 'req-5' } }),
+      { 'content-type': 'application/json' },
+    );
+    const failure = await limited.client
+      .createReport({ gameSlug: 'master-chess', reason: 'stuck' })
+      .catch((e: unknown) => e);
+    expect(failure).toMatchObject({ status: 429, code: 'RATE_LIMITED' });
+  });
+
+  it('lists the report reasons unwrapped', async () => {
+    const reasons = [{ key: 'stuck', text: 'It freezes or gets stuck' }];
+    const { client, requests } = respondWith(200, JSON.stringify({ data: reasons }), {
+      'content-type': 'application/json',
+    });
+
+    expect(await client.listReportReasons()).toEqual(reasons);
+    expect(requests[0]?.url).toBe('http://api.test/v1/reports/reasons');
   });
 });

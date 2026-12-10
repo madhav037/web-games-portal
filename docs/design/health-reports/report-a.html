@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Report A: Inline list</title>
+<link rel="stylesheet" href="../challenges-two-player/base.css">
+<link rel="stylesheet" href="report.css">
+<style>.report{margin-top:8px}.report .card{margin-top:4px;max-width:520px}</style>
+</head>
+<body>
+<div class="page">
+
+<header class="topbar">
+  <a class="icon-btn sun" href="#" aria-label="Back to games"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+  <div class="wm"><span class="wordmark">playnest</span></div>
+  <p class="title display">Fireboy &amp; Watergirl</p>
+  <div class="acts"><button class="icon-btn outline" aria-label="Fullscreen"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><button class="icon-btn outline" aria-label="Share this game"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg></button></div>
+</header>
+
+<div class="layout"><div class="main-col">
+<div class="stage"><img src="../canvas/assets/35496db3efdaa87ab1399354f09b7246.webp" alt=""><span class="disc">Play</span></div>
+<div class="heading-row">
+  <div><h1>Fireboy &amp; Watergirl</h1><div class="meta"><a class="chip sm" style="--cat:var(--cat-2p)" href="#">2 Player &amp; Multiplayer</a><span class="small soft">Phone and PC · 2 players on one keyboard</span></div></div>
+  <button class="btn btn-sun"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.5a5 5 0 0 1 5.5 5"/></svg>Play this with me</button>
+</div>
+
+<div class="report" data-report>
+  <button class="report-btn" aria-expanded="false" aria-controls="reasons-live" data-open><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h12l-2.5 4.5L17 13H5"/></svg>Report a problem</button>
+  <div class="card" id="reasons-live" data-panel role="group" aria-labelledby="reasons-live-h" hidden>
+    <h3 id="reasons-live-h">What's wrong with this game?</h3>
+    <div class="reasons">
+      <button class="reason" data-reason="not-loading">The game doesn't load<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+      <button class="reason" data-reason="stuck">It freezes or gets stuck<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+      <button class="reason" data-reason="not-family-safe">It isn't suitable for everyone<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+      <button class="reason" data-reason="other">Something else<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+    </div>
+  </div>
+  <div role="status" data-live></div>
+</div>
+<p class="note"><b>A · Inline list, under the title.</b> A quiet text button sits right under the title row, the first thing below the frame that isn't a game. It opens a card in the page (a disclosure, not a dialog) with the four reasons as big buttons: tapping one sends it, so a report is two taps. The thank-you replaces the card in place; after "doesn't load" it carries the loading moment's three picks. The button then reads "Reported, thanks" for the rest of the page view. The loading moment gains a "Not loading? Tell us" link next to its picks. Nothing ever opens over the frame. Try it: the button above works; add <code>?fail</code> to the address to see the error state.</p>
+</div>
+<aside class="side-col"><h2 class="section-h">Play next</h2><div class="grid"><a class="tile wide" href="#"><img src="../canvas/assets/38952b3929c00b28f4a284f7d3359328.webp" alt="">Basket Champs</a><a class="tile wide" href="#"><img src="../canvas/assets/48dffd16451942956f46b827a2c9cd85.webp" alt="">Snake Duel</a><a class="tile wide" href="#"><img src="../canvas/assets/4ff6d2687904e45f37fb61cdf861bea9.webp" alt="">Tank Trouble</a><a class="tile wide" href="#"><img src="../canvas/assets/690a9e58a0b3f2fa47ca355f1d682eb9.webp" alt="">Sushi Rush</a></div></aside></div>
+
+<section class="states" aria-labelledby="states-h">
+<h2 id="states-h">Every state</h2>
+<div class="board">
+
+<article class="state"><h3>1 · Loading, after 10 s</h3><div class="frame">
+  <div class="stage loading halftone"><div><span class="sound-word" aria-hidden="true">VS!</span><p class="display">Loading Fireboy &amp; Watergirl</p></div>
+    <div class="slow"><h3>Taking a while? Try one of these</h3><p class="sub">Fireboy &amp; Watergirl keeps loading in the background.</p>
+      <ul class="quick"><li><a href="#"><img src="../canvas/assets/38952b3929c00b28f4a284f7d3359328.webp" alt="">Basket Champs</a></li><li><a href="#"><img src="../canvas/assets/48dffd16451942956f46b827a2c9cd85.webp" alt="">Snake Duel</a></li><li><a href="#"><img src="../canvas/assets/4ff6d2687904e45f37fb61cdf861bea9.webp" alt="">Tank Trouble</a></li></ul>
+      <button class="tell">Not loading? Tell us</button></div></div>
+</div></article>
+
+<article class="state"><h3>2 · After "Not loading? Tell us"</h3><div class="frame">
+  <div class="stage loading halftone"><div><span class="sound-word" aria-hidden="true">VS!</span><p class="display">Loading Fireboy &amp; Watergirl</p></div>
+    <div class="slow"><h3>Taking a while? Try one of these</h3><p class="sub">Fireboy &amp; Watergirl keeps loading in the background.</p>
+      <ul class="quick"><li><a href="#"><img src="../canvas/assets/38952b3929c00b28f4a284f7d3359328.webp" alt="">Basket Champs</a></li><li><a href="#"><img src="../canvas/assets/48dffd16451942956f46b827a2c9cd85.webp" alt="">Snake Duel</a></li><li><a href="#"><img src="../canvas/assets/4ff6d2687904e45f37fb61cdf861bea9.webp" alt="">Tank Trouble</a></li></ul>
+      <p class="tell-row" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>Thanks, we'll check this game.</p></div></div>
+  <p class="small soft" style="margin-top:8px">One tap sends <code>not-loading</code>; the button under the title then reads "Reported, thanks".</p>
+</div></article>
+
+<article class="state"><h3>3 · Reason picker open</h3><div class="frame">
+  <button class="report-btn" aria-expanded="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h12l-2.5 4.5L17 13H5"/></svg>Report a problem</button>
+  <div class="card" role="group" aria-label="What's wrong with this game?"><h3>What's wrong with this game?</h3><div class="reasons">
+    <button class="reason">The game doesn't load<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+    <button class="reason">It freezes or gets stuck<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+    <button class="reason">It isn't suitable for everyone<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+    <button class="reason">Something else<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div></div>
+</div></article>
+
+<article class="state"><h3>4 · Thank-you (stuck, not suitable, something else)</h3><div class="frame">
+  <span class="report-done"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>Reported, thanks</span>
+  <div class="card thanks" role="status"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg><div><h3>Thanks for telling us</h3><p class="soft" style="margin-top:6px">We'll take a look at this game.</p></div></div>
+</div></article>
+
+<article class="state"><h3>5 · Thank-you after "The game doesn't load"</h3><div class="frame on-light">
+  <span class="report-done"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>Reported, thanks</span>
+  <div class="card" role="status"><div class="thanks"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg><div><h3>Thanks, we'll check this game</h3><p class="soft" style="margin:6px 0 12px">Play one of these meanwhile:</p></div></div>
+    <ul class="quick"><li><a href="#"><img src="../canvas/assets/38952b3929c00b28f4a284f7d3359328.webp" alt="">Basket Champs</a></li><li><a href="#"><img src="../canvas/assets/48dffd16451942956f46b827a2c9cd85.webp" alt="">Snake Duel</a></li><li><a href="#"><img src="../canvas/assets/4ff6d2687904e45f37fb61cdf861bea9.webp" alt="">Tank Trouble</a></li></ul></div>
+</div></article>
+
+<article class="state"><h3>6 · Already reported (rest of the page view)</h3><div class="frame">
+  <span class="report-done"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>Reported, thanks</span>
+  <p class="small soft">Plain text, not a button: the same page view can't send a second report. A reload or a new visit shows "Report a problem" again (nothing is stored).</p>
+</div></article>
+
+<article class="state"><h3>7 · Couldn't send</h3><div class="frame">
+  <button class="report-btn" aria-expanded="true"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h12l-2.5 4.5L17 13H5"/></svg>Report a problem</button>
+  <div class="card"><p class="row err" role="status"><span class="err-mark" aria-hidden="true">!</span>Couldn't send, try again</p><div class="reasons">
+    <button class="reason">The game doesn't load<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+    <button class="reason">It freezes or gets stuck<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+    <button class="reason">It isn't suitable for everyone<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+    <button class="reason">Something else<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div></div>
+  <p class="small soft" style="margin-top:8px">The list stays open so trying again is one tap. In the loading moment the link just reads "Couldn't send, try again".</p>
+</div></article>
+
+</div></section>
+</div>
+<script src="report-demo.js"></script>
+</body>
+</html>

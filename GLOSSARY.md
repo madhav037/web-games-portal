@@ -45,3 +45,75 @@ _Avoid_: Promoted, pinned
 **Partner ID**:
 The identifier a Feed gives us so plays of its games are attributed to us for revenue share (Playgama calls it `clid`).
 _Avoid_: Affiliate code, publisher key
+
+### Keeping the Catalog healthy
+
+**Broken**:
+The status of a Game whose page failed to load twice in the same Health check. A Broken Game is not shown to players, like a Hidden one, but it comes back by itself when a later Health check finds its page working again. A Hidden reason from the Feed sync replaces Broken; a Game hidden by a person stays hidden.
+_Avoid_: Dead, down, offline, hidden (Hidden always has a reason and never comes back through the Health check)
+
+**Health check**:
+The worker loading each active or Broken Game's page from its Feed, the way a browser would, to mark Games Broken or bring them back. It runs after every Feed sync, covers only Feeds whose terms allow it, and changes nothing when too many Games fail at once.
+_Avoid_: Uptime check, ping, crawl, monitoring (those are about our own site)
+
+**Report**:
+A Player telling us something is wrong with a Game, by picking one of a few fixed reasons, with no free text and nothing that identifies them. A Report never hides a Game by itself; a "doesn't load" or "stuck" Report makes the Health check look at that Game again soon.
+_Avoid_: Complaint, flag, feedback, ticket
+
+### Players and their games
+
+**Player**:
+Anyone using the site, signed in or not.
+_Avoid_: User (a code and table word only), visitor, gamer
+
+**Guest**:
+A Player who is not signed in. A Guest plays everything and keeps Recently played and their Ratings on their own device.
+_Avoid_: Anonymous user, logged-out user
+
+**Account**:
+A signed-in Player's identity on the site, proven by Google or by an email link; one Account per email address.
+_Avoid_: User, profile, login
+
+**Library**:
+A Player's own collection of Games: their Favorites and Recently played.
+_Avoid_: Collection, my games
+
+**Favorite**:
+A Game an Account has saved to come back to. Only Accounts have Favorites.
+_Avoid_: Bookmark, like (a Like is a Rating)
+
+**Recently played**:
+The list of Games a Player opened most recently, newest first.
+_Avoid_: History (that is the stored record behind it), recents
+
+**Keep playing**:
+The home page row that shows the start of Recently played.
+_Avoid_: Continue playing
+
+**Rating**:
+A Player's Like or Dislike of a Game. Only an Account's Ratings count in a Game's totals; a Guest's Rating waits on the device until they sign in.
+_Avoid_: Vote, score, stars, review
+
+### Play stats
+
+**Play**:
+One page view in which a Game's frame finished loading, counted once by a `play_start` event. Minutes played are the time the Game was on screen during Plays; time in a hidden tab does not count. A Play is never linked to an Account or a device.
+_Avoid_: Session, launch, view, hit
+
+**Popular**:
+The home page row of Games with the most minutes played over the last 7 days (today included), each with at least 10 Plays in that window. It shows only real counts and stays off the page until enough Games qualify.
+_Avoid_: Top, most played, hot
+
+**Trending**:
+The home page row of Games whose Plays over the last 2 days rose most against their daily average of the 14 days before, each with at least 20 Plays in the 2 days. It stays off the page until enough Games qualify.
+_Avoid_: Hot, rising, viral, popular (that is the 7-day minutes row)
+
+### Play with friends
+
+**Challenge link**:
+A short link that invites a friend to play a Game, with one of a few preset lines from the sender (no free text). It never expires.
+_Avoid_: Invite, referral, share link
+
+**Same-screen 2-player Game**:
+A Game two people play together on one device. It is picked by hand, because no Feed field tells it apart from games against the computer.
+_Avoid_: Local multiplayer, versus game, 2-player (the Category mixes in games against the computer)

@@ -1,5 +1,6 @@
 import { applyMigrations, createPrismaClient, type PrismaClient } from '@wgp/db';
-import { PLAYGAMA, syncFeed } from '@wgp/worker/feed-sync';
+import { syncFeed } from '@wgp/worker/feed-sync';
+import { PLAYGAMA, playgamaAdapter } from '@wgp/worker/playgama-source';
 import playgamaSample from '@wgp/worker/playgama-sample' with { type: 'json' };
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type StartedApi, startApi } from './start-api.js';
@@ -27,7 +28,11 @@ describe('GET /v1/search', () => {
     const databaseUrl = api.postgres.getConnectionUri();
     applyMigrations(databaseUrl);
     prisma = createPrismaClient(databaseUrl);
-    await syncFeed(prisma, PLAYGAMA, async () => playgamaSample);
+    await syncFeed(
+      prisma,
+      PLAYGAMA,
+      playgamaAdapter(async () => playgamaSample),
+    );
     await prisma.game.update({
       where: { slug: 'sudoku-online' },
       data: { status: 'hidden', hiddenReason: 'manual' },
@@ -107,12 +112,13 @@ describe('GET /v1/search', () => {
     });
   });
 
-  it('returns each Game with its square art', async () => {
+  it('returns each Game with its square art and last change time', async () => {
     const { data } = await search('q=golf');
 
     expect(data[0]).toMatchObject({
       slug: 'golf-orbit',
       squareThumbnailUrl: expect.stringMatching(/\/icon\//),
+      updatedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/),
     });
   });
 

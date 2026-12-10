@@ -1,4 +1,4 @@
-import { createApp } from './app.js';
+import { createApp, startApiSentry } from './app.js';
 import { type Env, loadEnv } from './common/env.js';
 
 let env: Env;
@@ -9,5 +9,6 @@ try {
   process.exit(1);
 }
 
+startApiSentry(env);
 const app = await createApp(env);
 await app.listen(env.PORT);

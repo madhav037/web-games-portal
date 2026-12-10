@@ -1,4 +1,4 @@
-import { AppError } from '../../common/errors.js';
+import { invalidCursor } from '../../common/page.js';
 
 export interface GameCursor {
   publishedAt: Date;
@@ -24,9 +24,7 @@ export function decodeGameCursor(cursor: string): GameCursor {
       }
     }
   }
-  throw new AppError('VALIDATION_FAILED', 'Invalid request', [
-    { field: 'cursor', message: 'cursor must be a meta.nextCursor value from a previous page' },
-  ]);
+  throw invalidCursor();
 }
 
 function parseJson(text: string): unknown {

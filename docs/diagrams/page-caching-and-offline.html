@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Page caching, outages and offline · Web Games Portal</title>
+    <link rel="stylesheet" href="assets/diagram.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Page caching, outages and offline (spec 6)</h1>
+      <p class="meta">
+        UML sequence and activity diagrams · updated 2026-12-09 · source:
+        <code>docs/adr/0011-cache-api-reads-not-pages.md</code>, <code>docs/technical-design.md</code>
+        §8, §11, §12, §21
+      </p>
+
+      <p>
+        Spec 6 keeps public pages working while the API is down, without ever needing the API at
+        build time. The first figure follows one page view through the data cache, the refresh that
+        runs after a Feed sync, and the one case that still fails. The second shows who answers a
+        navigation: the service worker when the device is offline, <code>web</code> when it is
+        online. Press <b>Play</b> to walk each figure, or click any step below.
+      </p>
+
+      <h2>1. A page view, the refresh after a Feed sync, and a cold outage</h2>
+      <figure class="diagram" data-animated>
+        <svg
+          viewBox="0 0 1010 560"
+          role="img"
+          aria-label="Sequence diagram: the browser navigates through the service worker to web; web reads catalog data from its data cache, which refreshes stale entries from the API in the background and keeps the last good answer when the API fails; web returns the page. After a Feed sync the worker calls web's revalidate endpoint, which marks the catalog data stale without dropping it. With nothing cached and the API down, web returns the error page."
+        >
+          <defs>
+            <marker id="arrow-pc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="currentColor" />
+            </marker>
+          </defs>
+
+          <g class="participants">
+            <rect class="object" x="10" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="80" y="29" text-anchor="middle">Browser</text>
+            <text class="sub" x="80" y="45" text-anchor="middle">phone or PC</text>
+            <rect class="object" x="180" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="250" y="29" text-anchor="middle">Service worker</text>
+            <text class="sub" x="250" y="45" text-anchor="middle">public/sw.js</text>
+            <rect class="object" x="350" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="420" y="29" text-anchor="middle">web</text>
+            <text class="sub" x="420" y="45" text-anchor="middle">Next.js</text>
+            <rect class="object" x="520" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="590" y="29" text-anchor="middle">Data cache</text>
+            <text class="sub" x="590" y="45" text-anchor="middle">on a volume</text>
+            <rect class="object" x="690" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="760" y="29" text-anchor="middle">api</text>
+            <text class="sub" x="760" y="45" text-anchor="middle">NestJS /v1</text>
+            <rect class="object" x="860" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="930" y="29" text-anchor="middle">worker</text>
+            <text class="sub" x="930" y="45" text-anchor="middle">cache-purge job</text>
+            <line class="lane" x1="80" y1="54" x2="80" y2="548" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="250" y1="54" x2="250" y2="548" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="420" y1="54" x2="420" y2="548" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="590" y1="54" x2="590" y2="548" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="760" y1="54" x2="760" y2="548" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="930" y1="54" x2="930" y2="548" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <rect class="lane" x="370" y="358" width="620" height="88" fill="none" stroke="#d6d3cb" />
+            <text class="label" x="378" y="374">opt [a Feed sync changed a Game]</text>
+            <rect class="lane" x="30" y="458" width="620" height="86" fill="none" stroke="#d6d3cb" />
+            <text class="label" x="38" y="474">alt [nothing cached and the API is down]</text>
+          </g>
+
+          <g data-step="1">
+            <path class="flow" d="M80 90 H248" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pc)" />
+            <text class="label" x="165" y="83" text-anchor="middle">navigate /category/puzzle</text>
+          </g>
+          <g data-step="2">
+            <path class="flow" d="M250 130 H418" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pc)" />
+            <text class="label" x="335" y="123" text-anchor="middle">network first</text>
+          </g>
+          <g data-step="3">
+            <path class="flow" d="M420 170 H588" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pc)" />
+            <text class="label" x="505" y="163" text-anchor="middle">read, tag catalog</text>
+          </g>
+          <g data-step="4">
+            <path class="flow" d="M590 210 H758" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pc)" />
+            <text class="label" x="675" y="203" text-anchor="middle">[stale] GET /v1/… in background</text>
+          </g>
+          <g data-step="5">
+            <path class="flow dashed" d="M760 250 H592" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-pc)" />
+            <text class="label" x="675" y="243" text-anchor="middle">200 kept · errors ignored</text>
+          </g>
+          <g data-step="6">
+            <path class="flow dashed" d="M590 290 H422" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-pc)" />
+            <text class="label" x="505" y="283" text-anchor="middle">last good answer</text>
+          </g>
+          <g data-step="7">
+            <path class="flow dashed" d="M420 330 H82" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-pc)" />
+            <text class="label" x="250" y="323" text-anchor="middle">200 HTML · private, no-store</text>
+          </g>
+          <g data-step="8">
+            <path class="flow" d="M930 400 H422" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pc)" />
+            <text class="label" x="676" y="393" text-anchor="middle">POST /api/revalidate · bearer REVALIDATE_SECRET</text>
+          </g>
+          <g data-step="9">
+            <path class="flow" d="M420 432 H588" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pc)" />
+            <text class="label" x="505" y="425" text-anchor="middle">revalidateTag catalog, max</text>
+          </g>
+          <g data-step="10">
+            <path class="flow dashed" d="M590 494 H422" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-pc)" />
+            <text class="label" x="505" y="487" text-anchor="middle">no entry · API error</text>
+          </g>
+          <g data-step="11">
+            <path class="flow dashed" d="M420 530 H82" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-pc)" />
+            <text class="label" x="250" y="523" text-anchor="middle">500 error page, retries by itself</text>
+          </g>
+        </svg>
+        <figcaption>
+          Boxes across the top are the participants; dashed vertical lines are their lifelines.
+          Solid arrows are calls, dashed arrows are answers. Time runs top to bottom. A labelled
+          frame holds messages that happen only in that case: <code>opt</code> for an optional
+          part, <code>alt</code> for the other outcome.
+        </figcaption>
+        <ol class="steps">
+          <li>
+            <b>The player opens a page.</b> On a return visit the service worker sees the navigation
+            first. It never answers pages from its own cache; it only steps in when the network
+            fails (figure 2).
+          </li>
+          <li>
+            <b>The service worker passes the request to the network</b>, so <code>web</code> renders
+            the page on the server for every request. The server HTML holds no personal data;
+            Recently played and other device-local parts are drawn in the browser.
+          </li>
+          <li>
+            <b><code>web</code> reads its catalog data through the generated client.</b> Each public
+            read carries <code>revalidate: 600</code> and the tag <code>catalog</code>, so Next's
+            data cache answers it. Search reads skip the cache: every query would add a file that is
+            never cleaned up.
+          </li>
+          <li>
+            <b>An answer older than 10 minutes is refreshed in the background.</b> The page does not
+            wait for it: this view uses the cached answer, and the next view gets the new one.
+          </li>
+          <li>
+            <b>Only a 200 answer replaces the cached one.</b> A network error, a 5xx or a time-out is
+            ignored, so during an outage the last good answer stays for as long as the API is down.
+            The cache folder sits on a Docker volume, so a restart or a new image keeps it.
+          </li>
+          <li>
+            <b>The data cache hands <code>web</code> the last good answer</b>, fresh or stale.
+          </li>
+          <li>
+            <b><code>web</code> returns the full page with a 200.</b> It goes out as
+            <code>private, no-store</code>, so no CDN keeps the HTML yet; edge caching of pages is
+            decided with the hosting decision (T9/T16, ADR 0011).
+          </li>
+          <li>
+            <b>After a Feed sync that changed at least one Game, the worker's
+            <code>cache-purge</code> job calls <code>web</code>.</b> The endpoint takes nothing but
+            the bearer secret. On failure the job retries 3 times and then lands in its dead-letter
+            queue; pages still catch up within 10 minutes. When indexing is on and an IndexNow key
+            is set, the same job then pings IndexNow once with the changed Games' URLs, home,
+            <code>/browse</code> and their Category and indexable Tag pages; only after a
+            successful refresh, and a failed ping is logged, never retried.
+          </li>
+          <li>
+            <b><code>web</code> marks every <code>catalog</code> entry stale without dropping it.</b>
+            The next view of any page is served at once from the old data and refreshes in the
+            background. <code>revalidatePath</code> is never used: it throws the data away, and in
+            the spike the next view during an outage became a 500.
+          </li>
+          <li>
+            <b>The one case that still fails:</b> a page with nothing cached (never viewed, an
+            unknown Game whose 404 is never cached, a search) while the API is down.
+          </li>
+          <li>
+            <b><code>web</code> answers with the error page</b> (variant B): it retries by itself on
+            a timer, when the device comes back online and when the tab is shown again, and it
+            offers this device's Recently played Games. With the outage-hardening work the status
+            becomes 503 and a slow API gives up in seconds rather than minutes.
+          </li>
+        </ol>
+      </figure>
+
+      <h2>2. Who answers a navigation</h2>
+      <figure class="diagram" data-animated>
+        <svg
+          viewBox="0 0 700 350"
+          role="img"
+          aria-label="Activity diagram: the player navigates; if the network fails, the service worker shows the offline page; if it works, web renders the page; when the API answers or cached data exists the page is shown, otherwise the error page shows and retries until the page renders."
+        >
+          <defs>
+            <marker id="arrow-nav" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="currentColor" />
+            </marker>
+          </defs>
+
+          <g class="lanes">
+            <rect class="lane" x="10" y="10" width="680" height="110" fill="none" stroke="#d6d3cb" />
+            <rect class="lane" x="10" y="120" width="680" height="110" fill="none" stroke="#d6d3cb" />
+            <rect class="lane" x="10" y="230" width="680" height="110" fill="none" stroke="#d6d3cb" />
+            <line class="lane" x1="54" y1="10" x2="54" y2="340" stroke="#d6d3cb" />
+            <text class="name" x="32" y="65" text-anchor="middle" transform="rotate(-90 32 65)">Browser</text>
+            <text class="name" x="32" y="175" text-anchor="middle" transform="rotate(-90 32 175)">Service worker</text>
+            <text class="name" x="32" y="285" text-anchor="middle" transform="rotate(-90 32 285)">web</text>
+          </g>
+
+          <g data-step="1">
+            <circle class="solid" cx="90" cy="65" r="8" fill="#1d1d1f" />
+            <path class="flow" d="M98 65 H120" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-nav)" />
+            <rect class="box" x="120" y="43" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="180" y="62" text-anchor="middle">Navigate</text>
+            <text class="sub" x="180" y="78" text-anchor="middle">open a page</text>
+          </g>
+
+          <g data-step="2">
+            <path class="flow" d="M240 65 H310 V153" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-nav)" />
+            <polygon class="box" points="310,153 332,175 310,197 288,175" fill="#fff" stroke="#1d1d1f" />
+            <text class="label" x="340" y="150">network?</text>
+          </g>
+
+          <g data-step="3">
+            <path class="flow" d="M288 175 H240" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-nav)" />
+            <text class="label" x="264" y="168" text-anchor="middle">[fails]</text>
+            <rect class="box" x="120" y="153" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="180" y="172" text-anchor="middle">Offline page</text>
+            <text class="sub" x="180" y="188" text-anchor="middle">auto-reload</text>
+            <path class="flow" d="M120 175 H102" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-nav)" />
+            <circle cx="90" cy="175" r="11" fill="none" stroke="currentColor" stroke-width="1.5" />
+            <circle class="solid" cx="90" cy="175" r="6" fill="#1d1d1f" />
+          </g>
+
+          <g data-step="4">
+            <path class="flow" d="M310 197 V263" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-nav)" />
+            <text class="label" x="318" y="236">[works]</text>
+            <rect class="box" x="250" y="263" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="310" y="282" text-anchor="middle">Render page</text>
+            <text class="sub" x="310" y="298" text-anchor="middle">reads data cache</text>
+          </g>
+
+          <g data-step="5">
+            <path class="flow" d="M370 285 H418" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-nav)" />
+            <polygon class="box" points="440,263 462,285 440,307 418,285" fill="#fff" stroke="#1d1d1f" />
+            <text class="label" x="470" y="258">data?</text>
+          </g>
+
+          <g data-step="6">
+            <path class="flow" d="M440 263 V87" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-nav)" />
+            <text class="label" x="448" y="222">[API or cache]</text>
+            <rect class="box" x="380" y="43" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="440" y="62" text-anchor="middle">Page shown</text>
+            <text class="sub" x="440" y="78" text-anchor="middle">200</text>
+            <path class="flow" d="M500 65 H528" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-nav)" />
+            <circle cx="540" cy="65" r="11" fill="none" stroke="currentColor" stroke-width="1.5" />
+            <circle class="solid" cx="540" cy="65" r="6" fill="#1d1d1f" />
+          </g>
+
+          <g data-step="7">
+            <path class="flow" d="M462 285 H540" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-nav)" />
+            <text class="label" x="501" y="278" text-anchor="middle">[neither]</text>
+            <rect class="box" x="540" y="263" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="600" y="282" text-anchor="middle">Error page</text>
+            <text class="sub" x="600" y="298" text-anchor="middle">500 · recents</text>
+          </g>
+
+          <g data-step="8">
+            <path class="flow dashed" d="M600 307 V326 H310 V307" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-nav)" />
+            <text class="label" x="455" y="321" text-anchor="middle">[retry: timer, online, tab shown]</text>
+          </g>
+        </svg>
+        <figcaption>
+          Each band (swimlane) is who does the work. Rounded boxes are actions, diamonds are
+          decisions with their guards in brackets, the filled dot is the start and the ringed dot an
+          end. The dashed arrow is the error page's automatic retry.
+        </figcaption>
+        <ol class="steps">
+          <li>
+            <b>The player opens a page</b>, by a link, the address bar or a reload.
+          </li>
+          <li>
+            <b>The service worker sends the navigation to the network.</b> It registers after the
+            page's <code>load</code> event, so a first visit has no worker yet and the browser shows
+            its own offline screen there.
+          </li>
+          <li>
+            <b>If the network fails, the service worker shows the offline page</b> from its cache:
+            variant B's band with "You're offline" and Recently played as text, then a reload when
+            the device is back online. It reacts only to network failures; a 5xx from the server
+            passes straight through. It never caches pages or API data, only the offline page,
+            icons, the manifest and Next's content-hashed files.
+          </li>
+          <li>
+            <b>If the network works, <code>web</code> renders the page</b> from the API or its data
+            cache (figure 1).
+          </li>
+          <li>
+            <b>Is there data for this page?</b> Either the API answered, or the data cache holds a
+            last good answer from an earlier view.
+          </li>
+          <li>
+            <b>The page is shown with a 200.</b> During an outage this is the case for every page
+            someone viewed before, including <code>?page=N</code> listings. A Game already running
+            in its frame keeps playing whatever happens to <code>web</code> or the API.
+          </li>
+          <li>
+            <b>Otherwise the error page shows</b> (variant B): a 500, or a 503 once the outage
+            hardening lands, with Try again, Home and this device's Recently played Games.
+          </li>
+          <li>
+            <b>The error page retries by itself</b> on a timer, when the device comes back online
+            and when the tab is shown again, and the page renders as soon as the API answers.
+          </li>
+        </ol>
+      </figure>
+    </main>
+    <script src="assets/player.js"></script>
+  </body>
+</html>

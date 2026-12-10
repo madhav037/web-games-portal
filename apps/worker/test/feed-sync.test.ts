@@ -1,8 +1,11 @@
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import type { INestApplicationContext } from '@nestjs/common';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redis';
 import { applyMigrations, createPrismaClient, type Prisma, type PrismaClient } from '@wgp/db';
-import { BullMqJobQueue } from '@wgp/jobs';
+import { BullMqJobQueue, type JobName, type JobPayloads } from '@wgp/jobs';
+import { captureLogs, freePort } from '@wgp/observability/testing';
 import { Job, Queue, QueueEvents } from 'bullmq';
 import {
   afterAll,
@@ -16,8 +19,10 @@ import {
   vi,
 } from 'vitest';
 import { loadEnv } from '../src/common/env.js';
+import { gamepixQualityFloor, handLists } from '../src/feed-sync/filters.js';
 import type { PlaygamaEntry } from '../src/feed-sync/playgama-source.js';
 import { createWorker } from '../src/worker.js';
+import gamepixSample from './fixtures/gamepix-sample.json' with { type: 'json' };
 import playgamaSample from './fixtures/playgama-sample.json' with { type: 'json' };
 
 function playgamaEntry(id: string, overrides: Partial<PlaygamaEntry> = {}): PlaygamaEntry {
@@ -47,14 +52,21 @@ describe('feed-sync job', () => {
   let prisma: PrismaClient;
   let feedSyncQueue: Queue;
   let feedSyncEvents: QueueEvents;
+  let cachePurgeQueue: Queue;
+  let healthCheckQueue: Queue;
   let catalog: unknown[];
   let downloadError: Error | undefined;
+  let deadGamePages: Set<string>;
   let stderr: MockInstance<typeof process.stderr.write>;
+  const gamePages = createServer((request, response) =>
+    response.writeHead(deadGamePages.has(request.url ?? '') ? 404 : 200).end(),
+  );
 
   beforeAll(async () => {
     [postgres, redis] = await Promise.all([
       new PostgreSqlContainer('postgres:18-alpine').start(),
       new RedisContainer('redis:8-alpine').start(),
+      new Promise<void>((resolve) => gamePages.listen(0, '127.0.0.1', resolve)),
     ]);
     const databaseUrl = postgres.getConnectionUri();
     const connection = { url: redis.getConnectionUrl() };
@@ -64,6 +76,8 @@ describe('feed-sync job', () => {
     prisma = createPrismaClient(databaseUrl);
     feedSyncQueue = new Queue('feed-sync', { connection });
     feedSyncEvents = new QueueEvents('feed-sync', { connection });
+    cachePurgeQueue = new Queue('cache-purge', { connection });
+    healthCheckQueue = new Queue('health-check', { connection });
     await feedSyncEvents.waitUntilReady();
   });
 
@@ -72,18 +86,31 @@ describe('feed-sync job', () => {
     await jobQueue?.close();
     await feedSyncQueue?.close();
     await feedSyncEvents?.close();
+    await cachePurgeQueue?.close();
+    await healthCheckQueue?.close();
     await prisma?.$disconnect();
+    await new Promise<void>((resolve) => gamePages.close(() => resolve()));
     await Promise.all([postgres?.stop(), redis?.stop()]);
   });
 
   beforeEach(async () => {
-    await prisma.$executeRaw`TRUNCATE game_categories, game_tags, categories, tags, feed_sync_runs, games, feeds`;
+    await prisma.$executeRaw`TRUNCATE admin_actions, favorites, play_history, ratings, play_events, game_stats_daily, reports, challenges, game_categories, game_tags, categories, tags, game_health_checks, health_check_runs, feed_sync_runs, games, feeds`;
+    await cachePurgeQueue.obliterate({ force: true });
+    await healthCheckQueue.obliterate({ force: true });
     catalog = playgamaSample;
     downloadError = undefined;
+    deadGamePages = new Set();
     stderr = vi.spyOn(process.stderr, 'write');
   });
 
-  afterEach(() => stderr.mockRestore());
+  afterEach(async () => {
+    stderr.mockRestore();
+    await vi.waitFor(
+      async () =>
+        expect(await healthCheckQueue.getJobCountByTypes('waiting', 'active', 'delayed')).toBe(0),
+      { timeout: 20_000, interval: 100 },
+    );
+  });
 
   function feedSyncLogs(): unknown[] {
     return stderr.mock.calls
@@ -107,12 +134,15 @@ describe('feed-sync job', () => {
     }
   }
 
-  async function deadLetterOf(feedName: string): Promise<unknown> {
-    const deadLetters = new Queue('feed-sync-dlq', {
+  async function deadLetterOf<N extends JobName>(
+    name: N,
+    payload: JobPayloads[N],
+  ): Promise<unknown> {
+    const deadLetters = new Queue(`${name}-dlq`, {
       connection: { url: redis.getConnectionUrl() },
     });
     try {
-      await jobQueue.add('feed-sync', { version: 1, feedName });
+      await jobQueue.add(name, payload);
       let deadLetter: unknown;
       await vi.waitFor(
         async () => {
@@ -128,13 +158,16 @@ describe('feed-sync job', () => {
     }
   }
 
-  async function startWorker(playgamaClid?: string): Promise<void> {
+  async function startWorker(extraEnv: Record<string, string> = {}): Promise<void> {
     await worker?.close();
     worker = await createWorker(
       loadEnv({
         DATABASE_URL: postgres.getConnectionUri(),
         REDIS_URL: redis.getConnectionUrl(),
-        PLAYGAMA_CLID: playgamaClid,
+        INDEXNOW_ENDPOINT: 'http://127.0.0.1:9/indexnow',
+        PLAYGAMA_GAME_ORIGIN: `http://127.0.0.1:${(gamePages.address() as AddressInfo).port}`,
+        GAMEPIX_GAME_ORIGIN: `http://127.0.0.1:${(gamePages.address() as AddressInfo).port}`,
+        ...extraEnv,
       }),
       {
         Playgama: async () => {
@@ -449,7 +482,7 @@ describe('feed-sync job', () => {
     return games.map((game) => [game.feedGameId, game.status, game.hiddenReason]);
   }
 
-  it('never changes a manual or broken Game, whether filtered, clean or gone from the download', async () => {
+  it('never changes a manual Game, and lets a sync reason replace broken while a clean broken Game stays broken', async () => {
     const entries = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((id) => playgamaEntry(id));
     catalog = [...entries, playgamaEntry('x'), playgamaEntry('y')];
     await syncFeed('Playgama');
@@ -459,22 +492,29 @@ describe('feed-sync job', () => {
     await set('b', { status: 'hidden', hiddenReason: 'manual' });
     await set('x', { status: 'hidden', hiddenReason: 'manual' });
     await set('c', { status: 'broken' });
+    await set('d', { status: 'broken' });
     await set('y', { status: 'broken' });
+    deadGamePages.add('/export/game/game-c');
 
     catalog = [
       playgamaEntry('a'),
       playgamaEntry('b', { title: 'Skibidi Mansion' }),
-      ...entries.slice(2),
+      playgamaEntry('c'),
+      playgamaEntry('d', { title: 'Skibidi Tower' }),
+      ...entries.slice(4),
     ];
     await syncFeed('Playgama');
     await syncFeed('Playgama');
 
-    expect((await statuses()).filter(([id]) => ['a', 'b', 'c', 'x', 'y'].includes(id))).toEqual([
+    expect(
+      (await statuses()).filter(([id]) => ['a', 'b', 'c', 'd', 'x', 'y'].includes(id)),
+    ).toEqual([
       ['a', 'hidden', 'manual'],
       ['b', 'hidden', 'manual'],
       ['c', 'broken', null],
+      ['d', 'hidden', 'brand'],
       ['x', 'hidden', 'manual'],
-      ['y', 'broken', null],
+      ['y', 'hidden', 'removedFromFeed'],
     ]);
   });
 
@@ -547,6 +587,36 @@ describe('feed-sync job', () => {
       ['109413', 'hidden', 'brand'],
       ['112101', 'hidden', 'brand'],
     ]);
+  });
+
+  it('flags the hand-listed Same-screen 2-player Games, clears the flag on the rest and changes nothing on a second run', async () => {
+    await syncFeed('Playgama');
+    await prisma.game.update({
+      where: { slug: 'master-chess' },
+      data: { sameScreenTwoPlayer: false },
+    });
+    await prisma.game.update({
+      where: { slug: 'golf-orbit' },
+      data: { sameScreenTwoPlayer: true },
+    });
+    const flagged = async () =>
+      (
+        await prisma.game.findMany({
+          where: { sameScreenTwoPlayer: true },
+          orderBy: { feedGameId: 'asc' },
+          select: { feedGameId: true },
+        })
+      ).map(({ feedGameId }) => feedGameId);
+
+    await syncFeed('Playgama');
+    const afterFirstRun = await prisma.game.findMany({ orderBy: { id: 'asc' } });
+    await syncFeed('Playgama');
+
+    expect(await flagged()).toEqual(['86262', '98051']);
+    expect(await prisma.game.findMany({ orderBy: { id: 'asc' } })).toEqual(afterFirstRun);
+    expect(
+      await prisma.feedSyncRun.findFirstOrThrow({ orderBy: { startedAt: 'desc' } }),
+    ).toMatchObject({ status: 'ok', added: 0, updated: 0 });
   });
 
   it('hides a Game missing from the download as removed-from-feed and recomputes it when it returns', async () => {
@@ -741,12 +811,10 @@ describe('feed-sync job', () => {
     expect(feedSyncLogs()).toEqual([
       expect.objectContaining({
         level: 'error',
-        message: expect.objectContaining({
-          cause: 'safety stop',
-          entries: 7,
-          failed: 3,
-          lastOkEntries: 10,
-        }),
+        cause: 'safety stop',
+        entries: 7,
+        failed: 3,
+        lastOkEntries: 10,
       }),
     ]);
   });
@@ -872,7 +940,7 @@ describe('feed-sync job', () => {
     afterEach(() => startWorker());
 
     it('appends ?clid= to every embed URL', async () => {
-      await startWorker('test-clid-123');
+      await startWorker({ PLAYGAMA_CLID: 'test-clid-123' });
 
       await syncFeed('Playgama');
 
@@ -890,11 +958,11 @@ describe('feed-sync job', () => {
     });
 
     it('moves every Game to a changed partner ID on the next run', async () => {
-      await startWorker('test-clid-old');
+      await startWorker({ PLAYGAMA_CLID: 'test-clid-old' });
       await syncFeed('Playgama');
       const before = await prisma.game.findMany({ orderBy: { id: 'asc' } });
 
-      await startWorker('test-clid-new');
+      await startWorker({ PLAYGAMA_CLID: 'test-clid-new' });
       await syncFeed('Playgama');
 
       const after = await prisma.game.findMany({ orderBy: { id: 'asc' } });
@@ -1083,7 +1151,7 @@ describe('feed-sync job', () => {
   });
 
   it('moves a feed-sync job that keeps failing to the dead-letter queue with its payload', async () => {
-    expect(await deadLetterOf('Unknown Feed')).toEqual({
+    expect(await deadLetterOf('feed-sync', { version: 1, feedName: 'Unknown Feed' })).toEqual({
       payload: { version: 1, feedName: 'Unknown Feed' },
       lastError: 'No source for Feed "Unknown Feed"',
       attempts: 3,
@@ -1097,7 +1165,7 @@ describe('feed-sync job', () => {
     downloadError = new Error('Playgama export answered HTTP 503 at offset 0');
     const attemptsStart = new Date();
 
-    expect(await deadLetterOf('Playgama')).toEqual({
+    expect(await deadLetterOf('feed-sync', { version: 1, feedName: 'Playgama' })).toEqual({
       payload: { version: 1, feedName: 'Playgama' },
       lastError: 'Playgama export answered HTTP 503 at offset 0',
       attempts: 3,
@@ -1115,12 +1183,11 @@ describe('feed-sync job', () => {
       Array(3).fill(
         expect.objectContaining({
           level: 'error',
-          message: expect.objectContaining({
-            cause: 'download error',
-            entries: 0,
-            failed: 0,
-            error: 'Playgama export answered HTTP 503 at offset 0',
-          }),
+          requestId: expect.stringMatching(/^job:feed-sync:\d+$/),
+          cause: 'download error',
+          entries: 0,
+          failed: 0,
+          error: 'Playgama export answered HTTP 503 at offset 0',
         }),
       ),
     );
@@ -1130,7 +1197,7 @@ describe('feed-sync job', () => {
     catalog = [...playgamaSample, playgamaEntry('1', { title: '' })];
 
     await refusingWrites('games', async () => {
-      expect(await deadLetterOf('Playgama')).toMatchObject({
+      expect(await deadLetterOf('feed-sync', { version: 1, feedName: 'Playgama' })).toMatchObject({
         lastError: expect.stringContaining('writes to games refused'),
       });
     });
@@ -1150,12 +1217,10 @@ describe('feed-sync job', () => {
     expect(feedSyncLogs()).toEqual(
       Array(3).fill(
         expect.objectContaining({
-          message: expect.objectContaining({
-            cause: 'write error',
-            entries: 10,
-            failed: 1,
-            error: expect.stringContaining('writes to games refused'),
-          }),
+          cause: 'write error',
+          entries: 10,
+          failed: 1,
+          error: expect.stringContaining('writes to games refused'),
         }),
       ),
     );
@@ -1165,7 +1230,7 @@ describe('feed-sync job', () => {
     downloadError = new Error('Playgama export answered HTTP 503 at offset 0');
 
     await refusingWrites('feed_sync_runs', async () => {
-      expect(await deadLetterOf('Playgama')).toMatchObject({
+      expect(await deadLetterOf('feed-sync', { version: 1, feedName: 'Playgama' })).toMatchObject({
         lastError: 'Playgama export answered HTTP 503 at offset 0',
       });
     });
@@ -1173,11 +1238,864 @@ describe('feed-sync job', () => {
     expect(await prisma.feedSyncRun.count()).toBe(0);
     expect(feedSyncLogs()).toContainEqual(
       expect.objectContaining({
-        message: expect.objectContaining({
-          message: 'Could not record the failed Feed sync run',
-          error: expect.stringContaining('writes to feed_sync_runs refused'),
-        }),
+        message: 'Could not record the failed Feed sync run',
+        error: expect.stringContaining('writes to feed_sync_runs refused'),
       }),
     );
   }, 20_000);
+
+  async function cachePurgePayloads(): Promise<unknown[]> {
+    const jobs = await cachePurgeQueue.getJobs([
+      'waiting',
+      'active',
+      'completed',
+      'failed',
+      'delayed',
+    ]);
+    return jobs.sort((a, b) => a.timestamp - b.timestamp).map((job): unknown => job.data);
+  }
+
+  it('queues one cache-purge naming the Games a sync added, updated or hid, and none when nothing changed', async () => {
+    await syncFeed('Playgama');
+    expect(await cachePurgePayloads()).toEqual([
+      {
+        version: 1,
+        gameSlugs: [
+          'backgammon',
+          'find-the-frog-hidden-objects',
+          'golf-orbit',
+          'mahjong-lines',
+          'master-chess',
+          'nuts-puzzle-sort-by-color',
+          'solitaire-the-collection',
+          'sudoku-online',
+          'tile-valley',
+          'word-finder',
+        ],
+      },
+    ]);
+
+    await syncFeed('Playgama');
+    expect(await cachePurgePayloads()).toHaveLength(1);
+
+    catalog = [
+      ...playgamaSample
+        .filter((entry) => entry.id !== '118432')
+        .map((entry) => (entry.id === '86262' ? { ...entry, title: 'Master Chess 2' } : entry)),
+      playgamaEntry('1'),
+    ];
+    await syncFeed('Playgama');
+    expect((await cachePurgePayloads())[1]).toEqual({
+      version: 1,
+      gameSlugs: ['game-1', 'mahjong-lines', 'master-chess'],
+    });
+  });
+
+  it('queues a health-check of the Feed after an ok run and after a failed run', async () => {
+    await syncFeed('Playgama');
+    downloadError = new Error('Playgama export answered HTTP 503 at offset 0');
+    await deadLetterOf('feed-sync', { version: 1, feedName: 'Playgama' });
+
+    const jobs = await healthCheckQueue.getJobs(['waiting', 'active', 'completed', 'failed']);
+    expect(jobs.map((job): unknown => job.data)).toEqual(
+      Array(4).fill({ version: 1, feedName: 'Playgama' }),
+    );
+  }, 20_000);
+
+  describe("calling web's revalidate endpoint", () => {
+    const revalidateSecret = 'test-revalidate-secret-0123456789abcdef';
+    const web = createServer((request, response) => {
+      webCalls.push({
+        method: request.method,
+        url: request.url,
+        authorization: request.headers.authorization,
+      });
+      response.writeHead(webStatus).end();
+    });
+    let webCalls: { method?: string; url?: string; authorization?: string }[];
+    let webStatus: number;
+    let stdout: MockInstance<typeof process.stdout.write>;
+
+    function webUrl(): string {
+      return `http://127.0.0.1:${(web.address() as AddressInfo).port}`;
+    }
+
+    function printed(): string {
+      return JSON.stringify([...stdout.mock.calls, ...stderr.mock.calls]);
+    }
+
+    beforeAll(() => new Promise<void>((resolve) => web.listen(0, '127.0.0.1', resolve)));
+
+    afterAll(() => new Promise<void>((resolve) => web.close(() => resolve())));
+
+    beforeEach(async () => {
+      webCalls = [];
+      webStatus = 200;
+      stdout = vi.spyOn(process.stdout, 'write');
+      await startWorker({ WEB_INTERNAL_URL: webUrl(), REVALIDATE_SECRET: revalidateSecret });
+    });
+
+    afterEach(async () => {
+      stdout.mockRestore();
+      await startWorker();
+    });
+
+    it('posts to /api/revalidate with the bearer secret after a sync that changed Games', async () => {
+      await syncFeed('Playgama');
+
+      await vi.waitFor(
+        () =>
+          expect(webCalls).toEqual([
+            {
+              method: 'POST',
+              url: '/api/revalidate',
+              authorization: `Bearer ${revalidateSecret}`,
+            },
+          ]),
+        { timeout: 10_000, interval: 100 },
+      );
+    }, 15_000);
+
+    it('retries a refused call 3 times, then dead-letters it without ever printing the secret', async () => {
+      webStatus = 401;
+
+      expect(
+        await deadLetterOf('cache-purge', { version: 1, gameSlugs: ['master-chess'] }),
+      ).toEqual({
+        payload: { version: 1, gameSlugs: ['master-chess'] },
+        lastError: 'web answered HTTP 401 to POST /api/revalidate',
+        attempts: 3,
+      });
+      expect(webCalls).toHaveLength(3);
+      expect(printed()).not.toContain(revalidateSecret);
+    }, 20_000);
+
+    it('skips the call and says so when REVALIDATE_SECRET is empty', async () => {
+      await startWorker({ WEB_INTERNAL_URL: webUrl(), REVALIDATE_SECRET: '' });
+
+      await jobQueue.add('cache-purge', { version: 1, gameSlugs: ['master-chess'] });
+
+      await vi.waitFor(() => expect(printed()).toContain('not refreshed'), {
+        timeout: 10_000,
+        interval: 100,
+      });
+      expect(webCalls).toEqual([]);
+    }, 15_000);
+  });
+
+  describe('pinging IndexNow', () => {
+    const indexNowKey = 'test-indexnow-key-0123';
+    const siteUrl = 'https://playnest.test';
+    const fake = createServer((request, response) => {
+      let body = '';
+      request.on('data', (chunk: Buffer) => (body += chunk.toString()));
+      request.on('end', () => {
+        calls.push({
+          method: request.method,
+          url: request.url,
+          contentType: request.headers['content-type'],
+          body: body ? (JSON.parse(body) as unknown) : undefined,
+        });
+        response.writeHead(request.url === '/indexnow' ? indexNowStatus : webStatus).end();
+      });
+    });
+    let calls: { method?: string; url?: string; contentType?: string; body?: unknown }[];
+    let webStatus: number;
+    let indexNowStatus: number;
+    let stdout: MockInstance<typeof process.stdout.write>;
+
+    function fakeUrl(): string {
+      return `http://127.0.0.1:${(fake.address() as AddressInfo).port}`;
+    }
+
+    function printed(): string {
+      return JSON.stringify([...stdout.mock.calls, ...stderr.mock.calls]);
+    }
+
+    function indexingEnv(overrides: Record<string, string> = {}): Record<string, string> {
+      return {
+        WEB_INTERNAL_URL: fakeUrl(),
+        REVALIDATE_SECRET: 'test-revalidate-secret-0123456789abcdef',
+        SITE_URL: siteUrl,
+        SITE_INDEXING: 'on',
+        INDEXNOW_KEY: indexNowKey,
+        INDEXNOW_ENDPOINT: `${fakeUrl()}/indexnow`,
+        ...overrides,
+      };
+    }
+
+    async function cachePurgeCompleted(): Promise<void> {
+      await vi.waitFor(
+        async () => expect(await cachePurgeQueue.getJobs(['completed'])).toHaveLength(1),
+        { timeout: 10_000, interval: 100 },
+      );
+    }
+
+    beforeAll(() => new Promise<void>((resolve) => fake.listen(0, '127.0.0.1', resolve)));
+
+    afterAll(() => new Promise<void>((resolve) => fake.close(() => resolve())));
+
+    beforeEach(() => {
+      calls = [];
+      webStatus = 200;
+      indexNowStatus = 202;
+      stdout = vi.spyOn(process.stdout, 'write');
+      catalog = [
+        playgamaEntry('1', { genres: ['puzzle', 'sports'], tags: ['casual-games', 'golf-games'] }),
+        playgamaEntry('2', { genres: ['cooking'], tags: ['golf-games'] }),
+        playgamaEntry('3', { genres: ['puzzle'], tags: ['golf-games'] }),
+      ];
+    });
+
+    afterEach(async () => {
+      stdout.mockRestore();
+      await startWorker();
+    });
+
+    it.each([
+      ['indexing is off', { SITE_INDEXING: 'off' }],
+      ['indexing is unset', { SITE_INDEXING: '' }],
+      ['no IndexNow key is set', { INDEXNOW_KEY: '' }],
+      ['no SITE_URL is set', { SITE_URL: '' }],
+    ])(
+      'sends no ping when %s',
+      async (_, overrides) => {
+        await startWorker(indexingEnv(overrides));
+
+        await syncFeed('Playgama');
+        await cachePurgeCompleted();
+
+        expect(calls.map(({ url }) => url)).toEqual(['/api/revalidate']);
+      },
+      15_000,
+    );
+
+    it("posts the changed Games and their listings on SITE_URL once, after refreshing web's cache, leaving out thin Tags", async () => {
+      await startWorker(indexingEnv());
+
+      await syncFeed('Playgama');
+      await cachePurgeCompleted();
+
+      expect(calls).toEqual([
+        expect.objectContaining({ method: 'POST', url: '/api/revalidate' }),
+        {
+          method: 'POST',
+          url: '/indexnow',
+          contentType: 'application/json; charset=utf-8',
+          body: {
+            host: 'playnest.test',
+            key: indexNowKey,
+            urlList: [
+              'https://playnest.test',
+              'https://playnest.test/browse',
+              'https://playnest.test/game/game-1',
+              'https://playnest.test/game/game-2',
+              'https://playnest.test/game/game-3',
+              'https://playnest.test/category/cooking',
+              'https://playnest.test/category/puzzle',
+              'https://playnest.test/category/sports',
+              'https://playnest.test/tag/golf',
+            ],
+          },
+        },
+      ]);
+      expect(printed()).not.toContain(indexNowKey);
+    }, 15_000);
+
+    it('still pings when web is not configured for refresh calls', async () => {
+      await startWorker(indexingEnv({ WEB_INTERNAL_URL: '' }));
+
+      await syncFeed('Playgama');
+      await cachePurgeCompleted();
+
+      expect(calls.map(({ url }) => url)).toEqual(['/indexnow']);
+    }, 15_000);
+
+    it('logs a refused ping without the key and completes the job without retrying', async () => {
+      indexNowStatus = 403;
+      await startWorker(indexingEnv());
+
+      await syncFeed('Playgama');
+      await cachePurgeCompleted();
+
+      expect(calls.map(({ url }) => url)).toEqual(['/api/revalidate', '/indexnow']);
+      await vi.waitFor(() => expect(printed()).toContain('IndexNow answered HTTP 403'), {
+        timeout: 5_000,
+        interval: 100,
+      });
+      expect(printed()).not.toContain(indexNowKey);
+    }, 15_000);
+
+    it('logs an unreachable IndexNow endpoint without the key and completes the job', async () => {
+      await startWorker(indexingEnv({ INDEXNOW_ENDPOINT: 'http://127.0.0.1:9/indexnow' }));
+
+      await syncFeed('Playgama');
+      await cachePurgeCompleted();
+
+      await vi.waitFor(() => expect(printed()).toContain('IndexNow ping failed'), {
+        timeout: 5_000,
+        interval: 100,
+      });
+      expect(printed()).not.toContain(indexNowKey);
+    }, 15_000);
+
+    it('sends no ping while the web refresh fails, and dead-letters the job', async () => {
+      webStatus = 500;
+      await startWorker(indexingEnv());
+
+      expect(
+        await deadLetterOf('cache-purge', { version: 1, gameSlugs: ['game-1'] }),
+      ).toMatchObject({ attempts: 3 });
+      expect(calls.map(({ url }) => url)).toEqual([
+        '/api/revalidate',
+        '/api/revalidate',
+        '/api/revalidate',
+      ]);
+    }, 20_000);
+  });
+
+  describe('metrics', () => {
+    let metricsUrl: string;
+
+    beforeEach(async () => {
+      const port = await freePort();
+      metricsUrl = `http://127.0.0.1:${port}/metrics`;
+      await startWorker({ METRICS_PORT: String(port) });
+    });
+
+    afterEach(() => startWorker());
+
+    async function scrape(): Promise<string> {
+      const response = await fetch(metricsUrl);
+      expect(response.status).toBe(200);
+      return response.text();
+    }
+
+    function sample(body: string, series: string): number | undefined {
+      const line = body.split('\n').find((text) => text.startsWith(`${series} `));
+      return line === undefined ? undefined : Number(line.slice(series.length + 1));
+    }
+
+    it('reports queue counts that match the queue, job outcomes and Feed sync runs by status', async () => {
+      await syncFeed('Playgama');
+      downloadError = new Error('Playgama export answered HTTP 503 at offset 0');
+      const deadLetters = new Queue('feed-sync-dlq', {
+        connection: { url: redis.getConnectionUrl() },
+      });
+      try {
+        await deadLetters.drain();
+        await jobQueue.add('feed-sync', { version: 1, feedName: 'Playgama' });
+        await vi.waitFor(
+          async () =>
+            expect(sample(await scrape(), 'wgp_queue_dead_letter_jobs{queue="feed-sync"}')).toBe(1),
+          { timeout: 15_000, interval: 250 },
+        );
+        await feedSyncQueue.pause();
+        await jobQueue.add('feed-sync', { version: 1, feedName: 'Playgama' });
+        await jobQueue.add('feed-sync', { version: 1, feedName: 'Playgama' });
+
+        const body = await scrape();
+        const counts = await feedSyncQueue.getJobCounts('waiting', 'active', 'delayed', 'failed');
+        expect(counts.waiting).toBe(2);
+        for (const [state, count] of Object.entries(counts)) {
+          expect(sample(body, `wgp_queue_jobs{queue="feed-sync",state="${state}"}`)).toBe(count);
+        }
+        expect(sample(body, 'wgp_queue_jobs{queue="cache-purge",state="waiting"}')).toBe(
+          await cachePurgeQueue.getWaitingCount(),
+        );
+        expect(sample(body, 'wgp_queue_dead_letter_jobs{queue="feed-sync"}')).toBe(
+          await deadLetters.count(),
+        );
+        expect(sample(body, 'wgp_queue_dead_letter_jobs{queue="cache-purge"}')).toBe(0);
+        expect(sample(body, 'wgp_jobs_total{job="feed-sync",outcome="completed"}')).toBe(1);
+        expect(sample(body, 'wgp_jobs_total{job="feed-sync",outcome="retried"}')).toBe(2);
+        expect(sample(body, 'wgp_jobs_total{job="feed-sync",outcome="dead_lettered"}')).toBe(1);
+        expect(sample(body, 'wgp_feed_sync_runs_total{feed="Playgama",status="ok"}')).toBe(1);
+        expect(sample(body, 'wgp_feed_sync_runs_total{feed="Playgama",status="failed"}')).toBe(3);
+        expect(body).toContain('process_resident_memory_bytes');
+      } finally {
+        await feedSyncQueue.obliterate({ force: true });
+        await feedSyncQueue.resume();
+        await deadLetters.drain();
+        await deadLetters.close();
+      }
+    }, 30_000);
+
+    it('serves no metrics and says so in one start-up line without METRICS_PORT', async () => {
+      const lines = await captureLogs(startWorker);
+      expect(lines.filter((line) => 'metrics' in line)).toEqual([
+        expect.objectContaining({ level: 'log', context: 'Metrics', metrics: 'off' }),
+      ]);
+      await expect(fetch(metricsUrl)).rejects.toThrow();
+    });
+  });
+
+  describe('GamePix Feed', () => {
+    let gamepixServer: Server;
+    let gamepixFeedUrl: string;
+    let gamepixItems: unknown[];
+
+    const gamepixOrder = [
+      'marble-garden',
+      'pixel-pirates-run',
+      'backgammon',
+      'jelly-jump',
+      'skibidi-tower-jump',
+      'penalty-heroes',
+      'midnight-manor',
+      'rocket-rally',
+      'paper-plane-drift',
+      'tower-of-tiles',
+      'cupcake-corner',
+      'box-stacker',
+    ];
+
+    function startGamepixWorker(sid = 'test-sid'): Promise<void> {
+      return startWorker({ GAMEPIX_SID: sid, GAMEPIX_FEED_URL: gamepixFeedUrl });
+    }
+
+    async function gamepixGames() {
+      return prisma.game.findMany({
+        where: { feed: { name: 'GamePix' } },
+        orderBy: { publishedAt: 'desc' },
+      });
+    }
+
+    beforeAll(async () => {
+      const pageSize = 5;
+      gamepixServer = createServer((request, response) => {
+        const origin = `http://${request.headers.host ?? ''}`;
+        const url = new URL(request.url ?? '/', origin);
+        const page = Number(url.searchParams.get('page'));
+        const lastPage = Math.max(1, Math.ceil(gamepixItems.length / pageSize));
+        const pageUrl = (number: number) => {
+          url.searchParams.set('page', String(number));
+          return url.href;
+        };
+        response.writeHead(200, { 'content-type': 'application/json' });
+        response.end(
+          JSON.stringify({
+            version: 'https://jsonfeed.org/version/1.1',
+            title: 'GamePix',
+            next_url: page < lastPage ? pageUrl(page + 1) : null,
+            last_page_url: pageUrl(lastPage),
+            items: gamepixItems.slice((page - 1) * pageSize, page * pageSize),
+          }),
+        );
+      });
+      await new Promise<void>((resolve) => gamepixServer.listen(0, '127.0.0.1', resolve));
+      gamepixFeedUrl = `http://127.0.0.1:${(gamepixServer.address() as AddressInfo).port}/v2/json`;
+    });
+
+    beforeEach(async () => {
+      gamepixItems = gamepixSample;
+      await startGamepixWorker();
+    });
+
+    afterAll(async () => {
+      await startWorker();
+      await new Promise((resolve) => gamepixServer.close(resolve));
+    });
+
+    it('queues a GamePix health-check after an ok run and after a failed run', async () => {
+      await syncFeed('GamePix');
+      await startWorker({
+        GAMEPIX_SID: 'test-sid',
+        GAMEPIX_FEED_URL: 'http://127.0.0.1:9/v2/json',
+      });
+      await deadLetterOf('feed-sync', { version: 1, feedName: 'GamePix' });
+
+      const jobs = await healthCheckQueue.getJobs(['waiting', 'active', 'completed', 'failed']);
+      expect(jobs.map((job): unknown => job.data)).toEqual(
+        Array(4).fill({ version: 1, feedName: 'GamePix' }),
+      );
+    }, 20_000);
+
+    it('adds the valid sample Games with their GamePix columns and the sid on every embed URL', async () => {
+      await syncFeed('GamePix');
+
+      const games = await gamepixGames();
+      expect(games.map((game) => game.slug).sort()).toEqual([...gamepixOrder].sort());
+      expect(games.find((game) => game.slug === 'marble-garden')).toMatchObject({
+        feedGameId: '40101',
+        title: 'Marble Garden',
+        description: 'Marble Garden is a made-up sample Game for tests.',
+        howToPlay: null,
+        orientation: 'portrait',
+        playsOnPhone: true,
+        playsOnPc: true,
+        hasInGamePurchases: false,
+        embedUrl: 'https://play.gamepix.com/marble-garden/embed?sid=test-sid',
+        thumbnailUrl: 'https://img.gamepix.com/games/marble-garden/banner.png',
+        squareThumbnailUrl: 'https://img.gamepix.com/games/marble-garden/icon.png',
+        status: 'active',
+      });
+      expect(games.find((game) => game.slug === 'tower-of-tiles')).toMatchObject({
+        feedGameId: '40104',
+      });
+      expect(games.find((game) => game.slug === 'cupcake-corner')).toMatchObject({
+        orientation: null,
+      });
+      expect(games.find((game) => game.slug === 'paper-plane-drift')).toMatchObject({
+        thumbnailUrl: 'https://img.gamepix.com/games/paper-plane-drift/icon.png',
+        squareThumbnailUrl: null,
+      });
+      for (const game of games) {
+        expect(new URL(game.embedUrl).searchParams.get('sid')).toBe('test-sid');
+      }
+      expect(await prisma.feedSyncRun.findMany({ include: { feed: true } })).toEqual([
+        expect.objectContaining({
+          feed: expect.objectContaining({ name: 'GamePix' }),
+          status: 'ok',
+          entries: 12,
+          failed: 1,
+          added: 12,
+          uncategorised: 2,
+          warning: null,
+        }),
+      ]);
+    });
+
+    it('publishes first-run Games one millisecond apart, best quality_score first', async () => {
+      await syncFeed('GamePix');
+
+      const games = await gamepixGames();
+      expect(games.map((game) => game.slug)).toEqual(gamepixOrder);
+      const newest = games[0]?.publishedAt.getTime() ?? 0;
+      expect(games.map((game) => game.publishedAt.getTime())).toEqual(
+        games.map((_, index) => newest - index),
+      );
+    });
+
+    it('hides the brand, not Family-safe, off-host and low-quality sample Games with their reason', async () => {
+      await syncFeed('GamePix');
+
+      const hidden = (await gamepixGames())
+        .filter((game) => game.status === 'hidden')
+        .map((game) => [game.slug, game.hiddenReason])
+        .sort();
+      expect(hidden).toEqual([
+        ['box-stacker', 'lowQuality'],
+        ['jelly-jump', 'unsupportedHost'],
+        ['midnight-manor', 'notFamilySafe'],
+        ['skibidi-tower-jump', 'brand'],
+      ]);
+    });
+
+    const gamepixBackgammon = () =>
+      prisma.game.findFirstOrThrow({ where: { feedGameId: '40112' } });
+    const playgamaBackgammon = () =>
+      prisma.game.findFirstOrThrow({ where: { feedGameId: '98051' } });
+
+    it('hides the GamePix Backgammon as duplicate while the Playgama Backgammon is active, under its own slug', async () => {
+      await syncFeed('Playgama');
+      await syncFeed('GamePix');
+
+      expect(await playgamaBackgammon()).toMatchObject({
+        slug: 'backgammon',
+        status: 'active',
+        hiddenReason: null,
+      });
+      expect(await gamepixBackgammon()).toMatchObject({
+        slug: 'backgammon-2',
+        status: 'hidden',
+        hiddenReason: 'duplicate',
+      });
+    });
+
+    it.each(['BACKGAMMON', 'Bäckgammon', 'Backgammon!', '  backgammon. '])(
+      'counts the GamePix title %j as the same Game as the Playgama Backgammon',
+      async (title) => {
+        gamepixItems = gamepixSample.map((item) =>
+          item.namespace === 'backgammon-classic' ? { ...item, title } : item,
+        );
+        await syncFeed('Playgama');
+        await syncFeed('GamePix');
+
+        expect(await gamepixBackgammon()).toMatchObject({
+          status: 'hidden',
+          hiddenReason: 'duplicate',
+        });
+      },
+    );
+
+    it('keeps a GamePix Game active when its title only resembles a Playgama title', async () => {
+      gamepixItems = gamepixSample.map((item) =>
+        item.namespace === 'backgammon-classic' ? { ...item, title: 'Backgammon 2' } : item,
+      );
+      await syncFeed('Playgama');
+      await syncFeed('GamePix');
+
+      expect(await gamepixBackgammon()).toMatchObject({ status: 'active', hiddenReason: null });
+    });
+
+    it('gives an earlier reason before duplicate', async () => {
+      gamepixItems = gamepixSample.map((item) =>
+        item.namespace === 'backgammon-classic' ? { ...item, quality_score: 0.1 } : item,
+      );
+      await syncFeed('Playgama');
+      await syncFeed('GamePix');
+
+      expect(await gamepixBackgammon()).toMatchObject({
+        status: 'hidden',
+        hiddenReason: 'lowQuality',
+      });
+    });
+
+    it.each([
+      { status: 'hidden', hiddenReason: 'removedFromFeed' },
+      { status: 'hidden', hiddenReason: 'notFamilySafe' },
+      { status: 'hidden', hiddenReason: 'manual' },
+      { status: 'broken', hiddenReason: null },
+    ] as const)(
+      'brings the GamePix copy back while the Playgama copy is $status $hiddenReason, and hides it again once that is active',
+      async (playgamaState) => {
+        await syncFeed('Playgama');
+        await syncFeed('GamePix');
+        const purgesBefore = (await cachePurgePayloads()).length;
+
+        await prisma.game.update({
+          where: { id: (await playgamaBackgammon()).id },
+          data: playgamaState,
+        });
+        await syncFeed('GamePix');
+
+        expect(await gamepixBackgammon()).toMatchObject({ status: 'active', hiddenReason: null });
+        expect((await cachePurgePayloads()).slice(purgesBefore)).toEqual([
+          { version: 1, gameSlugs: ['backgammon-2'] },
+        ]);
+
+        await prisma.game.update({
+          where: { id: (await playgamaBackgammon()).id },
+          data: { status: 'active', hiddenReason: null },
+        });
+        await syncFeed('GamePix');
+
+        expect(await gamepixBackgammon()).toMatchObject({
+          status: 'hidden',
+          hiddenReason: 'duplicate',
+        });
+        expect((await cachePurgePayloads()).slice(purgesBefore)).toEqual([
+          { version: 1, gameSlugs: ['backgammon-2'] },
+          { version: 1, gameSlugs: ['backgammon-2'] },
+        ]);
+      },
+    );
+
+    it('never hides a Playgama Game as duplicate, even when the GamePix copy came first', async () => {
+      await syncFeed('GamePix');
+      await syncFeed('Playgama');
+      await syncFeed('Playgama');
+
+      expect(await gamepixBackgammon()).toMatchObject({ slug: 'backgammon', status: 'active' });
+      expect(
+        await prisma.game.count({
+          where: { feed: { name: 'Playgama' }, hiddenReason: 'duplicate' },
+        }),
+      ).toBe(0);
+      expect(await playgamaBackgammon()).toMatchObject({
+        slug: 'backgammon-2',
+        status: 'active',
+        hiddenReason: null,
+      });
+    });
+    async function gamepixCategories(): Promise<[string, string[]][]> {
+      const games = await prisma.game.findMany({
+        where: { feed: { name: 'GamePix' } },
+        orderBy: { slug: 'asc' },
+        select: { slug: true, categories: { select: { category: { select: { slug: true } } } } },
+      });
+      return games.map((game) => [game.slug, game.categories.map((link) => link.category.slug)]);
+    }
+
+    it('links each sample Game to the Category its GamePix category maps to, leaving unmapped ones without one', async () => {
+      await syncFeed('GamePix');
+
+      expect(await gamepixCategories()).toEqual([
+        ['backgammon', ['board-card']],
+        ['box-stacker', ['arcade']],
+        ['cupcake-corner', ['cooking']],
+        ['jelly-jump', ['arcade']],
+        ['marble-garden', ['puzzle']],
+        ['midnight-manor', []],
+        ['paper-plane-drift', []],
+        ['penalty-heroes', ['sports']],
+        ['pixel-pirates-run', ['arcade']],
+        ['rocket-rally', ['racing-driving']],
+        ['skibidi-tower-jump', ['arcade']],
+        ['tower-of-tiles', ['puzzle']],
+      ]);
+      expect(
+        await prisma.game.findUniqueOrThrow({ where: { slug: 'paper-plane-drift' } }),
+      ).toMatchObject({ status: 'active' });
+    });
+
+    it('relinks a GamePix Game whose category changes and names it in the cache-purge, and relinks nothing on an unchanged download', async () => {
+      await syncFeed('GamePix');
+      await syncFeed('GamePix');
+      expect(await cachePurgePayloads()).toHaveLength(1);
+
+      gamepixItems = gamepixSample.map((item) =>
+        item.namespace === 'rocket-rally' ? { ...item, category: 'sports' } : item,
+      );
+      await syncFeed('GamePix');
+
+      expect(await categoriesOf('40102')).toEqual(['sports']);
+      expect((await cachePurgePayloads())[1]).toEqual({ version: 1, gameSlugs: ['rocket-rally'] });
+      expect(
+        await prisma.feedSyncRun.findFirstOrThrow({ orderBy: { startedAt: 'desc' } }),
+      ).toMatchObject({ status: 'ok', added: 0, updated: 1, uncategorised: 2 });
+    });
+
+    it('keeps a GamePix Game with no quality score active', async () => {
+      gamepixItems = gamepixSample.map((item) =>
+        item.namespace === 'box-stacker' ? { ...item, quality_score: undefined } : item,
+      );
+
+      await syncFeed('GamePix');
+
+      expect(await prisma.game.findUniqueOrThrow({ where: { slug: 'box-stacker' } })).toMatchObject(
+        { status: 'active', hiddenReason: null },
+      );
+    });
+
+    it('recomputes low-quality on every run as a score crosses the quality floor', async () => {
+      const scored = (score: number) =>
+        gamepixSample.map((item) =>
+          item.namespace === 'rocket-rally' ? { ...item, quality_score: score } : item,
+        );
+      const rocketRally = () => prisma.game.findUniqueOrThrow({ where: { slug: 'rocket-rally' } });
+
+      gamepixItems = scored(gamepixQualityFloor - 0.01);
+      await syncFeed('GamePix');
+      expect(await rocketRally()).toMatchObject({ status: 'hidden', hiddenReason: 'lowQuality' });
+
+      gamepixItems = scored(gamepixQualityFloor);
+      await syncFeed('GamePix');
+      expect(await rocketRally()).toMatchObject({ status: 'active', hiddenReason: null });
+
+      gamepixItems = scored(gamepixQualityFloor - 0.01);
+      await syncFeed('GamePix');
+      expect(await rocketRally()).toMatchObject({ status: 'hidden', hiddenReason: 'lowQuality' });
+    });
+
+    it('never overrides a manual hide with low-quality, and gives way to removed-from-feed', async () => {
+      await syncFeed('GamePix');
+      await prisma.game.update({
+        where: { slug: 'rocket-rally' },
+        data: { status: 'hidden', hiddenReason: 'manual' },
+      });
+
+      gamepixItems = gamepixSample
+        .filter((item) => item.namespace !== 'box-stacker')
+        .map((item) =>
+          item.namespace === 'rocket-rally' ? { ...item, quality_score: 0.1 } : item,
+        );
+      await syncFeed('GamePix');
+
+      expect(
+        await prisma.game.findUniqueOrThrow({ where: { slug: 'rocket-rally' } }),
+      ).toMatchObject({ status: 'hidden', hiddenReason: 'manual' });
+      expect(await prisma.game.findUniqueOrThrow({ where: { slug: 'box-stacker' } })).toMatchObject(
+        { status: 'hidden', hiddenReason: 'removedFromFeed' },
+      );
+    });
+
+    it('applies no Playgama hand list to a GamePix Game with the same id', async () => {
+      const [hiddenAsBrandId] = handLists.Playgama.hiddenAsBrandIds;
+      const [allowlistId] = handLists.Playgama.allowlistIds;
+      gamepixItems = gamepixSample.map((item) => {
+        if (item.namespace === 'rocket-rally') {
+          return { ...item, id: hiddenAsBrandId };
+        }
+        return item.namespace === 'midnight-manor' ? { ...item, id: allowlistId } : item;
+      });
+
+      await syncFeed('GamePix');
+
+      expect(
+        await prisma.game.findUniqueOrThrow({ where: { slug: 'rocket-rally' } }),
+      ).toMatchObject({ feedGameId: hiddenAsBrandId, status: 'active', hiddenReason: null });
+      expect(
+        await prisma.game.findUniqueOrThrow({ where: { slug: 'midnight-manor' } }),
+      ).toMatchObject({ feedGameId: allowlistId, status: 'hidden', hiddenReason: 'notFamilySafe' });
+    });
+
+    it('moves every GamePix embed URL to a changed sid on the next run', async () => {
+      await syncFeed('GamePix');
+      await startGamepixWorker('test-sid-new');
+
+      await syncFeed('GamePix');
+
+      const games = await gamepixGames();
+      expect(games).toHaveLength(12);
+      for (const game of games) {
+        expect(new URL(game.embedUrl).searchParams.get('sid')).toBe('test-sid-new');
+      }
+      expect(
+        await prisma.feedSyncRun.findFirstOrThrow({ orderBy: { startedAt: 'desc' } }),
+      ).toMatchObject({ status: 'ok', added: 0, updated: 12 });
+    });
+
+    it('hides a GamePix Game missing from the download as removed-from-feed and brings it back', async () => {
+      await syncFeed('GamePix');
+
+      gamepixItems = gamepixSample.filter((item) => item.namespace !== 'rocket-rally');
+      await syncFeed('GamePix');
+      expect(
+        await prisma.game.findUniqueOrThrow({ where: { slug: 'rocket-rally' } }),
+      ).toMatchObject({ status: 'hidden', hiddenReason: 'removedFromFeed' });
+
+      gamepixItems = gamepixSample;
+      await syncFeed('GamePix');
+      expect(
+        await prisma.game.findUniqueOrThrow({ where: { slug: 'rocket-rally' } }),
+      ).toMatchObject({ status: 'active', hiddenReason: null });
+    });
+
+    it('changes nothing and records a failed GamePix run under 80% of the last ok run, leaving Playgama alone', async () => {
+      await syncFeed('Playgama');
+      await syncFeed('GamePix');
+      const before = await prisma.game.findMany({ orderBy: { id: 'asc' } });
+      const playgamaRunsBefore = await prisma.feedSyncRun.findMany({
+        where: { feed: { name: 'Playgama' } },
+      });
+
+      gamepixItems = gamepixSample.slice(0, 6);
+      await syncFeed('GamePix');
+
+      expect(await prisma.game.findMany({ orderBy: { id: 'asc' } })).toEqual(before);
+      expect(await prisma.feedSyncRun.findMany({ where: { feed: { name: 'Playgama' } } })).toEqual(
+        playgamaRunsBefore,
+      );
+      expect(
+        await prisma.feedSyncRun.findFirstOrThrow({
+          where: { feed: { name: 'GamePix' } },
+          orderBy: { startedAt: 'desc' },
+        }),
+      ).toMatchObject({ status: 'failed', entries: 6, added: 0, updated: 0 });
+    });
+
+    it('schedules a GamePix feed-sync at 03:30 UTC beside Playgama, and drops it without GAMEPIX_SID', async () => {
+      const schedules = async () =>
+        (await feedSyncQueue.getJobSchedulers())
+          .map((scheduler) => [scheduler.template?.data?.feedName, scheduler.pattern])
+          .sort();
+      expect(await schedules()).toEqual([
+        ['GamePix', '30 3 * * *'],
+        ['Playgama', '0 3 * * *'],
+      ]);
+
+      const stdout = vi.spyOn(process.stdout, 'write');
+      try {
+        await startWorker();
+        expect(stdout.mock.calls.map(([chunk]) => String(chunk)).join('')).toContain(
+          'The GamePix Feed is off because GAMEPIX_SID is not set',
+        );
+      } finally {
+        stdout.mockRestore();
+      }
+      expect(await schedules()).toEqual([['Playgama', '0 3 * * *']]);
+    });
+  });
 });

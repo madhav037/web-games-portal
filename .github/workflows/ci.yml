@@ -87,6 +87,12 @@ jobs:
     env:
       DATABASE_URL: postgresql://wgp:wgp@localhost:5432/wgp
       REDIS_URL: redis://localhost:6379
+      REVALIDATE_SECRET: ci-only-revalidate-secret-not-real
+      CATALOG_REVALIDATE_SECONDS: '5'
+      SENTRY_DSN: http://public@127.0.0.1:3005/1
+      NEXT_PUBLIC_SENTRY_DSN: http://public@127.0.0.1:3005/1
+      SENTRY_ENVIRONMENT: ci
+      SENTRY_RELEASE: ${{ github.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
@@ -98,6 +104,26 @@ jobs:
       - run: pnpm --filter @wgp/web exec playwright install --with-deps chromium
       - run: bash infra/ci/start-stack.sh
       - run: pnpm e2e
+      - run: SITE_INDEXING=on bash infra/ci/restart-web.sh
+      - run: pnpm --filter @wgp/web exec playwright test --project=indexing-on
+      - name: Break, fix, report and then fail every sample Game in the fake Playgama and GamePix and run the health checks, before the outage steps stop the API
+        run: pnpm --filter @wgp/web exec playwright test --project=health-check
+      - name: Rebuild web without the browser DSN but with a source-map upload to the fake, then check no request goes to Sentry and no source map is served
+        env:
+          NEXT_PUBLIC_SENTRY_DSN: ''
+          SENTRY_AUTH_TOKEN: ci-only-sentry-token-not-real
+          SENTRY_ORG: ci
+          SENTRY_PROJECT: web
+          SENTRY_URL: http://127.0.0.1:3005
+        run: >-
+          bash infra/ci/build-web.sh && bash infra/ci/restart-web.sh
+          && pnpm --filter @wgp/web exec playwright test --project=sentry-off
+      - name: Outage 1/3, last because it stops the API, warm pages with the API up
+        run: pnpm --filter @wgp/web exec playwright test --project=outage-warm
+      - name: Outage 2/3, stop the API and wait past the 5 second catalog refresh time
+        run: kill "$(cat stack-logs/api.pid)" && sleep 8
+      - name: Outage 3/3, after a refresh call warmed pages still answer with full content, new pages and search show the error page
+        run: pnpm --filter @wgp/web exec playwright test --project=outage-check
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -132,6 +158,9 @@ jobs:
     env:
       DATABASE_URL: postgresql://wgp:wgp@localhost:5432/wgp
       REDIS_URL: redis://localhost:6379
+      SITE_INDEXING: 'on'
+      NEXT_PUBLIC_SENTRY_DSN: http://public@127.0.0.1:3005/1
+      SENTRY_RELEASE: ${{ github.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
@@ -141,6 +170,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: bash infra/ci/start-stack.sh
+      - run: bash infra/ci/seed-play-stats.sh
       - run: npx --yes @lhci/cli@0.16.1 autorun
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -159,7 +189,9 @@ jobs:
         app: [web, api, worker]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - run: docker build --file infra/docker/${{ matrix.app }}.Dockerfile .
+      - run: >-
+          docker build --file infra/docker/${{ matrix.app }}.Dockerfile
+          --build-arg SENTRY_RELEASE=${{ github.sha }} .
 
   semgrep:
     runs-on: ubuntu-latest

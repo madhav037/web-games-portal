@@ -6,8 +6,14 @@ const fillerWords = new Set(['game', 'games', 'play', 'online', 'free']);
 const maxWords = 6;
 const maxWordLength = 20;
 
+const gamePagePath = /^\/(game|c)\//;
+
 export function isGamePath(path: string | null): boolean {
-  return path?.startsWith('/game/') ?? false;
+  return path !== null && gamePagePath.test(path);
+}
+
+export function slugOf(path: string | null): string {
+  return path?.split('/')[2] ?? '';
 }
 
 function titleCase(word: string): string {
@@ -15,7 +21,7 @@ function titleCase(word: string): string {
 }
 
 export function lostGameOf(path: string | null): LostPath {
-  const words = (path?.split('/')[2] ?? '')
+  const words = slugOf(path)
     .toLowerCase()
     .replace(/%[0-9a-f]{2}/g, ' ')
     .split(/[^a-z0-9]+/)

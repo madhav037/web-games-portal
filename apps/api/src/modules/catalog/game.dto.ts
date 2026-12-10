@@ -15,6 +15,7 @@ import {
 } from 'class-validator';
 import { PageMeta } from '../../common/api-schemas.js';
 import { CategoryDto } from './category.dto.js';
+import { slugPattern } from '../../common/slug.js';
 
 @ApiSchema({ name: 'Game' })
 export class GameDto {
@@ -40,6 +41,13 @@ export class GameDto {
 
   @ApiProperty({ type: String, format: 'date-time' })
   publishedAt!: Date;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    description: 'When the Feed last changed the Game',
+  })
+  updatedAt!: Date;
 
   @ApiProperty({ description: 'Hand-picked for the home page' })
   featured!: boolean;
@@ -69,6 +77,15 @@ export class GameDetailDto extends GameDto {
 
   @ApiProperty({ type: [CategoryDto], description: 'Most specific Category first' })
   categories!: CategoryDto[];
+
+  @ApiProperty({
+    type: 'integer',
+    nullable: true,
+    minimum: 0,
+    maximum: 100,
+    description: 'The whole-number share of Likes among Ratings; null below 20 Ratings',
+  })
+  likedPercent!: number | null;
 }
 
 @ApiSchema({ name: 'GameResponse' })
@@ -140,7 +157,7 @@ export class ListGamesQuery {
 
   @ApiPropertyOptional({ description: 'A Tag slug' })
   @IsOptional()
-  @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, { message: 'tag must be a Tag slug' })
+  @Matches(slugPattern, { message: 'tag must be a Tag slug' })
   tag?: string;
 
   @ApiPropertyOptional({ type: Boolean, description: 'Only Featured Games' })
@@ -150,6 +167,14 @@ export class ListGamesQuery {
   )
   @IsBoolean()
   featured?: boolean;
+
+  @ApiPropertyOptional({ type: Boolean, description: 'Only Same-screen 2-player Games' })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
+  @IsBoolean()
+  sameScreen?: boolean;
 }
 
 export class SearchGamesQuery {
@@ -166,4 +191,31 @@ export class SearchGamesQuery {
   @Min(1)
   @Max(48)
   limit: number = 24;
+}
+
+@ApiSchema({ name: 'RankedGame' })
+export class RankedGameDto extends GameDto {
+  @ApiProperty({ type: 'integer', description: 'Plays in the ranking window' })
+  plays!: number;
+
+  @ApiProperty({ type: 'integer', description: 'Minutes played in the ranking window' })
+  minutes!: number;
+}
+
+@ApiSchema({ name: 'RankedGameList' })
+export class RankedGameList {
+  @ApiProperty({ type: [RankedGameDto] })
+  data!: RankedGameDto[];
+
+  @ApiProperty({ description: '`nextCursor` is always null: a ranking is one short page' })
+  meta!: PageMeta;
+}
+
+export class RankedGamesQuery {
+  @ApiPropertyOptional({ type: 'integer', minimum: 1, maximum: 24, default: 12 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(24)
+  limit: number = 12;
 }

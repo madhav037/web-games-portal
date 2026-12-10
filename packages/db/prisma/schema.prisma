@@ -22,6 +22,8 @@ enum HiddenReason {
   unsupportedHost @map("unsupported-host")
   removedFromFeed @map("removed-from-feed")
   manual
+  lowQuality      @map("low-quality")
+  duplicate
 
   @@map("hidden_reason")
 }
@@ -41,41 +43,88 @@ enum FeedSyncRunStatus {
   @@map("feed_sync_run_status")
 }
 
+enum PlayEventType {
+  play_start
+  play_time
+
+  @@map("play_event_type")
+}
+
+enum HealthCheckRunStatus {
+  ok
+  failed
+
+  @@map("health_check_run_status")
+}
+
+enum ReportTargetType {
+  game
+
+  @@map("report_target_type")
+}
+
+enum ReportReason {
+  notLoading    @map("not-loading")
+  stuck
+  notFamilySafe @map("not-family-safe")
+  other
+
+  @@map("report_reason")
+}
+
+enum ReportStatus {
+  open
+  resolved
+
+  @@map("report_status")
+}
+
 model Feed {
   id        String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
   name      String        @unique
   createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
-  games     Game[]
-  syncRuns  FeedSyncRun[]
+  games           Game[]
+  syncRuns        FeedSyncRun[]
+  healthCheckRuns HealthCheckRun[]
 
   @@map("feeds")
 }
 
 model Game {
-  id                 String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  feedId             String           @map("feed_id") @db.Uuid
-  feed               Feed             @relation(fields: [feedId], references: [id], onDelete: Restrict)
-  feedGameId         String           @map("feed_game_id")
-  slug               String           @unique
-  title              String
-  description        String?
-  howToPlay          String?          @map("how_to_play")
-  orientation        GameOrientation?
-  playsOnPhone       Boolean          @default(false) @map("plays_on_phone")
-  playsOnPc          Boolean          @default(false) @map("plays_on_pc")
-  hasInGamePurchases Boolean          @default(false) @map("has_in_game_purchases")
-  featured           Boolean          @default(false)
-  embedUrl           String           @map("embed_url")
-  thumbnailUrl       String           @map("thumbnail_url")
-  squareThumbnailUrl String?          @map("square_thumbnail_url")
-  status             GameStatus       @default(active)
-  hiddenReason       HiddenReason?    @map("hidden_reason")
-  publishedAt        DateTime         @map("published_at") @db.Timestamptz
-  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt          DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
-  categories         GameCategory[]
-  tags               GameTag[]
+  id                  String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  feedId              String           @map("feed_id") @db.Uuid
+  feed                Feed             @relation(fields: [feedId], references: [id], onDelete: Restrict)
+  feedGameId          String           @map("feed_game_id")
+  slug                String           @unique
+  title               String
+  description         String?
+  howToPlay           String?          @map("how_to_play")
+  orientation         GameOrientation?
+  playsOnPhone        Boolean          @default(false) @map("plays_on_phone")
+  playsOnPc           Boolean          @default(false) @map("plays_on_pc")
+  hasInGamePurchases  Boolean          @default(false) @map("has_in_game_purchases")
+  featured            Boolean          @default(false)
+  sameScreenTwoPlayer Boolean          @default(false) @map("same_screen_two_player")
+  embedUrl            String           @map("embed_url")
+  thumbnailUrl        String           @map("thumbnail_url")
+  squareThumbnailUrl  String?          @map("square_thumbnail_url")
+  status              GameStatus       @default(active)
+  hiddenReason        HiddenReason?    @map("hidden_reason")
+  publishedAt         DateTime         @map("published_at") @db.Timestamptz
+  createdAt           DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  categories          GameCategory[]
+  tags                GameTag[]
+  challenges          Challenge[]
+  favorites           Favorite[]
+  playHistory         PlayHistory[]
+  ratings             Rating[]
+  adminActions        AdminAction[]
+  playEvents          PlayEvent[]
+  statsDaily          GameStatsDaily[]
+  healthCheck         GameHealthCheck?
+  reports             Report[]
 
   @@unique([feedId, feedGameId])
   @@index([status, publishedAt])
@@ -128,6 +177,22 @@ model GameTag {
   @@map("game_tags")
 }
 
+model Challenge {
+  id            String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  code          String   @unique
+  gameId        String   @map("game_id") @db.Uuid
+  game          Game     @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  creatorUserId String?  @map("creator_user_id") @db.Uuid
+  creator       User?    @relation(fields: [creatorUserId], references: [id], onDelete: SetNull)
+  messageKey    String   @map("message_key")
+  opens         BigInt   @default(0)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([gameId])
+  @@index([creatorUserId])
+  @@map("challenges")
+}
+
 model FeedSyncRun {
   id            String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
   feedId        String            @map("feed_id") @db.Uuid
@@ -146,4 +211,226 @@ model FeedSyncRun {
 
   @@index([feedId, status, startedAt])
   @@map("feed_sync_runs")
+}
+
+enum UserRole {
+  player
+  admin
+
+  @@map("user_role")
+}
+
+enum AuthProvider {
+  email
+  google
+
+  @@map("auth_provider")
+}
+
+model User {
+  id               String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  email            String?        @unique
+  adultConfirmedAt DateTime       @map("adult_confirmed_at") @db.Timestamptz
+  role             UserRole       @default(player)
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt        DateTime?      @map("deleted_at") @db.Timestamptz
+  identities       AuthIdentity[]
+  sessions         Session[]
+  favorites        Favorite[]
+  playHistory      PlayHistory[]
+  ratings          Rating[]
+  challenges       Challenge[]
+  secondFactor     AdminSecondFactor?
+  adminActions     AdminAction[]
+
+  @@map("users")
+}
+
+model AuthIdentity {
+  id             String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId         String       @map("user_id") @db.Uuid
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider       AuthProvider
+  providerUserId String       @map("provider_user_id")
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz
+
+  @@unique([provider, providerUserId])
+  @@index([userId])
+  @@map("auth_identities")
+}
+
+model Session {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String   @unique @map("token_hash")
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz
+  lastSeenAt     DateTime  @map("last_seen_at") @db.Timestamptz
+  secondFactorAt DateTime? @map("second_factor_at") @db.Timestamptz
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model Favorite {
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gameId    String   @map("game_id") @db.Uuid
+  game      Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@id([userId, gameId])
+  @@index([gameId])
+  @@map("favorites")
+}
+
+model PlayHistory {
+  userId       String   @map("user_id") @db.Uuid
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gameId       String   @map("game_id") @db.Uuid
+  game         Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  lastPlayedAt DateTime @map("last_played_at") @db.Timestamptz
+  playCount    BigInt   @map("play_count")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@id([userId, gameId])
+  @@index([userId, lastPlayedAt(sort: Desc)])
+  @@index([gameId])
+  @@map("play_history")
+}
+
+model Rating {
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gameId    String   @map("game_id") @db.Uuid
+  game      Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  value     Int      @db.SmallInt
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@id([userId, gameId])
+  @@index([gameId, value])
+  @@map("ratings")
+}
+
+enum AdminActionKind {
+  hide
+  show
+  feature
+  unfeature
+  markSameScreen      @map("mark-same-screen")
+  unmarkSameScreen    @map("unmark-same-screen")
+  editText            @map("edit-text")
+  clearText           @map("clear-text")
+  resolveReports      @map("resolve-reports")
+  secondFactorEnabled @map("second-factor-enabled")
+
+  @@map("admin_action")
+}
+
+model AdminSecondFactor {
+  userId           String    @id @map("user_id") @db.Uuid
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  secretCiphertext Bytes     @map("secret_ciphertext")
+  enabledAt        DateTime? @map("enabled_at") @db.Timestamptz
+  lastUsedStep     BigInt?   @map("last_used_step")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("admin_second_factors")
+}
+
+model AdminAction {
+  id        String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId    String          @map("user_id") @db.Uuid
+  user      User            @relation(fields: [userId], references: [id], onDelete: Restrict)
+  action    AdminActionKind
+  gameId    String?         @map("game_id") @db.Uuid
+  game      Game?           @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([createdAt])
+  @@index([userId])
+  @@index([gameId])
+  @@map("admin_actions")
+}
+
+model PlayEvent {
+  id         String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  ts         DateTime      @db.Timestamptz
+  gameId     String        @map("game_id") @db.Uuid
+  game       Game          @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  type       PlayEventType
+  viewId     String        @map("view_id") @db.Uuid
+  seq        BigInt
+  durationMs BigInt?       @map("duration_ms")
+  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz
+
+  @@unique([viewId, seq])
+  @@index([ts])
+  @@map("play_events")
+}
+
+model GameStatsDaily {
+  gameId    String   @map("game_id") @db.Uuid
+  game      Game     @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  date      DateTime @db.Date
+  plays     BigInt   @default(0)
+  minutes   BigInt   @default(0)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@id([gameId, date])
+  @@index([date, plays])
+  @@map("game_stats_daily")
+}
+
+model HealthCheckRun {
+  id          String               @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  feedId      String               @map("feed_id") @db.Uuid
+  feed        Feed                 @relation(fields: [feedId], references: [id], onDelete: Restrict)
+  startedAt   DateTime             @map("started_at") @db.Timestamptz
+  finishedAt  DateTime             @map("finished_at") @db.Timestamptz
+  status      HealthCheckRunStatus
+  checked     Int                  @default(0)
+  failed      Int                  @default(0)
+  newlyBroken Int                  @default(0) @map("newly_broken")
+  recovered   Int                  @default(0)
+  cause       String?
+  createdAt   DateTime             @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([feedId, startedAt])
+  @@map("health_check_runs")
+}
+
+model GameHealthCheck {
+  gameId       String    @id @map("game_id") @db.Uuid
+  game         Game      @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  checkedAt    DateTime  @map("checked_at") @db.Timestamptz
+  passed       Boolean
+  failedProbes Int       @map("failed_probes")
+  lastStatus   Int?      @map("last_status")
+  lastError    String?   @map("last_error")
+  brokenAt     DateTime? @map("broken_at") @db.Timestamptz
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("game_health_checks")
+}
+
+model Report {
+  id         String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  targetType ReportTargetType @map("target_type")
+  gameId     String?          @map("game_id") @db.Uuid
+  game       Game?            @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  reason     ReportReason
+  status     ReportStatus     @default(open)
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([gameId, createdAt])
+  @@map("reports")
 }

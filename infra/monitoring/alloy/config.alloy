@@ -1,0 +1,113 @@
+prometheus.remote_write "grafana_cloud" {
+	endpoint {
+		url = sys.env("GRAFANA_CLOUD_PROMETHEUS_URL")
+
+		basic_auth {
+			username = sys.env("GRAFANA_CLOUD_PROMETHEUS_USERNAME")
+			password = sys.env("GRAFANA_CLOUD_API_TOKEN")
+		}
+	}
+}
+
+loki.write "grafana_cloud" {
+	endpoint {
+		url = sys.env("GRAFANA_CLOUD_LOKI_URL")
+
+		basic_auth {
+			username = sys.env("GRAFANA_CLOUD_LOKI_USERNAME")
+			password = sys.env("GRAFANA_CLOUD_API_TOKEN")
+		}
+	}
+}
+
+prometheus.scrape "api" {
+	job_name        = "api"
+	targets         = [{"__address__" = "api:9464"}]
+	scrape_interval = "30s"
+	forward_to      = [prometheus.remote_write.grafana_cloud.receiver]
+}
+
+prometheus.scrape "worker" {
+	job_name        = "worker"
+	targets         = [{"__address__" = "worker:9464"}]
+	scrape_interval = "30s"
+	forward_to      = [prometheus.remote_write.grafana_cloud.receiver]
+}
+
+prometheus.exporter.unix "host" {
+	procfs_path = "/host/proc"
+	sysfs_path  = "/host/sys"
+	rootfs_path = "/host/root"
+}
+
+prometheus.scrape "host" {
+	job_name        = "host"
+	targets         = prometheus.exporter.unix.host.targets
+	scrape_interval = "30s"
+	forward_to      = [prometheus.remote_write.grafana_cloud.receiver]
+}
+
+prometheus.exporter.postgres "db" {
+	data_source_names = [sys.env("POSTGRES_EXPORTER_URL")]
+}
+
+prometheus.scrape "postgres" {
+	job_name        = "postgres"
+	targets         = prometheus.exporter.postgres.db.targets
+	scrape_interval = "30s"
+	forward_to      = [prometheus.remote_write.grafana_cloud.receiver]
+}
+
+prometheus.exporter.redis "cache" {
+	redis_addr = sys.env("REDIS_EXPORTER_ADDR")
+}
+
+prometheus.scrape "redis" {
+	job_name        = "redis"
+	targets         = prometheus.exporter.redis.cache.targets
+	scrape_interval = "30s"
+	forward_to      = [prometheus.remote_write.grafana_cloud.receiver]
+}
+
+discovery.docker "containers" {
+	host = "unix:///var/run/docker.sock"
+
+	filter {
+		name   = "label"
+		values = ["com.docker.compose.project=web-games-portal"]
+	}
+}
+
+discovery.relabel "portal_containers" {
+	targets = discovery.docker.containers.targets
+
+	rule {
+		source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+		regex         = "api|worker|web"
+		action        = "keep"
+	}
+
+	rule {
+		source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+		target_label  = "service"
+	}
+}
+
+loki.source.docker "portal_containers" {
+	host       = "unix:///var/run/docker.sock"
+	targets    = discovery.relabel.portal_containers.output
+	labels     = {"project" = "web-games-portal"}
+	forward_to = [loki.process.json_lines.receiver]
+}
+
+loki.process "json_lines" {
+	stage.json {
+		expressions = {level = "level", context = "context"}
+	}
+
+	stage.labels {
+		values = {level = "", context = ""}
+	}
+
+	forward_to = [loki.write.grafana_cloud.receiver]
+}

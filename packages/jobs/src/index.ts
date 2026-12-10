@@ -1,9 +1,21 @@
 export { BullMqJobQueue } from './bullmq-job-queue.js';
 export type {
+  CachePurgePayloadV1,
   DeadLetter,
   FeedSyncPayloadV1,
+  HealthCheckPayloadV1,
+  JobHooks,
   JobName,
+  JobOutcome,
   JobPayloads,
   JobProcessor,
   JobQueue,
+  PlayEvent,
+  PlayEventsPayloadV1,
+  PlayEventsRetentionPayloadV1,
+  PlayEventType,
+  StatsRollupPayloadV1,
+  ReportedGamesCheckPayloadV1,
+  JobRef,
+  QueueCounts,
 } from './job-queue.js';

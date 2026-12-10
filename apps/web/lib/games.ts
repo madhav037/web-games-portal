@@ -1,14 +1,50 @@
 import {
   ApiError,
+  type Challenge,
+  type ChallengeLine,
+  type ErrorCode,
   type Game,
   type GameDetail,
   type ListGamesQuery,
+  type RankedGame,
+  type ReportReason,
   type SimilarGame,
 } from '@wgp/api-contract';
+import { notFound } from 'next/navigation';
 import { cache } from 'react';
-import { apiClient, loadOptional } from './api';
+import { apiClient, loadOptional, uncachedApiClient } from './api';
 
-export const getGame = cache((slug: string): Promise<GameDetail> => apiClient().getGame(slug));
+function orNotFound<T>(read: Promise<T>, missing: ErrorCode): Promise<T> {
+  return read.catch((error: unknown) => {
+    if (error instanceof ApiError && error.code === missing) notFound();
+    throw error;
+  });
+}
+
+export const getGameOrNotFound = cache((slug: string): Promise<GameDetail> =>
+  orNotFound(apiClient().getGame(slug), 'GAME_NOT_FOUND'),
+);
+
+export const getChallengeOrNotFound = cache((code: string): Promise<Challenge> =>
+  orNotFound(apiClient().getChallenge(code), 'CHALLENGE_NOT_FOUND'),
+);
+
+export const listChallengeLinesOrNone = cache((): Promise<ChallengeLine[]> =>
+  loadOptional('Challenge lines', (api) => api.listChallengeLines()),
+);
+
+export function isGameMissing(slug: string): Promise<boolean> {
+  return apiClient()
+    .getGame(slug)
+    .then(
+      () => false,
+      (error: unknown) => error instanceof ApiError && error.code === 'GAME_NOT_FOUND',
+    );
+}
+
+export const listReportReasonsOrNone = cache((): Promise<ReportReason[]> =>
+  loadOptional('Report reasons', (api) => api.listReportReasons()),
+);
 
 export function listSimilarGamesOrNone(slug: string, limit: number): Promise<SimilarGame[]> {
   return loadOptional('Similar games', async (api) => {
@@ -34,20 +70,41 @@ export function searchGamesOrNone(words: string, limit: number): Promise<Game[]>
   return loadOptional(
     'Close matches',
     async (api) => (await api.searchGames({ q: words, limit })).data,
+    uncachedApiClient,
   );
 }
 
 export async function randomGameOrNone(): Promise<Game | undefined> {
-  return (await loadOptional('A random Game', async (api) => [await api.getRandomGame()]))[0];
+  return (
+    await loadOptional(
+      'A random Game',
+      async (api) => [await api.getRandomGame()],
+      uncachedApiClient,
+    )
+  )[0];
 }
 
 export function countGames(count: number): string {
   return `${count.toLocaleString('en-US')} ${count === 1 ? 'game' : 'games'}`;
 }
 
+export function countPlays(plays: number): string {
+  return `${plays.toLocaleString('en-US')} ${plays === 1 ? 'play' : 'plays'}`;
+}
+
+export async function listRankingsOrNone(
+  limit: number,
+): Promise<{ trending: RankedGame[]; popular: RankedGame[] }> {
+  const [trending, popular] = await Promise.all([
+    loadOptional('Trending', async (api) => (await api.listTrendingGames({ limit })).data),
+    loadOptional('Popular this week', async (api) => (await api.listPopularGames({ limit })).data),
+  ]);
+  return { trending, popular };
+}
+
 export const listingPageSize = 48;
 const maxListingPages = 20;
-const maxGamesPerRequest = 100;
+export const maxGamesPerRequest = 100;
 
 export function listingPage(raw: string | string[] | undefined): number {
   const page = Number(raw);
