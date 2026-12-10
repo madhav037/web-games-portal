@@ -165,6 +165,7 @@ describe('feed-sync job', () => {
         REDIS_URL: redis.getConnectionUrl(),
         INDEXNOW_ENDPOINT: 'http://127.0.0.1:9/indexnow',
         PLAYGAMA_GAME_ORIGIN: `http://127.0.0.1:${(gamePages.address() as AddressInfo).port}`,
+        GAMEPIX_GAME_ORIGIN: `http://127.0.0.1:${(gamePages.address() as AddressInfo).port}`,
         ...extraEnv,
       }),
       {
@@ -1624,6 +1625,20 @@ describe('feed-sync job', () => {
       await startWorker();
       await new Promise((resolve) => gamepixServer.close(resolve));
     });
+
+    it('queues a GamePix health-check after an ok run and after a failed run', async () => {
+      await syncFeed('GamePix');
+      await startWorker({
+        GAMEPIX_SID: 'test-sid',
+        GAMEPIX_FEED_URL: 'http://127.0.0.1:9/v2/json',
+      });
+      await deadLetterOf('feed-sync', { version: 1, feedName: 'GamePix' });
+
+      const jobs = await healthCheckQueue.getJobs(['waiting', 'active', 'completed', 'failed']);
+      expect(jobs.map((job): unknown => job.data)).toEqual(
+        Array(4).fill({ version: 1, feedName: 'GamePix' }),
+      );
+    }, 20_000);
 
     it('adds the valid sample Games with their GamePix columns and the sid on every embed URL', async () => {
       await syncFeed('GamePix');

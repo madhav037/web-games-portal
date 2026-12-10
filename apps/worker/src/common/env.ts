@@ -48,6 +48,11 @@ export class Env {
   GAMEPIX_FEED_URL?: string;
 
   @Expose()
+  @ValidateIf((env: Env) => Boolean(env.GAMEPIX_GAME_ORIGIN))
+  @IsUrl(httpUrl)
+  GAMEPIX_GAME_ORIGIN?: string;
+
+  @Expose()
   @ValidateIf((env: Env) => Boolean(env.WEB_INTERNAL_URL))
   @IsUrl(httpUrl)
   WEB_INTERNAL_URL?: string;

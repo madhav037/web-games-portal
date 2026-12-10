@@ -1,13 +1,27 @@
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { fakeGamePages } from './fake-game-pages.mjs';
 
 const [catalogPath, port, pageSize = '5'] = process.argv.slice(2);
 const games = JSON.parse(readFileSync(catalogPath, 'utf8'));
 const perPage = Number(pageSize);
 const lastPage = Math.max(1, Math.ceil(games.length / perPage));
+const gamePageUrl = /^https:\/\/play\.gamepix\.com\/([^/]+)\/embed$/;
+const gamePagePath = /^\/([^/]+)\/embed$/;
+const gamePages = fakeGamePages(
+  games.flatMap((game) => gamePageUrl.exec(game.url ?? '')?.slice(1) ?? []),
+);
 
 createServer((request, response) => {
   const url = new URL(request.url, `http://${request.headers.host}`);
+  const [, gameSlug] = gamePagePath.exec(url.pathname) ?? [];
+  if (request.method === 'GET' && gameSlug) {
+    gamePages.answer(gameSlug, response);
+    return;
+  }
+  if (gamePages.handleSwitch(request, url.pathname, response)) {
+    return;
+  }
   const page = Number(url.searchParams.get('page') ?? '1');
   const pageUrl = (number) => {
     url.searchParams.set('page', String(number));

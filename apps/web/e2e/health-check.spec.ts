@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, type APIRequestContext, type Page, test } from '@playwright/test';
 import { blockGameHosts } from './block-game-hosts';
-import { apiBaseUrl, fakePlaygamaUrl } from './site';
+import { apiBaseUrl, fakeGamepixUrl, fakePlaygamaUrl } from './site';
 
 test.beforeEach(blockGameHosts);
 
@@ -14,10 +14,13 @@ const pagesListingTheGame = ['/', '/category/puzzle', '/search?q=tile%20valley']
 
 const workerLog = resolve(process.env.STACK_LOG_DIR ?? '../../stack-logs', 'worker.log');
 
-async function switchInFake(request: APIRequestContext, slug: string, state: 'broken' | 'fixed') {
-  expect((await request.post(`${fakePlaygamaUrl}/__fake/games/${slug}/${state}`)).status()).toBe(
-    204,
-  );
+async function switchInFake(
+  request: APIRequestContext,
+  slug: string,
+  state: 'broken' | 'fixed',
+  fakeUrl = fakePlaygamaUrl,
+) {
+  expect((await request.post(`${fakeUrl}/__fake/games/${slug}/${state}`)).status()).toBe(204);
 }
 
 function runHealthCheck() {
@@ -101,6 +104,41 @@ test('a broken Game whose page answers again comes back after the health check',
     expect(response?.status()).toBe(200);
   }).toPass({ timeout: 30_000 });
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tile Valley');
+});
+
+test('a GamePix Game whose page stops answering leaves the site after the health check and comes back when fixed', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(180_000);
+  const slug = 'marble-garden';
+  const listingPaths = ['/', '/category/puzzle', '/search?q=marble'];
+  for (const path of listingPaths) {
+    await page.goto(path);
+    await expect(gameLink(page, slug).first()).toBeVisible();
+  }
+
+  await switchInFake(request, slug, 'broken', fakeGamepixUrl);
+  runHealthCheck();
+
+  await expect.poll(() => gameStatus(request, slug), { timeout: 60_000 }).toBe(404);
+  for (const path of listingPaths) {
+    await expect(async () => {
+      await page.goto(path);
+      await expect(gameLink(page, slug)).toHaveCount(0);
+    }).toPass({ timeout: 30_000 });
+  }
+
+  await switchInFake(request, slug, 'fixed', fakeGamepixUrl);
+  runHealthCheck();
+
+  await expect.poll(() => gameStatus(request, slug), { timeout: 60_000 }).toBe(200);
+  for (const path of listingPaths) {
+    await expect(async () => {
+      await page.goto(path);
+      await expect(gameLink(page, slug).first()).toBeVisible();
+    }).toPass({ timeout: 30_000 });
+  }
 });
 
 test('a Game reported as not loading leaves the site after the reported-games check alone', async ({

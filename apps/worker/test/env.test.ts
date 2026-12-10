@@ -40,6 +40,17 @@ describe('worker env schema', () => {
     );
   });
 
+  it('boots without a GamePix game origin, or with it empty, and refuses one that is not http(s)', () => {
+    expect(loadEnv(required).GAMEPIX_GAME_ORIGIN).toBeUndefined();
+    expect(loadEnv({ ...required, GAMEPIX_GAME_ORIGIN: '' }).GAMEPIX_GAME_ORIGIN).toBe('');
+    expect(
+      loadEnv({ ...required, GAMEPIX_GAME_ORIGIN: 'http://127.0.0.1:3003' }).GAMEPIX_GAME_ORIGIN,
+    ).toBe('http://127.0.0.1:3003');
+    expect(() => loadEnv({ ...required, GAMEPIX_GAME_ORIGIN: 'play.gamepix.com' })).toThrow(
+      /^Invalid environment variables[^\n]*\n {2}GAMEPIX_GAME_ORIGIN: [^\n]*$/,
+    );
+  });
+
   it('boots without a Playgama partner ID and keeps one when set', () => {
     expect(loadEnv(required).PLAYGAMA_CLID).toBeUndefined();
     expect(loadEnv({ ...required, PLAYGAMA_CLID: 'test-clid-123' }).PLAYGAMA_CLID).toBe(

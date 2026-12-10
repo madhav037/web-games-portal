@@ -3,7 +3,7 @@ import { PrismaClient } from '@wgp/db';
 import type { JobQueue } from '@wgp/jobs';
 import { Env } from '../common/env.js';
 import { JOB_QUEUE } from '../common/tokens.js';
-import { checkFeedHealth } from './check-feed-health.js';
+import { checkedFeeds, checkFeedHealth } from './check-feed-health.js';
 
 @Injectable()
 export class HealthCheckJob implements OnApplicationBootstrap {
@@ -15,7 +15,7 @@ export class HealthCheckJob implements OnApplicationBootstrap {
 
   onApplicationBootstrap(): void {
     this.jobQueue.process('health-check', async ({ feedName }) => {
-      const gameSlugs = await checkFeedHealth(this.prisma, feedName, this.env.PLAYGAMA_GAME_ORIGIN);
+      const gameSlugs = await checkFeedHealth(this.prisma, feedName, checkedFeeds(this.env));
       if (gameSlugs.length > 0) {
         await this.jobQueue.add('cache-purge', { version: 1, gameSlugs });
       }

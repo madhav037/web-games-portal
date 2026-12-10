@@ -5,6 +5,7 @@ set -euo pipefail
 : "${REDIS_URL:?set REDIS_URL to a Redis server}"
 export GAMEPIX_SID=ci-dummy-sid
 export GAMEPIX_FEED_URL=http://127.0.0.1:3003/v2/json
+export GAMEPIX_GAME_ORIGIN=http://127.0.0.1:3003
 logs="${STACK_LOG_DIR:-stack-logs}"
 mkdir -p "$logs"
 

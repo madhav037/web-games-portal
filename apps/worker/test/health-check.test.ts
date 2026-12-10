@@ -62,6 +62,7 @@ describe('health-check job', () => {
         DATABASE_URL: databaseUrl,
         REDIS_URL: connection.url,
         PLAYGAMA_GAME_ORIGIN: `http://127.0.0.1:${(gamePages.address() as AddressInfo).port}`,
+        GAMEPIX_GAME_ORIGIN: `http://127.0.0.1:${(gamePages.address() as AddressInfo).port}`,
       }),
       { Playgama: async () => [] },
     );
@@ -113,7 +114,10 @@ describe('health-check job', () => {
         feedGameId: slug,
         slug,
         title: slug,
-        embedUrl: `https://playgama.com/export/game/${slug}?clid=test-clid`,
+        embedUrl:
+          feedName === 'GamePix'
+            ? `https://play.gamepix.com/${slug}/embed?sid=test-sid`
+            : `https://playgama.com/export/game/${slug}?clid=test-clid`,
         thumbnailUrl: `https://static.playgama.com/${slug}.png`,
         status,
         hiddenReason: status === 'hidden' ? 'notFamilySafe' : null,
@@ -419,5 +423,85 @@ describe('health-check job', () => {
         },
       }),
     ]);
+  });
+
+  describe('GamePix Feed', () => {
+    it('marks a GamePix Game whose page answers 404 on both probes broken and recovers it when it passes again', async () => {
+      await addGames('GamePix', [{ slug: 'dead' }, ...healthy(4)]);
+      answers.set('/dead/embed', [404]);
+
+      await runHealthCheck('GamePix');
+
+      expect(await statuses()).toMatchObject({ dead: 'broken', 'healthy-1': 'active' });
+      expect(probes.map(({ path }) => path)).toContain('/dead/embed?sid=test-sid');
+
+      answers.set('/dead/embed', [200]);
+      await runHealthCheck('GamePix');
+
+      expect((await statuses()).dead).toBe('active');
+      expect(await cachePurgePayloads()).toEqual([
+        { version: 1, gameSlugs: ['dead'] },
+        { version: 1, gameSlugs: ['dead'] },
+      ]);
+      const feed = await prisma.feed.findUniqueOrThrow({ where: { name: 'GamePix' } });
+      expect(
+        await prisma.healthCheckRun.findMany({
+          where: { feedId: feed.id },
+          orderBy: { startedAt: 'asc' },
+        }),
+      ).toEqual([
+        expect.objectContaining({ status: 'ok', checked: 5, failed: 1, newlyBroken: 1 }),
+        expect.objectContaining({ status: 'ok', checked: 5, failed: 0, recovered: 1 }),
+      ]);
+    });
+
+    it("trips the GamePix safety stop when every GamePix page fails, leaving Playgama's statuses and runs untouched", async () => {
+      await addGames('Playgama', [
+        { slug: 'playgama-fine' },
+        { slug: 'playgama-broken', status: 'broken' },
+        ...healthy(3),
+      ]);
+      answers.set('/export/game/playgama-broken', [404]);
+      await runHealthCheck('Playgama');
+      const playgamaRuns = await prisma.healthCheckRun.findMany({
+        where: { feed: { name: 'Playgama' } },
+      });
+      const playgamaStatuses = await statuses();
+      await addGames('GamePix', [
+        { slug: 'gamepix-1' },
+        { slug: 'gamepix-2' },
+        { slug: 'gamepix-3' },
+      ]);
+      for (const slug of ['gamepix-1', 'gamepix-2', 'gamepix-3']) {
+        answers.set(`/${slug}/embed`, [404]);
+      }
+
+      await runHealthCheck('GamePix');
+
+      expect(await statuses()).toEqual({
+        ...playgamaStatuses,
+        'gamepix-1': 'active',
+        'gamepix-2': 'active',
+        'gamepix-3': 'active',
+      });
+      expect(
+        await prisma.healthCheckRun.findMany({ where: { feed: { name: 'Playgama' } } }),
+      ).toEqual(playgamaRuns);
+      expect(
+        await prisma.healthCheckRun.findMany({ where: { feed: { name: 'GamePix' } } }),
+      ).toEqual([
+        expect.objectContaining({
+          status: 'failed',
+          cause: 'safety-stop',
+          checked: 3,
+          failed: 3,
+          newlyBroken: 0,
+        }),
+      ]);
+      expect(probes.some(({ path }) => path.startsWith('/export/game/'))).toBe(true);
+      expect(
+        probes.filter(({ path }) => path.startsWith('/gamepix-')).map(({ path }) => path),
+      ).toHaveLength(6);
+    });
   });
 });
