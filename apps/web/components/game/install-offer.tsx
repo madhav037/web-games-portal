@@ -5,7 +5,7 @@ import {
   installPrompt,
   markInstallOffered,
 } from '../../lib/install-offer';
-import { deviceStorage } from '../../lib/recent-games';
+import { deviceStorage } from '../../lib/device-list';
 import { siteName } from '../../lib/site';
 import { Button } from '../ui/button';
 import { Icon } from '../ui/icon';

@@ -1,7 +1,7 @@
 import type { SimilarGame } from '@wgp/api-contract';
 import { useEffect, useRef, useState } from 'react';
 import { browserInstallState, type InstallOfferKind, installOffer } from '../../lib/install-offer';
-import { deviceStorage } from '../../lib/recent-games';
+import { deviceStorage } from '../../lib/device-list';
 import { Button } from '../ui/button';
 import { GameTile } from '../ui/game-tile';
 import { Icon } from '../ui/icon';
