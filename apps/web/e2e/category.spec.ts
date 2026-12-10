@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { blockGameHosts } from './block-game-hosts';
+import { apiBaseUrl } from './site';
 
 test.beforeEach(blockGameHosts);
 
@@ -44,7 +45,12 @@ test('a desktop Category chip opens its Category page', async ({ page, isMobile 
 test('Browse shows Category blocks that open Category pages, then every Game', async ({
   page,
   isMobile,
+  request,
 }) => {
+  const catalog = (await (await request.get(`${apiBaseUrl}/v1/games?limit=100`)).json()) as {
+    data: unknown[];
+  };
+  const total = catalog.data.length;
   await page.goto('/');
   if (isMobile) {
     await page
@@ -57,10 +63,10 @@ test('Browse shows Category blocks that open Category pages, then every Game', a
   }
 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('All games');
-  await expect(page.getByText('10 games, every one free')).toBeVisible();
+  await expect(page.getByText(`${total} games, every one free`)).toBeVisible();
   await expect(
     page.getByRole('region', { name: 'Newest first' }).getByRole('listitem'),
-  ).toHaveCount(10);
+  ).toHaveCount(total);
 
   await page
     .getByRole('region', { name: 'Categories' })

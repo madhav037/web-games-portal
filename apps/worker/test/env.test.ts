@@ -95,4 +95,33 @@ describe('worker env schema', () => {
       expect(loadEnv({ ...required, INDEXNOW_KEY: key }).INDEXNOW_KEY).toBe(key);
     }
   });
+
+  it('boots without the GamePix values, or with them empty, and keeps them when set', () => {
+    expect(loadEnv(required)).toMatchObject({
+      GAMEPIX_SID: undefined,
+      GAMEPIX_FEED_URL: undefined,
+    });
+    expect(loadEnv({ ...required, GAMEPIX_SID: '', GAMEPIX_FEED_URL: '' })).toMatchObject({
+      GAMEPIX_SID: '',
+      GAMEPIX_FEED_URL: '',
+    });
+    expect(
+      loadEnv({
+        ...required,
+        GAMEPIX_SID: 'test-sid-123',
+        GAMEPIX_FEED_URL: 'http://127.0.0.1:3003/v2/json',
+      }),
+    ).toMatchObject({
+      GAMEPIX_SID: 'test-sid-123',
+      GAMEPIX_FEED_URL: 'http://127.0.0.1:3003/v2/json',
+    });
+  });
+
+  it.each([
+    ['GAMEPIX_SID', 'has space'],
+    ['GAMEPIX_FEED_URL', 'ftp://feeds.gamepix.com/v2/json'],
+    ['GAMEPIX_FEED_URL', 'feeds.gamepix.com/v2/json'],
+  ])('refuses %s=%s', (name, value) => {
+    expect(() => loadEnv({ ...required, [name]: value })).toThrow(`\n  ${name}: `);
+  });
 });

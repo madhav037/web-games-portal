@@ -1,0 +1,28 @@
+import { expect, test } from '@playwright/test';
+import { blockGameHosts } from './block-game-hosts';
+
+test.beforeEach(blockGameHosts);
+
+test('a GamePix sample Game shows on the home page', async ({ page }) => {
+  await page.goto('/');
+
+  await expect(page.getByRole('main').getByText('Marble Garden').first()).toBeVisible();
+});
+
+test('search finds a GamePix sample Game by its title', async ({ page }) => {
+  await page.goto('/search?q=marble');
+
+  await expect(page.getByRole('region', { name: 'Results' }).getByRole('link').first()).toHaveText(
+    'Marble Garden',
+  );
+});
+
+test('a GamePix Game page frames the GamePix embed URL with our sid', async ({ page }) => {
+  await page.goto('/game/marble-garden');
+
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Marble Garden');
+  await expect(page.getByTitle('Play Marble Garden')).toHaveAttribute(
+    'src',
+    'https://play.gamepix.com/marble-garden/embed?sid=ci-dummy-sid',
+  );
+});

@@ -1,4 +1,6 @@
 import type { HiddenReason } from '@wgp/db';
+import type { FilterReason } from './feed-adapter.js';
+import type { GamepixEntry } from './gamepix-source.js';
 import type { PlaygamaEntry } from './playgama-source.js';
 
 const brandWords = [
@@ -126,12 +128,12 @@ function mentions(texts: readonly string[], phrases: readonly string[]): boolean
   return phrases.some((phrase) => haystack.includes(phrase));
 }
 
-function onPlaygama(url: string): boolean {
+function onDomain(url: string, domain: string): boolean {
   const { hostname } = new URL(url);
-  return hostname === 'playgama.com' || hostname.endsWith('.playgama.com');
+  return hostname === domain || hostname.endsWith(`.${domain}`);
 }
 
-export function filterReason(entry: PlaygamaEntry): (typeof filterReasons)[number] | null {
+export function filterReason(entry: PlaygamaEntry): FilterReason | null {
   if (allowlistIds.has(entry.id)) {
     return null;
   }
@@ -142,7 +144,17 @@ export function filterReason(entry: PlaygamaEntry): (typeof filterReasons)[numbe
   if (mentions(labels, notFamilySafePhrases)) {
     return 'notFamilySafe';
   }
-  return onPlaygama(entry.gameURL) ? null : 'unsupportedHost';
+  return onDomain(entry.gameURL, 'playgama.com') ? null : 'unsupportedHost';
+}
+
+export function gamepixFilterReason(entry: GamepixEntry): FilterReason | null {
+  if (mentions([entry.title, entry.namespace], brandPhrases)) {
+    return 'brand';
+  }
+  if (mentions([entry.title, entry.namespace, entry.category ?? ''], notFamilySafePhrases)) {
+    return 'notFamilySafe';
+  }
+  return onDomain(entry.url, 'gamepix.com') ? null : 'unsupportedHost';
 }
 
 const kebabCase = /^[a-z0-9]+(-[a-z0-9]+)*$/;
