@@ -1,3 +1,5 @@
+import { clearRecentGames } from './recent-games';
+
 export type AgeAnswer = 'adult' | 'refused';
 
 export const ageAnswerKey = 'age-answer';
@@ -57,7 +59,9 @@ export function rememberSignedIn(storage: Storage | undefined, email: string | n
 }
 
 export function forgetSignedIn(storage: Storage | undefined): void {
+  const wasSignedIn = readSignedInLetter(storage) !== null;
   writeSignedIn(storage, null);
+  if (wasSignedIn) clearRecentGames(storage);
 }
 
 export function subscribeToSignedIn(listener: () => void): () => void {

@@ -9,6 +9,7 @@ import {
   saveAgeAnswer,
 } from './account';
 import { memoryStorage } from './memory-storage';
+import { readRecentGames, rememberGame } from './recent-games';
 
 describe('age answer on this device', () => {
   it('starts unanswered and keeps an answer once given', () => {
@@ -49,5 +50,32 @@ describe('signed-in hint on this device', () => {
 
     forgetSignedIn(storage);
     expect(readSignedInLetter(storage)).toBeNull();
+  });
+
+  it("clears the device's Recently played when a signed-in device forgets the Account", () => {
+    const storage = memoryStorage();
+    rememberSignedIn(storage, 'sam@example.com');
+    rememberGame(storage, {
+      slug: 'golf-orbit',
+      title: 'Golf Orbit',
+      thumbnailUrl: 'https://x/g.png',
+    });
+
+    forgetSignedIn(storage);
+
+    expect(readRecentGames(storage)).toEqual([]);
+  });
+
+  it("keeps a Guest's Recently played when there was no Account to forget", () => {
+    const storage = memoryStorage();
+    rememberGame(storage, {
+      slug: 'golf-orbit',
+      title: 'Golf Orbit',
+      thumbnailUrl: 'https://x/g.png',
+    });
+
+    forgetSignedIn(storage);
+
+    expect(readRecentGames(storage).map(({ slug }) => slug)).toEqual(['golf-orbit']);
   });
 });

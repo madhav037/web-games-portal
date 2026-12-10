@@ -33,10 +33,18 @@ export function RecentGamesGrid() {
   return (
     <>
       <div className="mb-4 flex items-center justify-between gap-4">
-        <p className="font-bold text-soft">Newest first, kept only on this device.</p>
-        <Button variant="text" onClick={() => clearRecentGames(deviceStorage())}>
-          Clear
-        </Button>
+        <p className="font-bold text-soft">
+          Newest first,{' '}
+          <span className="[html[data-signed-in]_&]:hidden">kept only on this device.</span>
+          <span className="hidden [html[data-signed-in]_&]:inline">
+            on every device you sign in on.
+          </span>
+        </p>
+        <span className="[html[data-signed-in]_&]:hidden">
+          <Button variant="text" onClick={() => clearRecentGames(deviceStorage())}>
+            Clear
+          </Button>
+        </span>
       </div>
       <GameGrid games={games} />
     </>

@@ -1,6 +1,11 @@
 import { expect, type Page, test } from '@playwright/test';
 import { blockGameHosts } from './block-game-hosts';
-import { signInByEmailLink, uniqueEmail, useFreshClientIp } from './sign-in-steps';
+import {
+  signInByEmailLink,
+  signInFromHeader,
+  uniqueEmail,
+  useFreshClientIp,
+} from './sign-in-steps';
 
 test.beforeEach(async ({ page }, testInfo) => {
   await blockGameHosts({ page });
@@ -36,11 +41,7 @@ test('signed in, the heart saves a Game to the Library and removes it again', as
   request,
 }) => {
   await page.goto('/');
-  await page.getByRole('banner').getByRole('button', { name: 'Sign in' }).click();
-  const sheet = page.getByRole('dialog');
-  await sheet.getByLabel('Year', { exact: true }).selectOption('1990');
-  await sheet.getByRole('button', { name: 'Next' }).click();
-  await signInByEmailLink(page, request, sheet, uniqueEmail('saver'));
+  await signInFromHeader(page, request, uniqueEmail('saver'));
 
   await page.goto('/library');
   await expect(page.getByText('No Favorites yet')).toBeVisible();
@@ -66,11 +67,7 @@ test('signed in, the heart saves a Game to the Library and removes it again', as
 
 test('a failed save leaves the heart as it was and says so', async ({ page, request }) => {
   await page.goto('/');
-  await page.getByRole('banner').getByRole('button', { name: 'Sign in' }).click();
-  const sheet = page.getByRole('dialog');
-  await sheet.getByLabel('Year', { exact: true }).selectOption('1990');
-  await sheet.getByRole('button', { name: 'Next' }).click();
-  await signInByEmailLink(page, request, sheet, uniqueEmail('offline'));
+  await signInFromHeader(page, request, uniqueEmail('offline'));
 
   await page.goto('/game/golf-orbit');
   await expect(heart(page)).toHaveAttribute('aria-pressed', 'false');

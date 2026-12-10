@@ -3,9 +3,8 @@
 import { ApiError } from '@wgp/api-contract';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { rememberSignedIn } from '../../lib/account';
 import { browserApi } from '../../lib/browser-api';
-import { deviceStorage } from '../../lib/device-list';
+import { finishSignIn } from '../../lib/finish-sign-in';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 
@@ -27,12 +26,8 @@ export function GoogleSignInLanding() {
     const error = new URLSearchParams(window.location.search).get('error');
     if (error) return setFailure(failures[error] ?? refused);
     const controller = new AbortController();
-    browserApi(controller.signal)
-      .getMe()
-      .then(({ email }) => {
-        rememberSignedIn(deviceStorage(), email);
-        router.replace('/');
-      })
+    finishSignIn(browserApi(controller.signal))
+      .then(() => router.replace('/'))
       .catch((error: unknown) => {
         if (!controller.signal.aborted)
           setFailure(error instanceof ApiError ? refused : unreachable);
