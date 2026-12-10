@@ -1,14 +1,14 @@
-import { SurpriseMe } from '../components/errors/surprise-me';
-import { KeepPlayingAndMoods } from '../components/home/keep-playing-and-moods';
-import { MosaicSection } from '../components/home/mosaic-section';
-import { PickBand } from '../components/home/pick-band';
-import { SearchField } from '../components/layout/search-field';
-import { loadOptional } from '../lib/api';
-import { listPicksOrNone, randomGameOrNone } from '../lib/games';
+import { SurpriseMe } from './surprise-me';
+import { KeepPlayingAndMoods } from '../home/keep-playing-and-moods';
+import { MosaicSection } from '../home/mosaic-section';
+import { PickBand } from '../home/pick-band';
+import { SearchField } from '../layout/search-field';
+import { loadOptional } from '../../lib/api';
+import { listPicksOrNone, randomGameOrNone } from '../../lib/games';
 
 const mosaicSize = 9;
 
-export default async function NotFound() {
+export async function WrongTurn() {
   const [[pick], picks, surprise] = await Promise.all([
     loadOptional('Today’s pick', async (api) => [await api.getTodaysPick()]),
     listPicksOrNone(mosaicSize + 1),

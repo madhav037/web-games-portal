@@ -1,14 +1,12 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { ServerError } from '../components/errors/server-error';
-import ErrorPage from './error';
+import { ServerError } from './server-error';
 
 describe('the error page', () => {
-  const html = renderToStaticMarkup(<ErrorPage error={new Error('API down')} retry={() => {}} />);
+  const html = renderToStaticMarkup(<ServerError retry={() => {}} gameBar={false} />);
 
-  it('says the page hit a snag without leaking the error', () => {
+  it('says the page hit a snag', () => {
     expect(html).toMatch(/<h1[^>]*>Hit a snag<\/h1>/);
-    expect(html).not.toContain('API down');
   });
 
   it('makes Try again the one sun action and offers a way home', () => {
