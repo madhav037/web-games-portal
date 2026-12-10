@@ -8,6 +8,7 @@
     "@nestjs/core": "^12.6.3",
     "@wgp/db": "workspace:*",
     "@wgp/jobs": "workspace:*",
+    "@wgp/observability": "workspace:*",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "reflect-metadata": "^0.2.2",

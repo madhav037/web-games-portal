@@ -1,5 +1,6 @@
-import { type DynamicModule, Module } from '@nestjs/common';
+import { type DynamicModule, Logger, Module } from '@nestjs/common';
 import { APP_FILTER, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
+import { MetricsEndpoint, metricsRegistry, Registry } from '@wgp/observability';
 import { Clock } from './common/clock.js';
 import { Env } from './common/env.js';
 import { EnvelopeInterceptor } from './common/envelope.interceptor.js';
@@ -43,6 +44,13 @@ export class AppModule {
         { provide: APP_INTERCEPTOR, useClass: EnvelopeInterceptor },
         { provide: APP_FILTER, useClass: ErrorFilter },
         { provide: APP_PIPE, useValue: validationPipe },
+        { provide: Registry, useFactory: metricsRegistry },
+        {
+          provide: MetricsEndpoint,
+          inject: [Registry],
+          useFactory: (registry: Registry) =>
+            new MetricsEndpoint(env.METRICS_PORT, registry, new Logger('Metrics')),
+        },
       ],
       exports: [Env, Clock],
     };

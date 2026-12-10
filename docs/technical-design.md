@@ -40,7 +40,7 @@ Our containers (Docker)
   └── Redis: cache · job queue (BullMQ) · live counters · rate limits
 
 External: game feeds (games load from the feeds' CDNs) · ad networks · Google OAuth · email provider
-Monitoring: Sentry · Grafana Cloud (metrics, logs, alerts) · uptime checks · Cloudflare analytics
+Monitoring: Sentry (errors) · Grafana Cloud via an Alloy agent (metrics, logs, alerts) · uptime checks · Cloudflare analytics
 ```
 
 ---
@@ -522,7 +522,7 @@ Conventions (ADR 0006): snake_case plural tables mapped from singular Prisma mod
 | `play-events-retention` | Nightly, 03:30 UTC | Delete `play_events` older than 30 days in batches; never touches `game_stats_daily` | Idempotent; 3 retries, then the dead-letter queue |
 | `cache-purge` | A Feed sync, health check or re-check changed at least one Game | Mark `web`'s cached catalog data stale (`POST /api/revalidate`, bearer `REVALIDATE_SECRET`); ping IndexNow with the changed URLs when indexing is on; later also purge Cloudflare URLs | 3 retries, then the dead-letter queue (pages still refresh within 10 min) |
 
-**Rules:** jobs are **idempotent** (safe to run twice), payloads are **plain JSON** with a version field, and each job type has a dead-letter queue that is watched by an alert.
+**Rules:** jobs are **idempotent** (safe to run twice), payloads are **plain JSON** with a version field, and each job type has a dead-letter queue that is watched by an alert: the worker exports `wgp_queue_dead_letter_jobs{queue}`, the `DeadLetterJobs` rule emails when any queue holds a job for 5 minutes, and the job is reported to Sentry when it lands there (§14).
 
 ---
 
@@ -560,8 +560,54 @@ If ~5% of daily users use rooms at 1M MAU: a few thousand rooms at peak and ~5�
 
 ## 14. Monitoring and alerts
 
-| Tool | What it covers |
-|---|---|
+Built by spec 13 (#99); packages and choices in ADR 0019, picture in `docs/diagrams/monitoring.html`, the owner's setup steps in `infra/monitoring/README.md`. Every Sentry and Grafana setting is optional: with no key the feature is off, the app logs one start-up line (`"sentry": "off"`, `"metrics": "off"`) and runs exactly as before.
+
+| Tool | What it covers | Status |
+|---|---|---|
+| **Sentry** | Unexpected errors from `web` (browser and server), `api` and `worker`, tagged with release (git SHA), environment and `requestId`; release-health sessions in the browser for the crash-free sessions rate. One project per app, US region. Tracing off by default (`SENTRY_TRACES_SAMPLE_RATE=0`); no replay, feedback widget or browser tracing | Built; on when the DSNs are set |
+| **Grafana Cloud** | Metrics in Prometheus format: `api` and `worker` serve `/metrics` with `prom-client` on an internal `METRICS_PORT` (9464 in Compose, never published, never behind `web`'s `/v1`). A Grafana Alloy container (Compose profile `monitoring`) scrapes them, runs its built-in host, Postgres and Redis exporters, ships the portal containers' JSON logs to Loki, and pushes both to Grafana Cloud. Dashboards and alert rules are files in `infra/monitoring/`, imported once by the owner | Built; on when the Grafana Cloud keys are set |
+| **Uptime checks** | Grafana Cloud Synthetic Monitoring, every 1 min: homepage, a game page, `/health`, `/ready`; alert after 2 failures. The table is in the runbook | Written down; created when the domain exists (T9/T16) |
+| **Cloudflare analytics** | Traffic, cache hit rate, attacks, bot traffic | Waits for the Cloudflare zone |
+| **GA4** | Users, sources, behavior (marketing view) | Waits for the cookie consent tool (month 2 deliverable 4) |
+
+**What reaches Sentry:** only unexpected failures. The API's error filter reports its 500 path, never an `AppError`, `HttpException` or the "database unreachable" 503. The worker reports a job when it lands in its dead-letter queue (tags `job`, `jobId`), never a retried attempt, plus crashes outside a job. The browser reports uncaught errors and unhandled rejections. One shared scrubber (`scrubEvent` in `@wgp/observability`) runs as `beforeSend` in every app: no user, IP, cookies, `authorization` or forwarded-IP headers, request bodies or query strings, and email addresses become `[email]`; `sendDefaultPii` stays off and `Sentry.setUser` is never called. Source maps are uploaded only when `SENTRY_AUTH_TOKEN` is set, then deleted from the build output.
+
+**Metrics** (names prefixed `wgp_`, exported as constants from `@wgp/observability` so dashboards, rules and a test share one list):
+
+| Metric | Labels | From |
+|---|---|---|
+| `wgp_http_requests_total` | `method`, `route` (template or `unmatched`), `status` | api |
+| `wgp_http_request_duration_seconds` (histogram) | `method`, `route` | api |
+| `wgp_queue_jobs` | `queue`, `state` (`waiting`, `active`, `delayed`, `failed`) | worker, read through `JobQueue.counts()` on each scrape |
+| `wgp_queue_dead_letter_jobs` | `queue` | worker, same |
+| `wgp_jobs_total` | `job`, `outcome` (`completed`, `retried`, `dead_lettered`) | worker |
+| `wgp_feed_sync_runs_total` | `feed`, `status` (`ok`, `failed`) | worker, when a `feed_sync_runs` row is written |
+| default `prom-client` metrics (`process_*`, `nodejs_*`) | — | api, worker |
+| `node_*`, `pg_*`, `redis_*`, `up` | — | Alloy's exporters and scrapes |
+
+**Dashboards** (`infra/monitoring/dashboards/`): **API** (request rate, 5xx rate and p95 latency by route), **Jobs** (queue and dead-letter lengths, job outcomes, Feed sync runs), **Capacity** (host CPU, memory and disk, app processes, Postgres connections and size, Redis memory).
+
+**Alert rules** (`infra/monitoring/alerts/portal.yaml`, Prometheus format, adjusted for beta traffic):
+
+| Alert | Threshold | Where |
+|---|---|---|
+| Site or API down (from outside) | 2 failed uptime checks in a row | Phone (Telegram / email), once the domain exists |
+| `api` or `worker` down | `up == 0` for 2 min | Phone |
+| API 5xx error rate | > 2% for 5 min, with at least 20 requests in those 5 min | Phone |
+| API p95 latency | > 800 ms for 10 min | Email |
+| Queue backlog | `events` > 50k waiting for 5 min | Email |
+| Dead-letter queue | any queue > 0 for 5 min | Email |
+| Database | connections > 80% of `max_connections` for 5 min, or storage > 80% of the plan's limit for 15 min | Email |
+| Feed sync failed | any failed run in the last hour | Email |
+| Host CPU / memory | CPU > 85% or memory > 90% for 15 min | Email |
+| Cache hit rate drop | Cloudflare cache hit < 70% for 30 min | Email, once the Cloudflare zone exists |
+| New error type in Sentry | first occurrence (Sentry's own issue alert) | Email |
+
+Each rule carries `severity: phone` or `severity: email`. Every alert goes to one email contact point until the owner adds Telegram for the `phone` rules.
+
+**Logging:** one structured JSON line per finished API request with `requestId`, `method`, `route`, `status` and `durationMs`, nothing else; `/health`, `/ready` and the metrics port write none (they are still counted in metrics). Worker lines written during a job carry `requestId: "job:<name>:<jobId>"`. No user ID is logged: it is personal data under GDPR, which is stricter than the first plan's "user ID (if any)". In Loki, `service`, `level` and `context` are labels; `requestId` stays in the line and is searched with a line filter. Grafana Cloud's free tier keeps logs 14 days [E].
+
+---|---|
 | **Sentry** | Errors in the website (browser + server) and the API/worker, with stack traces and releases; performance traces |
 | **Grafana Cloud** | Dashboards and alerts: request rate, error rate, p95 latency, CPU and memory, Postgres connections, Redis memory, queue length and failures. Metrics via Prometheus format (`prom-client` in NestJS, node exporter on servers); logs via Loki (structured JSON logs) |
 | **Uptime checks** | Every 1 min: homepage, a game page, `api /health`, `/ready` |
@@ -643,11 +689,13 @@ web-games-portal/
 │   ├── api-contract/ openapi.json (generated from api, ADR 0001) + generated TypeScript client
 │   ├── db/           schema.prisma, prisma/migrations (plain SQL, ADR 0002), Prisma client (api + worker)
 │   ├── jobs/         JobQueue interface + versioned job payload types (api + worker)
+│   ├── observability/ Sentry start-up + scrubber, metrics server + metric names, JSON logger (api + worker; web imports the scrubber)
 │   └── config/       shared tsconfig / eslint / prettier
 ├── infra/
 │   ├── docker/       Dockerfiles
 │   ├── compose/      docker-compose for local + single-server production
-│   └── monitoring/   Grafana dashboards, alert rules
+│   ├── ci/           fakes for tests (Playgama feed, Sentry ingest)
+│   └── monitoring/   Alloy config, Grafana dashboards (JSON), alert rules (Prometheus YAML), owner's runbook
 ├── docs/             this file + business-plan.md
 └── .github/workflows CI/CD
 ```
@@ -694,6 +742,8 @@ Income = MAU × sessions per user (3–6 a month) × $0.6–3 per 1,000 sessions
 | **Net / month** | **₹0** | **~−$40 to +$70** | **~−$10 to +$1,400** | **~+$2.6k to +$17.7k** |
 
 Income = MAU × sessions per user (3–6 a month) × $0.6–3 per 1,000 sessions, a blended rate after the feeds' costs and share [E] (business plan 6.5). Game files cost nothing because they load from the feeds' CDNs. Meta ad spend isn't included (owned by the project owner).
+
+**Monitoring free tiers [E]** (checked 2026-12-10 for spec 13 from third-party pricing write-ups; the official pricing pages could not be reached from the build machine, so the owner confirms them at sign-up and marks them `[V]`): Sentry's free Developer plan is about 5,000 errors a month for one user with 30-day retention, and drops errors past the quota rather than billing. Grafana Cloud's free tier is about 10,000 active metric series, 50 GB of logs, 14-day retention and 3 users, stopping at its limits; since April 2026 free stacks email alerts only to users of their own Grafana instance, and the Synthetic Monitoring allowance (reported as 100,000 API test executions a month) is the least certain figure. The beta's series count is small (two apps with route-template labels plus three exporters), and only unexpected errors are sent to Sentry, so both should stay free through launch.
 
 ---
 

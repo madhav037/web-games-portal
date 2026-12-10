@@ -1,0 +1,85 @@
+groups:
+  - name: api
+    rules:
+      - alert: ApiErrorRateHigh
+        expr: |
+          sum(rate(wgp_http_requests_total{status=~"5.."}[5m]))
+            / sum(rate(wgp_http_requests_total[5m])) > 0.02
+          and sum(increase(wgp_http_requests_total[5m])) >= 20
+        for: 5m
+        labels:
+          severity: phone
+        annotations:
+          summary: More than 2% of API requests answered 5xx for 5 minutes (at least 20 requests).
+      - alert: ApiLatencyHigh
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(wgp_http_request_duration_seconds_bucket[10m]))) > 0.8
+        for: 10m
+        labels:
+          severity: email
+        annotations:
+          summary: API p95 latency above 800 ms for 10 minutes.
+      - alert: AppDown
+        expr: up{job=~"api|worker"} == 0
+        for: 2m
+        labels:
+          severity: phone
+        annotations:
+          summary: '{{ $labels.job }} has not answered a metrics scrape for 2 minutes.'
+
+  - name: jobs
+    rules:
+      - alert: EventsQueueBacklog
+        expr: wgp_queue_jobs{queue="events", state="waiting"} > 50000
+        for: 5m
+        labels:
+          severity: email
+        annotations:
+          summary: More than 50,000 jobs waiting in the events queue.
+      - alert: DeadLetterJobs
+        expr: wgp_queue_dead_letter_jobs > 0
+        for: 5m
+        labels:
+          severity: email
+        annotations:
+          summary: '{{ $value }} job(s) in the {{ $labels.queue }} dead-letter queue.'
+      - alert: FeedSyncFailed
+        expr: |
+          increase(wgp_feed_sync_runs_total{status="failed"}[1h]) > 0
+          or (wgp_feed_sync_runs_total{status="failed"} unless wgp_feed_sync_runs_total{status="failed"} offset 1h)
+        for: 0m
+        labels:
+          severity: email
+        annotations:
+          summary: 'A {{ $labels.feed }} Feed sync run failed in the last hour.'
+
+  - name: capacity
+    rules:
+      - alert: PostgresConnectionsHigh
+        expr: sum(pg_stat_activity_count) / max(pg_settings_max_connections) > 0.8
+        for: 5m
+        labels:
+          severity: email
+        annotations:
+          summary: Postgres is using more than 80% of max_connections.
+      - alert: PostgresStorageHigh
+        expr: max(pg_database_size_bytes{datname="wgp"}) / (10 * 1024 * 1024 * 1024) > 0.8
+        for: 15m
+        labels:
+          severity: email
+        annotations:
+          summary: The wgp database is above 80% of its 10 GiB storage limit (edit the limit to your plan's).
+      - alert: HostCpuHigh
+        expr: 1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) > 0.85
+        for: 15m
+        labels:
+          severity: email
+        annotations:
+          summary: Host CPU above 85% for 15 minutes.
+      - alert: HostMemoryHigh
+        expr: 1 - max(node_memory_MemAvailable_bytes) / max(node_memory_MemTotal_bytes) > 0.9
+        for: 15m
+        labels:
+          severity: email
+        annotations:
+          summary: Host memory above 90% for 15 minutes.

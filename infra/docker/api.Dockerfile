@@ -9,7 +9,8 @@ RUN --mount=type=cache,target=/.pnpm-store --mount=type=cache,target=/root/.cach
     && pnpm --filter @wgp/api deploy --prod --ignore-scripts /out
 
 FROM node:26-slim
-ENV NODE_ENV=production
+ARG SENTRY_RELEASE
+ENV NODE_ENV=production SENTRY_RELEASE=$SENTRY_RELEASE
 WORKDIR /app
 COPY --from=build /out .
 USER node

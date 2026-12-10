@@ -1,11 +1,15 @@
 import 'reflect-metadata';
-import { Expose, plainToInstance } from 'class-transformer';
+import { SentryEnv } from '@wgp/observability';
+import { Expose, plainToInstance, Transform } from 'class-transformer';
 import {
   IsIn,
+  IsInt,
   IsOptional,
   IsString,
   IsUrl,
   Matches,
+  Max,
+  Min,
   MinLength,
   ValidateIf,
   validateSync,
@@ -13,7 +17,7 @@ import {
 
 const httpUrl = { protocols: ['http', 'https'], require_protocol: true, require_tld: false };
 
-export class Env {
+export class Env extends SentryEnv {
   @Expose()
   @IsUrl({ protocols: ['postgres', 'postgresql'], require_protocol: true, require_tld: false })
   DATABASE_URL!: string;
@@ -68,6 +72,14 @@ export class Env {
   @ValidateIf((env: Env) => Boolean(env.INDEXNOW_ENDPOINT))
   @IsUrl(httpUrl)
   INDEXNOW_ENDPOINT?: string;
+
+  @Expose()
+  @Transform(({ value }: { value: unknown }) => (value ? Number(value) : undefined))
+  @ValidateIf((env: Env) => env.METRICS_PORT !== undefined)
+  @IsInt()
+  @Min(1)
+  @Max(65535)
+  METRICS_PORT?: number;
 }
 
 export function loadEnv(source: Record<string, string | undefined>): Env {

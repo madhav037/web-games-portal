@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { blockGameHosts } from '../block-game-hosts';
+import { expectNoPersonalData, playerSecrets, reportedEvents } from '../fake-sentry';
 import { catalogLinks, loadWarmedPages, signedInDeviceFile } from './warmed-pages';
 
 test('pages viewed before the outage keep answering with their full content after a refresh call', async ({
@@ -51,4 +52,28 @@ test.describe('a signed-in device while the API is down', () => {
     await page.goto('/');
     await expect(row.getByRole('link')).toHaveText(['Master Chess']);
   });
+});
+
+test('a server-rendering error reaches Sentry from the server with its route and no personal data', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await context.addCookies([{ name: 'session', value: playerSecrets.cookie, url: baseURL }]);
+  await page.setExtraHTTPHeaders({
+    authorization: `Bearer ${playerSecrets.token}`,
+    'x-forwarded-for': '203.0.113.7',
+  });
+
+  const response = await page.goto(
+    `/search?q=${encodeURIComponent(playerSecrets.email)}&token=${playerSecrets.token}`,
+  );
+
+  expect(response?.status()).toBe(500);
+  const { events, envelopes } = await reportedEvents(
+    (event) => event.tags?.app === 'web' && event.tags.route === '/search',
+  );
+  expect(events[0]?.release).toBe(process.env.SENTRY_RELEASE);
+  expectNoPersonalData(envelopes);
+  expect(JSON.stringify(envelopes)).not.toContain('203.0.113.7');
 });

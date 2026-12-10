@@ -7,6 +7,35 @@ describe('worker env schema', () => {
     REDIS_URL: 'redis://localhost:6379',
   };
 
+  it('leaves Sentry unset with tracing off by default and accepts the same settings as the API', () => {
+    expect(loadEnv(required)).toMatchObject({
+      SENTRY_DSN: undefined,
+      SENTRY_ENVIRONMENT: 'development',
+      SENTRY_RELEASE: undefined,
+      SENTRY_TRACES_SAMPLE_RATE: 0,
+    });
+    expect(
+      loadEnv({
+        ...required,
+        SENTRY_DSN: 'https://publickey@o1.ingest.us.sentry.io/42',
+        SENTRY_ENVIRONMENT: 'beta',
+        SENTRY_RELEASE: '512c406',
+        SENTRY_TRACES_SAMPLE_RATE: '0.25',
+      }),
+    ).toMatchObject({
+      SENTRY_DSN: 'https://publickey@o1.ingest.us.sentry.io/42',
+      SENTRY_ENVIRONMENT: 'beta',
+      SENTRY_RELEASE: '512c406',
+      SENTRY_TRACES_SAMPLE_RATE: 0.25,
+    });
+  });
+
+  it('refuses a malformed Sentry DSN', () => {
+    expect(() => loadEnv({ ...required, SENTRY_DSN: 'not a dsn' })).toThrow(
+      /^Invalid environment variables[^\n]*\n {2}SENTRY_DSN: [^\n]*$/,
+    );
+  });
+
   it('refuses to boot naming every missing value', () => {
     expect(() => loadEnv({})).toThrow(/DATABASE_URL[\s\S]*REDIS_URL/);
   });
@@ -96,6 +125,9 @@ describe('worker env schema', () => {
     ['INDEXNOW_KEY', 'has_underscore_0123'],
     ['INDEXNOW_KEY', 'x'.repeat(129)],
     ['INDEXNOW_ENDPOINT', 'ftp://api.indexnow.org/indexnow'],
+    ['METRICS_PORT', '0'],
+    ['METRICS_PORT', '65536'],
+    ['METRICS_PORT', 'nine'],
   ])('refuses %s=%s', (name, value) => {
     expect(() => loadEnv({ ...required, [name]: value })).toThrow(`\n  ${name}: `);
   });
@@ -104,5 +136,11 @@ describe('worker env schema', () => {
     for (const key of ['abcd-123', 'A'.repeat(128)]) {
       expect(loadEnv({ ...required, INDEXNOW_KEY: key }).INDEXNOW_KEY).toBe(key);
     }
+  });
+
+  it('leaves metrics off without METRICS_PORT or with it empty, and keeps a port when set', () => {
+    expect(loadEnv(required).METRICS_PORT).toBeUndefined();
+    expect(loadEnv({ ...required, METRICS_PORT: '' }).METRICS_PORT).toBeUndefined();
+    expect(loadEnv({ ...required, METRICS_PORT: '9464' }).METRICS_PORT).toBe(9464);
   });
 });

@@ -2,6 +2,7 @@ import { Inject, Injectable, type OnApplicationBootstrap } from '@nestjs/common'
 import { PrismaClient } from '@wgp/db';
 import type { JobQueue } from '@wgp/jobs';
 import { Env } from '../common/env.js';
+import { WorkerMetrics } from '../common/metrics.js';
 import { CATALOG_SOURCES, JOB_QUEUE } from '../common/tokens.js';
 import type { CatalogSource } from './playgama-source.js';
 import { PLAYGAMA, syncFeed } from './sync-feed.js';
@@ -15,6 +16,7 @@ export class FeedSyncJob implements OnApplicationBootstrap {
     @Inject(PrismaClient) private readonly prisma: PrismaClient,
     @Inject(CATALOG_SOURCES) private readonly catalogSources: Record<string, CatalogSource>,
     @Inject(Env) private readonly env: Env,
+    @Inject(WorkerMetrics) private readonly metrics: WorkerMetrics,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
@@ -25,7 +27,10 @@ export class FeedSyncJob implements OnApplicationBootstrap {
       }
       let gameSlugs: string[];
       try {
-        gameSlugs = await syncFeed(this.prisma, feedName, source, this.env.PLAYGAMA_CLID);
+        gameSlugs = await syncFeed(this.prisma, feedName, source, {
+          playgamaClid: this.env.PLAYGAMA_CLID,
+          onRunRecorded: (status) => this.metrics.countFeedSyncRun(feedName, status),
+        });
       } finally {
         await this.jobQueue.add('health-check', { version: 1, feedName });
       }

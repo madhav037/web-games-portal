@@ -2,7 +2,7 @@ import { applyMigrations, createPrismaClient, type PrismaClient } from '@wgp/db'
 import { PLAYGAMA, syncFeed } from '@wgp/worker/feed-sync';
 import playgamaSample from '@wgp/worker/playgama-sample' with { type: 'json' };
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { captureLogs } from './capture-logs.js';
+import { captureLogs } from '@wgp/observability/testing';
 import { type StartedApi, startApi, webOrigin } from './start-api.js';
 
 const sameOrigin = { origin: webOrigin, 'sec-fetch-site': 'same-origin' };

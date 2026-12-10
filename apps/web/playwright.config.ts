@@ -6,7 +6,16 @@ const pwaSpec = /pwa\.spec\.ts/;
 const adminSpec = /admin\.spec\.ts/;
 const seededSpecs = 'seeded/**';
 const healthCheck = /health-check\.spec\.ts/;
-const specialSpecs = [outageSpecs, indexingOn, pwaSpec, adminSpec, seededSpecs, healthCheck];
+const sentryOff = /sentry-off\.spec\.ts/;
+const specialSpecs = [
+  outageSpecs,
+  indexingOn,
+  pwaSpec,
+  adminSpec,
+  seededSpecs,
+  healthCheck,
+  sentryOff,
+];
 
 export default defineConfig({
   testDir: './e2e',
@@ -43,6 +52,7 @@ export default defineConfig({
       use: { ...devices['Pixel 7'], serviceWorkers: 'block' },
     },
     { name: 'health-check', testMatch: healthCheck, use: { ...devices['Desktop Chrome'] } },
+    { name: 'sentry-off', testMatch: sentryOff, use: { ...devices['Desktop Chrome'] } },
     { name: 'outage-warm', testMatch: 'outage/warm.spec.ts' },
     { name: 'outage-check', testMatch: 'outage/check.spec.ts' },
   ],

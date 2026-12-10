@@ -3,7 +3,7 @@ import { Type } from 'class-transformer';
 import { IsInt, IsNotEmpty, IsString, IsUrl, Max, Min, ValidateNested } from 'class-validator';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Page } from '../src/common/page.js';
-import { captureLogs } from './capture-logs.js';
+import { captureLogs } from '@wgp/observability/testing';
 import { type StartedApi, startApi, webOrigin } from './start-api.js';
 
 class SearchQuery {
@@ -203,6 +203,7 @@ describe('API request conventions', () => {
             stack: expect.stringContaining('ProbeController.boom'),
           }),
         }),
+        expect.objectContaining({ context: 'Request', requestId: 'boom-1', status: 500 }),
       ]);
     });
 
@@ -214,10 +215,62 @@ describe('API request conventions', () => {
       });
 
       const logged = JSON.stringify(lines);
-      expect(lines).toHaveLength(1);
+      expect(lines).toHaveLength(2);
       for (const personal of ['player@example.com', 'PlayerPhone', 'abc123', '127.0.0.1']) {
         expect(logged).not.toContain(personal);
       }
+    });
+  });
+
+  describe('request log lines', () => {
+    it('writes exactly one line per finished request with its route template', async () => {
+      const lines = await captureLogs(async () => {
+        await fetch(`${api.baseUrl}/v1/probe/search?limit=5`, {
+          headers: { 'x-request-id': 'request-line' },
+        });
+      });
+
+      expect(lines).toEqual([
+        {
+          level: 'log',
+          pid: process.pid,
+          timestamp: expect.any(Number),
+          context: 'Request',
+          requestId: 'request-line',
+          method: 'GET',
+          route: '/v1/probe/search',
+          status: 200,
+          durationMs: expect.any(Number),
+        },
+      ]);
+    });
+
+    it('logs an unknown route as unmatched, without the email in its query string', async () => {
+      const lines = await captureLogs(async () => {
+        await fetch(`${api.baseUrl}/v1/nope?email=player@example.com`, {
+          headers: { 'x-request-id': 'unmatched-line' },
+        });
+      });
+
+      expect(lines).toEqual([
+        expect.objectContaining({
+          context: 'Request',
+          requestId: 'unmatched-line',
+          method: 'GET',
+          route: 'unmatched',
+          status: 404,
+        }),
+      ]);
+      expect(JSON.stringify(lines)).not.toContain('example.com');
+    });
+
+    it('writes no request line for /health and /ready', async () => {
+      const lines = await captureLogs(async () => {
+        await fetch(`${api.baseUrl}/health`);
+        await fetch(`${api.baseUrl}/ready`);
+      });
+
+      expect(lines.filter((line) => line.context === 'Request')).toEqual([]);
     });
   });
 
@@ -279,6 +332,7 @@ describe('API request conventions', () => {
 
       expect(lines).toEqual([
         expect.objectContaining({ message: 'game created', requestId: 'post-body' }),
+        expect.objectContaining({ context: 'Request', requestId: 'post-body', status: 201 }),
       ]);
     });
 

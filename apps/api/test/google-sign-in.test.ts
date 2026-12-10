@@ -2,7 +2,7 @@ import { applyMigrations, createPrismaClient, type PrismaClient } from '@wgp/db'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type FakeGoogle, startFakeGoogle } from '../../../infra/ci/fake-google.mjs';
 import { type FakeResend, startFakeResend } from '../../../infra/ci/fake-resend.mjs';
-import { captureLogs } from './capture-logs.js';
+import { captureLogs } from '@wgp/observability/testing';
 import { type StartedApi, startApi, webOrigin } from './start-api.js';
 
 const sessionCookie = /^__Host-session=([A-Za-z0-9_-]{43}); /;

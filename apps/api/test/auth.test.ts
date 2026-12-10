@@ -3,7 +3,7 @@ import { applyMigrations, createPrismaClient, type PrismaClient } from '@wgp/db'
 import { Redis } from 'ioredis';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type FakeResend, startFakeResend } from '../../../infra/ci/fake-resend.mjs';
-import { captureLogs } from './capture-logs.js';
+import { captureLogs } from '@wgp/observability/testing';
 import { TestClock } from './test-clock.js';
 import { type StartedApi, startApi, webOrigin } from './start-api.js';
 

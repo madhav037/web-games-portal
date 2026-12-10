@@ -1,7 +1,7 @@
 import type { DynamicModule, INestApplication } from '@nestjs/common';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redis';
-import { createApp } from '../src/app.js';
+import { createApp, startApiSentry } from '../src/app.js';
 import type { Clock } from '../src/common/clock.js';
 import { type Env, loadEnv } from '../src/common/env.js';
 
@@ -37,11 +37,9 @@ export async function startApi(
     new PostgreSqlContainer('postgres:18-alpine').start(),
     new RedisContainer('redis:8-alpine').start(),
   ]);
-  const app = await createApp(
-    testEnv(postgres.getConnectionUri(), redis.getConnectionUrl(), env),
-    imports,
-    { clock },
-  );
+  const appEnv = testEnv(postgres.getConnectionUri(), redis.getConnectionUrl(), env);
+  startApiSentry(appEnv);
+  const app = await createApp(appEnv, imports, { clock });
   await app.listen(0);
   return {
     app,

@@ -3,7 +3,7 @@ import { Logger, Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { Clock } from './common/clock.js';
 import { Env } from './common/env.js';
-import { JsonLogger } from './common/json-logger.js';
+import { JsonLogger } from '@wgp/observability';
 import { prismaProvider } from './common/prisma.js';
 import {
   adminCommands,

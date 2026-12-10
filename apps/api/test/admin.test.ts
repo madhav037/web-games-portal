@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type FakeResend, startFakeResend } from '../../../infra/ci/fake-resend.mjs';
 import { runAdminCommand } from '../src/admin-command.js';
 import { base32Decode, totpCode, totpStep } from '../src/modules/admin/totp.js';
-import { captureLogs } from './capture-logs.js';
+import { captureLogs } from '@wgp/observability/testing';
 import { signInByEmail } from './sign-in.js';
 import { type StartedApi, startApi, testEnv } from './start-api.js';
 import { TestClock } from './test-clock.js';

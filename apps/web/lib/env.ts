@@ -1,3 +1,5 @@
+import { sentryDsnPattern } from '@wgp/observability/sentry-options';
+
 function readHttpUrl(name: string, example: string, value: string | undefined): string {
   if (!value || !URL.canParse(value) || !/^https?:$/.test(new URL(value).protocol)) {
     throw new Error(
@@ -53,4 +55,18 @@ export function readIndexNowKey(value: string | undefined): string | undefined {
     );
   }
   return value;
+}
+
+export function readSentryDsn(name: string, value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  if (!sentryDsnPattern.test(value)) {
+    throw new Error(
+      `${name} must look like https://<key>@<host>/<project id> (see apps/web/.env.example)`,
+    );
+  }
+  return value;
+}
+
+export function readSentryEnvironment(value: string | undefined): string {
+  return value || 'development';
 }

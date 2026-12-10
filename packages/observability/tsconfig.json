@@ -1,0 +1,12 @@
+{
+  "extends": "@wgp/config/tsconfig.base.json",
+  "compilerOptions": {
+    "target": "es2024",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "types": ["node"],
+    "noEmit": true,
+    "experimentalDecorators": true
+  },
+  "include": ["src", "test"]
+}

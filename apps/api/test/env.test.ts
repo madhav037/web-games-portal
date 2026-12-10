@@ -67,4 +67,51 @@ describe('env schema', () => {
       /GOOGLE_USERINFO_URL/,
     );
   });
+
+  it('leaves Sentry unset with tracing off by default', () => {
+    expect(loadEnv(base)).toMatchObject({
+      SENTRY_DSN: undefined,
+      SENTRY_ENVIRONMENT: 'development',
+      SENTRY_RELEASE: undefined,
+      SENTRY_TRACES_SAMPLE_RATE: 0,
+    });
+  });
+
+  it('accepts a Sentry DSN, environment, release and sample rate', () => {
+    expect(
+      loadEnv({
+        ...base,
+        SENTRY_DSN: 'https://publickey@o1.ingest.us.sentry.io/42',
+        SENTRY_ENVIRONMENT: 'beta',
+        SENTRY_RELEASE: '512c406',
+        SENTRY_TRACES_SAMPLE_RATE: '0.25',
+      }),
+    ).toMatchObject({
+      SENTRY_DSN: 'https://publickey@o1.ingest.us.sentry.io/42',
+      SENTRY_ENVIRONMENT: 'beta',
+      SENTRY_RELEASE: '512c406',
+      SENTRY_TRACES_SAMPLE_RATE: 0.25,
+    });
+  });
+
+  it.each([
+    ['SENTRY_DSN', 'not a dsn'],
+    ['SENTRY_DSN', 'https://o1.ingest.us.sentry.io/42'],
+    ['SENTRY_DSN', 'https://public-key@o1.ingest.us.sentry.io/42'],
+    ['SENTRY_TRACES_SAMPLE_RATE', '1.5'],
+    ['SENTRY_TRACES_SAMPLE_RATE', 'half'],
+    ['METRICS_PORT', '0'],
+    ['METRICS_PORT', '65536'],
+    ['METRICS_PORT', 'nine'],
+  ])('refuses to boot with a malformed %s of %j', (name, value) => {
+    expect(() => loadEnv({ ...base, [name]: value })).toThrow(
+      new RegExp(`^Invalid environment variables[^\\n]*\\n {2}${name}: [^\\n]*$`),
+    );
+  });
+
+  it('leaves metrics off without METRICS_PORT or with it empty, and keeps a port when set', () => {
+    expect(loadEnv(base).METRICS_PORT).toBeUndefined();
+    expect(loadEnv({ ...base, METRICS_PORT: '' }).METRICS_PORT).toBeUndefined();
+    expect(loadEnv({ ...base, METRICS_PORT: '9464' }).METRICS_PORT).toBe(9464);
+  });
 });

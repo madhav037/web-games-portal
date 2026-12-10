@@ -5,6 +5,8 @@ import {
   readIndexNowKey,
   readRevalidateSecret,
   readSiteIndexing,
+  readSentryDsn,
+  readSentryEnvironment,
   readSiteUrl,
 } from './env';
 
@@ -102,5 +104,31 @@ describe('IndexNow key check', () => {
       expect(() => readIndexNowKey(key)).toThrow(/INDEXNOW_KEY/);
       expect(() => readIndexNowKey(key)).not.toThrow(key);
     }
+  });
+});
+
+describe('Sentry DSN check', () => {
+  it('is off when unset or empty', () => {
+    expect(readSentryDsn('SENTRY_DSN', undefined)).toBeUndefined();
+    expect(readSentryDsn('SENTRY_DSN', '')).toBeUndefined();
+  });
+
+  it('accepts a DSN', () => {
+    const dsn = 'https://public@o1.ingest.us.sentry.io/42';
+    expect(readSentryDsn('NEXT_PUBLIC_SENTRY_DSN', dsn)).toBe(dsn);
+  });
+
+  it('refuses a value that is not a DSN, naming the setting', () => {
+    expect(() => readSentryDsn('NEXT_PUBLIC_SENTRY_DSN', 'https://o1.ingest.sentry.io')).toThrow(
+      /NEXT_PUBLIC_SENTRY_DSN must look like https:\/\/<key>@<host>\/<project id>/,
+    );
+  });
+});
+
+describe('Sentry environment', () => {
+  it('defaults to development', () => {
+    expect(readSentryEnvironment(undefined)).toBe('development');
+    expect(readSentryEnvironment('')).toBe('development');
+    expect(readSentryEnvironment('production')).toBe('production');
   });
 });
