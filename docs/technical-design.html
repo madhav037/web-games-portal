@@ -385,7 +385,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
         <li>Adds or updates games (one copy per game); thumbnails copied to R2.</li>
         <li>Queues health checks; purges the cache for changed pages.</li>
       </ol>
-      <p class="small"><b>GameDistribution's terms</b> bar access "for monitoring availability" without consent. Open question: does that cover our health check? If yes, its games rely on player reports + feed status. Until it is answered, the health check covers Playgama only. <span class="chip open">Ask</span></p>
+      <p class="small"><b>GameDistribution's terms</b> bar access "for monitoring availability" without consent. Open question: does that cover our health check? If yes, its games rely on player reports + feed status. Until it is answered, the health check covers Playgama and GamePix only. <span class="chip open">Ask</span></p>
       <p class="small">Brand-name filter at import; when a game is on several feeds, keep the copy that pays us most. <span class="chip ok">Decided</span></p>
       <p class="small"><b>Feed order</b> (business B6, work in progress): Playgama first, plus GamePix if its terms are acceptable; GameDistribution and GameSnacks once AdSense is approved.</p></div>
   </div>
@@ -404,13 +404,13 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
   <div class="panel" style="margin-top:1rem">
     <h3>Health check (month 2 spec 12) <span class="chip sketch">Provisional</span> <span class="small muted">built 10 Dec 2026 · ADR 0018 · diagram <code>docs/diagrams/health-check.html</code></span></h3>
     <ul class="small">
-      <li><b>Scope:</b> active and broken Games of the Playgama Feed only; Hidden Games are never probed or changed; other Feeds are skipped with a warning until their terms allow it.</li>
-      <li><b>Probe:</b> <code>GET</code> the embed URL on the worker's <code>PLAYGAMA_GAME_ORIGIN</code> (default <code>https://playgama.com</code>, the fake in CI), follow redirects, 15 s timeout, user agent <code>Mozilla/5.0 (compatible; GameHealthCheck/1.0)</code>, no cookies, 4 at a time. A final 2xx passes. It proves the page is served, not that the Game runs.</li>
+      <li><b>Scope:</b> active and broken Games of the checked Feeds, Playgama and GamePix (#119), one Feed at a time: each Feed has its own origin setting and its own safety stop, so a GamePix outage never touches Playgama. Hidden Games are never probed or changed; other Feeds are skipped with a warning until their terms allow it.</li>
+      <li><b>Probe:</b> <code>GET</code> the embed URL on the Feed's origin setting, <code>PLAYGAMA_GAME_ORIGIN</code> (default <code>https://playgama.com</code>) or <code>GAMEPIX_GAME_ORIGIN</code> (default <code>https://play.gamepix.com</code>, provisional), the fakes in CI, follow redirects, 15 s timeout, user agent <code>Mozilla/5.0 (compatible; GameHealthCheck/1.0)</code>, no cookies, 4 at a time. A final 2xx passes. It proves the page is served, not that the Game runs.</li>
       <li><b>Full run</b> after every Feed sync: each Game that fails is probed again at the end of the pass; two failures mark it <code>broken</code>; a broken Game that does not fail twice comes back <code>active</code>.</li>
-      <li><b>Safety stop:</b> more than 20% of probed Games failing twice marks nothing broken, still applies recoveries, and records the run as <code>failed</code> with <code>safety-stop</code>, so a Playgama or network outage never empties the Catalog.</li>
+      <li><b>Safety stop:</b> more than 20% of one Feed's probed Games failing twice marks nothing broken, still applies recoveries, and records that Feed's run as <code>failed</code> with <code>safety-stop</code>, so a Playgama, GamePix or network outage never empties the Catalog.</li>
       <li><b>Records:</b> one <code>health_check_runs</code> row and one JSON log line per full run; each Game's latest result in <code>game_health_checks</code>.</li>
-      <li><b>Reported Games:</b> every 15 min, up to 20 active Games with a <code>not-loading</code> or <code>stuck</code> report newer than their last check (and not checked in the last 15 min) get a probe, and a second one 30 s later if it fails. A report alone never hides a Game.</li>
-      <li><b>Changes</b> go into one <code>cache-purge</code> job. <code>pnpm health-check</code> and <code>pnpm reported-games-check</code> run them by hand. Before the beta, run it once where playgama.com is reachable and confirm a removed Game answers an error status, not a <code>200</code> page.</li>
+      <li><b>Reported Games:</b> every 15 min, up to 20 active Playgama Games (GamePix not yet) with a <code>not-loading</code> or <code>stuck</code> report newer than their last check (and not checked in the last 15 min) get a probe, and a second one 30 s later if it fails. A report alone never hides a Game.</li>
+      <li><b>Changes</b> go into one <code>cache-purge</code> job. <code>pnpm health-check</code> and <code>pnpm reported-games-check</code> run them by hand. Before the beta, run it once where playgama.com and play.gamepix.com are reachable and confirm a removed Game of each Feed answers an error status, not a <code>200</code> page.</li>
     </ul>
   </div>
   <h3 style="margin-top:1.5rem">Feed catalog endpoints <span class="small muted">(found 2026-11-28)</span></h3>
@@ -625,7 +625,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
         <tr><td><code>email</code></td><td>Login link</td><td>Send via provider</td><td>5 retries</td></tr>
         <tr><td><code>thumbnails</code></td><td>Sync / upload</td><td>Resize, convert, upload to R2</td><td>3 retries</td></tr>
         <tr><td><code>feed-sync</code></td><td>Nightly</td><td>Import or update games from each feed</td><td>Logged; alert</td></tr>
-        <tr><td><code>health-check</code></td><td>After every Feed sync (so nightly); by hand</td><td>Probe active and broken Playgama Games; <code>broken</code> after 2 failed probes in one run; recover on a pass; safety stop above 20%</td><td><code>health_check_runs</code> + log line; 3 attempts, dead-letter queue</td></tr>
+        <tr><td><code>health-check</code></td><td>After every Feed sync (so nightly); by hand</td><td>Probe active and broken Games of one checked Feed (Playgama, GamePix); <code>broken</code> after 2 failed probes in one run; recover on a pass; safety stop above 20% of that Feed's Games</td><td><code>health_check_runs</code> + log line; 3 attempts, dead-letter queue</td></tr>
         <tr><td><code>reported-games-check</code></td><td>Every 15 min; by hand</td><td>Re-check up to 20 Games with a not-loading or stuck report; 2 failures 30 s apart mark <code>broken</code></td><td>3 attempts, dead-letter queue</td></tr>
         <tr><td><code>stats-rollup</code></td><td>Every minute</td><td>Recompute today's <code>game_stats_daily</code> from raw events (and yesterday just after midnight UTC)</td><td>Idempotent; dead-letter queue</td></tr>
         <tr><td><code>play-events-retention</code></td><td>Nightly 03:30 UTC</td><td>Delete raw events older than 30 days in batches; keep daily stats</td><td>Idempotent; dead-letter queue</td></tr>
@@ -850,7 +850,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
         <tr><td>PostgreSQL down</td><td>Cached pages work; login and favorites pause; signed-in parts show the device copy read-only, taps answer "couldn't save"</td><td>Managed failover; friendly errors; alert</td></tr>
         <tr><td>Redis down</td><td>Slower pages; queues pause</td><td>API reads Postgres directly; non-critical events dropped; alert</td></tr>
         <tr><td>API down</td><td>Pages viewed before keep their last good data; others show the self-retrying error page; signed-in parts show the device copy read-only</td><td>Health checks + auto-restart; data cache on a volume; second instance later</td></tr>
-        <tr><td>A feed is down</td><td>Its games don't load</td><td>Playgama: the health check's safety stop marks nothing broken and records a failed run, so the Catalog is never emptied; single dead Games are still hidden (ADR 0018). Other feeds: player reports until their terms allow the check</td></tr>
+        <tr><td>A feed is down</td><td>Its games don't load</td><td>Playgama and GamePix: the health check's safety stop, counted per Feed, marks nothing broken and records a failed run for that Feed, so the Catalog is never emptied and the other Feed is untouched; single dead Games are still hidden (ADR 0018). Other feeds: player reports until their terms allow the check</td></tr>
         <tr><td>Viral spike</td><td>Little change</td><td>Cloudflare absorbs pages; rate limits; add containers</td></tr>
         <tr><td>Bad deployment</td><td>Errors after release</td><td>Smoke test + automatic rollback</td></tr>
         <tr><td>DDoS / bots</td><td>Little change</td><td>Cloudflare protection; stricter rules</td></tr>

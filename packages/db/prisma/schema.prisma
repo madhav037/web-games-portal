@@ -22,6 +22,7 @@ enum HiddenReason {
   unsupportedHost @map("unsupported-host")
   removedFromFeed @map("removed-from-feed")
   manual
+  lowQuality      @map("low-quality")
 
   @@map("hidden_reason")
 }

@@ -1,6 +1,6 @@
 import type { CategorySlug } from '@wgp/db';
 
-const genresByCategory: Record<CategorySlug, string[]> = {
+const genresByCategory: CategoryMapping = {
   puzzle: [
     'puzzle',
     'matching',
@@ -155,13 +155,18 @@ const genresByCategory: Record<CategorySlug, string[]> = {
   cooking: ['cooking', 'food', 'cake', 'pizza', 'ice-cream', 'restaurant'],
 };
 
-const categorySlugsByGenre = new Map<string, string[]>();
-for (const [slug, genres] of Object.entries(genresByCategory)) {
-  for (const genre of genres) {
-    categorySlugsByGenre.set(genre, [...(categorySlugsByGenre.get(genre) ?? []), slug]);
+export type CategoryMapping = Record<CategorySlug, readonly string[]>;
+
+export function categorySlugMapper(
+  valuesByCategory: CategoryMapping,
+): (values: readonly string[]) => string[] {
+  const slugsByValue = new Map<string, string[]>();
+  for (const [slug, values] of Object.entries(valuesByCategory)) {
+    for (const value of values) {
+      slugsByValue.set(value, [...(slugsByValue.get(value) ?? []), slug]);
+    }
   }
+  return (values) => [...new Set(values.flatMap((value) => slugsByValue.get(value) ?? []))];
 }
 
-export function categorySlugs(genres: readonly string[]): string[] {
-  return [...new Set(genres.flatMap((genre) => categorySlugsByGenre.get(genre) ?? []))];
-}
+export const categorySlugs = categorySlugMapper(genresByCategory);

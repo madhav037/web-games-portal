@@ -69,6 +69,17 @@ describe('worker env schema', () => {
     );
   });
 
+  it('boots without a GamePix game origin, or with it empty, and refuses one that is not http(s)', () => {
+    expect(loadEnv(required).GAMEPIX_GAME_ORIGIN).toBeUndefined();
+    expect(loadEnv({ ...required, GAMEPIX_GAME_ORIGIN: '' }).GAMEPIX_GAME_ORIGIN).toBe('');
+    expect(
+      loadEnv({ ...required, GAMEPIX_GAME_ORIGIN: 'http://127.0.0.1:3003' }).GAMEPIX_GAME_ORIGIN,
+    ).toBe('http://127.0.0.1:3003');
+    expect(() => loadEnv({ ...required, GAMEPIX_GAME_ORIGIN: 'play.gamepix.com' })).toThrow(
+      /^Invalid environment variables[^\n]*\n {2}GAMEPIX_GAME_ORIGIN: [^\n]*$/,
+    );
+  });
+
   it('boots without a Playgama partner ID and keeps one when set', () => {
     expect(loadEnv(required).PLAYGAMA_CLID).toBeUndefined();
     expect(loadEnv({ ...required, PLAYGAMA_CLID: 'test-clid-123' }).PLAYGAMA_CLID).toBe(
@@ -142,5 +153,34 @@ describe('worker env schema', () => {
     expect(loadEnv(required).METRICS_PORT).toBeUndefined();
     expect(loadEnv({ ...required, METRICS_PORT: '' }).METRICS_PORT).toBeUndefined();
     expect(loadEnv({ ...required, METRICS_PORT: '9464' }).METRICS_PORT).toBe(9464);
+  });
+
+  it('boots without the GamePix values, or with them empty, and keeps them when set', () => {
+    expect(loadEnv(required)).toMatchObject({
+      GAMEPIX_SID: undefined,
+      GAMEPIX_FEED_URL: undefined,
+    });
+    expect(loadEnv({ ...required, GAMEPIX_SID: '', GAMEPIX_FEED_URL: '' })).toMatchObject({
+      GAMEPIX_SID: '',
+      GAMEPIX_FEED_URL: '',
+    });
+    expect(
+      loadEnv({
+        ...required,
+        GAMEPIX_SID: 'test-sid-123',
+        GAMEPIX_FEED_URL: 'http://127.0.0.1:3003/v2/json',
+      }),
+    ).toMatchObject({
+      GAMEPIX_SID: 'test-sid-123',
+      GAMEPIX_FEED_URL: 'http://127.0.0.1:3003/v2/json',
+    });
+  });
+
+  it.each([
+    ['GAMEPIX_SID', 'has space'],
+    ['GAMEPIX_FEED_URL', 'ftp://feeds.gamepix.com/v2/json'],
+    ['GAMEPIX_FEED_URL', 'feeds.gamepix.com/v2/json'],
+  ])('refuses %s=%s', (name, value) => {
+    expect(() => loadEnv({ ...required, [name]: value })).toThrow(`\n  ${name}: `);
   });
 });

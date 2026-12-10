@@ -26,6 +26,7 @@
   },
   "exports": {
     "./feed-sync": "./src/feed-sync/sync-feed.ts",
+    "./playgama-source": "./src/feed-sync/playgama-source.ts",
     "./playgama-sample": "./test/fixtures/playgama-sample.json"
   },
   "scripts": {

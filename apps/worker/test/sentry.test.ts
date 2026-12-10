@@ -7,7 +7,7 @@ import { captureLogs, type FakeSentry, startFakeSentry } from '@wgp/observabilit
 import { Queue } from 'bullmq';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadEnv } from '../src/common/env.js';
-import { PLAYGAMA } from '../src/feed-sync/sync-feed.js';
+import { PLAYGAMA } from '../src/feed-sync/playgama-source.js';
 import { createWorker, startWorkerSentry } from '../src/worker.js';
 
 const playerEmail = ['player', 'example.com'].join('@');

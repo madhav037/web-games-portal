@@ -28,7 +28,7 @@
         <svg
           viewBox="0 0 1080 680"
           role="img"
-          aria-label="Sequence diagram: the feed-sync job queues a health-check job when it ends; the worker loads the active and broken Playgama Games from Postgres, probes each Game page on Playgama, probes the failures again, then either marks Games broken and recovers others or, above 20 percent failing, only recovers; it saves the results and the run row and queues one cache-purge job that tells web to refresh its cached catalog data."
+          aria-label="Sequence diagram: the feed-sync job queues a health-check job when it ends; the worker loads the active and broken Games of that Feed (Playgama or GamePix) from Postgres, probes each Game page on that Feed's game origin, probes the failures again, then either marks Games broken and recovers others or, above 20 percent failing, only recovers; it saves the results and the run row and queues one cache-purge job that tells web to refresh its cached catalog data."
         >
           <defs>
             <marker id="arrow-hc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -50,7 +50,7 @@
             <text class="name" x="440" y="29" text-anchor="middle">worker</text>
             <text class="sub" x="440" y="45" text-anchor="middle">health-check job</text>
             <rect class="object" x="550" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
-            <text class="name" x="620" y="29" text-anchor="middle">Playgama</text>
+            <text class="name" x="620" y="29" text-anchor="middle">Feed game pages</text>
             <text class="sub" x="620" y="45" text-anchor="middle">Game pages</text>
             <rect class="object" x="730" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
             <text class="name" x="800" y="29" text-anchor="middle">Postgres</text>
@@ -73,12 +73,12 @@
           </g>
           <g data-step="2">
             <path class="flow" d="M260 150 H438" stroke="#1d1d1f" fill="none" marker-end="url(#open-hc)" />
-            <text class="label" x="350" y="143" text-anchor="middle">{ feedName: playgama }</text>
+            <text class="label" x="350" y="143" text-anchor="middle">{ feedName }</text>
           </g>
           <g data-step="3">
             <rect class="box" x="435" y="170" width="10" height="440" fill="#fff" stroke="#1d1d1f" />
             <path class="flow" d="M445 190 H798" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-hc)" />
-            <text class="label" x="710" y="183" text-anchor="middle">active + broken Playgama Games</text>
+            <text class="label" x="710" y="183" text-anchor="middle">active + broken Games of the Feed</text>
           </g>
           <g data-step="4">
             <path class="flow" d="M445 240 H618" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-hc)" />
@@ -135,16 +135,19 @@
             idempotent. <code>pnpm health-check</code> queues one by hand.
           </li>
           <li>
-            <b>The worker takes the job</b>, <code>{ version: 1, feedName }</code>. A Feed other than
-            Playgama is skipped with a warning, because other Feeds' terms may forbid the check.
+            <b>The worker takes the job</b>, <code>{ version: 1, feedName }</code>. The checked Feeds are
+            one list in the worker, Playgama and GamePix, each with its own game origin setting. Any
+            other Feed is skipped with a warning, because other Feeds' terms may forbid the check.
           </li>
           <li>
-            <b>It loads the Games to check:</b> every Playgama Game with status
-            <code>active</code> or <code>broken</code>. Hidden Games are never probed or changed.
+            <b>It loads the Games to check:</b> every Game of that Feed with status
+            <code>active</code> or <code>broken</code>. Each run covers one Feed only, so every rule
+            below, the safety stop included, counts that Feed's Games alone. Hidden Games are never probed or changed.
           </li>
           <li>
             <b>Probe 1 for every Game,</b> 4 at a time: <code>GET</code> the embed URL on
-            <code>PLAYGAMA_GAME_ORIGIN</code> (the fake Playgama in CI), following redirects, with a
+            the Feed's origin setting, <code>PLAYGAMA_GAME_ORIGIN</code> or
+            <code>GAMEPIX_GAME_ORIGIN</code> (the fakes in CI), following redirects, with a
             15-second timeout, a generic user agent and no cookies. A final 2xx passes; any other
             status, a timeout or a network error fails.
           </li>
@@ -159,7 +162,8 @@
           </li>
           <li>
             <b>Safety stop:</b> when more than 20% of the probed Games (broken ones included) fail
-            both probes, Playgama or our network is probably down. Nothing is marked broken, so an
+            both probes, that Feed or our network is probably down. The other Feed's Games and runs
+            are untouched. Nothing is marked broken, so an
             outage can never empty the Catalog; recoveries still apply.
           </li>
           <li>
@@ -316,7 +320,7 @@
             runs in the worker. <code>pnpm reported-games-check</code> queues one by hand.
           </li>
           <li>
-            <b>It reads the reported Games:</b> active Playgama Games with a
+            <b>It reads the reported Games:</b> active Playgama Games (GamePix Games are not re-checked from reports yet) with a
             <code>not-loading</code> or <code>stuck</code> report newer than their last check (or
             never checked), skipping any checked in the last 15 minutes, oldest report first, at
             most 20. <code>not-family-safe</code> and <code>other</code> reports trigger nothing;
@@ -445,10 +449,11 @@
           owner reads them with the two SQL queries in <code>docs/technical-design.md</code> §10.
         </li>
         <li>
-          Everything is tested against the fake Playgama in <code>infra/ci/fake-playgama.mjs</code>,
-          because the cloud network blocks playgama.com. Before the beta, run
-          <code>pnpm health-check</code> once where playgama.com is reachable and confirm a removed
-          Game answers an error status, not a <code>200</code> page.
+          Everything is tested against the fake Playgama and the fake GamePix in
+          <code>infra/ci/</code>, because the cloud network blocks the real ones. Before the beta,
+          run <code>pnpm health-check</code> once where playgama.com and play.gamepix.com are
+          reachable and confirm a removed Game of each Feed answers an error status, not a
+          <code>200</code> page.
         </li>
       </ul>
     </main>

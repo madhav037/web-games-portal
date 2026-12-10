@@ -1,5 +1,6 @@
 import { applyMigrations, createPrismaClient, type PrismaClient } from '@wgp/db';
-import { PLAYGAMA, syncFeed } from '@wgp/worker/feed-sync';
+import { syncFeed } from '@wgp/worker/feed-sync';
+import { PLAYGAMA, playgamaAdapter } from '@wgp/worker/playgama-source';
 import playgamaSample from '@wgp/worker/playgama-sample' with { type: 'json' };
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type StartedApi, startApi, webOrigin } from './start-api.js';
@@ -42,7 +43,11 @@ describe('Challenge links over HTTP', () => {
     const databaseUrl = api.postgres.getConnectionUri();
     applyMigrations(databaseUrl);
     prisma = createPrismaClient(databaseUrl);
-    await syncFeed(prisma, PLAYGAMA, async () => playgamaSample);
+    await syncFeed(
+      prisma,
+      PLAYGAMA,
+      playgamaAdapter(async () => playgamaSample),
+    );
     await prisma.game.update({
       where: { slug: 'sudoku-online' },
       data: { status: 'hidden', hiddenReason: 'manual' },

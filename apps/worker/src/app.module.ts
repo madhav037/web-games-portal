@@ -11,10 +11,10 @@ import { captureError, MetricsEndpoint, runWithRequestId } from '@wgp/observabil
 import { CachePurgeJob } from './cache-purge/cache-purge.job.js';
 import { Env } from './common/env.js';
 import { WorkerMetrics } from './common/metrics.js';
-import { CATALOG_SOURCES, JOB_QUEUE } from './common/tokens.js';
+import { FEEDS, JOB_QUEUE } from './common/tokens.js';
+import type { CatalogSource } from './feed-sync/feed-adapter.js';
 import { FeedSyncJob } from './feed-sync/feed-sync.job.js';
-import { type CatalogSource, playgamaCatalogSource } from './feed-sync/playgama-source.js';
-import { PLAYGAMA } from './feed-sync/sync-feed.js';
+import { configuredFeeds } from './feed-sync/feeds.js';
 import { PlayEventsJob } from './play-events/play-events.job.js';
 import { PlayEventsRetentionJob } from './play-events-retention/play-events-retention.job.js';
 import { StatsRollupJob } from './stats-rollup/stats-rollup.job.js';
@@ -28,12 +28,7 @@ export class AppModule implements OnApplicationShutdown {
     @Inject(PrismaClient) private readonly prisma: PrismaClient,
   ) {}
 
-  static forEnv(
-    env: Env,
-    catalogSources: Record<string, CatalogSource> = {
-      [PLAYGAMA]: playgamaCatalogSource(env.PLAYGAMA_EXPORT_URL),
-    },
-  ): DynamicModule {
+  static forEnv(env: Env, downloads?: Partial<Record<string, CatalogSource>>): DynamicModule {
     return {
       module: AppModule,
       providers: [
@@ -60,7 +55,7 @@ export class AppModule implements OnApplicationShutdown {
           },
         },
         { provide: PrismaClient, useFactory: () => createPrismaClient(env.DATABASE_URL) },
-        { provide: CATALOG_SOURCES, useValue: catalogSources },
+        { provide: FEEDS, useValue: configuredFeeds(env, downloads) },
         FeedSyncJob,
         CachePurgeJob,
         PlayEventsJob,

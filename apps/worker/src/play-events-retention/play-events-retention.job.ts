@@ -17,6 +17,11 @@ export class PlayEventsRetentionJob implements OnApplicationBootstrap {
     this.jobQueue.process('play-events-retention', () =>
       deleteOldPlayEvents(this.prisma, new Date()),
     );
-    await this.jobQueue.schedule('play-events-retention', { version: 1 }, nightlyAt0330Utc);
+    await this.jobQueue.schedule(
+      'play-events-retention',
+      { version: 1 },
+      nightlyAt0330Utc,
+      'play-events-retention',
+    );
   }
 }

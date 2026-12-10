@@ -15,6 +15,6 @@ export class StatsRollupJob implements OnApplicationBootstrap {
 
   async onApplicationBootstrap(): Promise<void> {
     this.jobQueue.process('stats-rollup', () => rollUpStats(this.prisma, new Date()));
-    await this.jobQueue.schedule('stats-rollup', { version: 1 }, everyMinute);
+    await this.jobQueue.schedule('stats-rollup', { version: 1 }, everyMinute, 'stats-rollup');
   }
 }

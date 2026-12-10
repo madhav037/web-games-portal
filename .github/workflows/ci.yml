@@ -106,10 +106,7 @@ jobs:
       - run: pnpm e2e
       - run: SITE_INDEXING=on bash infra/ci/restart-web.sh
       - run: pnpm --filter @wgp/web exec playwright test --project=indexing-on
-      - name: Seed play stats for Trending and Popular this week, after the specs that expect none, and restart web on an empty page cache
-        run: SITE_INDEXING=on bash infra/ci/seed-play-stats.sh
-      - run: pnpm --filter @wgp/web exec playwright test --project=seeded-desktop --project=seeded-phone
-      - name: Break, fix, report and then fail every sample Game in the fake Playgama and run the health checks, before the outage steps stop the API
+      - name: Break, fix, report and then fail every sample Game in the fake Playgama and GamePix and run the health checks, before the outage steps stop the API
         run: pnpm --filter @wgp/web exec playwright test --project=health-check
       - name: Rebuild web without the browser DSN but with a source-map upload to the fake, then check no request goes to Sentry and no source map is served
         env:

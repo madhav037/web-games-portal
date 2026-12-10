@@ -1,8 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
-import { blockGameHosts } from './block-game-hosts';
+import { blockGameHosts, gameHosts } from './block-game-hosts';
 import { playThenLeaveFullscreen } from './what-next';
-
-const gameHosts = /^https:\/\/([a-z0-9-]+\.)?playgama\.com\//;
 
 function holdGameHosts(page: Page, ms: number) {
   return page.route(gameHosts, async (route) => {

@@ -42,6 +42,21 @@ export class Env extends SentryEnv {
   PLAYGAMA_CLID?: string;
 
   @Expose()
+  @ValidateIf((env: Env) => Boolean(env.GAMEPIX_SID))
+  @Matches(/^\S+$/, { message: 'GAMEPIX_SID must have no spaces' })
+  GAMEPIX_SID?: string;
+
+  @Expose()
+  @ValidateIf((env: Env) => Boolean(env.GAMEPIX_FEED_URL))
+  @IsUrl(httpUrl)
+  GAMEPIX_FEED_URL?: string;
+
+  @Expose()
+  @ValidateIf((env: Env) => Boolean(env.GAMEPIX_GAME_ORIGIN))
+  @IsUrl(httpUrl)
+  GAMEPIX_GAME_ORIGIN?: string;
+
+  @Expose()
   @ValidateIf((env: Env) => Boolean(env.WEB_INTERNAL_URL))
   @IsUrl(httpUrl)
   WEB_INTERNAL_URL?: string;

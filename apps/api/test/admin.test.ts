@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { applyMigrations, createPrismaClient, type PrismaClient } from '@wgp/db';
-import { PLAYGAMA, syncFeed } from '@wgp/worker/feed-sync';
+import { syncFeed } from '@wgp/worker/feed-sync';
+import { PLAYGAMA, playgamaAdapter } from '@wgp/worker/playgama-source';
 import playgamaSample from '@wgp/worker/playgama-sample' with { type: 'json' };
 import { Redis } from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -129,7 +130,11 @@ describe('Admin API over HTTP', () => {
     applyMigrations(databaseUrl);
     prisma = createPrismaClient(databaseUrl);
     redis = new Redis(api.redis.getConnectionUrl());
-    await syncFeed(prisma, PLAYGAMA, async () => playgamaSample);
+    await syncFeed(
+      prisma,
+      PLAYGAMA,
+      playgamaAdapter(async () => playgamaSample),
+    );
   });
 
   afterAll(async () => {

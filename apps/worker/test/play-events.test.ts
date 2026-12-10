@@ -13,7 +13,8 @@ import {
 import { Job, Queue, QueueEvents } from 'bullmq';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { loadEnv } from '../src/common/env.js';
-import { PLAYGAMA, syncFeed } from '../src/feed-sync/sync-feed.js';
+import { PLAYGAMA, playgamaAdapter } from '../src/feed-sync/playgama-source.js';
+import { syncFeed } from '../src/feed-sync/sync-feed.js';
 import { deleteOldPlayEvents } from '../src/play-events-retention/delete-old-play-events.js';
 import { rollUpStats } from '../src/stats-rollup/roll-up-stats.js';
 import { createWorker } from '../src/worker.js';
@@ -56,7 +57,11 @@ describe('play events and the stats rollup', () => {
     const databaseUrl = postgres.getConnectionUri();
     applyMigrations(databaseUrl);
     prisma = createPrismaClient(databaseUrl);
-    await syncFeed(prisma, PLAYGAMA, async () => playgamaSample);
+    await syncFeed(
+      prisma,
+      PLAYGAMA,
+      playgamaAdapter(async () => playgamaSample),
+    );
     worker = await createWorker(
       loadEnv({ DATABASE_URL: databaseUrl, REDIS_URL: redis.getConnectionUrl() }),
       { [PLAYGAMA]: async () => playgamaSample },

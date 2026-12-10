@@ -1,8 +1,20 @@
 import { Logger } from '@nestjs/common';
 import type { GameStatus, PrismaClient } from '@wgp/db';
-import { PLAYGAMA } from '../feed-sync/sync-feed.js';
+import type { Env } from '../common/env.js';
+import { GAMEPIX } from '../feed-sync/gamepix-source.js';
+import { PLAYGAMA } from '../feed-sync/playgama-source.js';
 
 export const PLAYGAMA_GAME_ORIGIN = 'https://playgama.com';
+export const GAMEPIX_GAME_ORIGIN = 'https://play.gamepix.com';
+
+export type GameOrigins = Partial<Record<string, string>>;
+
+export function checkedFeeds(env: Env): GameOrigins {
+  return {
+    [PLAYGAMA]: env.PLAYGAMA_GAME_ORIGIN || PLAYGAMA_GAME_ORIGIN,
+    [GAMEPIX]: env.GAMEPIX_GAME_ORIGIN || GAMEPIX_GAME_ORIGIN,
+  };
+}
 
 const probeTimeoutMs = 15_000;
 const probesAtATime = 4;
@@ -33,10 +45,13 @@ interface GameResult {
 export async function checkFeedHealth(
   prisma: PrismaClient,
   feedName: string,
-  gameOrigin = PLAYGAMA_GAME_ORIGIN,
+  gameOrigins: GameOrigins,
 ): Promise<string[]> {
-  if (feedName !== PLAYGAMA) {
-    logger.warn(`The health check covers only the ${PLAYGAMA} Feed, so "${feedName}" is skipped`);
+  const gameOrigin = gameOrigins[feedName];
+  if (!gameOrigin) {
+    logger.warn(
+      `The health check covers only the ${Object.keys(gameOrigins).join(' and ')} Feeds, so "${feedName}" is skipped`,
+    );
     return [];
   }
   const feed = await prisma.feed.findUnique({ where: { name: feedName } });

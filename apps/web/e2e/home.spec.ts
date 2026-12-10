@@ -143,13 +143,10 @@ test.describe('at 360 px wide', () => {
     page,
   }) => {
     await page.goto('/');
-    const tiles = newThisWeek(page).getByRole('listitem');
-    const [first, second, third, fourth] = await Promise.all(
-      [0, 1, 2, 3].map((index) => tiles.nth(index).boundingBox()),
-    );
-    expect(second?.y).toBe(first?.y);
-    expect(third?.y).toBe(first?.y);
-    expect(fourth?.x).toBe(first?.x);
+    const columns = await newThisWeek(page)
+      .getByRole('list')
+      .evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(' ').length);
+    expect(columns).toBe(3);
 
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

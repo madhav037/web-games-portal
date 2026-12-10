@@ -36,12 +36,21 @@ export class BullMqJobQueue implements JobQueue {
     return job.id;
   }
 
-  async schedule<N extends JobName>(name: N, payload: JobPayloads[N], cron: string): Promise<void> {
+  async schedule<N extends JobName>(
+    name: N,
+    payload: JobPayloads[N],
+    cron: string,
+    key: string,
+  ): Promise<void> {
     await this.queue(name).upsertJobScheduler(
-      name,
+      key,
       { pattern: cron, tz: 'UTC' },
       { name, data: payload, opts: jobOptions },
     );
+  }
+
+  async unschedule(name: JobName, key: string): Promise<void> {
+    await this.queue(name).removeJobScheduler(key);
   }
 
   process<N extends JobName>(name: N, processor: JobProcessor<N>): void {

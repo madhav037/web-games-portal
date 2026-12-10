@@ -22,6 +22,11 @@ export class ReportedGamesCheckJob implements OnApplicationBootstrap {
         await this.jobQueue.add('cache-purge', { version: 1, gameSlugs });
       }
     });
-    await this.jobQueue.schedule('reported-games-check', { version: 1 }, everyQuarterHour);
+    await this.jobQueue.schedule(
+      'reported-games-check',
+      { version: 1 },
+      everyQuarterHour,
+      'reported-games-check',
+    );
   }
 }

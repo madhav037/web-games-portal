@@ -94,7 +94,13 @@ export type JobProcessor<N extends JobName> = (payload: JobPayloads[N]) => Promi
 
 export interface JobQueue {
   add<N extends JobName>(name: N, payload: JobPayloads[N]): Promise<string>;
-  schedule<N extends JobName>(name: N, payload: JobPayloads[N], cron: string): Promise<void>;
+  schedule<N extends JobName>(
+    name: N,
+    payload: JobPayloads[N],
+    cron: string,
+    key: string,
+  ): Promise<void>;
+  unschedule(name: JobName, key: string): Promise<void>;
   process<N extends JobName>(name: N, processor: JobProcessor<N>): void;
   counts(): Promise<Record<JobName, QueueCounts>>;
   close(): Promise<void>;

@@ -1,5 +1,6 @@
 import { applyMigrations, createPrismaClient, type PrismaClient } from '@wgp/db';
-import { PLAYGAMA, syncFeed } from '@wgp/worker/feed-sync';
+import { syncFeed } from '@wgp/worker/feed-sync';
+import { PLAYGAMA, playgamaAdapter } from '@wgp/worker/playgama-source';
 import playgamaSample from '@wgp/worker/playgama-sample' with { type: 'json' };
 import { Redis } from 'ioredis';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -64,7 +65,11 @@ describe('Popular and Trending rankings over HTTP', () => {
     applyMigrations(databaseUrl);
     prisma = createPrismaClient(databaseUrl);
     redis = new Redis(api.redis.getConnectionUrl());
-    await syncFeed(prisma, PLAYGAMA, async () => playgamaSample);
+    await syncFeed(
+      prisma,
+      PLAYGAMA,
+      playgamaAdapter(async () => playgamaSample),
+    );
     const feed = await prisma.feed.findUniqueOrThrow({ where: { name: PLAYGAMA } });
     await prisma.game.createMany({
       data: rankedSlugs.map((slug, index) => ({
