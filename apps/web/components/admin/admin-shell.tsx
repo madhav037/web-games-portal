@@ -1,12 +1,12 @@
 'use client';
 
-import { notFound, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { createContext, type ReactNode, use, useCallback, useEffect, useState } from 'react';
 import { forgetSignedIn } from '../../lib/account';
 import { adminApi, adminGate } from '../../lib/admin';
 import { browserApi } from '../../lib/browser-api';
 import { deviceStorage } from '../../lib/device-list';
-import { siteName } from '../../lib/site';
+import { notFoundTitle, siteName } from '../../lib/site';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { AdminSkeleton, Retry } from './admin-states';
@@ -21,7 +21,13 @@ export function useAdminRefusal(): (error: unknown) => boolean {
   return use(RecheckContext);
 }
 
-export function AdminShell({ children }: { children: ReactNode }) {
+export function AdminShell({
+  children,
+  notFoundPage,
+}: {
+  children: ReactNode;
+  notFoundPage: ReactNode;
+}) {
   const router = useRouter();
   const [state, setState] = useState<ShellState>('loading');
 
@@ -41,6 +47,10 @@ export function AdminShell({ children }: { children: ReactNode }) {
     return () => controller.abort();
   }, [load]);
 
+  useEffect(() => {
+    if (state === 'not-found') document.title = notFoundTitle;
+  }, [state]);
+
   const refused = useCallback((error: unknown) => {
     const gate = adminGate(error);
     if (gate) setState(gate);
@@ -55,7 +65,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
     router.replace('/');
   };
 
-  if (state === 'not-found') notFound();
+  if (state === 'not-found') return notFoundPage;
   const verified = state === 'verified';
 
   return (

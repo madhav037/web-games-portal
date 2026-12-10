@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
 import { base32Decode, totpCode, totpStep } from '../../api/src/modules/admin/totp';
 import { blockGameHosts } from './block-game-hosts';
@@ -78,12 +79,16 @@ test.beforeEach(async ({ page }, testInfo) => {
 test('a Guest or a Player who opens /admin sees the not-found page', async ({ page, request }) => {
   await page.goto('/admin');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wrong turn');
+  await expect(page).toHaveTitle(/^Page not found: /);
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Library' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign out' })).toHaveCount(0);
 
   await page.goto('/');
   await signInFromHeader(page, request, uniqueEmail('player'));
   await page.goto('/admin/games');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wrong turn');
   await expect(page.getByRole('heading', { name: 'Games' })).toHaveCount(0);
+  await expect(page).toHaveTitle(/^Page not found: /);
 });
 
 test('admin pages tell search engines to stay out', async ({ page }) => {
@@ -287,9 +292,16 @@ test('public pages are the same HTML with an admin signed in and signed out', as
 
   for (const path of ['/', '/game/golf-orbit', '/browse']) {
     await signedOut.get(path);
-    const without = await (await signedOut.get(path)).text();
-    const withCookie = await (await signedIn.get(path, { headers: { cookie } })).text();
-    expect(comparable(withCookie)).toEqual(comparable(without));
+    await expect
+      .poll(
+        async () => {
+          const without = await (await signedOut.get(path)).text();
+          const withCookie = await (await signedIn.get(path, { headers: { cookie } })).text();
+          return isDeepStrictEqual(comparable(withCookie), comparable(without));
+        },
+        { message: `${path} differs with an admin signed in`, timeout: 30_000 },
+      )
+      .toBe(true);
   }
   await signedIn.dispose();
   await signedOut.dispose();

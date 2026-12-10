@@ -5,16 +5,20 @@ import { PLAYGAMA, playgamaAdapter } from '@wgp/worker/playgama-source';
 import playgamaSample from '@wgp/worker/playgama-sample' with { type: 'json' };
 import { Redis } from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { type FakeGoogle, startFakeGoogle } from '../../../infra/ci/fake-google.mjs';
 import { type FakeResend, startFakeResend } from '../../../infra/ci/fake-resend.mjs';
 import { runAdminCommand } from '../src/admin-command.js';
 import { base32Decode, totpCode, totpStep } from '../src/modules/admin/totp.js';
+import { sha256 } from '../src/modules/auth/secret-token.js';
 import { captureLogs } from '@wgp/observability/testing';
+import { type GoogleSteps, googleSteps, pairOf, sessionCookie } from './google-steps.js';
 import { signInByEmail } from './sign-in.js';
 import { type StartedApi, startApi, testEnv } from './start-api.js';
 import { TestClock } from './test-clock.js';
 
 const hour = 60 * 60 * 1000;
 const stepMs = 30_000;
+const adminTotpKey = randomBytes(32).toString('base64');
 
 interface Envelope<T> {
   data: T;
@@ -47,6 +51,8 @@ describe('Admin API over HTTP', () => {
   let prisma: PrismaClient;
   let redis: Redis;
   let resend: FakeResend;
+  let google: FakeGoogle;
+  let googleSignIn: GoogleSteps;
   const clock = new TestClock();
   let nextIp = 1;
   let nextEmail = 1;
@@ -123,14 +129,26 @@ describe('Admin API over HTTP', () => {
   const actionsFor = (slug: string) =>
     prisma.adminAction.findMany({ where: { game: { slug } }, orderBy: { id: 'asc' } });
 
+  async function command(...args: string[]): Promise<{ code: number; logs: string }> {
+    let code = -1;
+    const env = testEnv(api.postgres.getConnectionUri(), api.redis.getConnectionUrl());
+    const logs = await captureLogs(async () => {
+      code = await runAdminCommand(args, env);
+    });
+    return { code, logs: JSON.stringify(logs) };
+  }
+
   beforeAll(async () => {
-    resend = await startFakeResend();
+    [resend, google] = await Promise.all([startFakeResend(), startFakeGoogle()]);
     api = await startApi([], {
       env: {
+        ...google.env,
+        GOOGLE_CLIENT_ID: 'fake-client-id.apps.googleusercontent.com',
+        GOOGLE_CLIENT_SECRET: 'fake-client-secret',
         RESEND_BASE_URL: resend.url,
         RESEND_API_KEY: 're_test_fake',
         RESEND_FROM: 'playnest <sign-in@example.com>',
-        ADMIN_TOTP_KEY: randomBytes(32).toString('base64'),
+        ADMIN_TOTP_KEY: adminTotpKey,
       },
       clock,
     });
@@ -138,6 +156,7 @@ describe('Admin API over HTTP', () => {
     applyMigrations(databaseUrl);
     prisma = createPrismaClient(databaseUrl);
     redis = new Redis(api.redis.getConnectionUrl());
+    googleSignIn = googleSteps(api.baseUrl, google.url, () => `198.51.100.${nextIp++ % 250}`);
     await syncFeed(
       prisma,
       PLAYGAMA,
@@ -149,7 +168,7 @@ describe('Admin API over HTTP', () => {
     redis?.disconnect();
     await prisma?.$disconnect();
     await api?.stop();
-    await resend?.stop();
+    await Promise.all([resend?.stop(), google?.stop()]);
   });
 
   describe('the guard', () => {
@@ -852,15 +871,6 @@ describe('Admin API over HTTP', () => {
   });
 
   describe('the admin commands', () => {
-    async function command(...args: string[]): Promise<{ code: number; logs: string }> {
-      let code = -1;
-      const env = testEnv(api.postgres.getConnectionUri(), api.redis.getConnectionUrl());
-      const logs = await captureLogs(async () => {
-        code = await runAdminCommand(args, env);
-      });
-      return { code, logs: JSON.stringify(logs) };
-    }
-
     it('grants, resets and revokes the admin role without logging the email', async () => {
       const { cookie, email } = await player();
       const granted = await command('grant', email.toUpperCase());
@@ -891,6 +901,187 @@ describe('Admin API over HTTP', () => {
       expect(missing.code).toBe(1);
       expect(missing.logs).not.toContain('nobody-here');
       expect((await command('promote', 'someone@example.com')).code).toBe(2);
+    });
+  });
+
+  describe('the security pass', () => {
+    const cachedSession = async (cookie: string) =>
+      redis.exists(`session:${sha256(cookie.split('=')[1] ?? '')}`);
+
+    it('asks an admin signed in with Google for two-factor too', async () => {
+      const email = `google-admin${nextEmail++}@example.com`;
+      const cookie = pairOf(await googleSignIn.signIn(email), sessionCookie) ?? '';
+      expect(cookie).not.toBe('');
+      await prisma.user.update({ where: { email }, data: { role: 'admin' } });
+      expect(await errorCode(await call('GET', '/v1/admin/games', cookie))).toBe(
+        'SECOND_FACTOR_SETUP_REQUIRED',
+      );
+
+      const secret = await setUp(cookie);
+      expect((await enable(cookie, codeAt(secret))).status).toBe(200);
+      clock.advance(stepMs);
+      const again = pairOf(await googleSignIn.signIn(email), sessionCookie) ?? '';
+      expect(again).not.toBe('');
+      expect(await errorCode(await call('GET', '/v1/admin/games', again))).toBe(
+        'SECOND_FACTOR_REQUIRED',
+      );
+      expect((await verify(again, codeAt(secret))).status).toBe(200);
+      expect((await call('GET', '/v1/admin/games', again)).status).toBe(200);
+    });
+
+    it("verifies only the session that entered the code, not the admin's other devices", async () => {
+      const { email, secret } = await enrolledAdmin();
+      const laptop = await signInByEmail(call, resend, email);
+      const tablet = await signInByEmail(call, resend, email);
+
+      expect((await verify(laptop, codeAt(secret))).status).toBe(200);
+
+      expect(await secondFactorState(laptop)).toBe('verified');
+      expect(await secondFactorState(tablet)).toBe('required');
+      const hidden = await call('POST', '/v1/admin/games/golf-orbit/hide', tablet);
+      expect(hidden.status).toBe(403);
+      expect(await errorCode(hidden)).toBe('SECOND_FACTOR_REQUIRED');
+    });
+
+    it('asks every device for a code from the new set-up after a two-factor reset', async () => {
+      const { cookie: phone, email, secret } = await enrolledAdmin();
+      const laptop = await signInByEmail(call, resend, email);
+      expect((await verify(laptop, codeAt(secret))).status).toBe(200);
+
+      expect((await command('reset-2fa', email)).code).toBe(0);
+      const replacement = await setUp(phone);
+      expect((await enable(phone, codeAt(replacement))).status).toBe(200);
+
+      expect(await secondFactorState(phone)).toBe('verified');
+      expect(await secondFactorState(laptop)).toBe('required');
+      expect(await errorCode(await call('GET', '/v1/admin/games', laptop))).toBe(
+        'SECOND_FACTOR_REQUIRED',
+      );
+    });
+
+    it('sees a role change at once and ends every session on revoke, despite the session cache', async () => {
+      const { cookie: phone, email, secret } = await enrolledAdmin();
+      const laptop = await signInByEmail(call, resend, email);
+      expect((await verify(laptop, codeAt(secret))).status).toBe(200);
+      for (const cookie of [phone, laptop]) {
+        expect((await call('GET', '/v1/admin/games', cookie)).status).toBe(200);
+        expect(await cachedSession(cookie)).toBe(1);
+      }
+
+      await prisma.user.update({ where: { email }, data: { role: 'player' } });
+      expect(await errorCode(await call('GET', '/v1/admin/games', phone))).toBe('NOT_FOUND');
+      await prisma.user.update({ where: { email }, data: { role: 'admin' } });
+      expect((await call('GET', '/v1/admin/games', phone)).status).toBe(200);
+
+      expect((await command('revoke', email)).code).toBe(0);
+      for (const cookie of [phone, laptop]) {
+        expect(await cachedSession(cookie)).toBe(0);
+        expect(await errorCode(await call('GET', '/v1/admin/games', cookie))).toBe('NOT_SIGNED_IN');
+        expect((await call('GET', '/v1/me', cookie)).status).toBe(401);
+      }
+    });
+
+    it("drops the role and the two-factor set-up when an admin's Account is deleted", async () => {
+      const { cookie, email } = await enrolledAdmin();
+      const { id } = await prisma.user.findUniqueOrThrow({ where: { email } });
+
+      expect((await call('DELETE', '/v1/me', cookie)).status).toBe(204);
+
+      expect((await prisma.user.findUniqueOrThrow({ where: { id } })).role).toBe('player');
+      expect(await prisma.adminSecondFactor.count({ where: { userId: id } })).toBe(0);
+      const again = await signInByEmail(call, resend, email);
+      expect(await errorCode(await call('GET', '/v1/admin/me', again))).toBe('NOT_FOUND');
+    });
+
+    it('writes no email, key, code, cookie, IP or secret to the logs', async () => {
+      const email = `log-sample${nextEmail++}@example.com`;
+      const ip = '192.0.2.77';
+      const fromIp = (method: string, path: string, cookie?: string, body?: unknown) =>
+        call(method, path, cookie, body, { 'x-forwarded-for': ip });
+      const runCommand = (...args: string[]) =>
+        runAdminCommand(
+          args,
+          testEnv(api.postgres.getConnectionUri(), api.redis.getConnectionUrl()),
+        );
+      const codes: string[] = [];
+      const codeAtLogged = (secret: Buffer, offsetSteps = 0) => {
+        const code = codeAt(secret, offsetSteps);
+        codes.push(code);
+        return code;
+      };
+      let key = '';
+      let phone = '';
+      let laptop = '';
+      let storedSecret = Buffer.alloc(0);
+
+      const lines = await captureLogs(async () => {
+        phone = await signInByEmail(fromIp, resend, email);
+        expect(await runCommand('grant', email)).toBe(0);
+        const setup = await fromIp('POST', '/v1/admin/second-factor/setup', phone);
+        key = ((await setup.json()) as Envelope<Setup>).data.key;
+        const secret = base32Decode(key);
+        const wrong = codeAtLogged(secret, 3);
+        expect(
+          (await fromIp('POST', '/v1/admin/second-factor/enable', phone, { code: wrong })).status,
+        ).toBe(400);
+        const enabling = { code: codeAtLogged(secret) };
+        expect(
+          (await fromIp('POST', '/v1/admin/second-factor/enable', phone, enabling)).status,
+        ).toBe(200);
+        const used = await fromIp('POST', '/v1/admin/second-factor/verify', phone, enabling);
+        expect(used.status).toBe(400);
+        storedSecret = Buffer.from(
+          (await prisma.adminSecondFactor.findFirstOrThrow({ where: { user: { email } } }))
+            .secretCiphertext,
+        );
+        clock.advance(stepMs);
+        laptop = await signInByEmail(fromIp, resend, email);
+        const verifying = { code: codeAtLogged(secret) };
+        expect(
+          (await fromIp('POST', '/v1/admin/second-factor/verify', laptop, verifying)).status,
+        ).toBe(200);
+        for (const action of ['hide', 'show']) {
+          expect(
+            (await fromIp('POST', `/v1/admin/games/golf-orbit/${action}`, laptop)).status,
+          ).toBe(200);
+        }
+        const text = { description: `Ours, by ${email}`, howToPlay: null };
+        expect((await fromIp('PUT', '/v1/admin/games/golf-orbit/text', laptop, text)).status).toBe(
+          200,
+        );
+        expect(
+          (
+            await fromIp('PUT', '/v1/admin/games/golf-orbit/text', laptop, {
+              description: null,
+              howToPlay: null,
+            })
+          ).status,
+        ).toBe(200);
+        expect(await runCommand('reset-2fa', email)).toBe(0);
+        expect(await runCommand('revoke', email)).toBe(0);
+      });
+
+      const logged = JSON.stringify(lines);
+      expect(lines.some((line) => JSON.stringify(line).includes('admin-action'))).toBe(true);
+      const secrets = [
+        email,
+        email.split('@')[0] ?? '',
+        ip,
+        key,
+        phone.split('=')[1] ?? '',
+        laptop.split('=')[1] ?? '',
+        adminTotpKey,
+        storedSecret.toString('base64'),
+        storedSecret.toString('hex'),
+      ];
+      for (const secret of secrets) {
+        expect(secret.length).toBeGreaterThan(4);
+        expect(logged).not.toContain(secret);
+      }
+      expect(codes).toHaveLength(3);
+      for (const code of codes) {
+        expect(logged).not.toMatch(new RegExp(`(^|[^0-9])${code}([^0-9]|$)`));
+      }
     });
   });
 });
