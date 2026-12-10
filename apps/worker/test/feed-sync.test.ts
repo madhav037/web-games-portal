@@ -82,7 +82,7 @@ describe('feed-sync job', () => {
   });
 
   beforeEach(async () => {
-    await prisma.$executeRaw`TRUNCATE favorites, play_history, challenges, game_categories, game_tags, categories, tags, feed_sync_runs, games, feeds`;
+    await prisma.$executeRaw`TRUNCATE admin_actions, favorites, play_history, challenges, game_categories, game_tags, categories, tags, feed_sync_runs, games, feeds`;
     await cachePurgeQueue.obliterate({ force: true });
     catalog = playgamaSample;
     downloadError = undefined;
