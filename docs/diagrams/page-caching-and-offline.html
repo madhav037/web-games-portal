@@ -11,7 +11,7 @@
       <h1>Page caching, outages and offline (spec 6)</h1>
       <p class="meta">
         UML sequence and activity diagrams · updated 2026-12-09 · source:
-        <code>docs/adr/0010-cache-api-reads-not-pages.md</code>, <code>docs/technical-design.md</code>
+        <code>docs/adr/0011-cache-api-reads-not-pages.md</code>, <code>docs/technical-design.md</code>
         §8, §11, §12, §21
       </p>
 
@@ -150,7 +150,7 @@
           <li>
             <b><code>web</code> returns the full page with a 200.</b> It goes out as
             <code>private, no-store</code>, so no CDN keeps the HTML yet; edge caching of pages is
-            decided with the hosting decision (T9/T16, ADR 0010).
+            decided with the hosting decision (T9/T16, ADR 0011).
           </li>
           <li>
             <b>After a Feed sync that changed at least one Game, the worker's

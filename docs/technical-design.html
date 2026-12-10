@@ -329,7 +329,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
       <ol class="seq">
         <li>Browser → Cloudflare. If cached, returned immediately.</li>
         <li>If not cached: <code>web</code> renders it, calling the API (Redis, then Postgres).</li>
-        <li>Cached at Cloudflare with <code>s-maxage</code> + <code>stale-while-revalidate</code>. Until the hosting decision, <code>web</code> caches the API's answers instead and pages are <code>private, no-store</code> (ADR 0010).</li>
+        <li>Cached at Cloudflare with <code>s-maxage</code> + <code>stale-while-revalidate</code>. Until the hosting decision, <code>web</code> caches the API's answers instead and pages are <code>private, no-store</code> (ADR 0011).</li>
         <li>Signed-in parts load in the browser afterwards, so pages stay cacheable.</li>
       </ol></div>
     <div class="panel"><h3>Playing a game</h3>
@@ -402,7 +402,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
     <table>
       <thead><tr><th>Topic</th><th>Decision</th></tr></thead>
       <tbody>
-        <tr><td>Rendering</td><td>Server-rendered on each request. Public catalog reads use Next's data cache: fresh 10 min, refreshed in the background and right after a Feed sync changes a Game; last good data kept while the API is down. Search not cached. Replaces the planned page ISR (ADR 0010). Personal parts: in the browser.</td></tr>
+        <tr><td>Rendering</td><td>Server-rendered on each request. Public catalog reads use Next's data cache: fresh 10 min, refreshed in the background and right after a Feed sync changes a Game; last good data kept while the API is down. Search not cached. Replaces the planned page ISR (ADR 0011). Personal parts: in the browser.</td></tr>
         <tr><td>Data access</td><td><b>Only through the generated API client.</b> No database access from Next.js.</td></tr>
         <tr><td>Styling</td><td>Tailwind; our own brand tokens; components chosen by the developer. Design system: the spec 2 box below and <code>apps/web/DESIGN.md</code></td></tr>
         <tr><td>PWA</td><td>Manifest, <b>hand-written</b> service worker, no library: caches the offline page, icons, manifest and hashed static files, <b>never HTML or API data</b>; offline page only on a network failure; registered after <code>load</code>. Install prompt after a second visit and after a game, once</td></tr>
@@ -560,7 +560,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
   <div class="layers">
     <div class="layer"><b>Browser + service worker</b><span class="small">Site shell, JS, CSS, fonts, icons</span><span class="ttl">long · new file names per release</span></div>
     <div class="layer"><b>Cloudflare edge</b><span class="small">Pages, thumbnails, public JSON; purged when a game changes</span><span class="ttl">pages 5–15 min + SWR · images 30 d</span></div>
-    <div class="layer"><b>Next.js data cache</b><span class="small">API answers for public pages (not search); last good copy kept while the API is down; refreshed after a Feed sync (ADR 0010)</span><span class="ttl">10 min</span></div>
+    <div class="layer"><b>Next.js data cache</b><span class="small">API answers for public pages (not search); last good copy kept while the API is down; refreshed after a Feed sync (ADR 0011)</span><span class="ttl">10 min</span></div>
     <div class="layer"><b>Redis</b><span class="small">Trending, categories, game details, search, sessions, counters</span><span class="ttl">1–10 min</span></div>
     <div class="layer"><b>PostgreSQL</b><span class="small">Source of truth</span><span class="ttl">—</span></div>
   </div>

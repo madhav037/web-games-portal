@@ -12,7 +12,7 @@ import { isIndexableTag, pageMetadata } from '../../../lib/seo';
 import { siteName } from '../../../lib/site';
 import { listingPageGraph } from '../../../lib/structured-data';
 
-// shortcut: rendered on every request so the build needs no running API (catalog reads are cached instead, ADR 0010), revisit page ISR or edge caching at the hosting decision (T9/T16)
+// shortcut: rendered on every request so the build needs no running API (catalog reads are cached instead, ADR 0011), revisit page ISR or edge caching at the hosting decision (T9/T16)
 export const dynamic = 'force-dynamic';
 
 type Props = {
