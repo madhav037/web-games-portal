@@ -28,11 +28,16 @@ export interface StatsRollupPayloadV1 {
   version: 1;
 }
 
+export interface PlayEventsRetentionPayloadV1 {
+  version: 1;
+}
+
 export interface JobPayloads {
   'feed-sync': FeedSyncPayloadV1;
   'cache-purge': CachePurgePayloadV1;
   'play-events': PlayEventsPayloadV1;
   'stats-rollup': StatsRollupPayloadV1;
+  'play-events-retention': PlayEventsRetentionPayloadV1;
 }
 
 export type JobName = keyof JobPayloads;

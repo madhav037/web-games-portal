@@ -14,6 +14,7 @@ import { FeedSyncJob } from './feed-sync/feed-sync.job.js';
 import { type CatalogSource, playgamaCatalogSource } from './feed-sync/playgama-source.js';
 import { PLAYGAMA } from './feed-sync/sync-feed.js';
 import { PlayEventsJob } from './play-events/play-events.job.js';
+import { PlayEventsRetentionJob } from './play-events-retention/play-events-retention.job.js';
 import { StatsRollupJob } from './stats-rollup/stats-rollup.job.js';
 
 @Module({})
@@ -46,6 +47,7 @@ export class AppModule implements OnApplicationShutdown {
         CachePurgeJob,
         PlayEventsJob,
         StatsRollupJob,
+        PlayEventsRetentionJob,
       ],
     };
   }

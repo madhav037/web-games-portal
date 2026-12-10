@@ -14,6 +14,7 @@ import { Job, Queue, QueueEvents } from 'bullmq';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { loadEnv } from '../src/common/env.js';
 import { PLAYGAMA, syncFeed } from '../src/feed-sync/sync-feed.js';
+import { deleteOldPlayEvents } from '../src/play-events-retention/delete-old-play-events.js';
 import { rollUpStats } from '../src/stats-rollup/roll-up-stats.js';
 import { createWorker } from '../src/worker.js';
 import playgamaSample from './fixtures/playgama-sample.json' with { type: 'json' };
@@ -61,7 +62,7 @@ describe('play events and the stats rollup', () => {
       { [PLAYGAMA]: async () => playgamaSample },
     );
     jobQueue = new BullMqJobQueue(redis.getConnectionUrl(), () => undefined);
-    for (const name of ['play-events', 'stats-rollup'] as const) {
+    for (const name of ['play-events', 'stats-rollup', 'play-events-retention'] as const) {
       const connection = { url: redis.getConnectionUrl() };
       const events = new QueueEvents(name, { connection });
       await events.waitUntilReady();
@@ -82,7 +83,7 @@ describe('play events and the stats rollup', () => {
     await prisma.$executeRaw`TRUNCATE play_events, game_stats_daily`;
   });
 
-  async function run<N extends 'play-events' | 'stats-rollup'>(
+  async function run<N extends 'play-events' | 'stats-rollup' | 'play-events-retention'>(
     name: N,
     payload: JobPayloads[N],
   ): Promise<void> {
@@ -296,6 +297,51 @@ describe('play events and the stats rollup', () => {
         { slug: 'golf-orbit', date: '2026-02-28', plays: 2, minutes: 0 },
         { slug: 'master-chess', date: '2026-03-01', plays: 1, minutes: 0 },
       ]);
+    });
+  });
+
+  describe('the play-events-retention job', () => {
+    const dayMs = 24 * 60 * 60 * 1000;
+    const daysAgo = (now: Date, days: number, extraMs = 0) =>
+      new Date(now.getTime() - days * dayMs - extraMs).toISOString();
+
+    it('deletes raw events older than 30 days, keeps newer ones and every daily stats row', async () => {
+      const now = new Date();
+      await insertEvents(daysAgo(now, 45), [playStart('golf-orbit')]);
+      await insertEvents(daysAgo(now, 30, 60_000), [playStart('golf-orbit')]);
+      await insertEvents(daysAgo(now, 30, -60_000), [playStart('master-chess')]);
+      await insertEvents(daysAgo(now, 1), [playStart('master-chess')]);
+      await rollUpStats(prisma, new Date(daysAgo(now, 45)));
+      await rollUpStats(prisma, new Date(daysAgo(now, 1)));
+      const statsBefore = await statsRows();
+
+      await run('play-events-retention', { version: 1 });
+
+      expect((await storedEvents()).map(({ ts }) => ts.toISOString()).sort()).toEqual([
+        daysAgo(now, 30, -60_000),
+        daysAgo(now, 1),
+      ]);
+      expect(statsBefore).toHaveLength(2);
+      expect(await statsRows()).toEqual(statsBefore);
+    });
+
+    it('deletes in batches until no old event is left, and a second run changes nothing', async () => {
+      const now = new Date('2026-03-01T03:00:00.000Z');
+      await insertEvents('2026-01-15T12:00:00.000Z', [
+        playStart('golf-orbit'),
+        playStart('golf-orbit'),
+        playStart('master-chess'),
+        playStart('master-chess'),
+        playStart('master-chess'),
+      ]);
+      await insertEvents('2026-02-27T12:00:00.000Z', [playStart('golf-orbit')]);
+
+      await deleteOldPlayEvents(prisma, now, 2);
+      const kept = await storedEvents();
+      await deleteOldPlayEvents(prisma, now, 2);
+
+      expect(kept.map(({ ts }) => ts.toISOString())).toEqual(['2026-02-27T12:00:00.000Z']);
+      expect(await storedEvents()).toEqual(kept);
     });
   });
 });
