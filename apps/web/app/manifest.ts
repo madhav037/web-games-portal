@@ -1,10 +1,9 @@
 import type { MetadataRoute } from 'next';
-import { appIconSizes } from '../lib/app-icon';
+import { appIconSizes, largestAppIconSize as largest } from '../lib/app-icon';
 import { siteName } from '../lib/site';
 import { tokenColour } from '../lib/tokens';
 
 export default function manifest(): MetadataRoute.Manifest {
-  const largest = Math.max(...appIconSizes);
   return {
     name: siteName,
     short_name: siteName,

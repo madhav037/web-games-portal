@@ -78,6 +78,8 @@ export function pageMetadata(
   };
 }
 
+export const gamePath = (slug: string) => `/game/${slug}`;
+
 export function absoluteUrl(path: string, siteUrl = readSiteUrl(process.env.SITE_URL)): string {
   return new URL(path, siteUrl).href.replace(/\/$/, '');
 }
@@ -87,7 +89,7 @@ export function gameSitemap(
   siteUrl?: string,
 ): MetadataRoute.Sitemap {
   return games.map(({ slug, updatedAt }) => ({
-    url: absoluteUrl(`/game/${slug}`, siteUrl),
+    url: absoluteUrl(gamePath(slug), siteUrl),
     lastModified: updatedAt,
   }));
 }

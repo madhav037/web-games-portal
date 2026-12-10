@@ -1,13 +1,11 @@
 import type { Game, GameDetail } from '@wgp/api-contract';
-import { appIconSizes } from './app-icon';
+import { largestAppIconSize } from './app-icon';
 import { listingPageSize } from './games';
-import { absoluteUrl } from './seo';
+import { absoluteUrl, gamePath } from './seo';
 import { siteName } from './site';
 
 type Step = { name: string; path: string };
 type ListedGame = Pick<Game, 'slug' | 'title'>;
-
-const gamePath = (slug: string) => `/game/${slug}`;
 
 function videoGame(game: GameDetail, siteUrl?: string) {
   return {
@@ -69,7 +67,7 @@ export function homePageGraph(siteUrl?: string) {
       '@type': 'Organization',
       name: siteName,
       url,
-      logo: absoluteUrl(`/icon/${Math.max(...appIconSizes)}`, siteUrl),
+      logo: absoluteUrl(`/icon/${largestAppIconSize}`, siteUrl),
     },
     {
       '@type': 'WebSite',

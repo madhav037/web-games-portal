@@ -11,6 +11,8 @@ import {
   validateSync,
 } from 'class-validator';
 
+const httpUrl = { protocols: ['http', 'https'], require_protocol: true, require_tld: false };
+
 export class Env {
   @Expose()
   @IsUrl({ protocols: ['postgres', 'postgresql'], require_protocol: true, require_tld: false })
@@ -22,7 +24,7 @@ export class Env {
 
   @Expose()
   @IsOptional()
-  @IsUrl({ protocols: ['http', 'https'], require_protocol: true, require_tld: false })
+  @IsUrl(httpUrl)
   PLAYGAMA_EXPORT_URL?: string;
 
   @Expose()
@@ -32,7 +34,7 @@ export class Env {
 
   @Expose()
   @ValidateIf((env: Env) => Boolean(env.WEB_INTERNAL_URL))
-  @IsUrl({ protocols: ['http', 'https'], require_protocol: true, require_tld: false })
+  @IsUrl(httpUrl)
   WEB_INTERNAL_URL?: string;
 
   @Expose()
@@ -42,7 +44,7 @@ export class Env {
 
   @Expose()
   @ValidateIf((env: Env) => Boolean(env.SITE_URL))
-  @IsUrl({ protocols: ['http', 'https'], require_protocol: true, require_tld: false })
+  @IsUrl(httpUrl)
   SITE_URL?: string;
 
   @Expose()
@@ -59,7 +61,7 @@ export class Env {
 
   @Expose()
   @ValidateIf((env: Env) => Boolean(env.INDEXNOW_ENDPOINT))
-  @IsUrl({ protocols: ['http', 'https'], require_protocol: true, require_tld: false })
+  @IsUrl(httpUrl)
   INDEXNOW_ENDPOINT?: string;
 }
 

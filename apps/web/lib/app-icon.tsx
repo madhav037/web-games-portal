@@ -3,6 +3,7 @@ import { siteName } from './site';
 import { tokenColour } from './tokens';
 
 export const appIconSizes = [192, 512];
+export const largestAppIconSize = Math.max(...appIconSizes);
 
 // shortcut: a placeholder monogram on the brand tokens, replace with drawn icon art once the brand name is decided (B13)
 export function appIcon(size: number): ImageResponse {
