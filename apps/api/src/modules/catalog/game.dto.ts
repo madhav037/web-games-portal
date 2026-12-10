@@ -183,3 +183,30 @@ export class SearchGamesQuery {
   @Max(48)
   limit: number = 24;
 }
+
+@ApiSchema({ name: 'RankedGame' })
+export class RankedGameDto extends GameDto {
+  @ApiProperty({ type: 'integer', description: 'Plays in the ranking window' })
+  plays!: number;
+
+  @ApiProperty({ type: 'integer', description: 'Minutes played in the ranking window' })
+  minutes!: number;
+}
+
+@ApiSchema({ name: 'RankedGameList' })
+export class RankedGameList {
+  @ApiProperty({ type: [RankedGameDto] })
+  data!: RankedGameDto[];
+
+  @ApiProperty({ description: '`nextCursor` is always null: a ranking is one short page' })
+  meta!: PageMeta;
+}
+
+export class RankedGamesQuery {
+  @ApiPropertyOptional({ type: 'integer', minimum: 1, maximum: 24, default: 12 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(24)
+  limit: number = 12;
+}

@@ -8,6 +8,7 @@ import {
 import { ErrorResponse } from '../../common/api-schemas.js';
 import type { Page } from '../../common/page.js';
 import { CatalogService } from './catalog.service.js';
+import { RankingsService } from './rankings.service.js';
 import { type CatalogSummaryDto, CatalogSummaryResponse } from './catalog-summary.dto.js';
 import { CategoryList, type CategorySummaryDto } from './category.dto.js';
 import { ListTagsQuery, type TagDto, TagList, TagResponse } from './tag.dto.js';
@@ -18,6 +19,9 @@ import {
   GameResponse,
   ListGamesQuery,
   RandomGameResponse,
+  type RankedGameDto,
+  RankedGameList,
+  RankedGamesQuery,
   SearchGamesQuery,
   type SimilarGameDto,
   SimilarGameList,
@@ -29,7 +33,10 @@ const catalogCacheControl = 'public, max-age=60, s-maxage=300, stale-while-reval
 @Controller()
 @ApiDefaultResponse({ description: 'Error', type: ErrorResponse })
 export class CatalogController {
-  constructor(private readonly catalog: CatalogService) {}
+  constructor(
+    private readonly catalog: CatalogService,
+    private readonly rankings: RankingsService,
+  ) {}
 
   @Get('games')
   @Header('Cache-Control', catalogCacheControl)
@@ -52,6 +59,30 @@ export class CatalogController {
   })
   getTodaysPick(): Promise<GameDetailDto> {
     return this.catalog.getTodaysPick();
+  }
+
+  @Get('popular-games')
+  @Header('Cache-Control', catalogCacheControl)
+  @ApiOkResponse({
+    description:
+      'Popular this week: active Games with the most minutes played over the last 7 days; empty until 6 Games qualify',
+    type: RankedGameList,
+  })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
+  listPopularGames(@Query() { limit }: RankedGamesQuery): Promise<Page<RankedGameDto>> {
+    return this.rankings.listPopular(limit);
+  }
+
+  @Get('trending-games')
+  @Header('Cache-Control', catalogCacheControl)
+  @ApiOkResponse({
+    description:
+      'Trending: active Games with the biggest rise in plays over the last 2 days; empty until 6 Games qualify',
+    type: RankedGameList,
+  })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
+  listTrendingGames(@Query() { limit }: RankedGamesQuery): Promise<Page<RankedGameDto>> {
+    return this.rankings.listTrending(limit);
   }
 
   @Get('random-game')

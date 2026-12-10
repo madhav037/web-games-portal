@@ -16,7 +16,7 @@ import type {
   SimilarGamesQuery,
 } from './game.dto.js';
 
-const gameFields = {
+export const gameFields = {
   slug: true,
   title: true,
   embedUrl: true,

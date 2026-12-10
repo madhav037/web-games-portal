@@ -139,6 +139,112 @@
         ]
       }
     },
+    "/v1/popular-games": {
+      "get": {
+        "operationId": "CatalogController_listPopularGames",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 24,
+              "default": 12,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Popular this week: active Games with the most minutes played over the last 7 days; empty until 6 Games qualify",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankedGameList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Catalog"
+        ]
+      }
+    },
+    "/v1/trending-games": {
+      "get": {
+        "operationId": "CatalogController_listTrendingGames",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 24,
+              "default": 12,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Trending: active Games with the biggest rise in plays over the last 2 days; empty until 6 Games qualify",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankedGameList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Catalog"
+        ]
+      }
+    },
     "/v1/random-game": {
       "get": {
         "operationId": "CatalogController_getRandomGame",
@@ -1110,6 +1216,86 @@
         },
         "required": [
           "data"
+        ]
+      },
+      "RankedGame": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "embedUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "thumbnailUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "squareThumbnailUrl": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true,
+            "description": "Square art for tiles; fall back to thumbnailUrl when missing"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the Feed last changed the Game"
+          },
+          "featured": {
+            "type": "boolean",
+            "description": "Hand-picked for the home page"
+          },
+          "plays": {
+            "type": "integer",
+            "description": "Plays in the ranking window"
+          },
+          "minutes": {
+            "type": "integer",
+            "description": "Minutes played in the ranking window"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "embedUrl",
+          "thumbnailUrl",
+          "publishedAt",
+          "updatedAt",
+          "featured",
+          "plays",
+          "minutes"
+        ]
+      },
+      "RankedGameList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RankedGame"
+            }
+          },
+          "meta": {
+            "description": "`nextCursor` is always null: a ranking is one short page",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PageMeta"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ]
       },
       "RandomGameResponse": {
