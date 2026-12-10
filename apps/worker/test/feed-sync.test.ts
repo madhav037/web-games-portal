@@ -53,8 +53,11 @@ describe('feed-sync job', () => {
   let healthCheckQueue: Queue;
   let catalog: unknown[];
   let downloadError: Error | undefined;
+  let deadGamePages: Set<string>;
   let stderr: MockInstance<typeof process.stderr.write>;
-  const gamePages = createServer((_request, response) => response.writeHead(200).end());
+  const gamePages = createServer((request, response) =>
+    response.writeHead(deadGamePages.has(request.url ?? '') ? 404 : 200).end(),
+  );
 
   beforeAll(async () => {
     [postgres, redis] = await Promise.all([
@@ -93,6 +96,7 @@ describe('feed-sync job', () => {
     await healthCheckQueue.obliterate({ force: true });
     catalog = playgamaSample;
     downloadError = undefined;
+    deadGamePages = new Set();
     stderr = vi.spyOn(process.stderr, 'write');
   });
 
@@ -474,7 +478,7 @@ describe('feed-sync job', () => {
     return games.map((game) => [game.feedGameId, game.status, game.hiddenReason]);
   }
 
-  it('never changes a manual or broken Game, whether filtered, clean or gone from the download', async () => {
+  it('never changes a manual Game, and lets a sync reason replace broken while a clean broken Game stays broken', async () => {
     const entries = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((id) => playgamaEntry(id));
     catalog = [...entries, playgamaEntry('x'), playgamaEntry('y')];
     await syncFeed('Playgama');
@@ -484,22 +488,29 @@ describe('feed-sync job', () => {
     await set('b', { status: 'hidden', hiddenReason: 'manual' });
     await set('x', { status: 'hidden', hiddenReason: 'manual' });
     await set('c', { status: 'broken' });
+    await set('d', { status: 'broken' });
     await set('y', { status: 'broken' });
+    deadGamePages.add('/export/game/game-c');
 
     catalog = [
       playgamaEntry('a'),
       playgamaEntry('b', { title: 'Skibidi Mansion' }),
-      ...entries.slice(2),
+      playgamaEntry('c'),
+      playgamaEntry('d', { title: 'Skibidi Tower' }),
+      ...entries.slice(4),
     ];
     await syncFeed('Playgama');
     await syncFeed('Playgama');
 
-    expect((await statuses()).filter(([id]) => ['a', 'b', 'c', 'x', 'y'].includes(id))).toEqual([
+    expect(
+      (await statuses()).filter(([id]) => ['a', 'b', 'c', 'd', 'x', 'y'].includes(id)),
+    ).toEqual([
       ['a', 'hidden', 'manual'],
       ['b', 'hidden', 'manual'],
       ['c', 'broken', null],
+      ['d', 'hidden', 'brand'],
       ['x', 'hidden', 'manual'],
-      ['y', 'broken', null],
+      ['y', 'hidden', 'removedFromFeed'],
     ]);
   });
 

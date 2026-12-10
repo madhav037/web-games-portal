@@ -178,7 +178,10 @@
             <code>PLAYGAMA_CLID</code> is set. Games missing from the download are Hidden as
             <code>removed-from-feed</code>. Each Game in the download, Hidden or not, has its Category
             and Tag links replaced to match it; a Game whose links did not change is left alone. A
-            Game a person hid (<code>manual</code>) never has its status or reason changed.
+            Game a person hid (<code>manual</code>) never has its status or reason changed. A
+            <code>broken</code> Game that a filter now catches, or that left the Feed, becomes Hidden
+            with that reason; a <code>broken</code> Game with no such reason stays broken until the
+            health check brings it back.
           </li>
           <li>
             <b>The run is recorded</b> in <code>feed_sync_runs</code> with its valid entries and the
@@ -191,8 +194,10 @@
             <code>cache-purge</code> job with the changed Games' slugs, so <code>web</code> marks its
             cached catalog data stale at once (see <code>page-caching-and-offline.html</code>). A run
             that changed nothing queues none. Every run, ok or failed, also queues one
-            <code>health-check</code> job for the Feed, which probes each active Game's page and marks
-            a Game that fails twice <code>broken</code>.
+            <code>health-check</code> job for the Feed, which probes each active and broken Game's page,
+            marks a Game that fails twice <code>broken</code> and makes a broken Game that answers
+            again <code>active</code>. When more than 20% fail, it marks none broken (safety stop) but
+            still brings Games back.
           </li>
         </ol>
       </figure>
