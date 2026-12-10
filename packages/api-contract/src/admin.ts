@@ -14,6 +14,11 @@ export type HiddenReason = Schemas['HiddenReason'];
 export type ListAdminGamesQuery = NonNullable<
   paths['/v1/admin/games']['get']['parameters']['query']
 >;
+export type AdminReportedGame = Schemas['AdminReportedGame'];
+export type ReportReasonKey = Schemas['ReportReasonKey'];
+export type ListAdminReportsQuery = NonNullable<
+  paths['/v1/admin/reports']['get']['parameters']['query']
+>;
 
 export function createAdminApiClient(options: ClientOptions) {
   const client = createClient<paths>(options);
@@ -45,6 +50,18 @@ export function createAdminApiClient(options: ClientOptions) {
     async showGame(slug: string): Promise<AdminGameDetail> {
       return unwrap(
         await client.POST('/v1/admin/games/{slug}/show', { params: { path: { slug } } }),
+      ).data;
+    },
+    async listAdminReports(
+      query: ListAdminReportsQuery = {},
+    ): Promise<Schemas['AdminReportQueue']> {
+      return unwrap(await client.GET('/v1/admin/reports', { params: { query } }));
+    },
+    async resolveReports(slug: string): Promise<Schemas['ResolvedReports']> {
+      return unwrap(
+        await client.POST('/v1/admin/games/{slug}/reports/resolve', {
+          params: { path: { slug } },
+        }),
       ).data;
     },
   };
