@@ -35,6 +35,8 @@ async function openSetUp(page: Page, request: APIRequestContext): Promise<string
 async function turnOnTwoFactor(page: Page, key: string) {
   await page.getByLabel('Type the six-digit code the app shows').fill(codeFor(key));
   await page.getByRole('button', { name: 'Turn on two-factor' }).click();
+  await expect(page).toHaveURL(/\/admin\/(games|reports)$/);
+  await page.goto('/admin/games');
   await expect(page.getByRole('heading', { name: 'Games' })).toBeVisible();
 }
 
@@ -75,7 +77,12 @@ test('a Guest or a Player who opens /admin sees the not-found page', async ({ pa
 });
 
 test('admin pages tell search engines to stay out', async ({ page }) => {
-  for (const path of ['/admin/games', '/admin/games/golf-orbit', '/admin/second-factor']) {
+  for (const path of [
+    '/admin/games',
+    '/admin/games/golf-orbit',
+    '/admin/reports',
+    '/admin/second-factor',
+  ]) {
     await page.goto(path);
     await expect(page.locator('meta[name="robots"][content="noindex, nofollow"]')).toHaveCount(1);
   }
@@ -92,6 +99,11 @@ test('an admin sets up two-factor, hides a Game and shows it again', async ({ pa
   await expect(page.getByText("That code didn't work")).toBeVisible();
   await turnOnTwoFactor(page, key);
 
+  await page
+    .getByRole('navigation', { name: 'Admin' })
+    .getByRole('link', { name: 'Games' })
+    .click();
+  await expect(page.getByRole('heading', { name: 'Games' })).toBeVisible();
   await page.getByRole('searchbox', { name: 'Search by title or slug' }).fill(hiddenSlug);
   await page.getByRole('link', { name: 'Word Finder' }).click();
   await expect(page).toHaveURL(`/admin/games/${hiddenSlug}`);
@@ -144,6 +156,56 @@ test('an admin features a Game on the home page and takes it out again', async (
   );
   await expect.poll(() => featuredOnHome(page, slug), { timeout: 30_000 }).toBe(false);
   await expect.poll(() => pickHref(page), { timeout: 30_000 }).toBe(pickBefore);
+});
+
+test('a report from a Game page shows in the queue until it is marked resolved', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/game/mahjong-lines');
+  await page.getByRole('button', { name: 'Report a problem', exact: true }).click();
+  await page
+    .getByRole('group', { name: 'What’s wrong with this game?' })
+    .getByRole('button', { name: 'It isn’t suitable for everyone' })
+    .click();
+  await expect(page.getByText('Reported, thanks')).toBeVisible();
+
+  const email = uniqueEmail('reports-admin');
+  await page.goto('/');
+  await signInFromHeader(page, request, email);
+  grantAdmin(email);
+  await page.goto('/admin');
+  const key = (await page.getByText(/^[A-Z2-7]{4}( [A-Z2-7]{4})+$/).textContent()) ?? '';
+  await page
+    .getByLabel('Type the six-digit code the app shows')
+    .fill(codeFor(key.replace(/ /g, '')));
+  await page.getByRole('button', { name: 'Turn on two-factor' }).click();
+
+  await expect(page).toHaveURL('/admin/reports');
+  await expect(page.getByRole('heading', { name: 'Reports' })).toBeVisible();
+  const row = page.getByRole('row').filter({ hasText: 'Mahjong Lines' });
+  await expect(row.getByRole('list', { name: 'Open reports' })).toContainText('Not family-safe');
+  await expect(row.getByRole('link', { name: 'Mahjong Lines' })).toHaveAttribute(
+    'href',
+    '/admin/games/mahjong-lines',
+  );
+
+  await row.getByRole('button', { name: 'Mark resolved: Mahjong Lines' }).click();
+  await expect(page.getByRole('status')).toHaveText(
+    'Mahjong Lines resolved. A new report brings it back.',
+  );
+  await expect(row).toHaveCount(0);
+
+  const resolveButtons = page.getByRole('button', { name: /^Mark resolved/ });
+  while ((await resolveButtons.count()) > 0) {
+    const before = await resolveButtons.count();
+    await resolveButtons.first().click();
+    await expect(resolveButtons).toHaveCount(before - 1);
+  }
+  await expect(page.getByText('No open reports')).toBeVisible();
+
+  await page.goto('/admin');
+  await expect(page).toHaveURL('/admin/games');
 });
 
 test('public pages are the same HTML with an admin signed in and signed out', async ({

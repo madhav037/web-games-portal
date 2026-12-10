@@ -67,6 +67,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
         </span>
         {verified ? (
           <nav aria-label="Admin" className="order-last w-full md:order-none md:w-auto">
+            <Button variant="text" href="/admin/reports">
+              Reports
+            </Button>
             <Button variant="text" href="/admin/games">
               Games
             </Button>
