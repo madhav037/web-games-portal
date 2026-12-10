@@ -1,11 +1,6 @@
 import * as Sentry from '@sentry/node';
 import { personalHeaders, scrubEvent } from './scrub-event.js';
-
-export interface SentryEnv {
-  SENTRY_DSN?: string;
-  SENTRY_ENVIRONMENT: string;
-  SENTRY_TRACES_SAMPLE_RATE: number;
-}
+import type { SentryEnv } from './sentry-env.js';
 
 export function startSentry(
   env: SentryEnv,

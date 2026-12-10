@@ -7,6 +7,35 @@ describe('worker env schema', () => {
     REDIS_URL: 'redis://localhost:6379',
   };
 
+  it('leaves Sentry unset with tracing off by default and accepts the same settings as the API', () => {
+    expect(loadEnv(required)).toMatchObject({
+      SENTRY_DSN: undefined,
+      SENTRY_ENVIRONMENT: 'development',
+      SENTRY_RELEASE: undefined,
+      SENTRY_TRACES_SAMPLE_RATE: 0,
+    });
+    expect(
+      loadEnv({
+        ...required,
+        SENTRY_DSN: 'https://publickey@o1.ingest.us.sentry.io/42',
+        SENTRY_ENVIRONMENT: 'beta',
+        SENTRY_RELEASE: '512c406',
+        SENTRY_TRACES_SAMPLE_RATE: '0.25',
+      }),
+    ).toMatchObject({
+      SENTRY_DSN: 'https://publickey@o1.ingest.us.sentry.io/42',
+      SENTRY_ENVIRONMENT: 'beta',
+      SENTRY_RELEASE: '512c406',
+      SENTRY_TRACES_SAMPLE_RATE: 0.25,
+    });
+  });
+
+  it('refuses a malformed Sentry DSN', () => {
+    expect(() => loadEnv({ ...required, SENTRY_DSN: 'not a dsn' })).toThrow(
+      /^Invalid environment variables[^\n]*\n {2}SENTRY_DSN: [^\n]*$/,
+    );
+  });
+
   it('refuses to boot naming every missing value', () => {
     expect(() => loadEnv({})).toThrow(/DATABASE_URL[\s\S]*REDIS_URL/);
   });

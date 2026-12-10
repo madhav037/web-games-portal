@@ -3,7 +3,7 @@ import { Type } from 'class-transformer';
 import { IsInt, IsNotEmpty, IsString, IsUrl, Max, Min, ValidateNested } from 'class-validator';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Page } from '../src/common/page.js';
-import { captureLogs } from './capture-logs.js';
+import { captureLogs } from '@wgp/observability/testing';
 import { type StartedApi, startApi, webOrigin } from './start-api.js';
 
 class SearchQuery {

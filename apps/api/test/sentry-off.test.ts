@@ -1,7 +1,7 @@
 import { Controller, Get, Module } from '@nestjs/common';
 import { afterAll, describe, expect, it } from 'vitest';
 import { startApiSentry } from '../src/app.js';
-import { captureLogs } from './capture-logs.js';
+import { captureLogs } from '@wgp/observability/testing';
 import { type StartedApi, startApi, testEnv } from './start-api.js';
 
 @Controller('probe')

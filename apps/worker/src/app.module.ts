@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { createPrismaClient, PrismaClient } from '@wgp/db';
 import { BullMqJobQueue, type JobQueue } from '@wgp/jobs';
+import { captureError, runWithRequestId } from '@wgp/observability';
 import { CachePurgeJob } from './cache-purge/cache-purge.job.js';
 import { Env } from './common/env.js';
 import { CATALOG_SOURCES, JOB_QUEUE } from './common/tokens.js';
@@ -35,7 +36,10 @@ export class AppModule implements OnApplicationShutdown {
           provide: JOB_QUEUE,
           useFactory: () => {
             const logger = new Logger('JobQueue');
-            return new BullMqJobQueue(env.REDIS_URL, (error) => logger.error(error));
+            return new BullMqJobQueue(env.REDIS_URL, (error) => logger.error(error), {
+              runInContext: (job, run) => runWithRequestId(`job:${job.name}:${job.id}`, run),
+              onDeadLetter: (job, error) => captureError(error, { job: job.name, jobId: job.id }),
+            });
           },
         },
         { provide: PrismaClient, useFactory: () => createPrismaClient(env.DATABASE_URL) },
