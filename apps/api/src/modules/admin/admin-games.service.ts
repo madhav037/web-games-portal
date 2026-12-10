@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { type Prisma, PrismaClient } from '@wgp/db';
 import { Env } from '../../common/env.js';
-import type { AdminGameDetailDto } from '../catalog/admin-game.dto.js';
+import type { AdminGameDetailDto, GameTextBody } from '../catalog/admin-game.dto.js';
 import { CatalogService, type GameChange } from '../catalog/catalog.service.js';
 import { AdminActionsService, type AdminActionRecord } from './admin-actions.service.js';
 import { CachePurgeQueue } from './cache-purge-queue.js';
@@ -31,18 +31,46 @@ export class AdminGamesService {
     return this.change(userId, slug, 'show', (db, game) => this.catalog.showGame(db, game));
   }
 
+  feature(userId: string, slug: string): Promise<AdminGameDetailDto> {
+    return this.change(userId, slug, 'feature', (db, game) => this.catalog.featureGame(db, game));
+  }
+
+  unfeature(userId: string, slug: string): Promise<AdminGameDetailDto> {
+    return this.change(userId, slug, 'unfeature', (db, game) =>
+      this.catalog.unfeatureGame(db, game),
+    );
+  }
+
+  setText(userId: string, slug: string, text: GameTextBody): Promise<AdminGameDetailDto> {
+    const action = (text.description ?? text.howToPlay) ? 'editText' : 'clearText';
+    return this.change(userId, slug, action, (db, game) =>
+      this.catalog.setGameText(db, game, text),
+    );
+  }
+
+  setSameScreen(userId: string, slug: string, sameScreen: boolean): Promise<AdminGameDetailDto> {
+    return this.change(
+      userId,
+      slug,
+      sameScreen ? 'markSameScreen' : 'unmarkSameScreen',
+      (db, game) => this.catalog.setSameScreenTwoPlayer(db, game, sameScreen),
+    );
+  }
+
   private async change(
     userId: string,
     slug: string,
     action: AdminActionRecord['action'],
     apply: GameAction,
   ): Promise<AdminGameDetailDto> {
-    await this.prisma.$transaction(async (db) => {
-      const { gameId, changed } = await apply(db, slug);
-      if (!changed) return;
-      await this.actions.record(db, { userId, action, game: { id: gameId, slug } });
-      await this.cachePurge.purge(slug);
+    const changed = await this.prisma.$transaction(async (db) => {
+      const change = await apply(db, slug);
+      if (change.changed) {
+        await this.actions.record(db, { userId, action, game: { id: change.gameId, slug } });
+      }
+      return change.changed;
     });
+    if (changed) await this.cachePurge.purge(slug);
     return this.game(slug);
   }
 }

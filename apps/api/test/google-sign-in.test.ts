@@ -3,10 +3,15 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type FakeGoogle, startFakeGoogle } from '../../../infra/ci/fake-google.mjs';
 import { type FakeResend, startFakeResend } from '../../../infra/ci/fake-resend.mjs';
 import { captureLogs } from '@wgp/observability/testing';
+import {
+  type GoogleSteps,
+  googleSteps,
+  pairOf,
+  sessionCookie,
+  stateCookie,
+} from './google-steps.js';
 import { type StartedApi, startApi, webOrigin } from './start-api.js';
 
-const sessionCookie = /^__Host-session=([A-Za-z0-9_-]{43}); /;
-const stateCookie = /^__Host-oauth-state=([^;]*); /;
 const clientId = 'fake-client-id.apps.googleusercontent.com';
 
 describe('Google sign-in over HTTP', () => {
@@ -20,48 +25,14 @@ describe('Google sign-in over HTTP', () => {
   const freshIp = () => `203.0.113.${nextIp++}`;
   const freshEmail = () => `googler${nextEmail++}@example.com`;
 
-  const pairOf = (response: Response, pattern: RegExp) =>
-    response.headers
-      .getSetCookie()
-      .find((value) => pattern.test(value))
-      ?.split(';')[0];
-
-  async function startAtApi(query = '?ageConfirmed=true') {
-    const response = await fetch(`${api.baseUrl}/v1/auth/google${query}`, { redirect: 'manual' });
-    return { response, cookie: pairOf(response, stateCookie) ?? '' };
-  }
-
-  async function approveAtGoogle(authorizeUrl: string, email: string, verified = true) {
-    const asked = new URL(authorizeUrl).searchParams;
-    const form = new URLSearchParams({
-      client_id: asked.get('client_id') ?? '',
-      redirect_uri: asked.get('redirect_uri') ?? '',
-      state: asked.get('state') ?? '',
-      email,
-    });
-    if (verified) form.set('email_verified', 'true');
-    const response = await fetch(`${google.url}/o/oauth2/v2/auth`, {
-      method: 'POST',
-      body: form,
-      redirect: 'manual',
-    });
-    return new URL(response.headers.get('location') ?? '');
-  }
-
-  const callback = (search: string, cookie: string, ip = freshIp()) =>
-    fetch(`${api.baseUrl}/v1/auth/google/callback${search}`, {
-      redirect: 'manual',
-      headers: { cookie, 'x-forwarded-for': ip },
-    });
-
-  async function signInWithGoogle(
-    email: string,
-    { query = '?ageConfirmed=true', verified = true } = {},
-  ) {
-    const { response, cookie } = await startAtApi(query);
-    const back = await approveAtGoogle(response.headers.get('location') ?? '', email, verified);
-    return callback(back.search, cookie);
-  }
+  let steps: GoogleSteps;
+  const startAtApi = (query?: string) => steps.start(query);
+  const approveAtGoogle = (authorizeUrl: string, email: string, verified?: boolean) =>
+    steps.approve(authorizeUrl, email, verified);
+  const callback = (search: string, cookie: string, ip?: string) =>
+    steps.callback(search, cookie, ip);
+  const signInWithGoogle = (email: string, options?: { query?: string; verified?: boolean }) =>
+    steps.signIn(email, options);
 
   const me = (cookie: string) => fetch(`${api.baseUrl}/v1/me`, { headers: { cookie } });
 
@@ -104,6 +75,7 @@ describe('Google sign-in over HTTP', () => {
     const databaseUrl = api.postgres.getConnectionUri();
     applyMigrations(databaseUrl);
     prisma = createPrismaClient(databaseUrl);
+    steps = googleSteps(api.baseUrl, google.url, freshIp);
   });
 
   afterAll(async () => {
