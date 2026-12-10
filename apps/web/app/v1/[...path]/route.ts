@@ -1,7 +1,7 @@
 import { readApiBaseUrl } from '../../../lib/env';
 
 const timeoutMs = 5000;
-const requestHeaders = ['accept', 'content-type', 'x-request-id'];
+const requestHeaders = ['accept', 'content-type', 'origin', 'sec-fetch-site', 'x-request-id'];
 const responseHeaders = ['cache-control', 'content-type', 'x-request-id'];
 
 function pick(from: Headers, names: string[]): Headers {
