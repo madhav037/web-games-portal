@@ -2,8 +2,11 @@ import { type APIRequestContext, expect, type Page, test } from '@playwright/tes
 import { blockGameHosts } from './block-game-hosts';
 import {
   comparableHtml,
+  openSignIn,
   signedInCookie,
+  signInByEmailLink,
   signInFromHeader,
+  signInWithSheet,
   uniqueEmail,
   useFreshClientIp,
 } from './sign-in-steps';
@@ -104,4 +107,88 @@ test('a Game with 20 Ratings shows "N% liked", and its HTML is the same signed i
   expect(comparableHtml(withCookie)).toEqual(comparableHtml(without));
   await raters.dispose();
   await signedOut.dispose();
+});
+
+const guestLine = (page: Page) =>
+  page.getByRole('status').filter({ hasText: 'so your vote counts' });
+
+const storedGuestRatings = (page: Page) =>
+  page.evaluate(() => localStorage.getItem('guest-ratings'));
+
+test("a Guest's Like waits on the device, shows the line once, and counts after sign-in", async ({
+  page,
+  request,
+}) => {
+  await page.goto('/game/word-finder');
+  await expect(guestLine(page)).toHaveCount(0);
+  await ratingButton(page, 'Like').click();
+  await expect(ratingButton(page, 'Like')).toHaveAttribute('aria-pressed', 'true');
+  await expect(guestLine(page)).toBeVisible();
+
+  await page.reload();
+  await expect(ratingButton(page, 'Like')).toHaveAttribute('aria-pressed', 'true');
+  await expect(guestLine(page)).toHaveCount(0);
+  await ratingButton(page, 'Dislike').click();
+  await ratingButton(page, 'Like').click();
+  await expect(ratingButton(page, 'Like')).toHaveAttribute('aria-pressed', 'true');
+  await expect(guestLine(page)).toHaveCount(0);
+
+  await page.evaluate(() => localStorage.removeItem('guest-rating-line'));
+  await page.reload();
+  await ratingButton(page, 'Like').click();
+  await ratingButton(page, 'Like').click();
+  await guestLine(page).getByRole('button', { name: 'Sign in' }).click();
+  await signInWithSheet(page, request, page.getByRole('dialog'), uniqueEmail('guest-rater'));
+  expect(await storedGuestRatings(page)).toBeNull();
+
+  await page.goto('/game/word-finder');
+  await expect(ratingButton(page, 'Like')).toHaveAttribute('aria-pressed', 'true');
+  await expect(guestLine(page)).toHaveCount(0);
+  await ratingButton(page, 'Like').click();
+  await expect(ratingButton(page, 'Like')).toHaveAttribute('aria-pressed', 'false');
+  await page.reload();
+  await expect(ratingButton(page, 'Like')).toHaveAttribute('aria-pressed', 'false');
+});
+
+test("a Guest vote never changes the Account's own Rating, and sign-out clears Guest Ratings", async ({
+  page,
+  request,
+}) => {
+  const email = uniqueEmail('rated-before');
+  await page.goto('/');
+  await signInFromHeader(page, request, email);
+  await page.goto('/game/word-finder');
+  await expect(ratingButton(page, 'Dislike')).toHaveAttribute('aria-pressed', 'false');
+  await ratingButton(page, 'Dislike').click();
+  await expect(ratingButton(page, 'Dislike')).toHaveAttribute('aria-pressed', 'true');
+  await page.goto('/account');
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await expect(page).toHaveURL('/');
+
+  await page.goto('/game/word-finder');
+  await expect(ratingButton(page, 'Dislike')).toHaveAttribute('aria-pressed', 'false');
+  await ratingButton(page, 'Like').click();
+  await expect(ratingButton(page, 'Like')).toHaveAttribute('aria-pressed', 'true');
+  await page.route('**/v1/library/merge', (route) => route.abort());
+  await page.goto('/');
+  await signInByEmailLink(page, request, await openSignIn(page), email);
+  await page.unroute('**/v1/library/merge');
+  expect(await storedGuestRatings(page)).toContain('word-finder');
+
+  await page.goto('/account');
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await expect(page).toHaveURL('/');
+  expect(await storedGuestRatings(page)).toBeNull();
+
+  await page.goto('/game/word-finder');
+  await expect(ratingButton(page, 'Like')).toHaveAttribute('aria-pressed', 'false');
+  await ratingButton(page, 'Like').click();
+  await expect(ratingButton(page, 'Like')).toHaveAttribute('aria-pressed', 'true');
+  await page.goto('/');
+  await signInByEmailLink(page, request, await openSignIn(page), email);
+  expect(await storedGuestRatings(page)).toBeNull();
+
+  await page.goto('/game/word-finder');
+  await expect(ratingButton(page, 'Dislike')).toHaveAttribute('aria-pressed', 'true');
+  await expect(ratingButton(page, 'Like')).toHaveAttribute('aria-pressed', 'false');
 });

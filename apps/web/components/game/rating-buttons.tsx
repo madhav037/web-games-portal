@@ -5,6 +5,14 @@ import { useEffect, useState } from 'react';
 import { forgetSignedIn } from '../../lib/account';
 import { browserApi } from '../../lib/browser-api';
 import { deviceStorage } from '../../lib/device-list';
+import {
+  guestLineShown,
+  guestRatingOf,
+  guestRatings,
+  markGuestLineShown,
+  setGuestRating,
+} from '../../lib/guest-ratings';
+import { useDeviceList } from '../../lib/use-device-list';
 import { useSignedIn } from '../../lib/use-signed-in';
 import { useSignInSheet } from '../account/use-sign-in-sheet';
 import { Button } from '../ui/button';
@@ -25,8 +33,11 @@ export function RatingButtons({ slug, likedPercent }: Props) {
   const signedIn = useSignedIn();
   const [own, setOwn] = useState<{ slug: string; value: RatingValue | null }>();
   const [failed, setFailed] = useState(false);
+  const [guestLine, setGuestLine] = useState(false);
   const signIn = useSignInSheet();
-  const current = signedIn && own?.slug === slug ? own.value : null;
+  const onDevice = useDeviceList(guestRatings);
+  const accountValue = own?.slug === slug ? own.value : null;
+  const current = signedIn ? accountValue : guestRatingOf(onDevice ?? [], slug);
 
   useEffect(() => {
     if (!signedIn) return;
@@ -44,9 +55,17 @@ export function RatingButtons({ slug, likedPercent }: Props) {
     return () => clearTimeout(reset);
   }, [failed]);
 
+  const rateAsGuest = (next: RatingValue | null) => {
+    const storage = deviceStorage();
+    setGuestRating(storage, slug, next);
+    if (next === null || guestLineShown(storage)) return;
+    markGuestLineShown(storage);
+    setGuestLine(true);
+  };
+
   const press = async (value: RatingValue) => {
-    if (!signedIn) return signIn.open();
     const next = current === value ? null : value;
+    if (!signedIn) return rateAsGuest(next);
     setFailed(false);
     setOwn({ slug, value: next });
     try {
@@ -63,7 +82,7 @@ export function RatingButtons({ slug, likedPercent }: Props) {
   };
 
   return (
-    <div className="relative flex items-center gap-x-3 max-md:basis-full">
+    <div className="relative flex flex-wrap items-center gap-x-3 max-md:basis-full">
       <div role="group" aria-label="Rate this game" className="flex gap-2">
         {choices.map(({ value, label, icon }) => (
           <Button
@@ -85,6 +104,20 @@ export function RatingButtons({ slug, likedPercent }: Props) {
       {likedPercent === null ? null : (
         <p className="font-display font-bold">{`${likedPercent}% liked`}</p>
       )}
+      <p role="status" className="basis-full text-sm text-soft empty:hidden">
+        {guestLine && !signedIn ? (
+          <>
+            <button
+              type="button"
+              className="min-h-11 font-bold text-ink underline"
+              onClick={() => signIn.open()}
+            >
+              Sign in
+            </button>{' '}
+            so your vote counts
+          </>
+        ) : null}
+      </p>
       <StatusBubble text={failed ? notSaved : ''} />
       {signIn.sheet}
     </div>
