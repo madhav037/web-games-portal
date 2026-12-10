@@ -23,9 +23,10 @@ export function uncachedApiClient(signal = AbortSignal.timeout(defaultTimeoutMs)
 export async function loadOptional<T>(
   what: string,
   load: (api: ApiClient) => Promise<T[]>,
+  client = apiClient,
 ): Promise<T[]> {
   try {
-    return await load(apiClient(AbortSignal.timeout(optionalTimeoutMs)));
+    return await load(client(AbortSignal.timeout(optionalTimeoutMs)));
   } catch (error) {
     console.error('%s unavailable, rendering the page without them', what, error);
     return [];
