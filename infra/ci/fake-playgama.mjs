@@ -21,15 +21,18 @@ function answerGamePage(slug, response) {
 
 function switchGamePage(path, response) {
   const [, slug, state] = /^\/__fake\/games\/([^/]+)\/(broken|fixed)$/.exec(path) ?? [];
-  if (!gamePageSlugs.has(slug)) {
+  const slugs = slug === 'all' ? [...gamePageSlugs] : [slug];
+  if (!slugs.every((each) => gamePageSlugs.has(each))) {
     response.writeHead(404);
     response.end();
     return;
   }
-  if (state === 'broken') {
-    brokenSlugs.add(slug);
-  } else {
-    brokenSlugs.delete(slug);
+  for (const each of slugs) {
+    if (state === 'broken') {
+      brokenSlugs.add(each);
+    } else {
+      brokenSlugs.delete(each);
+    }
   }
   response.writeHead(204);
   response.end();
