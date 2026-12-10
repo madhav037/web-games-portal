@@ -255,4 +255,56 @@ describe('Ratings over HTTP', () => {
     expect(await likedPercent(slug)).toBe(50);
     expect(await prisma.rating.count({ where: { user: { deletedAt: { not: null } } } })).toBe(0);
   });
+  it('fills only unrated Games from Guest Ratings at sign-in, and a second merge changes nothing', async () => {
+    const email = `rater${nextEmail++}@example.com`;
+    const cookie = await signIn(email);
+    expect((await rate(cookie, 'golf-orbit', -1)).status).toBe(204);
+    const guestRatings = [
+      { slug: 'golf-orbit', value: 1 },
+      { slug: 'master-chess', value: 1 },
+      { slug: 'rated-game-4', value: -1 },
+      { slug: 'sudoku-online', value: 1 },
+      { slug: 'no-such-game', value: 1 },
+    ];
+    const merge = () =>
+      call('POST', '/v1/library/merge', cookie, { recentlyPlayed: [], ratings: guestRatings });
+    const rows = () =>
+      prisma.rating.findMany({
+        where: { user: { email } },
+        orderBy: { gameId: 'asc' },
+      });
+
+    expect((await merge()).status).toBe(200);
+
+    expect(
+      await ownRatings(cookie, ['golf-orbit', 'master-chess', 'rated-game-4', 'sudoku-online']),
+    ).toEqual([
+      { slug: 'golf-orbit', value: -1 },
+      { slug: 'master-chess', value: 1 },
+      { slug: 'rated-game-4', value: -1 },
+    ]);
+    const before = await rows();
+
+    expect((await merge()).status).toBe(200);
+
+    expect(await rows()).toEqual(before);
+  });
+
+  it('refuses Guest Ratings that are not slugs with 1 or -1', async () => {
+    const cookie = await signIn();
+
+    for (const ratings of [
+      'golf-orbit',
+      [{ slug: 'golf-orbit', value: 2 }],
+      [{ slug: 'Not A Slug', value: 1 }],
+      Array.from({ length: 101 }, (_, index) => ({ slug: `game-${index}`, value: 1 })),
+    ]) {
+      const response = await call('POST', '/v1/library/merge', cookie, {
+        recentlyPlayed: [],
+        ratings,
+      });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ error: { code: 'VALIDATION_FAILED' } });
+    }
+  });
 });

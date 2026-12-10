@@ -2,6 +2,7 @@ import type { ApiClient, Library } from '@wgp/api-contract';
 import { describe, expect, it, vi } from 'vitest';
 import { readSignedInLetter } from './account';
 import { finishSignIn } from './finish-sign-in';
+import { readGuestRatings, setGuestRating } from './guest-ratings';
 import { mirrorLibrary } from './library-mirror';
 import { memoryStorage } from './memory-storage';
 import { readRecentGames, rememberGame } from './recent-games';
@@ -52,17 +53,20 @@ describe("the device's copy of the Account's Library", () => {
     ]);
   });
 
-  it("sends the device's Recently played at sign-in, then mirrors the Account", async () => {
+  it("sends the device's Recently played and Guest Ratings at sign-in, then mirrors the Account", async () => {
     const storage = memoryStorage();
     rememberGame(storage, tile('golf-orbit'));
     rememberGame(storage, tile('tile-valley'));
+    setGuestRating(storage, 'golf-orbit', 1);
     const api = fakeApi(async () => account);
 
     await finishSignIn(api, storage);
 
     expect(api.mergeLibrary).toHaveBeenCalledWith({
       recentlyPlayed: ['tile-valley', 'golf-orbit'],
+      ratings: [{ slug: 'golf-orbit', value: 1 }],
     });
+    expect(readGuestRatings(storage)).toEqual([]);
     expect(readRecentGames(storage).map(({ slug }) => slug)).toEqual([
       'master-chess',
       'golf-orbit',
@@ -70,9 +74,10 @@ describe("the device's copy of the Account's Library", () => {
     expect(readSignedInLetter(storage)).toBe('S');
   });
 
-  it("still signs in and keeps the device's list when the merge fails", async () => {
+  it("still signs in and keeps the device's lists when the merge fails", async () => {
     const storage = memoryStorage();
     rememberGame(storage, tile('golf-orbit'));
+    setGuestRating(storage, 'golf-orbit', -1);
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
     await finishSignIn(
@@ -84,5 +89,6 @@ describe("the device's copy of the Account's Library", () => {
 
     expect(readSignedInLetter(storage)).toBe('S');
     expect(readRecentGames(storage).map(({ slug }) => slug)).toEqual(['golf-orbit']);
+    expect(readGuestRatings(storage)).toEqual([{ slug: 'golf-orbit', value: -1 }]);
   });
 });

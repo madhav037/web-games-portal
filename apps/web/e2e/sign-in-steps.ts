@@ -54,7 +54,15 @@ export async function signInByEmailLink(
 }
 
 export async function signInFromHeader(page: Page, request: APIRequestContext, email: string) {
-  const sheet = await openSignIn(page);
+  await signInWithSheet(page, request, await openSignIn(page), email);
+}
+
+export async function signInWithSheet(
+  page: Page,
+  request: APIRequestContext,
+  sheet: ReturnType<Page['getByRole']>,
+  email: string,
+) {
   await sheet.getByLabel('Year', { exact: true }).selectOption('1990');
   await sheet.getByRole('button', { name: 'Next' }).click();
   await signInByEmailLink(page, request, sheet, email);

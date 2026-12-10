@@ -1,7 +1,16 @@
 import { ApiProperty, ApiSchema } from '@nestjs/swagger';
-import { ArrayMaxSize, IsArray, IsString, Matches } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsOptional,
+  IsString,
+  Matches,
+  ValidateNested,
+} from 'class-validator';
 import { GameDto } from '../catalog/game.dto.js';
 import { slugPattern } from '../catalog/tag.dto.js';
+import { guestRatingsKept, OwnRatingDto } from '../ratings/ratings.dto.js';
 
 @ApiSchema({ name: 'Library' })
 export class LibraryDto {
@@ -31,6 +40,20 @@ export class MergeLibraryBody {
   @IsString({ each: true })
   @Matches(slugPattern, { each: true })
   recentlyPlayed!: string[];
+
+  @ApiProperty({
+    type: [OwnRatingDto],
+    maxItems: guestRatingsKept,
+    required: false,
+    description:
+      "The device's Guest Ratings. Each fills only a Game the Account has not rated; unknown or Hidden slugs are skipped",
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(guestRatingsKept)
+  @ValidateNested({ each: true })
+  @Type(() => OwnRatingDto)
+  ratings?: OwnRatingDto[];
 }
 
 @ApiSchema({ name: 'LibraryResponse' })
