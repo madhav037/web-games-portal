@@ -1,8 +1,7 @@
 import { applyMigrations } from '@wgp/db';
-import { freePort } from '@wgp/observability/testing';
+import { captureLogs, freePort } from '@wgp/observability/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
-import { captureLogs } from './capture-logs.js';
 import { type StartedApi, startApi, testEnv } from './start-api.js';
 
 describe('API metrics', () => {

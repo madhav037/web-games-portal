@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { createPrismaClient, PrismaClient } from '@wgp/db';
 import { BullMqJobQueue, type JobQueue } from '@wgp/jobs';
-import { MetricsEndpoint } from '@wgp/observability';
+import { captureError, MetricsEndpoint, runWithRequestId } from '@wgp/observability';
 import { CachePurgeJob } from './cache-purge/cache-purge.job.js';
 import { Env } from './common/env.js';
 import { WorkerMetrics } from './common/metrics.js';
@@ -39,11 +39,11 @@ export class AppModule implements OnApplicationShutdown {
           inject: [WorkerMetrics],
           useFactory: (metrics: WorkerMetrics) => {
             const logger = new Logger('JobQueue');
-            return new BullMqJobQueue(
-              env.REDIS_URL,
-              (error) => logger.error(error),
-              (job, outcome) => metrics.countJob(job, outcome),
-            );
+            return new BullMqJobQueue(env.REDIS_URL, (error) => logger.error(error), {
+              runInContext: (job, run) => runWithRequestId(`job:${job.name}:${job.id}`, run),
+              onDeadLetter: (job, error) => captureError(error, { job: job.name, jobId: job.id }),
+              onOutcome: (job, outcome) => metrics.countJob(job.name, outcome),
+            });
           },
         },
         {

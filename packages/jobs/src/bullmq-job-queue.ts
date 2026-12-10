@@ -1,12 +1,13 @@
 import { type JobsOptions, Queue, Worker } from 'bullmq';
 import {
   type DeadLetter,
+  type JobHooks,
   type JobName,
   jobNames,
-  type JobOutcome,
   type JobPayloads,
   type JobProcessor,
   type JobQueue,
+  type JobRef,
   type QueueCounts,
 } from './job-queue.js';
 
@@ -24,7 +25,7 @@ export class BullMqJobQueue implements JobQueue {
   constructor(
     private readonly redisUrl: string,
     private readonly onError: (error: Error) => void,
-    private readonly onOutcome: (name: JobName, outcome: JobOutcome) => void = () => undefined,
+    private readonly hooks: JobHooks = {},
   ) {}
 
   async add<N extends JobName>(name: N, payload: JobPayloads[N]): Promise<string> {
@@ -49,9 +50,11 @@ export class BullMqJobQueue implements JobQueue {
     const worker = new Worker<JobPayloads[N]>(
       name,
       async (job) => {
+        const ref: JobRef = { name, id: job.id ?? '' };
+        const run = () => processor(job.data);
         try {
-          await processor(job.data);
-          this.onOutcome(name, 'completed');
+          await (this.hooks.runInContext ? this.hooks.runInContext(ref, run) : run());
+          this.hooks.onOutcome?.(ref, 'completed');
         } catch (error) {
           const attempts = job.attemptsMade + 1;
           if (attempts >= (job.opts.attempts ?? 1)) {
@@ -61,9 +64,10 @@ export class BullMqJobQueue implements JobQueue {
               attempts,
             };
             await deadLetters.add(name, deadLetter);
-            this.onOutcome(name, 'dead_lettered');
+            this.hooks.onOutcome?.(ref, 'dead_lettered');
+            this.hooks.onDeadLetter?.(ref, error);
           } else {
-            this.onOutcome(name, 'retried');
+            this.hooks.onOutcome?.(ref, 'retried');
           }
           throw error;
         }

@@ -11,7 +11,7 @@ import {
 import { Type } from 'class-transformer';
 import { IsInt, Max } from 'class-validator';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { type FakeSentry, startFakeSentry } from './fake-sentry.js';
+import { type FakeSentry, startFakeSentry } from '@wgp/observability/testing';
 import { type StartedApi, startApi } from './start-api.js';
 
 class LimitQuery {

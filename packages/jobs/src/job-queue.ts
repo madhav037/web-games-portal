@@ -36,6 +36,17 @@ export interface DeadLetter<N extends JobName = JobName> {
   attempts: number;
 }
 
+export interface JobRef {
+  name: JobName;
+  id: string;
+}
+
+export interface JobHooks {
+  runInContext?(job: JobRef, run: () => Promise<void>): Promise<void>;
+  onDeadLetter?(job: JobRef, error: unknown): void;
+  onOutcome?(job: JobRef, outcome: JobOutcome): void;
+}
+
 export type JobProcessor<N extends JobName> = (payload: JobPayloads[N]) => Promise<void>;
 
 export interface JobQueue {

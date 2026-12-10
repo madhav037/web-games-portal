@@ -1,10 +1,3 @@
-import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
-
-export async function freePort(): Promise<number> {
-  const probe = createServer().listen(0);
-  await new Promise((resolve) => probe.once('listening', resolve));
-  const { port } = probe.address() as AddressInfo;
-  await new Promise((resolve) => probe.close(resolve));
-  return port;
-}
+export { captureLogs } from './capture-logs.js';
+export { type FakeSentry, type SentryEvent, startFakeSentry } from './fake-sentry.js';
+export { freePort } from './free-port.js';

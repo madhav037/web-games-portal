@@ -26,6 +26,7 @@ function parseEnvelope(body) {
 }
 
 const server = createServer((request, response) => {
+  response.setHeader('access-control-allow-origin', '*');
   if (request.method === 'GET' && request.url === '/envelopes') {
     response.writeHead(200, { 'content-type': 'application/json' });
     response.end(JSON.stringify(envelopes));

@@ -5,7 +5,7 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testconta
 import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redis';
 import { applyMigrations, createPrismaClient, type Prisma, type PrismaClient } from '@wgp/db';
 import { BullMqJobQueue, type JobName, type JobPayloads } from '@wgp/jobs';
-import { freePort } from '@wgp/observability/testing';
+import { captureLogs, freePort } from '@wgp/observability/testing';
 import { Job, Queue, QueueEvents } from 'bullmq';
 import {
   afterAll,
@@ -752,12 +752,10 @@ describe('feed-sync job', () => {
     expect(feedSyncLogs()).toEqual([
       expect.objectContaining({
         level: 'error',
-        message: expect.objectContaining({
-          cause: 'safety stop',
-          entries: 7,
-          failed: 3,
-          lastOkEntries: 10,
-        }),
+        cause: 'safety stop',
+        entries: 7,
+        failed: 3,
+        lastOkEntries: 10,
       }),
     ]);
   });
@@ -1126,12 +1124,11 @@ describe('feed-sync job', () => {
       Array(3).fill(
         expect.objectContaining({
           level: 'error',
-          message: expect.objectContaining({
-            cause: 'download error',
-            entries: 0,
-            failed: 0,
-            error: 'Playgama export answered HTTP 503 at offset 0',
-          }),
+          requestId: expect.stringMatching(/^job:feed-sync:\d+$/),
+          cause: 'download error',
+          entries: 0,
+          failed: 0,
+          error: 'Playgama export answered HTTP 503 at offset 0',
         }),
       ),
     );
@@ -1161,12 +1158,10 @@ describe('feed-sync job', () => {
     expect(feedSyncLogs()).toEqual(
       Array(3).fill(
         expect.objectContaining({
-          message: expect.objectContaining({
-            cause: 'write error',
-            entries: 10,
-            failed: 1,
-            error: expect.stringContaining('writes to games refused'),
-          }),
+          cause: 'write error',
+          entries: 10,
+          failed: 1,
+          error: expect.stringContaining('writes to games refused'),
         }),
       ),
     );
@@ -1184,10 +1179,8 @@ describe('feed-sync job', () => {
     expect(await prisma.feedSyncRun.count()).toBe(0);
     expect(feedSyncLogs()).toContainEqual(
       expect.objectContaining({
-        message: expect.objectContaining({
-          message: 'Could not record the failed Feed sync run',
-          error: expect.stringContaining('writes to feed_sync_runs refused'),
-        }),
+        message: 'Could not record the failed Feed sync run',
+        error: expect.stringContaining('writes to feed_sync_runs refused'),
       }),
     );
   }, 20_000);
@@ -1559,24 +1552,10 @@ describe('feed-sync job', () => {
     }, 30_000);
 
     it('serves no metrics and says so in one start-up line without METRICS_PORT', async () => {
-      const stdout = vi.spyOn(process.stdout, 'write');
-      try {
-        await startWorker();
-        expect(
-          stdout.mock.calls
-            .flatMap(([chunk]) => String(chunk).split('\n'))
-            .filter((line) => line.includes('"metrics"'))
-            .map((line): unknown => JSON.parse(line)),
-        ).toEqual([
-          expect.objectContaining({
-            level: 'log',
-            context: 'Metrics',
-            message: { metrics: 'off' },
-          }),
-        ]);
-      } finally {
-        stdout.mockRestore();
-      }
+      const lines = await captureLogs(startWorker);
+      expect(lines.filter((line) => 'metrics' in line)).toEqual([
+        expect.objectContaining({ level: 'log', context: 'Metrics', metrics: 'off' }),
+      ]);
       await expect(fetch(metricsUrl)).rejects.toThrow();
     });
   });
