@@ -6,6 +6,7 @@ import {
   type Game,
   type GameDetail,
   type ListGamesQuery,
+  type ReportReason,
   type SimilarGame,
 } from '@wgp/api-contract';
 import { notFound } from 'next/navigation';
@@ -29,6 +30,10 @@ export const getChallengeOrNotFound = cache((code: string): Promise<Challenge> =
 
 export const listChallengeLinesOrNone = cache((): Promise<ChallengeLine[]> =>
   loadOptional('Challenge lines', (api) => api.listChallengeLines()),
+);
+
+export const listReportReasonsOrNone = cache((): Promise<ReportReason[]> =>
+  loadOptional('Report reasons', (api) => api.listReportReasons()),
 );
 
 export function listSimilarGamesOrNone(slug: string, limit: number): Promise<SimilarGame[]> {

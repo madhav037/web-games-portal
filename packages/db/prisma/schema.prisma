@@ -48,6 +48,28 @@ enum HealthCheckRunStatus {
   @@map("health_check_run_status")
 }
 
+enum ReportTargetType {
+  game
+
+  @@map("report_target_type")
+}
+
+enum ReportReason {
+  notLoading    @map("not-loading")
+  stuck
+  notFamilySafe @map("not-family-safe")
+  other
+
+  @@map("report_reason")
+}
+
+enum ReportStatus {
+  open
+  resolved
+
+  @@map("report_status")
+}
+
 model Feed {
   id        String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
   name      String        @unique
@@ -87,6 +109,7 @@ model Game {
   tags                GameTag[]
   challenges          Challenge[]
   healthCheck         GameHealthCheck?
+  reports             Report[]
 
   @@unique([feedId, feedGameId])
   @@index([status, publishedAt])
@@ -203,4 +226,18 @@ model GameHealthCheck {
   updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
   @@map("game_health_checks")
+}
+
+model Report {
+  id         String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  targetType ReportTargetType @map("target_type")
+  gameId     String?          @map("game_id") @db.Uuid
+  game       Game?            @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  reason     ReportReason
+  status     ReportStatus     @default(open)
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([gameId, createdAt])
+  @@map("reports")
 }

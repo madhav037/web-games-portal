@@ -9,12 +9,13 @@ import { JsonLd } from '../ui/json-ld';
 import { SectionHeading } from '../ui/section-heading';
 import { BackToGame } from './back-to-game';
 import { FullscreenButton } from './fullscreen-button';
-import { AboutGame, GameHeading } from './game-details';
+import { AboutGame, GameHeading, ReportControl } from './game-details';
 import { GameSessionProvider } from './game-session';
 import { GameStage } from './game-stage';
 import { GameTopBar } from './game-top-bar';
 import { PlayNext } from './play-next';
 import { RememberGame } from './remember-game';
+import { ReportProvider } from './report-problem';
 import { ShareIconButton } from './share-button';
 
 export const similarCount = 30;
@@ -36,41 +37,44 @@ export function GameView({
 
   return (
     <GameSessionProvider landscape={game.orientation === 'landscape' || game.orientation === null}>
-      <main className={`page-container pb-12 ${soundFontVariable}`}>
-        <JsonLd items={gamePageGraph(game)} />
-        {banner}
-        <GameTopBar>
-          <FullscreenButton />
-          <ShareIconButton title={game.title} slug={game.slug} />
-        </GameTopBar>
-        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(280px,340px)] lg:grid-rows-[auto_auto_1fr] lg:gap-x-7">
-          <div className="lg:col-start-1">
-            <GameStage
-              key={game.slug}
-              game={game}
-              look={lookOf(game.categories[0]?.slug)}
-              picks={picks}
-            />
-          </div>
-          <div className="lg:col-start-1">
-            <GameHeading game={game} />
-          </div>
-          <div className="lg:col-start-2 lg:row-span-3 lg:row-start-1">
-            <PlayNext games={similar.slice(0, playNextCount)} />
-          </div>
-        </div>
-        {moreLikeThis.length > 0 ? (
-          <section aria-labelledby="more-like-this" className="mt-10 md:mt-12">
-            <SectionHeading id="more-like-this">More games like this</SectionHeading>
-            <div className="mt-4">
-              <GameGrid games={moreLikeThis} aboveTheFold={false} />
+      <ReportProvider slug={game.slug}>
+        <main className={`page-container pb-12 ${soundFontVariable}`}>
+          <JsonLd items={gamePageGraph(game)} />
+          {banner}
+          <GameTopBar>
+            <FullscreenButton />
+            <ShareIconButton title={game.title} slug={game.slug} />
+          </GameTopBar>
+          <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(280px,340px)] lg:grid-rows-[auto_auto_1fr] lg:gap-x-7">
+            <div className="lg:col-start-1">
+              <GameStage
+                key={game.slug}
+                game={game}
+                look={lookOf(game.categories[0]?.slug)}
+                picks={picks}
+              />
             </div>
-          </section>
-        ) : null}
-        <AboutGame game={game} />
-        <BackToGame />
-        <RememberGame game={game} />
-      </main>
+            <div className="lg:col-start-1">
+              <GameHeading game={game} />
+              <ReportControl picks={picks} />
+            </div>
+            <div className="lg:col-start-2 lg:row-span-3 lg:row-start-1">
+              <PlayNext games={similar.slice(0, playNextCount)} />
+            </div>
+          </div>
+          {moreLikeThis.length > 0 ? (
+            <section aria-labelledby="more-like-this" className="mt-10 md:mt-12">
+              <SectionHeading id="more-like-this">More games like this</SectionHeading>
+              <div className="mt-4">
+                <GameGrid games={moreLikeThis} aboveTheFold={false} />
+              </div>
+            </section>
+          ) : null}
+          <AboutGame game={game} />
+          <BackToGame />
+          <RememberGame game={game} />
+        </main>
+      </ReportProvider>
     </GameSessionProvider>
   );
 }

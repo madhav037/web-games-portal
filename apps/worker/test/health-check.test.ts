@@ -85,7 +85,7 @@ describe('health-check job', () => {
   });
 
   beforeEach(async () => {
-    await prisma.$executeRaw`TRUNCATE challenges, game_categories, game_tags, game_health_checks, health_check_runs, feed_sync_runs, games, feeds`;
+    await prisma.$executeRaw`TRUNCATE reports, challenges, game_categories, game_tags, game_health_checks, health_check_runs, feed_sync_runs, games, feeds`;
     await cachePurgeQueue.obliterate({ force: true });
     answers = new Map();
     probes = [];

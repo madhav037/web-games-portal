@@ -7,6 +7,7 @@ import { validationPipe } from './common/validation.pipe.js';
 import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { ChallengesModule } from './modules/challenges/challenges.module.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { ReportsModule } from './modules/reports/reports.module.js';
 
 @Module({})
 export class AppModule {
@@ -14,7 +15,7 @@ export class AppModule {
     return {
       module: AppModule,
       global: true,
-      imports: [HealthModule, CatalogModule, ChallengesModule, ...imports],
+      imports: [HealthModule, CatalogModule, ChallengesModule, ReportsModule, ...imports],
       providers: [
         { provide: Env, useValue: env },
         { provide: APP_INTERCEPTOR, useClass: EnvelopeInterceptor },

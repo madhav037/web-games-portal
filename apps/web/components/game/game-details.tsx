@@ -1,8 +1,9 @@
-import type { GameDetail } from '@wgp/api-contract';
+import type { GameDetail, SimilarGame } from '@wgp/api-contract';
 import { lookOf } from '../../lib/category-looks';
-import { listChallengeLinesOrNone } from '../../lib/games';
+import { listChallengeLinesOrNone, listReportReasonsOrNone } from '../../lib/games';
 import { Chip } from '../ui/chip';
 import { ClampedText } from '../ui/clamped-text';
+import { ReportProblem } from './report-problem';
 import { PlayWithMeButton } from './share-button';
 
 function devicesOf(game: GameDetail): string | null {
@@ -38,6 +39,10 @@ export async function GameHeading({ game }: { game: GameDetail }) {
       <PlayWithMeButton title={game.title} slug={game.slug} lines={lines} />
     </div>
   );
+}
+
+export async function ReportControl({ picks }: { picks: SimilarGame[] }) {
+  return <ReportProblem reasons={await listReportReasonsOrNone()} picks={picks} />;
 }
 
 const screens = { landscape: 'Landscape', portrait: 'Portrait', both: 'Any way up' } as const;
