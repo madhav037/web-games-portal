@@ -38,7 +38,7 @@ pnpm feed-sync
 node infra/ci/fake-playgama.mjs "$sample_catalog" 3002 >"$logs/playgama.log" 2>&1 &
 PORT=3001 WEB_ORIGIN=http://localhost:3000 node apps/api/dist/main.js >"$logs/api.log" 2>&1 &
 echo $! >"$logs/api.pid"
-PLAYGAMA_EXPORT_URL=http://127.0.0.1:3002/ node apps/worker/dist/main.js >"$logs/worker.log" 2>&1 &
+PLAYGAMA_EXPORT_URL=http://127.0.0.1:3002/ PLAYGAMA_GAME_ORIGIN=http://127.0.0.1:3002 node apps/worker/dist/main.js >"$logs/worker.log" 2>&1 &
 cp -r apps/web/.next/static apps/web/.next/standalone/apps/web/.next/
 cp -r apps/web/public apps/web/.next/standalone/apps/web/
 bash infra/ci/start-web.sh

@@ -3,3 +3,5 @@ export const apiBaseUrl = process.env.API_BASE_URL ?? 'http://localhost:3001';
 export const trustPromises = ['Free', 'No sign-up', 'Family-safe games'];
 
 export const indexNowKey = 'ci-only-indexnow-key-not-real';
+
+export const fakePlaygamaUrl = process.env.FAKE_PLAYGAMA_URL ?? 'http://127.0.0.1:3002';
