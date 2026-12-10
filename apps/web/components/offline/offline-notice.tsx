@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useEffect } from 'react';
-import { useRecentGames } from '../../lib/use-recent-games';
+import { recentGames } from '../../lib/recent-games';
+import { useDeviceList } from '../../lib/use-device-list';
 import { Button } from '../ui/button';
 import { EmptyState } from '../ui/empty-state';
 import { SectionHeading } from '../ui/section-heading';
@@ -10,7 +11,7 @@ import { SectionHeading } from '../ui/section-heading';
 const reload = () => window.location.reload();
 
 export function OfflineNotice() {
-  const games = useRecentGames();
+  const games = useDeviceList(recentGames);
 
   useEffect(() => {
     window.addEventListener('online', reload);

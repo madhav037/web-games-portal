@@ -1,13 +1,14 @@
 'use client';
 
-import { clearRecentGames, deviceStorage } from '../../lib/recent-games';
-import { useRecentGames } from '../../lib/use-recent-games';
+import { deviceStorage } from '../../lib/device-list';
+import { clearRecentGames, recentGames } from '../../lib/recent-games';
+import { useDeviceList } from '../../lib/use-device-list';
 import { Button } from '../ui/button';
 import { EmptyState } from '../ui/empty-state';
 import { GameGrid, GameGridSkeleton } from '../ui/game-grid';
 
 export function RecentGamesGrid() {
-  const games = useRecentGames();
+  const games = useDeviceList(recentGames);
   if (games === null) {
     return (
       <div aria-busy="true">
