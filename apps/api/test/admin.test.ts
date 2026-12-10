@@ -105,7 +105,7 @@ describe('Admin API over HTTP', () => {
   }
 
   async function purgedSlugs(): Promise<string[][]> {
-    const ids = await redis.lrange('bull:cache-purge:wait', 0, -1);
+    const ids = (await redis.lrange('bull:cache-purge:wait', 0, -1)).reverse();
     const payloads = await Promise.all(
       ids.map((id) => redis.hget(`bull:cache-purge:${id}`, 'data')),
     );
@@ -421,6 +421,112 @@ describe('Admin API over HTTP', () => {
         hiddenReason,
       });
       await prisma.game.update({ where: { slug }, data: { status: 'active', hiddenReason: null } });
+    });
+
+    it('features and unfeatures a Game once, logging and purging each change', async () => {
+      const { cookie } = await enrolledAdmin();
+      const slug = 'sudoku-online';
+      const jobsBefore = (await purgedSlugs()).length;
+      const featuredSlugs = async () =>
+        (
+          (await (await call('GET', '/v1/admin/games?featured=true', cookie)).json()) as Envelope<
+            AdminGame[]
+          >
+        ).data.map((game) => game.slug);
+      const alreadyFeatured = await featuredSlugs();
+
+      const featured = await call('POST', `/v1/admin/games/${slug}/feature`, cookie);
+      expect(featured.status).toBe(200);
+      expect(featured.headers.get('cache-control')).toBe('private, no-store');
+      expect(((await featured.json()) as Envelope<AdminGame>).data).toMatchObject({
+        slug,
+        featured: true,
+      });
+      expect((await prisma.game.findUniqueOrThrow({ where: { slug } })).featured).toBe(true);
+      expect((await actionsFor(slug)).map(({ action }) => action)).toEqual(['feature']);
+      expect((await purgedSlugs()).slice(jobsBefore)).toEqual([[slug]]);
+      expect(new Set(await featuredSlugs())).toEqual(new Set([...alreadyFeatured, slug]));
+
+      expect((await call('POST', `/v1/admin/games/${slug}/feature`, cookie)).status).toBe(200);
+      expect(await actionsFor(slug)).toHaveLength(1);
+      expect((await purgedSlugs()).slice(jobsBefore)).toHaveLength(1);
+
+      const unfeatured = await call('POST', `/v1/admin/games/${slug}/unfeature`, cookie);
+      expect(unfeatured.status).toBe(200);
+      expect(((await unfeatured.json()) as Envelope<AdminGame>).data.featured).toBe(false);
+      expect((await prisma.game.findUniqueOrThrow({ where: { slug } })).featured).toBe(false);
+      expect((await actionsFor(slug)).map(({ action }) => action)).toEqual([
+        'feature',
+        'unfeature',
+      ]);
+      expect((await purgedSlugs()).slice(jobsBefore)).toEqual([[slug], [slug]]);
+      expect(await featuredSlugs()).not.toContain(slug);
+
+      expect((await call('POST', `/v1/admin/games/${slug}/unfeature`, cookie)).status).toBe(200);
+      expect(await actionsFor(slug)).toHaveLength(2);
+      expect((await purgedSlugs()).slice(jobsBefore)).toHaveLength(2);
+    });
+
+    it('lists only Featured Games with featured=true, and only others with featured=false', async () => {
+      const { cookie } = await enrolledAdmin();
+      const featuredBefore = await prisma.game.findMany({
+        where: { featured: true },
+        select: { slug: true },
+      });
+      await prisma.game.updateMany({ data: { featured: false } });
+      await prisma.game.update({ where: { slug: 'golf-orbit' }, data: { featured: true } });
+      const slugsFor = async (featured: boolean) =>
+        (
+          (await (
+            await call('GET', `/v1/admin/games?limit=100&featured=${featured}`, cookie)
+          ).json()) as Envelope<AdminGame[]>
+        ).data.map((game) => game.slug);
+      expect(await slugsFor(true)).toEqual(['golf-orbit']);
+      const others = await slugsFor(false);
+      expect(others).not.toContain('golf-orbit');
+      expect(others.length).toBeGreaterThan(0);
+      const invalid = await call('GET', '/v1/admin/games?featured=maybe', cookie);
+      expect(invalid.status).toBe(400);
+      await prisma.game.updateMany({ data: { featured: false } });
+      await prisma.game.updateMany({
+        where: { slug: { in: featuredBefore.map(({ slug }) => slug) } },
+        data: { featured: true },
+      });
+    });
+
+    it.each([
+      ['hidden', 'brand'],
+      ['hidden', 'manual'],
+      ['broken', null],
+    ] as const)(
+      'answers GAME_STATUS_LOCKED to featuring a %s (%s) Game',
+      async (status, hiddenReason) => {
+        const { cookie } = await enrolledAdmin();
+        const slug = 'sudoku-online';
+        await prisma.game.update({
+          where: { slug },
+          data: { status, hiddenReason, featured: false },
+        });
+        const jobsBefore = (await purgedSlugs()).length;
+        const actionsBefore = (await actionsFor(slug)).length;
+        const response = await call('POST', `/v1/admin/games/${slug}/feature`, cookie);
+        expect(response.status).toBe(409);
+        expect(await errorCode(response)).toBe('GAME_STATUS_LOCKED');
+        expect((await prisma.game.findUniqueOrThrow({ where: { slug } })).featured).toBe(false);
+        expect(await actionsFor(slug)).toHaveLength(actionsBefore);
+        expect((await purgedSlugs()).slice(jobsBefore)).toHaveLength(0);
+        await prisma.game.update({
+          where: { slug },
+          data: { status: 'active', hiddenReason: null },
+        });
+      },
+    );
+
+    it('answers GAME_NOT_FOUND to featuring an unknown Game', async () => {
+      const { cookie } = await enrolledAdmin();
+      const response = await call('POST', '/v1/admin/games/no-such-game/feature', cookie);
+      expect(response.status).toBe(404);
+      expect(await errorCode(response)).toBe('GAME_NOT_FOUND');
     });
 
     it('refuses a write from another site', async () => {

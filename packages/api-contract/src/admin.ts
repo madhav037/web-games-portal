@@ -47,6 +47,16 @@ export function createAdminApiClient(options: ClientOptions) {
         await client.POST('/v1/admin/games/{slug}/show', { params: { path: { slug } } }),
       ).data;
     },
+    async featureGame(slug: string): Promise<AdminGameDetail> {
+      return unwrap(
+        await client.POST('/v1/admin/games/{slug}/feature', { params: { path: { slug } } }),
+      ).data;
+    },
+    async unfeatureGame(slug: string): Promise<AdminGameDetail> {
+      return unwrap(
+        await client.POST('/v1/admin/games/{slug}/unfeature', { params: { path: { slug } } }),
+      ).data;
+    },
   };
 }
 

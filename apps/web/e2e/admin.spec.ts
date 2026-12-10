@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { expect, type Page, test } from '@playwright/test';
+import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
 import { base32Decode, totpCode, totpStep } from '../../api/src/modules/admin/totp';
 import { blockGameHosts } from './block-game-hosts';
 import { comparable, signedInCookie } from './same-html';
@@ -18,6 +18,40 @@ function grantAdmin(email: string) {
 }
 
 const codeFor = (key: string) => totpCode(base32Decode(key), totpStep(new Date()));
+
+async function openSetUp(page: Page, request: APIRequestContext): Promise<string> {
+  const email = uniqueEmail('admin');
+  await page.goto('/');
+  await signInFromHeader(page, request, email);
+  grantAdmin(email);
+  await page.goto('/admin');
+  await expect(page.getByRole('heading', { name: 'Set up two-factor sign-in' })).toBeVisible();
+  return ((await page.getByText(/^[A-Z2-7]{4}( [A-Z2-7]{4})+$/).textContent()) ?? '').replace(
+    / /g,
+    '',
+  );
+}
+
+async function turnOnTwoFactor(page: Page, key: string) {
+  await page.getByLabel('Type the six-digit code the app shows').fill(codeFor(key));
+  await page.getByRole('button', { name: 'Turn on two-factor' }).click();
+  await expect(page.getByRole('heading', { name: 'Games' })).toBeVisible();
+}
+
+async function pickHref(page: Page): Promise<string | null> {
+  await page.goto('/');
+  return page
+    .getByRole('region', { name: 'Today’s pick' })
+    .getByRole('link', { name: /^Play / })
+    .first()
+    .getAttribute('href');
+}
+
+async function featuredOnHome(page: Page, slug: string): Promise<boolean> {
+  const href = `/game/${slug}`;
+  if ((await pickHref(page)) === href) return true;
+  return (await page.locator(`section[aria-labelledby="our-picks"] a[href="${href}"]`).count()) > 0;
+}
 
 async function linksTo(page: Page, path: string, slug: string): Promise<number> {
   await page.goto(path);
@@ -48,14 +82,7 @@ test('admin pages tell search engines to stay out', async ({ page }) => {
 });
 
 test('an admin sets up two-factor, hides a Game and shows it again', async ({ page, request }) => {
-  const email = uniqueEmail('admin');
-  await page.goto('/');
-  await signInFromHeader(page, request, email);
-  grantAdmin(email);
-
-  await page.goto('/admin');
-  await expect(page.getByRole('heading', { name: 'Set up two-factor sign-in' })).toBeVisible();
-  const key = (await page.getByText(/^[A-Z2-7]{4}( [A-Z2-7]{4})+$/).textContent()) ?? '';
+  const key = await openSetUp(page, request);
   await expect(page.getByRole('link', { name: 'On this phone: open the app' })).toHaveAttribute(
     'href',
     /^otpauth:\/\/totp\/[^:]+:admin\?secret=/,
@@ -63,12 +90,8 @@ test('an admin sets up two-factor, hides a Game and shows it again', async ({ pa
   await page.getByLabel('Type the six-digit code the app shows').fill('000000');
   await page.getByRole('button', { name: 'Turn on two-factor' }).click();
   await expect(page.getByText("That code didn't work")).toBeVisible();
-  await page
-    .getByLabel('Type the six-digit code the app shows')
-    .fill(codeFor(key.replace(/ /g, '')));
-  await page.getByRole('button', { name: 'Turn on two-factor' }).click();
+  await turnOnTwoFactor(page, key);
 
-  await expect(page.getByRole('heading', { name: 'Games' })).toBeVisible();
   await page.getByRole('searchbox', { name: 'Search by title or slug' }).fill(hiddenSlug);
   await page.getByRole('link', { name: 'Word Finder' }).click();
   await expect(page).toHaveURL(`/admin/games/${hiddenSlug}`);
@@ -87,6 +110,40 @@ test('an admin sets up two-factor, hides a Game and shows it again', async ({ pa
     .poll(() => linksTo(page, '/search?q=word', hiddenSlug), { timeout: 30_000 })
     .toBeGreaterThan(0);
   await expect.poll(() => linksTo(page, '/', hiddenSlug), { timeout: 30_000 }).toBeGreaterThan(0);
+});
+
+test('an admin features a Game on the home page and takes it out again', async ({
+  page,
+  request,
+}) => {
+  const pickBefore = await pickHref(page);
+  const slug = pickBefore === '/game/master-chess' ? 'tile-valley' : 'master-chess';
+  await turnOnTwoFactor(page, await openSetUp(page, request));
+
+  await page.getByRole('button', { name: 'Featured', exact: true }).click();
+  await expect(page.getByText('No Games match')).toBeVisible();
+
+  await page.goto(`/admin/games/${slug}`);
+  const featured = page.getByRole('switch', { name: 'Featured' });
+  await expect(featured).toHaveAttribute('aria-checked', 'false');
+  await featured.click();
+  await expect(featured).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByText('Saved. Players see it within minutes.')).toBeVisible();
+
+  await page.goto('/admin/games');
+  await page.getByRole('button', { name: 'Featured', exact: true }).click();
+  await expect(page.locator('main tbody a')).toHaveAttribute('href', `/admin/games/${slug}`);
+
+  await expect.poll(() => featuredOnHome(page, slug), { timeout: 30_000 }).toBe(true);
+
+  await page.goto(`/admin/games/${slug}`);
+  await page.getByRole('switch', { name: 'Featured' }).click();
+  await expect(page.getByRole('switch', { name: 'Featured' })).toHaveAttribute(
+    'aria-checked',
+    'false',
+  );
+  await expect.poll(() => featuredOnHome(page, slug), { timeout: 30_000 }).toBe(false);
+  await expect.poll(() => pickHref(page), { timeout: 30_000 }).toBe(pickBefore);
 });
 
 test('public pages are the same HTML with an admin signed in and signed out', async ({

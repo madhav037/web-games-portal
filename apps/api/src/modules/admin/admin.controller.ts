@@ -195,4 +195,37 @@ export class AdminController {
     const { userId } = await this.access.admit(request, response, 'panel');
     return this.games.show(userId, slug);
   }
+
+  @Post('games/:slug/feature')
+  @HttpCode(200)
+  @Header(...personal)
+  @ApiOkResponse({
+    description: "The Game is in the home page's featured row",
+    type: AdminGameResponse,
+  })
+  @ApiConflictResponse({
+    description: 'GAME_STATUS_LOCKED for a Game that is not active',
+    type: ErrorResponse,
+  })
+  async feature(
+    @Param('slug') slug: string,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<AdminGameDetailDto> {
+    const { userId } = await this.access.admit(request, response, 'panel');
+    return this.games.feature(userId, slug);
+  }
+
+  @Post('games/:slug/unfeature')
+  @HttpCode(200)
+  @Header(...personal)
+  @ApiOkResponse({ description: 'The Game is not Featured', type: AdminGameResponse })
+  async unfeature(
+    @Param('slug') slug: string,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<AdminGameDetailDto> {
+    const { userId } = await this.access.admit(request, response, 'panel');
+    return this.games.unfeature(userId, slug);
+  }
 }
