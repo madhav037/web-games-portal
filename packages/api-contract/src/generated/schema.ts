@@ -36,6 +36,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/popular-games": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CatalogController_listPopularGames"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/trending-games": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CatalogController_listTrendingGames"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/random-game": {
         parameters: {
             query?: never;
@@ -334,6 +366,37 @@ export interface components {
         GameResponse: {
             data: components["schemas"]["GameDetail"];
         };
+        RankedGame: {
+            slug: string;
+            title: string;
+            /** Format: uri */
+            embedUrl: string;
+            /** Format: uri */
+            thumbnailUrl: string;
+            /**
+             * Format: uri
+             * @description Square art for tiles; fall back to thumbnailUrl when missing
+             */
+            squareThumbnailUrl?: string | null;
+            /** Format: date-time */
+            publishedAt: string;
+            /**
+             * Format: date-time
+             * @description When the Feed last changed the Game
+             */
+            updatedAt: string;
+            /** @description Hand-picked for the home page */
+            featured: boolean;
+            /** @description Plays in the ranking window */
+            plays: number;
+            /** @description Minutes played in the ranking window */
+            minutes: number;
+        };
+        RankedGameList: {
+            data: components["schemas"]["RankedGame"][];
+            /** @description `nextCursor` is always null: a ranking is one short page */
+            meta: components["schemas"]["PageMeta"];
+        };
         RandomGameResponse: {
             data: components["schemas"]["Game"];
         };
@@ -534,6 +597,86 @@ export interface operations {
             };
             /** @description GAME_NOT_FOUND when the Catalog is empty */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CatalogController_listPopularGames: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Popular this week: active Games with the most minutes played over the last 7 days; empty until 6 Games qualify */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RankedGameList"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CatalogController_listTrendingGames: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Trending: active Games with the biggest rise in plays over the last 2 days; empty until 6 Games qualify */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RankedGameList"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
