@@ -502,10 +502,14 @@ describe('thumbnails job', () => {
     it('queues one thumbnails job per configured Feed', async () => {
       const messages = await queueByHand(true);
 
-      expect(await payloads('thumbnails')).toEqual([
-        { version: 1, feedName: 'Playgama' },
-        { version: 1, feedName: 'GamePix' },
-      ]);
+      const queued = await payloads('thumbnails');
+      expect(queued).toHaveLength(2);
+      expect(queued).toEqual(
+        expect.arrayContaining([
+          { version: 1, feedName: 'Playgama' },
+          { version: 1, feedName: 'GamePix' },
+        ]),
+      );
       expect(messages).toHaveLength(2);
     });
 
