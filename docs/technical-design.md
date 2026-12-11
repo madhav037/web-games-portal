@@ -58,14 +58,14 @@ Monitoring: Sentry (errors) · Grafana Cloud via an Alloy agent (metrics, logs, 
 | T6 | Cache, queue, counters | **Redis + BullMQ** | Standard Node job queue; Redis also covers cache, rate limits and counters | Kafka (only needed at ~100× our scale), RabbitMQ, Cloudflare Queues | DECIDED |
 | T7 | CDN, security, files | **Cloudflare** (CDN, WAF, DDoS, bot rules, R2) | Used by Poki, CrazyGames, CoolMath [V]; R2 has no download fees | AWS CloudFront + S3 | DECIDED |
 | T8 | Where the app runs | **Normal servers in Docker behind Cloudflare** (not Cloudflare Workers) | Standard and portable. Next.js on Workers needs an adapter, and Cloudflare's recommended approach for this has been changing [V] | Everything on Cloudflare Workers | DECIDED |
-| T9 | Hosting provider | Free tiers before launch; a cheap US cloud server (e.g. Hetzner Cloud) at launch | Low cost; Docker allows moving to Google Cloud or AWS later | Google Cloud Run, AWS, DigitalOcean | SKETCH |
+| T9 | Hosting provider | Free tiers before launch; a cheap US cloud server (e.g. Hetzner Cloud) at launch | Low cost; Docker allows moving to Google Cloud or AWS later | Google Cloud Run, AWS, DigitalOcean | SKETCH (proposed in ADR 0028, owner to keep) |
 | T10 | Login | **Handled by the API** (NestJS + Passport): Google sign-in + email link, sessions stored in our database | Keeps "website only talks to the API"; any future Go service can read the same sessions | Auth.js inside Next.js (rejected: logic would live in the website) | DECIDED |
 | T11 | Monitoring | **Sentry + Grafana Cloud + uptime checks + Cloudflare analytics** | Industry standard; free tiers to start | Datadog (expensive), self-hosted Prometheus | DECIDED |
 | T12 | Search | **PostgreSQL full-text + trigram (pg_trgm)** | Catalog is small (tens of thousands of games at most, depending on feeds); no extra system | Meilisearch or Typesense later if needed | DECIDED |
 | T13 | Repo structure | **Monorepo with pnpm workspaces** | One place for web, API, worker, shared contract | Separate repos | DECIDED |
 | T14 | API contract | **OpenAPI spec as the contract**; TypeScript client generated from it | Any language can implement the same API (Go-ready) | tRPC (TypeScript-only, rejected) | DECIDED |
 | T15 | Analytics | **GA4** + our own play-events pipeline | GA4 for marketing; our pipeline for game stats | Plausible, PostHog | DECIDED |
-| T16 | Exact production deployment | — | — | — | SKETCH (finalize later) |
+| T16 | Exact production deployment | — | — | — | SKETCH (proposed in ADR 0028, owner to keep) |
 | T17 | Real-time (friend rooms, text chat, presence) | **Socket.IO** in a separate `realtime` service, with the **Redis adapter** so it works across several servers | Widely used; handles rooms, reconnection, fallbacks; Redis already in the stack | Plain WebSockets (more work), hosted chat SaaS (lock-in, cost) | DECIDED (phase 2) |
 | T18 | Voice in friend rooms | **WebRTC peer-to-peer** (up to 4 people), signaling through `realtime`, **STUN + TURN** (self-hosted coturn or a managed TURN service) | Browser standard; audio goes player-to-player, so it's cheap | Media server (SFU, e.g. open-source LiveKit) later if rooms > 4 | DECIDED (phase 2) |
 | T19 | SEO + AEO technical setup | Full server-rendered text, structured data, Bing Webmaster Tools + IndexNow, **AI search crawlers explicitly allowed** (robots.txt + Cloudflare AI crawler settings), AI referral tracking | AI answers are drawn from search indexes; crawlers mostly don't run JavaScript | — | DECIDED |
@@ -725,6 +725,8 @@ web-games-portal/
 
 ## 18. Environments and deployment (SKETCH)
 
+**Proposed (2026-12-11):** ADR 0028 proposes one DigitalOcean Droplet in New York running the compose stack, managed PostgreSQL 18 beside it, and Cloudflare in front through a Tunnel, for the beta and launch alike; this section changes once the owner keeps it.
+
 | Stage | Setup | Cost / month [E] | Income / month [E] |
 |---|---|---|---|
 | **Local development** | `docker compose` runs Postgres, Redis, api, worker, web on the developer's machine | ₹0 | ₹0 |
@@ -745,6 +747,8 @@ Income = MAU × sessions per user (3–6 a month) × $0.6–3 per 1,000 sessions
 ---
 
 ## 19. Costs by stage [E]
+
+**Proposed (2026-12-11):** ADR 0028's cost model re-prices these rows for the proposed host: ~$40 a month from the beta [E], ~$95–190 at 100k MAU [E] and ~$244–695 at 1M MAU [E]; T9's "~$10–20" server no longer holds after Hetzner's 2026 US price rises [E]. The table below stays until the owner keeps the ADR.
 
 | Item | Pre-launch | Launch (0–10k MAU) | 100k MAU | 1M MAU |
 |---|---|---|---|---|
@@ -819,7 +823,7 @@ Income = MAU × sessions per user (3–6 a month) × $0.6–3 per 1,000 sessions
 
 | ID | Question | When |
 |---|---|---|
-| T9 / T16 | Exact hosting provider and production deployment details | Before launch (month 3) |
+| T9 / T16 | Exact hosting provider and production deployment details (proposed in ADR 0028, owner to keep) | Before launch (month 3) |
 | — | Consent management tool (must be Google-certified for EEA ads) | Month 2 |
 | — | TURN: self-hosted coturn vs managed TURN service | Month 4 |
 | — | Profanity / abuse filter library for chat (the 13+ age screen already exists from month 2 spec 9) | Month 4 |

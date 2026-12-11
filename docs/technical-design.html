@@ -223,14 +223,14 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
         <tr><td class="num">T6</td><td>Queue / cache</td><td><b>Redis + BullMQ</b></td><td>Standard; one system for cache, queue, counters</td><td>Kafka (~100× our scale), RabbitMQ</td><td><span class="chip ok">Decided</span></td></tr>
         <tr><td class="num">T7</td><td>CDN / security</td><td><b>Cloudflare</b> + R2</td><td>Used by Poki, CrazyGames, CoolMath; no download fees</td><td>CloudFront + S3</td><td><span class="chip ok">Decided</span></td></tr>
         <tr><td class="num">T8</td><td>Runtime</td><td><b>Docker servers behind Cloudflare</b></td><td>Standard, portable; Next.js on Workers needs an adapter and the recommended approach keeps changing</td><td>All on Cloudflare Workers</td><td><span class="chip ok">Decided</span></td></tr>
-        <tr><td class="num">T9</td><td>Hosting</td><td>Free tiers → cheap US cloud server (e.g. Hetzner)</td><td>Low cost; Docker moves anywhere</td><td>Google Cloud, AWS later</td><td><span class="chip sketch">Sketch</span></td></tr>
+        <tr><td class="num">T9</td><td>Hosting</td><td>Free tiers → cheap US cloud server (e.g. Hetzner)</td><td>Low cost; Docker moves anywhere</td><td>Google Cloud, AWS later</td><td><span class="chip sketch">Sketch (proposed in ADR 0028, owner to keep)</span></td></tr>
         <tr><td class="num">T10</td><td>Login</td><td><b>In the API</b> (Passport): Google + email link; sessions in our DB</td><td>Keeps "website only talks to the API"; Go can read the same sessions</td><td>Auth.js in Next.js</td><td><span class="chip ok">Decided</span></td></tr>
         <tr><td class="num">T11</td><td>Monitoring</td><td><b>Sentry + Grafana Cloud + uptime</b></td><td>Industry standard; free tiers</td><td>Datadog</td><td><span class="chip ok">Decided</span></td></tr>
         <tr><td class="num">T12</td><td>Search</td><td><b>Postgres full-text + pg_trgm</b></td><td>Small catalog, no extra system</td><td>Meilisearch / Typesense later</td><td><span class="chip ok">Decided</span></td></tr>
         <tr><td class="num">T13</td><td>Repo</td><td><b>Monorepo, pnpm workspaces</b></td><td>Web, API, worker and contract together</td><td>Separate repos</td><td><span class="chip ok">Decided</span></td></tr>
         <tr><td class="num">T14</td><td>API contract</td><td><b>OpenAPI</b> + generated TS client</td><td>Any language can implement it</td><td>tRPC (TS-only)</td><td><span class="chip ok">Decided</span></td></tr>
         <tr><td class="num">T15</td><td>Analytics</td><td><b>GA4</b> + our own events pipeline</td><td>Marketing + game stats</td><td>Plausible, PostHog</td><td><span class="chip ok">Decided</span></td></tr>
-        <tr><td class="num">T16</td><td>Production deploy</td><td>—</td><td>—</td><td>—</td><td><span class="chip sketch">Sketch</span></td></tr>
+        <tr><td class="num">T16</td><td>Production deploy</td><td>—</td><td>—</td><td>—</td><td><span class="chip sketch">Sketch (proposed in ADR 0028, owner to keep)</span></td></tr>
         <tr><td class="num">T17</td><td>Real-time</td><td><b>Socket.IO</b> service + Redis adapter</td><td>Widely used; rooms, reconnection; Redis already in the stack</td><td>Plain WebSockets, chat SaaS</td><td><span class="chip ok">Decided · phase 2</span></td></tr>
         <tr><td class="num">T18</td><td>Voice</td><td><b>WebRTC peer-to-peer</b> (≤ 4) + STUN/TURN</td><td>Browser standard; audio goes player-to-player, so it's cheap</td><td>Media server (LiveKit) if rooms &gt; 4</td><td><span class="chip ok">Decided · phase 2</span></td></tr>
         <tr><td class="num">T19</td><td>SEO + AEO</td><td>Full server text, structured data, Bing + IndexNow, <b>AI crawlers allowed</b></td><td>AI answers come from search indexes; crawlers don't run JavaScript</td><td>—</td><td><span class="chip ok">Decided</span></td></tr>
@@ -766,6 +766,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
     <div class="eyebrow">Environments</div>
     <h2>Deployment <span class="chip sketch">Sketch</span></h2>
     <p class="small muted">Rough direction only. Details are decided before launch.</p>
+    <p class="small muted"><b>Proposed (2026-12-11):</b> ADR 0028 proposes one DigitalOcean Droplet in New York running the compose stack, managed PostgreSQL 18 beside it, and Cloudflare in front through a Tunnel, for the beta and launch alike; this section changes once the owner keeps it.</p>
   </div>
   <div class="stack">
     <div class="steps">
@@ -812,6 +813,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
     <div class="eyebrow">Running costs</div>
     <h2>Costs and income by stage <span class="chip est">Estimate</span></h2>
   </div>
+  <p class="small muted"><b>Proposed (2026-12-11):</b> ADR 0028's cost model re-prices these rows for the proposed host: ~$40 a month from the beta, ~$95–190 at 100k MAU and ~$244–695 at 1M MAU <span class="chip est">Estimate</span>; T9's "~$10–20" server no longer holds after Hetzner's 2026 US price rises <span class="chip est">Estimate</span>. The table below stays until the owner keeps the ADR.</p>
   <div class="tbl">
     <table>
       <thead><tr><th>Item</th><th>Pre-launch</th><th>Launch</th><th>100k MAU</th><th>1M MAU</th></tr></thead>
@@ -905,7 +907,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
     <h2>Open technical decisions</h2>
   </div>
   <div class="grid3">
-    <div class="panel"><span class="chip sketch">T9 / T16</span><h3>Hosting + production deploy</h3><p class="small">Before launch (month 3)</p></div>
+    <div class="panel"><span class="chip sketch">T9 / T16</span><h3>Hosting + production deploy</h3><p class="small">Before launch (month 3); proposed in ADR 0028, owner to keep</p></div>
     <div class="panel"><span class="chip open">Open</span><h3>Consent tool</h3><p class="small">Month 2; must be Google-certified for EEA ads</p></div>
     <div class="panel"><span class="chip open">Open</span><h3>TURN server</h3><p class="small">Self-hosted coturn or managed; month 4</p></div>
     <div class="panel"><span class="chip open">Open</span><h3>Chat filter</h3><p class="small">Filter library; month 4 (the 13+ age screen arrives with sign-in in month 2)</p></div>
