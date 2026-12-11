@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   gameSitemap,
+  gamesLikeCopy,
+  gamesLikeSitemap,
   pageSitemap,
   isIndexableTag,
   pageMetadata,
@@ -150,6 +152,18 @@ describe('sitemaps', () => {
     ]);
   });
 
+  it('lists each indexable Games like page at its absolute URL, without a last change', () => {
+    const pages = [
+      { slug: 'tile-valley', updatedAt: '2026-12-01T08:00:00.000Z' },
+      { slug: 'master-chess', updatedAt: '2026-11-20T10:30:00.000Z' },
+    ];
+
+    expect(gamesLikeSitemap(pages, siteUrl)).toEqual([
+      { url: 'https://games.example.com/games-like/tile-valley' },
+      { url: 'https://games.example.com/games-like/master-chess' },
+    ]);
+  });
+
   it('lists home, browse, the two-player page, every Category and only the Tags with enough Games', () => {
     const categories = [{ slug: 'puzzle' }, { slug: 'action' }];
     const tags = [
@@ -169,12 +183,39 @@ describe('sitemaps', () => {
     ]);
   });
 
-  it('points one index at the Games sitemap and the pages sitemap', () => {
+  it('points one index at the Games, pages and Games like sitemaps', () => {
     expect(sitemapIndex(siteUrl)).toBe(`<?xml version="1.0" encoding="UTF-8"?>
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 <sitemap><loc>https://games.example.com/sitemaps/games/sitemap.xml</loc></sitemap>
 <sitemap><loc>https://games.example.com/sitemaps/pages/sitemap.xml</loc></sitemap>
+<sitemap><loc>https://games.example.com/sitemaps/games-like/sitemap.xml</loc></sitemap>
 </sitemapindex>
 `);
+  });
+});
+
+describe('Games like pages', () => {
+  const game = { title: 'Tile Valley' };
+  const listed = (...titles: string[]) => titles.map((title) => ({ title }));
+
+  it('counts the Games shown in the title and names the first three in the description', () => {
+    expect(
+      gamesLikeCopy({ game, games: listed('Zen Tiles', 'Mahjong Club', 'Tile Trip', 'Gem Drop') }),
+    ).toEqual({
+      title: 'Games like Tile Valley: 4 free games to play now on Playnest',
+      description:
+        'Like Tile Valley? Try Zen Tiles, Mahjong Club, Tile Trip and more free games in your browser on Playnest. No downloads, no sign-up.',
+    });
+  });
+
+  it('promises no more Games than it has when three or fewer are shown', () => {
+    expect(gamesLikeCopy({ game, games: listed('Zen Tiles') })).toEqual({
+      title: 'Games like Tile Valley: 1 free game to play now on Playnest',
+      description:
+        'Like Tile Valley? Try Zen Tiles, free in your browser on Playnest. No downloads, no sign-up.',
+    });
+    expect(gamesLikeCopy({ game, games: listed('Zen Tiles', 'Gem Drop') }).description).toBe(
+      'Like Tile Valley? Try Zen Tiles and Gem Drop, free in your browser on Playnest. No downloads, no sign-up.',
+    );
   });
 });

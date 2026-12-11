@@ -1,4 +1,5 @@
 import { type APIRequestContext, expect, test } from '@playwright/test';
+import { blockGameHosts } from './block-game-hosts';
 
 type Node = { '@type': string; [key: string]: unknown };
 type ListItem = { position: number; [key: string]: unknown };
@@ -89,3 +90,33 @@ for (const path of ['/category/puzzle', '/tag/relaxing', '/two-player']) {
     });
   });
 }
+
+test('a Games like page trails Home, the Game and itself, and lists the Games it shows in order', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const { graph, canonical, origin } = await structuredDataIn(
+    request,
+    baseURL,
+    '/games-like/tile-valley',
+  );
+
+  const trail = itemsOf(nodeOf(graph, 'BreadcrumbList'));
+  expect(trail.map(({ name, item }) => [name, item])).toEqual([
+    ['Home', origin],
+    ['Tile Valley', `${origin}/game/tile-valley`],
+    ['Games like Tile Valley', canonical],
+  ]);
+  await blockGameHosts({ page });
+  await page.goto('/games-like/tile-valley');
+  const shown = await page
+    .getByRole('main')
+    .getByRole('list')
+    .getByRole('link')
+    .evaluateAll((links) => links.map((link) => (link as HTMLAnchorElement).href));
+  expect(shown.length).toBeGreaterThan(0);
+  expect(itemsOf(nodeOf(graph, 'ItemList')).map(({ position, url }) => [position, url])).toEqual(
+    shown.map((url, index) => [index + 1, url]),
+  );
+});

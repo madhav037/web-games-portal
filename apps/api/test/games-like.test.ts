@@ -24,6 +24,10 @@ interface GamesLike {
   games: GamesLikeItem[];
 }
 
+interface GameDetailSeen {
+  hasGamesLikePage: boolean;
+}
+
 interface SeedGame {
   slug: string;
   categories?: string[];
@@ -79,7 +83,7 @@ const categoryNames: Record<string, string> = {
   sports: 'Sports',
 };
 
-describe('GET /v1/games/:slug/games-like', () => {
+describe('Games like pages', () => {
   let api: StartedApi;
   let prisma: PrismaClient;
 
@@ -199,6 +203,62 @@ describe('GET /v1/games/:slug/games-like', () => {
     expect(await gamesLike('seven')).toMatchObject({ matchCount: 7, indexable: false });
     expect(await gamesLike('eight')).toMatchObject({ matchCount: 8, indexable: true });
   });
+
+  it('GET /v1/games-like lists by slug, a page at a time, only the Games whose page is indexable', async () => {
+    const listed: { slug: string; updatedAt: string }[] = [];
+    let cursor: string | null = null;
+    do {
+      const query: string = cursor === null ? '' : `&cursor=${cursor}`;
+      const response = await fetch(`${api.baseUrl}/v1/games-like?limit=7${query}`);
+      expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toBe(
+        'public, max-age=60, s-maxage=300, stale-while-revalidate=86400',
+      );
+      const page = (await response.json()) as {
+        data: { slug: string; updatedAt: string }[];
+        meta: { nextCursor: string | null };
+      };
+      expect(page.data.length).toBeLessThanOrEqual(7);
+      listed.push(...page.data);
+      cursor = page.meta.nextCursor;
+    } while (cursor !== null);
+
+    expect(listed.map(({ slug }) => slug)).toEqual(
+      [
+        'pivot',
+        'best-match',
+        ...numbered('pivot-match', 29),
+        'eight',
+        ...numbered('eight-match', 8),
+      ].sort(),
+    );
+    for (const { updatedAt } of listed) expect(new Date(updatedAt).toISOString()).toBe(updatedAt);
+  });
+
+  it('GET /v1/games-like refuses a limit above 500 and a forged cursor', async () => {
+    for (const query of ['limit=501', 'cursor=%25%25']) {
+      const response = await fetch(`${api.baseUrl}/v1/games-like?${query}`);
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ error: { code: 'VALIDATION_FAILED' } });
+    }
+  });
+
+  it.each([
+    ['pivot', true],
+    ['eight', true],
+    ['seven', false],
+    ['lonely', false],
+  ] as const)(
+    'GameDetail.hasGamesLikePage for %s is %s, as indexable says',
+    async (slug, expected) => {
+      const response = await fetch(`${api.baseUrl}/v1/games/${slug}`);
+      const { hasGamesLikePage } = ((await response.json()) as { data: GameDetailSeen }).data;
+
+      expect(hasGamesLikePage).toBe(expected);
+      if (slug !== 'lonely') expect((await gamesLike(slug)).indexable).toBe(expected);
+    },
+  );
 
   it.each(['no-such-game', 'hidden-pivot', 'broken-pivot', 'lonely'])(
     'answers GAME_NOT_FOUND for %s',

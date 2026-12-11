@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { GameGrid } from '../../../components/ui/game-grid';
+import { thumbnailAt } from '../../../components/ui/game-tile';
+import { JsonLd } from '../../../components/ui/json-ld';
 import { getGamesLikeOrNotFound } from '../../../lib/games';
-import { pageMetadata } from '../../../lib/seo';
-import { siteName } from '../../../lib/site';
+import { gamePath, gamesLikeCopy, gamesLikePath, pageMetadata } from '../../../lib/seo';
+import { listingPageGraph } from '../../../lib/structured-data';
 
 // shortcut: rendered on every request so the build needs no running API (catalog reads are cached instead, ADR 0011), revisit page ISR or edge caching at the hosting decision (T9/T16)
 export const dynamic = 'force-dynamic';
@@ -11,12 +13,12 @@ export const dynamic = 'force-dynamic';
 type Params = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
-  const { game, games } = await getGamesLikeOrNotFound((await params).slug);
+  const gamesLike = await getGamesLikeOrNotFound((await params).slug);
   return pageMetadata({
-    path: `/games-like/${game.slug}`,
-    title: `Games like ${game.title}: ${games.length} free games to play now`,
-    description: `Free games like ${game.title} to play in your browser on ${siteName}.`,
-    indexable: false,
+    ...gamesLikeCopy(gamesLike),
+    path: gamesLikePath(gamesLike.game.slug),
+    image: thumbnailAt(gamesLike.game.thumbnailUrl, 1200),
+    indexable: gamesLike.indexable,
   });
 }
 
@@ -24,6 +26,15 @@ export default async function GamesLikePage({ params }: Params) {
   const { game, games } = await getGamesLikeOrNotFound((await params).slug);
   return (
     <main className="page-container py-4 md:py-6">
+      <JsonLd
+        items={listingPageGraph(
+          [
+            { name: game.title, path: gamePath(game.slug) },
+            { name: `Games like ${game.title}`, path: gamesLikePath(game.slug) },
+          ],
+          games,
+        )}
+      />
       <header className="mb-5 md:mb-6">
         <h1 className="text-display-xl">Games like {game.title}</h1>
         <p className="mt-1.5 font-bold text-soft">

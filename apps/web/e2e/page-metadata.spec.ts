@@ -16,6 +16,7 @@ const pages = [
   { visit: '/tag/relaxing?page=2', canonical: '/tag/relaxing' },
   { visit: '/browse?page=2', canonical: '/browse' },
   { visit: '/two-player?page=2', canonical: '/two-player' },
+  { visit: '/games-like/tile-valley', canonical: '/games-like/tile-valley' },
 ];
 
 for (const { visit, canonical } of pages) {
@@ -47,6 +48,7 @@ test('every page carries a title and description of its own', async ({ page }) =
     '/two-player',
     '/category/puzzle',
     '/tag/relaxing',
+    '/games-like/tile-valley',
     '/search',
     '/library',
   ];
@@ -89,6 +91,7 @@ test.describe('with indexing off', () => {
     '/category/puzzle',
     '/tag/relaxing',
     '/browse',
+    '/games-like/tile-valley',
     '/search',
     '/library',
   ]) {
