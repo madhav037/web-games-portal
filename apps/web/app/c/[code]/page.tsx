@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { ChallengeRibbon } from '../../../components/game/challenge-ribbon';
 import { GameView, similarCount } from '../../../components/game/game-view';
-import { thumbnailAt } from '../../../lib/thumbnails';
+import { shareImage } from '../../../lib/thumbnails';
 import {
   getChallengeOrNotFound,
   getGameOrNotFound,
@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     path: gamePath(game.slug),
     title: `Play ${game.title} with me`,
     description: `A friend wants you to play ${game.title}, free in your browser on ${siteName}.`,
-    image: thumbnailAt(game.thumbnailUrl, 1200),
+    image: shareImage(game),
     indexable: false,
   });
 }

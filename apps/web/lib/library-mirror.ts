@@ -2,21 +2,13 @@ import { ApiError, type Library } from '@wgp/api-contract';
 import { forgetSignedIn } from './account';
 import { browserApi } from './browser-api';
 import { deviceStorage } from './device-list';
-import { recentGames } from './recent-games';
+import { recentGame, recentGames } from './recent-games';
 
 export function mirrorLibrary(
   storage: Storage | undefined,
   { recentlyPlayed }: Pick<Library, 'recentlyPlayed'>,
 ): void {
-  recentGames.write(
-    storage,
-    recentlyPlayed.map(({ slug, title, thumbnailUrl, squareThumbnailUrl }) => ({
-      slug,
-      title,
-      thumbnailUrl,
-      squareThumbnailUrl,
-    })),
-  );
+  recentGames.write(storage, recentlyPlayed.map(recentGame));
 }
 
 export async function refreshLibrary(signal?: AbortSignal): Promise<Library> {

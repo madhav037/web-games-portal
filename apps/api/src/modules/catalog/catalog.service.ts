@@ -10,7 +10,12 @@ import type {
   ListAdminGamesQuery,
 } from './admin-game.dto.js';
 import { decodeGameCursor, encodeGameCursor } from './game-cursor.js';
-import { GameImages, type StoredArt } from './game-images.js';
+import {
+  GameImages,
+  type ImageFields,
+  type SquareImageFields,
+  type StoredArt,
+} from './game-images.js';
 import type { CatalogSummaryDto } from './catalog-summary.dto.js';
 import type { CategoryDto, CategorySummaryDto } from './category.dto.js';
 import type { ListTagsQuery, TagDto } from './tag.dto.js';
@@ -31,6 +36,7 @@ export const gameFields = {
   thumbnailUrl: true,
   thumbnailKey: true,
   squareThumbnailUrl: true,
+  squareThumbnailKey: true,
   publishedAt: true,
   updatedAt: true,
   featured: true,
@@ -40,6 +46,7 @@ const adminGameFields = {
   slug: true,
   title: true,
   thumbnailUrl: true,
+  thumbnailKey: true,
   status: true,
   hiddenReason: true,
   featured: true,
@@ -68,11 +75,19 @@ const toTagDto = ({ slug, name, _count }: CountedTag): TagDto => ({
 });
 
 const gameColumns = Prisma.sql`g.slug, g.title, g.embed_url as "embedUrl", g.thumbnail_url as "thumbnailUrl",
-  g.thumbnail_key as "thumbnailKey", g.square_thumbnail_url as "squareThumbnailUrl", g.published_at as "publishedAt", g.updated_at as "updatedAt", g.featured`;
+  g.thumbnail_key as "thumbnailKey", g.square_thumbnail_url as "squareThumbnailUrl",
+  g.square_thumbnail_key as "squareThumbnailKey", g.published_at as "publishedAt", g.updated_at as "updatedAt", g.featured`;
 
 const searchDocument = Prisma.sql`to_tsvector('english', g.title || ' ' || coalesce(g.description, ''))`;
 
-type GameRow = Omit<GameDto, 'thumbnailSrcSet'> & StoredArt;
+type GameRow = Omit<GameDto, keyof ImageFields | keyof SquareImageFields> & StoredArt;
+
+type CategoryRow = Omit<CategorySummaryDto, keyof ImageFields> & {
+  wideUrl: string | null;
+  wideKey: string | null;
+  squareUrl: string | null;
+  squareKey: string | null;
+};
 
 const gameRow = ({
   slug,
@@ -81,6 +96,7 @@ const gameRow = ({
   thumbnailUrl,
   thumbnailKey,
   squareThumbnailUrl,
+  squareThumbnailKey,
   publishedAt,
   updatedAt,
   featured,
@@ -91,6 +107,7 @@ const gameRow = ({
   thumbnailUrl,
   thumbnailKey,
   squareThumbnailUrl,
+  squareThumbnailKey,
   publishedAt,
   updatedAt,
   featured,
@@ -187,6 +204,7 @@ export class CatalogService implements OnModuleDestroy {
     const { id, categories, descriptionOverride, howToPlayOverride, ...details } = game;
     return {
       ...this.gameImages.of(details),
+      shareImageUrl: this.gameImages.shareImageUrl(details.thumbnailKey),
       description: descriptionOverride ?? details.description,
       howToPlay: howToPlayOverride ?? details.howToPlay,
       categories: mostSpecificFirst(categories),
@@ -277,19 +295,37 @@ export class CatalogService implements OnModuleDestroy {
   }
 
   async listCategories(): Promise<Page<CategorySummaryDto>> {
-    const rows = await this.prisma.$queryRaw<CategorySummaryDto[]>`
+    const rows = await this.prisma.$queryRaw<CategoryRow[]>`
       select c.slug, c.name,
         (select count(*)::int from game_categories gc join games g on g.id = gc.game_id
          where gc.category_id = c.id and g.status = 'active') as "gameCount",
-        (select coalesce(g.square_thumbnail_url, g.thumbnail_url) from game_categories gc join games g on g.id = gc.game_id
-         where gc.category_id = c.id and g.status = 'active'
-         order by (select count(*) from game_categories own where own.game_id = g.id),
-           g.featured desc, g.published_at desc, g.id desc
-         limit 1) as "thumbnailUrl"
+        art.thumbnail_url as "wideUrl", art.thumbnail_key as "wideKey",
+        art.square_thumbnail_url as "squareUrl", art.square_thumbnail_key as "squareKey"
       from categories c
+      left join lateral (
+        select g.thumbnail_url, g.thumbnail_key, g.square_thumbnail_url, g.square_thumbnail_key
+        from game_categories gc join games g on g.id = gc.game_id
+        where gc.category_id = c.id and g.status = 'active'
+        order by (select count(*) from game_categories own where own.game_id = g.id),
+          g.featured desc, g.published_at desc, g.id desc
+        limit 1) art on true
       order by c.name`;
     return new Page(
-      rows.filter((row) => isCategorySlug(row.slug)),
+      rows
+        .filter((row) => isCategorySlug(row.slug))
+        .map(({ wideUrl, wideKey, squareUrl, squareKey, ...category }) => {
+          const thumbnailUrl = squareUrl ?? wideUrl;
+          if (thumbnailUrl === null) {
+            return { ...category, thumbnailUrl: null, thumbnailSrcSet: null };
+          }
+          return {
+            ...category,
+            ...this.gameImages.wide({
+              thumbnailUrl,
+              thumbnailKey: squareUrl === null ? wideKey : squareKey,
+            }),
+          };
+        }),
       null,
     );
   }
@@ -403,21 +439,24 @@ export class CatalogService implements OnModuleDestroy {
           slug,
           title,
           thumbnailUrl,
+          thumbnailKey,
           status,
           hiddenReason,
           featured,
           sameScreenTwoPlayer,
           updatedAt,
-        }) => ({
-          slug,
-          title,
-          thumbnailUrl,
-          status,
-          hiddenReason,
-          featured,
-          sameScreenTwoPlayer,
-          updatedAt,
-        }),
+        }) =>
+          this.gameImages.wide({
+            slug,
+            title,
+            thumbnailUrl,
+            thumbnailKey,
+            status,
+            hiddenReason,
+            featured,
+            sameScreenTwoPlayer,
+            updatedAt,
+          }),
       ),
       rows.length > limit && last ? encodeGameCursor(last) : null,
     );
@@ -428,7 +467,7 @@ export class CatalogService implements OnModuleDestroy {
       where: { id: { in: ids } },
       select: { id: true, ...adminGameFields },
     });
-    return new Map(rows.map(({ id, ...game }) => [id, game]));
+    return new Map(rows.map(({ id, ...game }) => [id, this.gameImages.wide(game)]));
   }
 
   async anyGame(slug: string): Promise<Omit<AdminGameDetailDto, 'publicUrl'>> {
@@ -445,7 +484,7 @@ export class CatalogService implements OnModuleDestroy {
     });
     if (!game) throw new AppError('GAME_NOT_FOUND', 'Game not found');
     const { feed, ...details } = game;
-    return { ...details, feedName: feed.name };
+    return { ...this.gameImages.wide(details), feedName: feed.name };
   }
 
   async hideGame(db: Prisma.TransactionClient, slug: string): Promise<GameChange> {

@@ -61,6 +61,22 @@ describe('recent games on this device', () => {
     ]);
   });
 
+  it('keeps the srcsets of our Thumbnail copies, and still reads records stored without them', () => {
+    const storage = memoryStorage({
+      [recentGamesKey]: JSON.stringify([game(2), { ...game(3), thumbnailSrcSet: 42 }]),
+    });
+    const copied = {
+      ...game(1),
+      thumbnailSrcSet: 'https://cdn.test/game-1/w160.webp 160w',
+      squareThumbnailSrcSet: null,
+    };
+
+    const listed = { ...copied, embedUrl: 'https://example.com' };
+    rememberGame(storage, listed);
+
+    expect(readRecentGames(storage)).toEqual([copied, game(2)]);
+  });
+
   it('forgets everything on Clear', () => {
     const storage = memoryStorage();
     rememberGame(storage, game(1));

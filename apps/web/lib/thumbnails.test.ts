@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gameArt } from './thumbnails';
+import { gameArt, shareImage } from './thumbnails';
 
 const feedWide = 'https://static.playgama.com/game-1/big-preview/art';
 const feedSquare = 'https://static.playgama.com/game-1/icon/art';
@@ -42,7 +42,38 @@ describe('gameArt', () => {
     });
   });
 
+  it('uses our square srcset for a square spot when the API sent one', () => {
+    const squareSrcSet = `${ours}/square/w160.webp 160w`;
+    expect(
+      gameArt(
+        {
+          ...game,
+          squareThumbnailUrl: `${ours}/square/w640.webp`,
+          squareThumbnailSrcSet: squareSrcSet,
+        },
+        { square: true },
+      ),
+    ).toEqual({ src: `${ours}/square/w640.webp`, srcSet: squareSrcSet });
+  });
+
+  it('sizes the Playgama fallback at the widths a spot asks for', () => {
+    expect(gameArt({ thumbnailUrl: feedWide }, { widths: [960, 1280] }).srcSet).toBe(
+      `${feedWide}?width=960 960w, ${feedWide}?width=1280 1280w`,
+    );
+  });
+
   it('gives just the src for art that is not a URL', () => {
     expect(gameArt({ thumbnailUrl: 'not a url' })).toEqual({ src: 'not a url', srcSet: undefined });
+  });
+});
+
+describe('shareImage', () => {
+  it('uses our share.jpg when the API sent one, else a 1200 px Playgama rewrite', () => {
+    expect(shareImage({ thumbnailUrl: feedWide, shareImageUrl: `${ours}/share.jpg` })).toBe(
+      `${ours}/share.jpg`,
+    );
+    expect(shareImage({ thumbnailUrl: feedWide, shareImageUrl: null })).toBe(
+      `${feedWide}?width=1200`,
+    );
   });
 });

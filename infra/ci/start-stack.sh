@@ -34,9 +34,12 @@ catalog_filled() {
 }
 
 thumbnails_copied() {
-  local copied
-  copied=$(curl -sf 'http://localhost:3001/v1/games?limit=100' | grep -o "\"thumbnailSrcSet\":\"$fake_s3/" | wc -l) || return 1
-  [ "$copied" -ge $((sample_games + gamepix_ordinary_games)) ]
+  local games copied squares square_copies
+  games=$(curl -sf 'http://localhost:3001/v1/games?limit=100') || return 1
+  copied=$(grep -o "\"thumbnailSrcSet\":\"$fake_s3/" <<<"$games" | wc -l)
+  squares=$(grep -o '"squareThumbnailUrl":"' <<<"$games" | wc -l)
+  square_copies=$(grep -o "\"squareThumbnailSrcSet\":\"$fake_s3/" <<<"$games" | wc -l)
+  [ "$copied" -ge $((sample_games + gamepix_ordinary_games)) ] && [ "$square_copies" -eq "$squares" ]
 }
 
 web_up() {

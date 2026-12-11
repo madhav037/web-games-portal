@@ -12,6 +12,7 @@ import { useAdminRefusal } from './admin-shell';
 import { AdminSkeleton, ErrorLine, Retry } from './admin-states';
 import { GameTextCard } from './game-text-card';
 import { StatusPill } from './status-pill';
+import { gameArt } from '../../lib/thumbnails';
 
 type Loaded = AdminGameDetail | 'loading' | 'failed' | 'missing';
 
@@ -53,7 +54,8 @@ export function AdminGamePage({ slug }: { slug: string }) {
     <main className="mx-auto grid max-w-200 gap-4">
       <div className="flex flex-wrap items-center gap-4">
         <img
-          src={game.thumbnailUrl}
+          {...gameArt(game)}
+          sizes="120px"
           alt=""
           width={120}
           height={75}

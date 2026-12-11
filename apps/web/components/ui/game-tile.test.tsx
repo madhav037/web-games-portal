@@ -43,6 +43,17 @@ describe('the art a Game tile shows', () => {
     ).toMatchObject({ src: `${ours}/w640.webp`, srcSet: srcSet, sizes: '100px' });
   });
 
+  it('renders our square srcset with sizes in a square look', () => {
+    const ours = 'http://127.0.0.1:3007/thumbnails/thumbnails/v1/game-1/fedcba9876543210';
+    const srcSet = `${ours}/w160.webp 160w, ${ours}/w640.webp 640w`;
+    expect(
+      imgOf(
+        { ...game, squareThumbnailUrl: `${ours}/w640.webp`, squareThumbnailSrcSet: srcSet },
+        'square',
+      ),
+    ).toMatchObject({ src: `${ours}/w640.webp`, srcSet: srcSet, sizes: '100px' });
+  });
+
   it("keeps the Playgama width rewrite for the Feed's art", () => {
     expect(imgOf({ ...game, thumbnailSrcSet: null }, 'next').srcSet).toBe(
       [160, 240, 320, 384, 448].map((width) => `${wide}?width=${width} ${width}w`).join(', '),

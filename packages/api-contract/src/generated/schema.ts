@@ -775,6 +775,8 @@ export interface components {
              * @description Square art for tiles; fall back to thumbnailUrl when missing
              */
             squareThumbnailUrl?: string | null;
+            /** @description srcset of our Thumbnail copy of the square art at every width; null while it comes from the Feed or is missing */
+            squareThumbnailSrcSet: string | null;
             /** Format: date-time */
             publishedAt: string;
             /**
@@ -813,6 +815,8 @@ export interface components {
              * @description Square art for tiles; fall back to thumbnailUrl when missing
              */
             squareThumbnailUrl?: string | null;
+            /** @description srcset of our Thumbnail copy of the square art at every width; null while it comes from the Feed or is missing */
+            squareThumbnailSrcSet: string | null;
             /** Format: date-time */
             publishedAt: string;
             /**
@@ -822,6 +826,11 @@ export interface components {
             updatedAt: string;
             /** @description Hand-picked for the home page */
             featured: boolean;
+            /**
+             * Format: uri
+             * @description A 1200 px JPEG of our Thumbnail copy for preview cards; null while the art comes from the Feed
+             */
+            shareImageUrl: string | null;
             description: string | null;
             howToPlay: string | null;
             orientation: components["schemas"]["GameOrientation"] | null;
@@ -850,6 +859,8 @@ export interface components {
              * @description Square art for tiles; fall back to thumbnailUrl when missing
              */
             squareThumbnailUrl?: string | null;
+            /** @description srcset of our Thumbnail copy of the square art at every width; null while it comes from the Feed or is missing */
+            squareThumbnailSrcSet: string | null;
             /** Format: date-time */
             publishedAt: string;
             /**
@@ -886,6 +897,8 @@ export interface components {
              * @description Square art for tiles; fall back to thumbnailUrl when missing
              */
             squareThumbnailUrl?: string | null;
+            /** @description srcset of our Thumbnail copy of the square art at every width; null while it comes from the Feed or is missing */
+            squareThumbnailSrcSet: string | null;
             /** Format: date-time */
             publishedAt: string;
             /**
@@ -912,6 +925,8 @@ export interface components {
              * @description Square art (else the 16:9 art) of one of its active Games, preferring Games in fewest Categories
              */
             thumbnailUrl: string | null;
+            /** @description srcset of our Thumbnail copy of that art; null while it comes from the Feed */
+            thumbnailSrcSet: string | null;
         };
         CategoryList: {
             data: components["schemas"]["CategorySummary"][];
@@ -1093,6 +1108,8 @@ export interface components {
             title: string;
             /** Format: uri */
             thumbnailUrl: string;
+            /** @description srcset of our Thumbnail copy at every width; null while the art comes from the Feed */
+            thumbnailSrcSet: string | null;
             status: components["schemas"]["GameStatus"];
             hiddenReason: components["schemas"]["HiddenReason"] | null;
             featured: boolean;
@@ -1109,6 +1126,8 @@ export interface components {
             title: string;
             /** Format: uri */
             thumbnailUrl: string;
+            /** @description srcset of our Thumbnail copy at every width; null while the art comes from the Feed */
+            thumbnailSrcSet: string | null;
             status: components["schemas"]["GameStatus"];
             hiddenReason: components["schemas"]["HiddenReason"] | null;
             featured: boolean;
@@ -1142,6 +1161,8 @@ export interface components {
             title: string;
             /** Format: uri */
             thumbnailUrl: string;
+            /** @description srcset of our Thumbnail copy at every width; null while the art comes from the Feed */
+            thumbnailSrcSet: string | null;
             status: components["schemas"]["GameStatus"];
             hiddenReason: components["schemas"]["HiddenReason"] | null;
             /** @description Open reports per reason, in the order the report form lists them */

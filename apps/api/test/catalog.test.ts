@@ -107,6 +107,7 @@ describe('the Catalog over HTTP', () => {
       thumbnailSrcSet: null,
       squareThumbnailUrl:
         'https://static.playgama.com/p-img/pg/backfill/game-86262/icon/f565a4e4737045152e0e5800694d608304b9e28d3f23ea052257e6699fd3a27c?width=448',
+      squareThumbnailSrcSet: null,
       publishedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/),
       updatedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/),
       featured: false,
@@ -117,6 +118,7 @@ describe('the Catalog over HTTP', () => {
         'featured',
         'publishedAt',
         'slug',
+        'squareThumbnailSrcSet',
         'squareThumbnailUrl',
         'thumbnailSrcSet',
         'thumbnailUrl',
