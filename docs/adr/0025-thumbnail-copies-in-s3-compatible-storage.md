@@ -1,6 +1,6 @@
 # Thumbnail copies live in S3-compatible storage behind one interface, and pages fall back to the Feed's images
 
-Status: provisional (spec #151, planned 2026-12-11 without a grilling). The owner has not answered any of the provisional decisions below, so every one of them stays provisional until the owner keeps or changes it.
+Status: provisional (spec #151, planned 2026-12-11 without a grilling; built 2026-12-11 by tickets #152–#155 on the integration branch `151-thumbnails-r2`, whose pull request had not been opened when this line was written: https://github.com/madhav037/web-games-portal/pulls?q=head%3A151-thumbnails-r2). The owner has not answered any of the provisional decisions below, so every one of them stays provisional until the owner keeps or changes it.
 
 Technical design T7 (`DECIDED`) keeps our files in Cloudflare R2, and §8 says the worker pre-sizes thumbnails into it. Month 1 linked each Game's art straight from its Feed's image server as a shortcut, to end before the beta. With GamePix in the Catalog, that shortcut now costs Players real bytes (GamePix has no width parameter, so tiles download full-size banners), and every page view still sends the Player's IP address to the Feeds' image hosts before Play. R2 itself, its keys and its public domain are owner tasks that do not exist yet.
 
