@@ -89,3 +89,13 @@ export function readSentryDsn(name: string, value: string | undefined): string |
 export function readSentryEnvironment(value: string | undefined): string {
   return value || 'development';
 }
+
+export function readGa4MeasurementId(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  if (!/^G-[A-Z0-9]{4,16}$/.test(value)) {
+    throw new Error(
+      `NEXT_PUBLIC_GA4_MEASUREMENT_ID must be empty or G- and 4 to 16 upper-case letters and digits, such as G-1A2B3C4D5E (see apps/web/.env.example), got: ${JSON.stringify(value)}`,
+    );
+  }
+  return value;
+}

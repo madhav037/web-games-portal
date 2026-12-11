@@ -1,3 +1,5 @@
+import { consentAskedOnThisPage } from './consent';
+
 export const visitsKey = 'visits';
 const visitCountedKey = JSON.stringify('visit-counted');
 const installOfferedKey = 'install-offered';
@@ -8,7 +10,12 @@ export type InstallOfferKind = 'prompt' | 'hint';
 
 export type InstallPromptEvent = Event & { prompt: () => Promise<unknown> };
 
-type Browser = { standalone: boolean; promptReady: boolean; userAgent: string };
+type Browser = {
+  standalone: boolean;
+  consentAsked: boolean;
+  promptReady: boolean;
+  userAgent: string;
+};
 
 function isIphoneSafari(userAgent: string): boolean {
   return (
@@ -24,7 +31,14 @@ export function installOffer(
 ): InstallOfferKind | null {
   try {
     const secondVisit = Number(storage?.getItem(visitsKey)) >= 2;
-    if (!secondVisit || storage?.getItem(installOfferedKey) || browser.standalone) return null;
+    if (
+      !secondVisit ||
+      storage?.getItem(installOfferedKey) ||
+      browser.standalone ||
+      browser.consentAsked
+    ) {
+      return null;
+    }
   } catch {
     return null;
   }
@@ -55,6 +69,7 @@ export function browserInstallState(): Browser {
     standalone:
       matchMedia('(display-mode: standalone)').matches ||
       ('standalone' in navigator && navigator.standalone === true),
+    consentAsked: consentAskedOnThisPage(),
     promptReady: installPrompt() !== undefined,
     userAgent: navigator.userAgent,
   };

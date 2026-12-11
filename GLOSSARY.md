@@ -126,6 +126,20 @@ _Avoid_: Top, most played, hot
 The home page row of Games whose Plays over the last 2 days rose most against their daily average of the 14 days before, each with at least 20 Plays in the 2 days. It stays off the page until enough Games qualify.
 _Avoid_: Hot, rising, viral, popular (that is the 7-day minutes row)
 
+### Consent and measurement
+
+**Consent banner**:
+The small panel that asks a Player, once, whether the site may use analytics cookies, with "Allow analytics" and "No thanks" as equal choices. It shows only when a GA4 ID is set and the Player has no Consent choice yet, and it never blocks play.
+_Avoid_: Cookie popup, cookie wall, CMP
+
+**Consent choice**:
+A Player's answer to the Consent banner, kept on their device (never on our servers or in a cookie) with a version and a date for 12 months. No answer, and a browser's Global Privacy Control signal, both count as "No thanks". Today it covers analytics only; ads will add a purpose and ask again.
+_Avoid_: Cookie consent (as a noun for the stored answer), opt-in flag
+
+**Cookie settings**:
+The footer link that reopens the Consent choice so a Player can change it. Turning analytics off stops GA4 at once and removes its cookies.
+_Avoid_: Privacy settings, preferences
+
 ### Play with friends
 
 **Challenge link**:

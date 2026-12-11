@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { SignedInFlag } from '../components/account/account-slot';
+import { ConsentBanner, ConsentFlag } from '../components/consent/consent-banner';
+import { Ga4Start } from '../components/consent/ga4-start';
 import { RecentGamesFlag } from '../components/home/keep-playing';
 import { CategoryChipRow } from '../components/layout/category-chip-row';
 import { PublicChrome } from '../components/layout/public-chrome';
@@ -25,6 +27,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <RecentGamesFlag />
         <SignedInFlag />
+        <ConsentFlag />
         <ServiceWorkerScript />
         <InstallScript />
         <PublicChrome>
@@ -34,8 +37,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         {children}
         <SiteFooter />
         <PublicChrome>
+          <ConsentBanner placement="floating" />
           <TabBar />
         </PublicChrome>
+        <Ga4Start />
       </body>
     </html>
   );
