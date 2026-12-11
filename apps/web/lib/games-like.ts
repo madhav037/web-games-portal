@@ -1,6 +1,6 @@
 import type { GamesLike, GamesLikeItem } from '@wgp/api-contract';
 import { devicesOf } from './plays-on';
-import { isIndexableTag } from './seo';
+import { isIndexableTag, tagTitle } from './seo';
 import { siteName } from './site';
 
 const answeredMatches = 3;
@@ -43,15 +43,22 @@ export function answerSentence({ game, games }: GamesLike): string {
   return `${opening} ${shared}.`;
 }
 
-export function sharesLine(item: GamesLikeItem): string {
-  const names = [...item.sharedCategories, ...item.sharedTags].map(({ name }) => name);
-  const devices = devicesOf(item);
-  return [`Shares ${names.join(', ')}`, ...(devices ? [devices] : [])].join(' · ');
+const namesOf = (items: { name: string }[]) =>
+  items.length > 0 ? items.map(({ name }) => name).join(', ') : null;
+
+export function matchFacts(item: GamesLikeItem) {
+  return {
+    categories: namesOf(item.sharedCategories),
+    tags: namesOf(item.sharedTags),
+    devices: devicesOf(item),
+  };
 }
 
 export function browseMoreLinks({ categories, tags }: GamesLike['game']) {
-  return [
-    ...categories.map(({ slug, name }) => ({ href: `/category/${slug}`, name })),
-    ...tags.filter(isIndexableTag).map(({ slug, name }) => ({ href: `/tag/${slug}`, name })),
-  ];
+  return {
+    categories: categories.map(({ slug, name }) => ({ href: `/category/${slug}`, slug, name })),
+    tags: tags
+      .filter(isIndexableTag)
+      .map((tag) => ({ href: `/tag/${tag.slug}`, name: tagTitle(tag) })),
+  };
 }

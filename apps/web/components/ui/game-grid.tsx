@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { GameTile, type TileGame } from './game-tile';
 import { TileSkeleton } from './skeleton';
 
@@ -18,7 +19,7 @@ export function GameGrid<T extends TileGame>({
   games: T[];
   aboveTheFold?: boolean;
   label?: string;
-  noteOf?: (game: T) => string;
+  noteOf?: (game: T) => ReactNode;
 }) {
   return (
     <ul className={gridClassName} aria-label={label}>
