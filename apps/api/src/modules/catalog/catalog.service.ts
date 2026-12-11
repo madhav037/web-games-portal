@@ -21,6 +21,7 @@ import { decodeGameCursor, encodeGameCursor } from './game-cursor.js';
 import type { CatalogSummaryDto } from './catalog-summary.dto.js';
 import type { CategoryDto, CategorySummaryDto } from './category.dto.js';
 import type { ListTagsQuery, TagDto } from './tag.dto.js';
+import { popular } from './rankings.js';
 import { decodeTagCursor, encodeTagCursor } from './tag-cursor.js';
 import type {
   GameDetailDto,
@@ -282,6 +283,7 @@ export class CatalogService implements OnModuleDestroy {
     const { games } = await rankSimilarGames(this.prisma, await this.activeGameId(slug), {
       limit,
       minScore: 0,
+      playWindow: popular,
     });
     const rows = await this.similarGameRows(games.map(({ id }) => id));
     // shortcut: one ranked page of at most 48 Games with no cursor, page it when a "more like this" list needs more
@@ -309,6 +311,7 @@ export class CatalogService implements OnModuleDestroy {
     if (!game) throw new AppError('GAME_NOT_FOUND', 'Game not found');
     const { matchCount, games } = await rankSimilarGames(this.prisma, game.id, {
       limit: gamesLikeLimit,
+      playWindow: popular,
     });
     if (matchCount === 0) throw new AppError('GAME_NOT_FOUND', 'Game has no close match');
     const rows = await this.similarGameRows(games.map(({ id }) => id));
@@ -325,7 +328,7 @@ export class CatalogService implements OnModuleDestroy {
       },
       matchCount,
       indexable: matchCount >= indexableMatchCount,
-      games: games.flatMap(({ id, sharedCategories, sharedTags }) => {
+      games: games.flatMap(({ id, minutesThisWeek, sharedCategories, sharedTags }) => {
         const row = rows.get(id);
         if (!row) return [];
         return [
@@ -337,6 +340,7 @@ export class CatalogService implements OnModuleDestroy {
             sharedTags,
             playsOnPhone: row.playsOnPhone,
             playsOnPc: row.playsOnPc,
+            minutesThisWeek,
           },
         ];
       }),

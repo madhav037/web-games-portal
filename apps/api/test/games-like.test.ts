@@ -15,6 +15,7 @@ interface GamesLikeItem {
   sharedTags: Named[];
   playsOnPhone: boolean;
   playsOnPc: boolean;
+  minutesThisWeek: number | null;
 }
 
 interface GamesLike {
@@ -88,6 +89,8 @@ const categoryNames: Record<string, string> = {
   cooking: 'Cooking',
   sports: 'Sports',
 };
+
+const dayMs = 24 * 60 * 60 * 1000;
 
 describe('Games like pages', () => {
   let api: StartedApi;
@@ -203,6 +206,50 @@ describe('Games like pages', () => {
       sharedTags: [{ slug: 'tiles', name: 'Tiles' }],
       playsOnPhone: false,
     });
+  });
+
+  it('orders equal-score matches by 7-day minutes, shows them only from 10 plays, and never lifts a weaker match', async () => {
+    const idOf = async (slug: string) =>
+      (await prisma.game.findUniqueOrThrow({ where: { slug }, select: { id: true } })).id;
+    const stats = async (slug: string, daysAgo: number, plays: number, minutes: number) => ({
+      gameId: await idOf(slug),
+      date: new Date(Date.now() - daysAgo * dayMs),
+      plays,
+      minutes,
+    });
+    await prisma.gameStatsDaily.createMany({
+      data: await Promise.all([
+        stats('pivot-match-01', 0, 4, 30),
+        stats('pivot-match-01', 5, 6, 12),
+        stats('pivot-match-10', 1, 9, 900),
+        stats('pivot-match-11', 7, 50, 5000),
+        stats('pivot-match-04', 2, 400, 99999),
+      ]),
+    });
+    try {
+      const { games } = await gamesLike('pivot');
+
+      expect(games.map(({ slug }) => slug)).toEqual([
+        'best-match',
+        'pivot-match-04',
+        'pivot-match-01',
+        ...numbered('pivot-match', 29).reverse().slice(0, 21),
+      ]);
+      const minutes = new Map(games.map(({ slug, minutesThisWeek }) => [slug, minutesThisWeek]));
+      expect(minutes.get('best-match')).toBeNull();
+      expect(minutes.get('pivot-match-04')).toBe(99999);
+      expect(minutes.get('pivot-match-01')).toBe(42);
+      expect(minutes.get('pivot-match-10')).toBeNull();
+      expect(minutes.get('pivot-match-11')).toBeNull();
+    } finally {
+      await prisma.gameStatsDaily.deleteMany();
+    }
+  });
+
+  it('with no play stats every match has a null minutes figure', async () => {
+    const { games } = await gamesLike('pivot');
+
+    expect(games.every(({ minutesThisWeek }) => minutesThisWeek === null)).toBe(true);
   });
 
   it('is not indexable at 7 close matches and indexable at 8', async () => {

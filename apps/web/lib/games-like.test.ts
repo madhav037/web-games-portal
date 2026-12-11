@@ -24,6 +24,7 @@ function match(title: string, shares: Partial<GamesLikeItem> = {}): GamesLikeIte
     sharedTags: [tiles],
     playsOnPhone: true,
     playsOnPc: true,
+    minutesThisWeek: null,
     ...shares,
   };
 }
@@ -103,7 +104,16 @@ describe('matchFacts', () => {
       categories: 'Board & Card, Puzzle',
       tags: 'Mahjong, Tiles',
       devices: 'Phone and PC',
+      played: null,
     });
+  });
+
+  it.each([
+    [1, '1 minute played this week'],
+    [42, '42 minutes played this week'],
+    [12345, '12,345 minutes played this week'],
+  ])('writes %i minutes this week as %s', (minutesThisWeek, played) => {
+    expect(matchFacts(match('Tile Trip', { minutesThisWeek })).played).toBe(played);
   });
 
   it('leaves out what the Game does not share and the device fact when it plays on neither', () => {
@@ -111,7 +121,7 @@ describe('matchFacts', () => {
       matchFacts(
         match('Tile Trip', { sharedCategories: [], playsOnPhone: false, playsOnPc: false }),
       ),
-    ).toEqual({ categories: null, tags: 'Tiles', devices: null });
+    ).toEqual({ categories: null, tags: 'Tiles', devices: null, played: null });
     expect(matchFacts(match('Tile Trip', { sharedTags: [] }))).toMatchObject({
       categories: 'Puzzle',
       tags: null,
