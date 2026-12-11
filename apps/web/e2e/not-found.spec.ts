@@ -50,13 +50,10 @@ test('Surprise me on the Game not-found page lands on a Game that answers 200', 
   await expect(surprise).toHaveAttribute('href', '/surprise');
   await expect(surprise).toHaveAttribute('rel', 'nofollow');
 
-  const [landed] = await Promise.all([
-    page.waitForResponse((response) => /\/game\/[a-z0-9-]+$/.test(response.url())),
-    surprise.click(),
-  ]);
+  await surprise.click();
 
-  await expect(page).toHaveURL(/\/game\/[a-z0-9-]+$/);
-  expect(landed.status()).toBe(200);
+  await expect(page).toHaveURL(/\/game\/(?!no-such-game$)[a-z0-9-]+$/);
+  expect((await page.reload())?.status()).toBe(200);
 });
 
 test('GET /surprise sends the player to a random Game and is never cached or indexed', async ({
