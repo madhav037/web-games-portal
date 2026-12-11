@@ -977,6 +977,8 @@ export interface components {
             sharedTags: components["schemas"]["TagName"][];
             playsOnPhone: boolean;
             playsOnPc: boolean;
+            /** @description Minutes played in the last 7 days, null below the 10-play minimum */
+            minutesThisWeek: number | null;
         };
         GamesLike: {
             game: components["schemas"]["GamesLikeGame"];

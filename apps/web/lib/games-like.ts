@@ -46,11 +46,15 @@ export function answerSentence({ game, games }: GamesLike): string {
 const namesOf = (items: { name: string }[]) =>
   items.length > 0 ? items.map(({ name }) => name).join(', ') : null;
 
+const playedThisWeek = (minutes: number) =>
+  `${minutes.toLocaleString('en-US')} ${minutes === 1 ? 'minute' : 'minutes'} played this week`;
+
 export function matchFacts(item: GamesLikeItem) {
   return {
     categories: namesOf(item.sharedCategories),
     tags: namesOf(item.sharedTags),
     devices: devicesOf(item),
+    played: item.minutesThisWeek === null ? null : playedThisWeek(item.minutesThisWeek),
   };
 }
 

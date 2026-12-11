@@ -161,6 +161,13 @@ export class GamesLikeItemDto extends SimilarGameDto {
 
   @ApiProperty()
   playsOnPc!: boolean;
+
+  @ApiProperty({
+    type: 'integer',
+    nullable: true,
+    description: 'Minutes played in the last 7 days, null below the 10-play minimum',
+  })
+  minutesThisWeek!: number | null;
 }
 
 @ApiSchema({ name: 'GamesLikeGame' })

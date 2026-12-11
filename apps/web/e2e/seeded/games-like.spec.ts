@@ -28,6 +28,36 @@ for (const [slug, title, atLeast, atMost] of [
   });
 }
 
+test('each Games like tile shows its real minutes this week under the phone and PC fact, and none without a figure', async ({
+  page,
+  request,
+}) => {
+  const { data } = (await (
+    await request.get(`${apiBaseUrl}/v1/games/tile-valley/games-like`)
+  ).json()) as { data: { games: { slug: string; minutesThisWeek: number | null }[] } };
+  const minutes = new Map(
+    data.games.map(({ slug, minutesThisWeek }) => [`/game/${slug}`, minutesThisWeek]),
+  );
+  expect([...minutes.values()].some((value) => value === null)).toBe(true);
+  expect([...minutes.values()].some((value) => value !== null)).toBe(true);
+
+  await page.goto('/games-like/tile-valley');
+
+  const tiles = await page.getByRole('main').getByRole('link').filter({ hasText: 'Shares ' }).all();
+  expect(tiles).toHaveLength(data.games.length);
+  for (const tile of tiles) {
+    const value = minutes.get((await tile.getAttribute('href')) ?? '');
+    expect(value).toBeDefined();
+    if (value === null || value === undefined) {
+      await expect(tile).not.toContainText('played this week');
+    } else {
+      await expect(tile).toHaveAccessibleName(
+        new RegExp(` ${value.toLocaleString('en-US')} minutes? played this week$`),
+      );
+    }
+  }
+});
+
 test('the Game page of a Game with 8 or more close matches links its Games like page beside More games like this', async ({
   page,
 }) => {

@@ -4035,6 +4035,11 @@
           },
           "playsOnPc": {
             "type": "boolean"
+          },
+          "minutesThisWeek": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Minutes played in the last 7 days, null below the 10-play minimum"
           }
         },
         "required": [
@@ -4049,7 +4054,8 @@
           "sharedCategories",
           "sharedTags",
           "playsOnPhone",
-          "playsOnPc"
+          "playsOnPc",
+          "minutesThisWeek"
         ]
       },
       "GamesLike": {

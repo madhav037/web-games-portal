@@ -13,6 +13,7 @@ export interface SharedName {
 export interface SimilarGameMatch {
   id: string;
   score: number;
+  minutesThisWeek: number | null;
   sharedCategories: SharedName[];
   sharedTags: SharedName[];
 }
@@ -27,13 +28,25 @@ interface SharedRow extends SharedName {
   kind: 'category' | 'tag';
 }
 
+interface PlayWindow {
+  days: number;
+  minimumPlays: number;
+}
+
 export async function rankSimilarGames(
   db: PrismaClient,
   gameId: string,
-  { limit, minScore = closeMatchMinScore }: { limit: number; minScore?: number },
+  {
+    limit,
+    minScore = closeMatchMinScore,
+    playWindow,
+  }: { limit: number; minScore?: number; playWindow: PlayWindow },
 ): Promise<SimilarGames> {
+  const today = new Date().toISOString().slice(0, 10);
   // shortcut: scores every active Game per request, move to a table the worker fills after each Feed sync if the load test needs it
-  const ranked = await db.$queryRaw<{ id: string; score: number; matchCount: number }[]>`
+  const ranked = await db.$queryRaw<
+    { id: string; score: number; minutesThisWeek: number | null; matchCount: number }[]
+  >`
     with mine_c as (select category_id from game_categories where game_id = ${gameId}::uuid),
          mine_t as (select tag_id from game_tags where game_id = ${gameId}::uuid),
          score as (
@@ -42,13 +55,19 @@ export async function rankSimilarGames(
              union all
              select gt.game_id, 1 from game_tags gt join mine_t using (tag_id)
            ) shared group by game_id),
+         week as (
+           select game_id, sum(minutes)::int as minutes from game_stats_daily
+           where date > ${today}::date - ${playWindow.days}::int and date <= ${today}::date
+           group by game_id having sum(plays) >= ${playWindow.minimumPlays}::int),
          candidates as (
-           select g.id, g.published_at, coalesce(score.s, 0)::int as score
+           select g.id, g.published_at, coalesce(score.s, 0)::int as score, week.minutes
            from games g left join score on score.game_id = g.id
+             left join week on week.game_id = g.id
            where g.status = 'active' and g.id <> ${gameId}::uuid)
-    select id, score, (count(*) over ())::int as "matchCount" from candidates
+    select id, score, minutes as "minutesThisWeek", (count(*) over ())::int as "matchCount"
+    from candidates
     where score >= ${minScore}
-    order by score desc, published_at desc, id desc
+    order by score desc, coalesce(minutes, 0) desc, published_at desc, id desc
     limit ${limit}`;
   if (ranked.length === 0) return { matchCount: 0, games: [] };
   const ids = ranked.map(({ id }) => id);
@@ -75,9 +94,10 @@ export async function rankSimilarGames(
       .map(({ slug, name }) => ({ slug, name }));
   return {
     matchCount: ranked[0]?.matchCount ?? 0,
-    games: ranked.map(({ id, score }) => ({
+    games: ranked.map(({ id, score, minutesThisWeek }) => ({
       id,
       score,
+      minutesThisWeek,
       sharedCategories: namesOf(id, 'category'),
       sharedTags: namesOf(id, 'tag', sharedTagLimit),
     })),
