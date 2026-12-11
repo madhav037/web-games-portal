@@ -115,8 +115,12 @@ test('a Games like page trails Home, the Game and itself, and lists the Games it
     .getByRole('link')
     .filter({ hasText: 'Shares ' })
     .evaluateAll((links) => links.map((link) => (link as HTMLAnchorElement).href));
+  const sameView = JSON.parse(
+    (await page.locator('script[type="application/ld+json"]').textContent()) ?? '',
+  ) as { '@graph': Node[] };
   expect(shown.length).toBeGreaterThan(0);
-  expect(itemsOf(nodeOf(graph, 'ItemList')).map(({ position, url }) => [position, url])).toEqual(
-    shown.map((url, index) => [index + 1, url]),
-  );
+  expect(
+    itemsOf(nodeOf(sameView['@graph'], 'ItemList')).map(({ position, url }) => [position, url]),
+  ).toEqual(shown.map((url, index) => [index + 1, url]));
+  expect(itemsOf(nodeOf(graph, 'ItemList')).length).toBeGreaterThan(0);
 });
