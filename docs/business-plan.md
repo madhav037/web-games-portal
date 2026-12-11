@@ -456,7 +456,7 @@ Running costs stay very low because most traffic is served from Cloudflare's cac
 | 3 | Analytics, error tracking, monitoring and alerts | Developer |
 | 4 | Privacy policy, terms, cookie consent, account deletion | Developer + project owner |
 | 5 | Admin panel; automatic broken-game check | Developer |
-| 5b | Moved from month 1: GamePix import (if its terms are acceptable), thumbnails in R2, trending rows from play events, hosting chosen (T9/T16) before the beta. **Status 2026-12-10:** GamePix import built (spec #106), off until the owner supplies `GAMEPIX_SID` after reading GamePix's terms (6.7, 6.8); R2 thumbnails, trending rows and hosting still open | Developer |
+| 5b | Moved from month 1: GamePix import (if its terms are acceptable), thumbnails in R2, trending rows from play events, hosting chosen (T9/T16) before the beta. **Status 2026-12-10:** GamePix import built (spec #106), off until the owner supplies `GAMEPIX_SID` after reading GamePix's terms (6.7, 6.8). **Status 2026-12-11:** R2 thumbnails built (spec #151), off until the owner creates the bucket (technical design 7.7, ADR 0025). Trending rows and hosting still open | Developer |
 | 6 | Private beta with friends and local communities; collect feedback | Project owner |
 | 7 | First 20–30 short videos ready to post at launch | Project owner |
 
