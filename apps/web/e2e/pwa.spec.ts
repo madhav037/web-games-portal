@@ -115,7 +115,9 @@ test('with the network cut a page shows the offline page, which reloads when bac
   ]);
 
   await context.setOffline(false);
-  await expect(page.getByRole('heading', { level: 1, name: 'All games' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'All games' })).toBeVisible({
+    timeout: 15_000,
+  });
 });
 
 test('a server error reaches the page unchanged through the service worker', async ({

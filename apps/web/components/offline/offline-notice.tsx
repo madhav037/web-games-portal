@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect } from 'react';
+import { startAutoRetry } from '../../lib/auto-retry';
 import { recentGames } from '../../lib/recent-games';
 import { useDeviceList } from '../../lib/use-device-list';
 import { Button } from '../ui/button';
@@ -13,10 +14,15 @@ const reload = () => window.location.reload();
 export function OfflineNotice() {
   const games = useDeviceList(recentGames);
 
-  useEffect(() => {
-    window.addEventListener('online', reload);
-    return () => window.removeEventListener('online', reload);
-  }, []);
+  useEffect(
+    () =>
+      startAutoRetry(reload, {
+        window,
+        document,
+        visible: () => document.visibilityState === 'visible',
+      }),
+    [],
+  );
 
   return (
     <>
