@@ -112,6 +112,8 @@ model Game {
   embedUrl            String           @map("embed_url")
   thumbnailUrl        String           @map("thumbnail_url")
   squareThumbnailUrl  String?          @map("square_thumbnail_url")
+  thumbnailKey        String?          @map("thumbnail_key")
+  squareThumbnailKey  String?          @map("square_thumbnail_key")
   status              GameStatus       @default(active)
   hiddenReason        HiddenReason?    @map("hidden_reason")
   publishedAt         DateTime         @map("published_at") @db.Timestamptz

@@ -35,6 +35,14 @@ export class AdminGameDto {
   @ApiProperty({ format: 'uri' })
   thumbnailUrl!: string;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'srcset of our Thumbnail copy at every width; null while the art comes from the Feed',
+  })
+  thumbnailSrcSet!: string | null;
+
   @ApiProperty({ enum: gameStatuses, enumName: 'GameStatus' })
   status!: GameStatus;
 

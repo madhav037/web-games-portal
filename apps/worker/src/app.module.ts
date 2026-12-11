@@ -20,6 +20,7 @@ import { PlayEventsRetentionJob } from './play-events-retention/play-events-rete
 import { StatsRollupJob } from './stats-rollup/stats-rollup.job.js';
 import { HealthCheckJob } from './health-check/health-check.job.js';
 import { ReportedGamesCheckJob } from './health-check/reported-games-check.job.js';
+import { ThumbnailsJob } from './thumbnails/thumbnails.job.js';
 
 @Module({})
 export class AppModule implements OnApplicationShutdown {
@@ -63,6 +64,7 @@ export class AppModule implements OnApplicationShutdown {
         PlayEventsRetentionJob,
         HealthCheckJob,
         ReportedGamesCheckJob,
+        ThumbnailsJob,
       ],
     };
   }

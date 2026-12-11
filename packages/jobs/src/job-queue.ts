@@ -41,6 +41,11 @@ export interface ReportedGamesCheckPayloadV1 {
   version: 1;
 }
 
+export interface ThumbnailsPayloadV1 {
+  version: 1;
+  feedName: string;
+}
+
 export interface JobPayloads {
   'feed-sync': FeedSyncPayloadV1;
   'cache-purge': CachePurgePayloadV1;
@@ -49,6 +54,7 @@ export interface JobPayloads {
   'play-events-retention': PlayEventsRetentionPayloadV1;
   'health-check': HealthCheckPayloadV1;
   'reported-games-check': ReportedGamesCheckPayloadV1;
+  thumbnails: ThumbnailsPayloadV1;
 }
 
 export type JobName = keyof JobPayloads;
@@ -61,6 +67,7 @@ export const jobNames = Object.keys({
   'play-events-retention': true,
   'health-check': true,
   'reported-games-check': true,
+  thumbnails: true,
 } satisfies Record<JobName, true>) as JobName[];
 
 export type JobOutcome = 'completed' | 'retried' | 'dead_lettered';

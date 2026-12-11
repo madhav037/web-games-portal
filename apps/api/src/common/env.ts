@@ -34,6 +34,11 @@ export class Env extends SentryEnv {
   WEB_ORIGIN!: string;
 
   @Expose()
+  @IsOptional()
+  @IsUrl({ protocols: ['http', 'https'], require_protocol: true, require_tld: false })
+  THUMBNAIL_PUBLIC_URL?: string;
+
+  @Expose()
   @Transform(({ value }: { value: unknown }) => (value ? Number(value) : undefined))
   @ValidateIf((env: Env) => env.METRICS_PORT !== undefined)
   @IsInt()

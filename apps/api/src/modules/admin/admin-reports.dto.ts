@@ -33,6 +33,7 @@ export class AdminReportedGameDto extends PickType(AdminGameDto, [
   'slug',
   'title',
   'thumbnailUrl',
+  'thumbnailSrcSet',
   'status',
   'hiddenReason',
 ] as const) {

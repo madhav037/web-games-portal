@@ -10,9 +10,10 @@
     <main>
       <h1>Feed sync: from Playgama's and GamePix's catalogs to active Games</h1>
       <p class="meta">
-        UML activity and ER diagrams · updated 2026-12-10 · source:
-        <code>docs/technical-design.md</code> §7.7 "Playgama Feed sync (spec 3)" and "GamePix Feed
-        sync (month 2 spec #106)", §10, ADR 0021
+        UML activity and ER diagrams · updated 2026-12-11 · source:
+        <code>docs/technical-design.md</code> §7.7 "Playgama Feed sync (spec 3)", "GamePix Feed
+        sync (month 2 spec #106)" and "Thumbnail copies (month 2 spec #151)", §10, ADR 0021,
+        ADR 0025
       </p>
 
       <p>
@@ -20,16 +21,17 @@
         rule, writing Games, recording the run) live in the shared sync; each Feed brings a small
         adapter for what differs (download, validation, filters, Category mapping). The first figure
         walks one nightly run of one Feed and shows which part does each step; the second shows the
-        tables the run writes. Press <b>Play</b> to walk the run step by step, or click any step
+        tables the run writes. After a successful run, a separate <code>thumbnails</code> job copies the
+        Feed's art into R2 (steps 12 to 14). Press <b>Play</b> to walk the run step by step, or click any step
         below.
       </p>
 
       <h2>1. One nightly run of one Feed</h2>
       <figure class="diagram" data-animated>
         <svg
-          viewBox="0 0 1490 530"
+          viewBox="0 0 1490 690"
           role="img"
-          aria-label="Activity diagram: a scheduled job starts one Feed's run; GamePix is off without its sid. The Feed's adapter downloads and validates its catalog; the shared sync stops the run when there are no valid entries or under 80% of that Feed's last good run; the adapter applies its filters and maps Categories; the shared sync hides duplicates of active Games from an earlier Feed, writes Games and records the run."
+          aria-label="Activity diagram: a scheduled job starts one Feed's run; GamePix is off without its sid. The Feed's adapter downloads and validates its catalog; the shared sync stops the run when there are no valid entries or under 80% of that Feed's last good run; the adapter applies its filters and maps Categories; the shared sync hides duplicates of active Games from an earlier Feed, writes Games and records the run. After a successful run, when storage is set, a thumbnails job copies art missing a key into R2, writes each key, and queues one cache-purge."
         >
           <defs>
             <marker id="arrow-pg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -42,11 +44,13 @@
             <rect class="lane" x="10" y="110" width="1470" height="170" fill="none" stroke="#d6d3cb" />
             <rect class="lane" x="10" y="280" width="1470" height="140" fill="none" stroke="#d6d3cb" />
             <rect class="lane" x="10" y="420" width="1470" height="100" fill="none" stroke="#d6d3cb" />
-            <line class="lane" x1="54" y1="10" x2="54" y2="520" stroke="#d6d3cb" />
+            <rect class="lane" x="10" y="520" width="1470" height="160" fill="none" stroke="#d6d3cb" />
+            <line class="lane" x1="54" y1="10" x2="54" y2="680" stroke="#d6d3cb" />
             <text class="name" x="32" y="60" text-anchor="middle" transform="rotate(-90 32 60)">Feeds</text>
             <text class="name" x="32" y="195" text-anchor="middle" transform="rotate(-90 32 195)">adapter</text>
             <text class="name" x="32" y="350" text-anchor="middle" transform="rotate(-90 32 350)">shared sync</text>
             <text class="name" x="32" y="470" text-anchor="middle" transform="rotate(-90 32 470)">Postgres</text>
+            <text class="name" x="32" y="600" text-anchor="middle" transform="rotate(-90 32 600)">thumbnails job</text>
           </g>
 
           <g data-step="1">
@@ -148,7 +152,7 @@
             <path class="flow" d="M1120 350 H1150" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
             <rect class="box" x="1150" y="328" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
             <text class="name" x="1210" y="347" text-anchor="middle">Write Games</text>
-            <text class="sub" x="1210" y="363" text-anchor="middle">add · update</text>
+            <text class="sub" x="1210" y="363" text-anchor="middle">add · key reset</text>
             <path class="flow" d="M1210 372 V450" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
             <text class="label" x="1218" y="416">skips manual</text>
             <rect class="object" x="1150" y="450" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
@@ -168,6 +172,39 @@
             <path class="flow" d="M1420 472 H1450" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
             <circle cx="1462" cy="472" r="11" fill="none" stroke="currentColor" stroke-width="1.5" />
             <circle class="solid" cx="1462" cy="472" r="6" fill="#1d1d1f" />
+          </g>
+
+          <g data-step="12">
+            <path class="flow" d="M1360 494 V545" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
+            <text class="label" x="1368" y="520">[ok, storage set]</text>
+            <rect class="box" x="1300" y="545" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="1360" y="564" text-anchor="middle">thumbnails job</text>
+            <text class="sub" x="1360" y="580" text-anchor="middle">this Feed</text>
+            <text class="label" x="1360" y="612" text-anchor="middle">or pnpm thumbnails</text>
+          </g>
+
+          <g data-step="13">
+            <path class="flow" d="M1300 567 H1270" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
+            <rect class="box" x="1150" y="545" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="1210" y="564" text-anchor="middle">Copy art</text>
+            <text class="sub" x="1210" y="580" text-anchor="middle">4 at a time</text>
+            <path class="flow" d="M1150 567 H1120 V620 H1090" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
+            <text class="label" x="1128" y="608">put, w1280 last</text>
+            <rect class="object" x="970" y="598" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="1030" y="617" text-anchor="middle">R2 bucket</text>
+            <text class="sub" x="1030" y="633" text-anchor="middle">WebP + share.jpg</text>
+          </g>
+
+          <g data-step="14">
+            <path class="flow" d="M1210 545 V494" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
+            <text class="label" x="1218" y="530">write key</text>
+            <path class="flow" d="M1150 556 H880" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
+            <rect class="box" x="760" y="534" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="820" y="553" text-anchor="middle">cache-purge</text>
+            <text class="sub" x="820" y="569" text-anchor="middle">new keys</text>
+            <path class="flow" d="M760 556 H730" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pg)" />
+            <circle cx="718" cy="556" r="11" fill="none" stroke="currentColor" stroke-width="1.5" />
+            <circle class="solid" cx="718" cy="556" r="6" fill="#1d1d1f" />
           </g>
         </svg>
         <figcaption>
@@ -243,7 +280,9 @@
             Playgama's newest-first order or GamePix's best-score-first order. Existing Games get the
             Feed's fields overwritten, with the Partner ID on the embed URL (<code>?clid=</code> or
             <code>sid=</code>). Games missing from the download are Hidden as
-            <code>removed-from-feed</code>. Category and Tag links are replaced to match. A
+            <code>removed-from-feed</code>. Category and Tag links are replaced to match. When a Game's image URL changes, the same
+            write clears its Thumbnail copy key (wide or square), so pages show the Feed's new art at
+            once and step 13 copies it under a new key. A
             <code>manual</code> Game is never changed. A <code>broken</code> Game that a filter now
             catches, or that left the Feed, becomes Hidden with that reason; otherwise it stays
             broken until the health check brings it back.
@@ -258,7 +297,31 @@
             <b>After the run</b>, the worker queues one <code>cache-purge</code> job with the changed
             Games' slugs when anything changed, and on every attempt, ok or failed, one
             <code>health-check</code> job for that Feed. The health check covers both Feeds, each with
-            its own safety stop (see <code>health-check.html</code>).
+            its own safety stop (see <code>health-check.html</code>). When the run succeeded and the four
+            <code>THUMBNAIL_STORAGE_*</code> settings are set, it also queues one
+            <code>thumbnails</code> job for that Feed; <code>pnpm thumbnails</code> queues one per
+            configured Feed by hand. Without the settings nothing is queued and pages keep the
+            Feed's image URLs.
+          </li>
+          <li>
+            <b>The <code>thumbnails</code> job copies the art.</b> It picks that Feed's active Games
+            whose wide key is missing, or whose square key is missing while it has square art,
+            newest first, four at a time. For each image the key is
+            <code>thumbnails/v1/&lt;slug&gt;/&lt;hash of the Feed URL&gt;</code>; if
+            <code>w1280.webp</code> is already there it uploads nothing. Otherwise it downloads the
+            image (https only, 3 redirects, 20 s, <code>image/*</code>, 10 MB), resizes it to six
+            WebP widths plus a 1200 px <code>share.jpg</code> for wide art, and uploads them with
+            <code>w1280</code> last, each cached for a year as immutable. A Game that fails is
+            counted and keeps a null key; the next job tries again.
+          </li>
+          <li>
+            <b>Keys are written, then pages refresh.</b> Only after every file is stored is the key
+            written, and only if the Game's image URL is still the one that was copied. The job
+            writes one log line (<code>copied</code>, <code>skipped</code>, <code>failed</code>),
+            adds to <code>wgp_thumbnail_copies_total</code>, and puts every newly keyed Game into
+            one <code>cache-purge</code> job, so cached pages switch to our copies within one
+            refresh. The API serves our copies only when <code>THUMBNAIL_PUBLIC_URL</code> is set
+            (ADR 0025).
           </li>
         </ol>
       </figure>
@@ -266,9 +329,9 @@
       <h2>2. Tables the run writes</h2>
       <figure class="diagram">
         <svg
-          viewBox="0 0 1050 420"
+          viewBox="0 0 1050 440"
           role="img"
-          aria-label="ER diagram: one feed supplies zero or many games and has zero or many sync runs; games link to categories and tags through join tables."
+          aria-label="ER diagram: one feed supplies zero or many games and has zero or many sync runs; games link to categories and tags through join tables; games hold their Thumbnail copy keys."
         >
           <rect class="object" x="20" y="20" width="200" height="94" fill="#fff" stroke="#1d1d1f" />
           <line class="lane" x1="20" y1="50" x2="220" y2="50" stroke="#d6d3cb" />
@@ -288,7 +351,7 @@
           <text class="sub" x="32" y="382">+ uncategorised</text>
           <text class="sub" x="32" y="404">+ warning</text>
 
-          <rect class="object" x="330" y="20" width="250" height="380" fill="#fff" stroke="#1d1d1f" />
+          <rect class="object" x="330" y="20" width="250" height="402" fill="#fff" stroke="#1d1d1f" />
           <line class="lane" x1="330" y1="50" x2="580" y2="50" stroke="#d6d3cb" />
           <text class="name" x="455" y="40" text-anchor="middle">games</text>
           <text class="sub" x="342" y="70">PK id</text>
@@ -306,6 +369,7 @@
           <text class="sub" x="342" y="334">+ hidden_reason (enum)</text>
           <text class="sub" x="342" y="356">published_at</text>
           <text class="sub" x="342" y="378">unique (feed_id, feed_game_id)</text>
+          <text class="sub" x="342" y="400">thumbnail_key (+ square), spec #151</text>
 
           <rect class="object" x="640" y="40" width="150" height="94" fill="#fff" stroke="#1d1d1f" />
           <line class="lane" x1="640" y1="70" x2="790" y2="70" stroke="#d6d3cb" />
