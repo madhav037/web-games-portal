@@ -467,7 +467,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
     <table>
       <thead><tr><th>Topic</th><th>Decision</th></tr></thead>
       <tbody>
-        <tr><td>Rendering</td><td>Server-rendered on each request. Public catalog reads use Next's data cache: fresh 10 min, refreshed in the background and right after a Feed sync changes a Game; last good data kept while the API is down. Search not cached. Replaces the planned page ISR (ADR 0011). Personal parts: in the browser.</td></tr>
+        <tr><td>Rendering</td><td>Server-rendered on each request. Public catalog reads use Next's data cache: fresh 10 min, refreshed in the background and right after a Feed sync changes a Game; last good data kept while the API is down. Search not cached. “Surprise me” links to <code>/surprise</code>, which picks a random Game on the press and answers 307 (<code>no-store</code>, <code>noindex</code>, <code>/browse</code> if the API fails), so public pages give the same HTML on every visit (ADR 0027). Replaces the planned page ISR (ADR 0011). Personal parts: in the browser.</td></tr>
         <tr><td>Data access</td><td><b>Only through the generated API client.</b> No database access from Next.js.</td></tr>
         <tr><td>Styling</td><td>Tailwind; our own brand tokens; components chosen by the developer. Design system: the spec 2 box below and <code>apps/web/DESIGN.md</code></td></tr>
         <tr><td>PWA</td><td>Manifest, <b>hand-written</b> service worker, no library: caches the offline page, icons, manifest and hashed static files, <b>never HTML or API data</b>; offline page only on a network failure; registered after <code>load</code>. Install prompt after a second visit and after a game, once</td></tr>
