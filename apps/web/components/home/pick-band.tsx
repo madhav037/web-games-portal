@@ -2,15 +2,17 @@ import type { Game } from '@wgp/api-contract';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Button } from '../ui/button';
-import { thumbnailAt, thumbnailSrcSet } from '../../lib/thumbnails';
+import { type GameArtFields, gameArt } from '../../lib/thumbnails';
 import { Icon } from '../ui/icon';
+
+type PickGame = Pick<Game, 'slug' | 'title'> & GameArtFields;
 
 export function PickBand({
   game,
   label,
   children,
 }: {
-  game: Pick<Game, 'slug' | 'title' | 'thumbnailUrl'> | undefined;
+  game: PickGame | undefined;
   label: string;
   children: ReactNode;
 }) {
@@ -30,7 +32,7 @@ export function PickBand({
   );
 }
 
-function PickArt({ game }: { game: Pick<Game, 'slug' | 'title' | 'thumbnailUrl'> }) {
+function PickArt({ game }: { game: PickGame }) {
   const href = `/game/${game.slug}`;
   return (
     <div className="relative -mb-11 min-w-0 flex-[999_1_520px] -rotate-[1.5deg] md:-mb-15">
@@ -40,20 +42,16 @@ function PickArt({ game }: { game: Pick<Game, 'slug' | 'title' | 'thumbnailUrl'>
         aria-hidden="true"
         className="block overflow-hidden rounded-lg border-heavy border-on-brand bg-stage shadow-lift"
       >
-        <picture>
-          <source media="(max-width: 767px)" srcSet={thumbnailAt(game.thumbnailUrl, 480)} />
-          <img
-            src={game.thumbnailUrl}
-            srcSet={thumbnailSrcSet(game.thumbnailUrl, [960, 1280])}
-            sizes="(min-width: 1024px) 760px, 100vw"
-            alt=""
-            width={1280}
-            height={720}
-            fetchPriority="high"
-            decoding="async"
-            className="aspect-[16/10] w-full object-cover motion-safe:animate-drift md:aspect-video"
-          />
-        </picture>
+        <img
+          {...gameArt(game, { widths: [480, 960, 1280] })}
+          sizes="(min-width: 1024px) 760px, 100vw"
+          alt=""
+          width={1280}
+          height={720}
+          fetchPriority="high"
+          decoding="async"
+          className="aspect-[16/10] w-full object-cover motion-safe:animate-drift md:aspect-video"
+        />
       </Link>
       <div className="absolute -right-1 -bottom-3.5 rotate-4 md:-right-3.5 md:-bottom-5.5 md:rotate-5">
         <Button variant="disc" href={href} aria-label={`Play ${game.title}`}>

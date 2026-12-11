@@ -1,6 +1,7 @@
 import type { Game, GameDetail } from '@wgp/api-contract';
 import { largestAppIconSize } from './app-icon';
 import { listingPageSize } from './games';
+import { shareImage } from './thumbnails';
 import { absoluteUrl, gamePath } from './seo';
 import { siteName } from './site';
 
@@ -13,7 +14,7 @@ function videoGame(game: GameDetail, siteUrl?: string) {
     name: game.title,
     ...(game.description ? { description: game.description } : {}),
     url: absoluteUrl(gamePath(game.slug), siteUrl),
-    image: game.thumbnailUrl,
+    image: shareImage(game),
     genre: game.categories.map(({ name }) => name),
     gamePlatform: 'Web browser',
     applicationCategory: 'GameApplication',

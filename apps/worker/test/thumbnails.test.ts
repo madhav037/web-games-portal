@@ -169,23 +169,34 @@ describe('thumbnails job', () => {
   });
 
   const wideArt = (slug: string) => `https://static.playgama.com/p-img/${slug}/big.png?width=448`;
+  const squareArt = (slug: string) => `https://static.playgama.com/p-img/${slug}/square.png`;
 
   async function addGames(
-    games: { slug: string; status?: 'active' | 'hidden' | 'broken'; art?: string }[],
+    games: {
+      slug: string;
+      status?: 'active' | 'hidden' | 'broken';
+      art?: string;
+      square?: string;
+      thumbnailKey?: string;
+    }[],
   ): Promise<void> {
     const feed = await prisma.feed.create({ data: { name: 'Playgama' } });
     await prisma.game.createMany({
-      data: games.map(({ slug, status = 'active', art = wideArt(slug) }, index) => ({
-        feedId: feed.id,
-        feedGameId: slug,
-        slug,
-        title: slug,
-        embedUrl: `https://playgama.com/export/game/${slug}`,
-        thumbnailUrl: art,
-        status,
-        hiddenReason: status === 'hidden' ? 'notFamilySafe' : null,
-        publishedAt: new Date(Date.UTC(2026, 11, 1) + index),
-      })),
+      data: games.map(
+        ({ slug, status = 'active', art = wideArt(slug), square, thumbnailKey }, index) => ({
+          feedId: feed.id,
+          feedGameId: slug,
+          slug,
+          title: slug,
+          embedUrl: `https://playgama.com/export/game/${slug}`,
+          thumbnailUrl: art,
+          thumbnailKey,
+          squareThumbnailUrl: square,
+          status,
+          hiddenReason: status === 'hidden' ? 'notFamilySafe' : null,
+          publishedAt: new Date(Date.UTC(2026, 11, 1) + index),
+        }),
+      ),
     });
   }
 
@@ -198,6 +209,13 @@ describe('thumbnails job', () => {
   async function keys(): Promise<Record<string, string | null>> {
     const games = await prisma.game.findMany({ orderBy: { slug: 'asc' } });
     return Object.fromEntries(games.map(({ slug, thumbnailKey }) => [slug, thumbnailKey]));
+  }
+
+  async function squareKeys(): Promise<Record<string, string | null>> {
+    const games = await prisma.game.findMany({ orderBy: { slug: 'asc' } });
+    return Object.fromEntries(
+      games.map(({ slug, squareThumbnailKey }) => [slug, squareThumbnailKey]),
+    );
   }
 
   async function payloads(name: keyof typeof queues): Promise<unknown[]> {
@@ -248,6 +266,46 @@ describe('thumbnails job', () => {
     );
   });
 
+  it('copies square art as six WebP widths without a share image, and needs only the wide copy when a Game has no square art', async () => {
+    await addGames([{ slug: 'alpha', square: squareArt('alpha') }, { slug: 'bravo' }]);
+
+    await copyThumbnails();
+
+    const wideKey = thumbnailKey('alpha', wideArt('alpha'));
+    const squareKey = thumbnailKey('alpha', squareArt('alpha'));
+    const bravoKey = thumbnailKey('bravo', wideArt('bravo'));
+    expect(await keys()).toEqual({ alpha: wideKey, bravo: bravoKey });
+    expect(await squareKeys()).toEqual({ alpha: squareKey, bravo: null });
+    expect([...fakeS3.objects.keys()].sort()).toEqual(
+      [
+        ...storedFiles(wideKey),
+        ...storedFiles(squareKey).filter((path) => path.endsWith('.webp')),
+        ...storedFiles(bravoKey),
+      ].sort(),
+    );
+    for (const [path, object] of fakeS3.objects) {
+      expect(object.cacheControl).toBe(immutable);
+      if (path.includes(squareKey)) expect(object.contentType).toBe('image/webp');
+    }
+    expect(await payloads('cache-purge')).toEqual([{ version: 1, gameSlugs: ['alpha', 'bravo'] }]);
+  });
+
+  it('copies only the square art of a Game whose wide art is already keyed', async () => {
+    const wideKey = thumbnailKey('alpha', wideArt('alpha'));
+    await addGames([{ slug: 'alpha', square: squareArt('alpha'), thumbnailKey: wideKey }]);
+
+    const lines = await captureLogs(copyThumbnails);
+
+    const squareKey = thumbnailKey('alpha', squareArt('alpha'));
+    expect(await keys()).toEqual({ alpha: wideKey });
+    expect(await squareKeys()).toEqual({ alpha: squareKey });
+    expect([...fakeS3.objects.keys()].every((path) => path.includes(squareKey))).toBe(true);
+    expect(fakeS3.writes).toHaveLength(thumbnailFiles(squareKey).length - 1);
+    expect(lines).toContainEqual(
+      expect.objectContaining({ context: 'Thumbnails', copied: 1, skipped: 0, failed: 0 }),
+    );
+  });
+
   it("writes each Game's largest width last, so a stored w1280 means a complete set", async () => {
     await addGames([{ slug: 'alpha' }, { slug: 'bravo' }]);
 
@@ -262,13 +320,18 @@ describe('thumbnails job', () => {
   });
 
   it('uploads nothing and queues nothing when run again', async () => {
-    await addGames([{ slug: 'alpha' }, { slug: 'bravo' }]);
+    await addGames([{ slug: 'alpha', square: squareArt('alpha') }, { slug: 'bravo' }]);
     await copyThumbnails();
-    const before = { keys: await keys(), writes: fakeS3.writes.length };
+    const before = {
+      keys: await keys(),
+      squareKeys: await squareKeys(),
+      writes: fakeS3.writes.length,
+    };
 
     await copyThumbnails();
 
     expect(await keys()).toEqual(before.keys);
+    expect(await squareKeys()).toEqual(before.squareKeys);
     expect(fakeS3.writes).toHaveLength(before.writes);
     expect(await payloads('cache-purge')).toHaveLength(1);
   });

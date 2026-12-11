@@ -74,3 +74,21 @@ test('Browse shows Category blocks that open Category pages, then every Game', a
     .click();
   await expect(page).toHaveURL('/category/puzzle');
 });
+
+test('a Category block on Browse loads its art from our Thumbnail copy on port 3007', async ({
+  page,
+}) => {
+  await page.goto('/browse');
+
+  const art = page
+    .getByRole('region', { name: 'Categories' })
+    .getByRole('link', { name: 'Puzzle' })
+    .locator('img');
+  const copy =
+    /^http:\/\/127\.0\.0\.1:3007\/thumbnails\/thumbnails\/v1\/[a-z0-9-]+\/[0-9a-f]{16}\//;
+  await expect(art).toHaveAttribute('src', new RegExp(`${copy.source}w640\\.webp$`));
+  for (const candidate of ((await art.getAttribute('srcset')) ?? '').split(', ')) {
+    expect(candidate).toMatch(copy);
+  }
+  await expect(art).toHaveAttribute('sizes', /\S/);
+});

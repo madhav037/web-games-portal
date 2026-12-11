@@ -6,7 +6,7 @@ import { withOrigin } from '../common/with-origin.js';
 import { GAMEPIX } from '../feed-sync/gamepix-source.js';
 import { PLAYGAMA } from '../feed-sync/playgama-source.js';
 import type { ObjectStorage } from './object-storage.js';
-import { resizeThumbnail } from './resize-thumbnail.js';
+import { type ResizedWidths, resizeThumbnail, resizeWidths } from './resize-thumbnail.js';
 
 const immutable = 'public, max-age=31536000, immutable';
 const maxRedirects = 3;
@@ -30,7 +30,12 @@ interface CopiedGame {
   id: string;
   slug: string;
   thumbnailUrl: string;
+  thumbnailKey: string | null;
+  squareThumbnailUrl: string | null;
+  squareThumbnailKey: string | null;
 }
+
+type Art = 'wide' | 'square';
 
 export function imageOriginOverride(env: Env, feedName: string): string | undefined {
   const overrides: Partial<Record<string, string>> = {
@@ -92,18 +97,57 @@ async function readImage(response: Response): Promise<Uint8Array> {
   return Buffer.concat(chunks);
 }
 
-async function upload(storage: ObjectStorage, key: string, source: Uint8Array): Promise<void> {
+async function resize(
+  storage: ObjectStorage,
+  key: string,
+  source: Uint8Array,
+  art: Art,
+): Promise<ResizedWidths> {
+  if (art === 'square') return resizeWidths(source);
   const { widths, share } = await resizeThumbnail(source);
   await storage.put(shareImageFile(key), share, {
     contentType: 'image/jpeg',
     cacheControl: immutable,
   });
-  for (const { width, body } of widths) {
+  return widths;
+}
+
+async function upload(
+  storage: ObjectStorage,
+  key: string,
+  source: Uint8Array,
+  art: Art,
+): Promise<void> {
+  for (const { width, body } of await resize(storage, key, source, art)) {
     await storage.put(thumbnailFile(key, width), body, {
       contentType: 'image/webp',
       cacheControl: immutable,
     });
   }
+}
+
+async function copyArt(
+  prisma: PrismaClient,
+  storage: ObjectStorage,
+  game: CopiedGame,
+  art: Art,
+  sourceUrl: string,
+  imageOrigin: string | undefined,
+  downloadTimeoutMs: number,
+): Promise<{ uploaded: boolean; keyed: boolean }> {
+  const key = thumbnailKey(game.slug, sourceUrl);
+  const stored = await storage.head(thumbnailFile(key, 1280));
+  if (!stored) {
+    await upload(storage, key, await download(sourceUrl, imageOrigin, downloadTimeoutMs), art);
+  }
+  const { count } = await prisma.game.updateMany({
+    where:
+      art === 'wide'
+        ? { id: game.id, thumbnailUrl: sourceUrl }
+        : { id: game.id, squareThumbnailUrl: sourceUrl },
+    data: art === 'wide' ? { thumbnailKey: key } : { squareThumbnailKey: key },
+  });
+  return { uploaded: !stored, keyed: count > 0 };
 }
 
 async function copyGame(
@@ -112,16 +156,27 @@ async function copyGame(
   game: CopiedGame,
   { imageOrigin, downloadTimeoutMs = 20_000 }: CopyOptions,
 ): Promise<{ outcome: ThumbnailCopyOutcome; keyed: boolean }> {
-  const key = thumbnailKey(game.slug, game.thumbnailUrl);
-  const stored = await storage.head(thumbnailFile(key, 1280));
-  if (!stored) {
-    await upload(storage, key, await download(game.thumbnailUrl, imageOrigin, downloadTimeoutMs));
+  const missing: [Art, string][] = [];
+  if (game.thumbnailKey === null) missing.push(['wide', game.thumbnailUrl]);
+  if (game.squareThumbnailUrl !== null && game.squareThumbnailKey === null) {
+    missing.push(['square', game.squareThumbnailUrl]);
   }
-  const { count } = await prisma.game.updateMany({
-    where: { id: game.id, thumbnailUrl: game.thumbnailUrl },
-    data: { thumbnailKey: key },
-  });
-  return { outcome: stored ? 'skipped' : 'copied', keyed: count > 0 };
+  let uploaded = false;
+  let keyed = false;
+  for (const [art, sourceUrl] of missing) {
+    const copy = await copyArt(
+      prisma,
+      storage,
+      game,
+      art,
+      sourceUrl,
+      imageOrigin,
+      downloadTimeoutMs,
+    );
+    uploaded ||= copy.uploaded;
+    keyed ||= copy.keyed;
+  }
+  return { outcome: uploaded ? 'copied' : 'skipped', keyed };
 }
 
 export async function copyThumbnails(
@@ -132,8 +187,19 @@ export async function copyThumbnails(
 ): Promise<CopyResult> {
   const startedAt = Date.now();
   const games = await prisma.game.findMany({
-    where: { feed: { name: feedName }, status: 'active', thumbnailKey: null },
-    select: { id: true, slug: true, thumbnailUrl: true },
+    where: {
+      feed: { name: feedName },
+      status: 'active',
+      OR: [{ thumbnailKey: null }, { squareThumbnailUrl: { not: null }, squareThumbnailKey: null }],
+    },
+    select: {
+      id: true,
+      slug: true,
+      thumbnailUrl: true,
+      thumbnailKey: true,
+      squareThumbnailUrl: true,
+      squareThumbnailKey: true,
+    },
     orderBy: { publishedAt: 'desc' },
   });
   const results = await inBatches(games, (game) =>

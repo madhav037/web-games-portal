@@ -3432,6 +3432,11 @@
             "nullable": true,
             "description": "Square art for tiles; fall back to thumbnailUrl when missing"
           },
+          "squareThumbnailSrcSet": {
+            "type": "string",
+            "nullable": true,
+            "description": "srcset of our Thumbnail copy of the square art at every width; null while it comes from the Feed or is missing"
+          },
           "publishedAt": {
             "type": "string",
             "format": "date-time"
@@ -3452,6 +3457,7 @@
           "embedUrl",
           "thumbnailUrl",
           "thumbnailSrcSet",
+          "squareThumbnailSrcSet",
           "publishedAt",
           "updatedAt",
           "featured"
@@ -3543,6 +3549,11 @@
             "nullable": true,
             "description": "Square art for tiles; fall back to thumbnailUrl when missing"
           },
+          "squareThumbnailSrcSet": {
+            "type": "string",
+            "nullable": true,
+            "description": "srcset of our Thumbnail copy of the square art at every width; null while it comes from the Feed or is missing"
+          },
           "publishedAt": {
             "type": "string",
             "format": "date-time"
@@ -3555,6 +3566,12 @@
           "featured": {
             "type": "boolean",
             "description": "Hand-picked for the home page"
+          },
+          "shareImageUrl": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true,
+            "description": "A 1200 px JPEG of our Thumbnail copy for preview cards; null while the art comes from the Feed"
           },
           "description": {
             "type": "string",
@@ -3602,9 +3619,11 @@
           "embedUrl",
           "thumbnailUrl",
           "thumbnailSrcSet",
+          "squareThumbnailSrcSet",
           "publishedAt",
           "updatedAt",
           "featured",
+          "shareImageUrl",
           "description",
           "howToPlay",
           "orientation",
@@ -3654,6 +3673,11 @@
             "nullable": true,
             "description": "Square art for tiles; fall back to thumbnailUrl when missing"
           },
+          "squareThumbnailSrcSet": {
+            "type": "string",
+            "nullable": true,
+            "description": "srcset of our Thumbnail copy of the square art at every width; null while it comes from the Feed or is missing"
+          },
           "publishedAt": {
             "type": "string",
             "format": "date-time"
@@ -3682,6 +3706,7 @@
           "embedUrl",
           "thumbnailUrl",
           "thumbnailSrcSet",
+          "squareThumbnailSrcSet",
           "publishedAt",
           "updatedAt",
           "featured",
@@ -3751,6 +3776,11 @@
             "nullable": true,
             "description": "Square art for tiles; fall back to thumbnailUrl when missing"
           },
+          "squareThumbnailSrcSet": {
+            "type": "string",
+            "nullable": true,
+            "description": "srcset of our Thumbnail copy of the square art at every width; null while it comes from the Feed or is missing"
+          },
           "publishedAt": {
             "type": "string",
             "format": "date-time"
@@ -3781,6 +3811,7 @@
           "embedUrl",
           "thumbnailUrl",
           "thumbnailSrcSet",
+          "squareThumbnailSrcSet",
           "publishedAt",
           "updatedAt",
           "featured",
@@ -3827,13 +3858,19 @@
             "format": "uri",
             "nullable": true,
             "description": "Square art (else the 16:9 art) of one of its active Games, preferring Games in fewest Categories"
+          },
+          "thumbnailSrcSet": {
+            "type": "string",
+            "nullable": true,
+            "description": "srcset of our Thumbnail copy of that art; null while it comes from the Feed"
           }
         },
         "required": [
           "slug",
           "name",
           "gameCount",
-          "thumbnailUrl"
+          "thumbnailUrl",
+          "thumbnailSrcSet"
         ]
       },
       "CategoryList": {
@@ -4458,6 +4495,11 @@
             "type": "string",
             "format": "uri"
           },
+          "thumbnailSrcSet": {
+            "type": "string",
+            "nullable": true,
+            "description": "srcset of our Thumbnail copy at every width; null while the art comes from the Feed"
+          },
           "status": {
             "allOf": [
               {
@@ -4488,6 +4530,7 @@
           "slug",
           "title",
           "thumbnailUrl",
+          "thumbnailSrcSet",
           "status",
           "hiddenReason",
           "featured",
@@ -4525,6 +4568,11 @@
           "thumbnailUrl": {
             "type": "string",
             "format": "uri"
+          },
+          "thumbnailSrcSet": {
+            "type": "string",
+            "nullable": true,
+            "description": "srcset of our Thumbnail copy at every width; null while the art comes from the Feed"
           },
           "status": {
             "allOf": [
@@ -4584,6 +4632,7 @@
           "slug",
           "title",
           "thumbnailUrl",
+          "thumbnailSrcSet",
           "status",
           "hiddenReason",
           "featured",
@@ -4641,6 +4690,11 @@
             "type": "string",
             "format": "uri"
           },
+          "thumbnailSrcSet": {
+            "type": "string",
+            "nullable": true,
+            "description": "srcset of our Thumbnail copy at every width; null while the art comes from the Feed"
+          },
           "status": {
             "allOf": [
               {
@@ -4673,6 +4727,7 @@
           "slug",
           "title",
           "thumbnailUrl",
+          "thumbnailSrcSet",
           "status",
           "hiddenReason",
           "openReports",

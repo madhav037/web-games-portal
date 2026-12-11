@@ -10,6 +10,7 @@ function ranked(count: number, prefix: string): RankedGame[] {
     embedUrl: `https://playgama.com/export/game/${prefix}-${index}`,
     thumbnailUrl: `https://static.playgama.com/${prefix}-${index}.png`,
     thumbnailSrcSet: null,
+    squareThumbnailSrcSet: null,
     publishedAt: '2026-12-01T00:00:00.000Z',
     updatedAt: '2026-12-01T00:00:00.000Z',
     featured: false,

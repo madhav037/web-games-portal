@@ -5,7 +5,7 @@ import { GameTopBar } from '../game/game-top-bar';
 import { KeepPlayingSlot } from '../home/keep-playing';
 import { Button } from '../ui/button';
 import { GameGrid } from '../ui/game-grid';
-import { thumbnailAt } from '../../lib/thumbnails';
+import { gameArt } from '../../lib/thumbnails';
 import { Icon } from '../ui/icon';
 import { Rail, RailTile } from '../ui/rail';
 import { SectionHeading } from '../ui/section-heading';
@@ -61,7 +61,8 @@ export function LostGame({
               className="relative block min-w-0 flex-[1_1_320px] overflow-hidden rounded-md shadow-float"
             >
               <img
-                src={thumbnailAt(closest.thumbnailUrl, 960) ?? closest.thumbnailUrl}
+                {...gameArt(closest, { widths: [480, 960] })}
+                sizes="(min-width: 768px) 50vw, 100vw"
                 alt=""
                 width={960}
                 height={600}

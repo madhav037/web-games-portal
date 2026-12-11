@@ -2,7 +2,7 @@ import type { CategorySummary } from '@wgp/api-contract';
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import { categoryLooks } from '../../lib/category-looks';
-import { thumbnailSrcSet } from '../../lib/thumbnails';
+import { gameArt } from '../../lib/thumbnails';
 import { Icon } from '../ui/icon';
 
 export function CategoryBlocks({ categories }: { categories: CategorySummary[] }) {
@@ -10,7 +10,7 @@ export function CategoryBlocks({ categories }: { categories: CategorySummary[] }
     <ul className="grid grid-cols-2 gap-x-3 gap-y-3.5 md:grid-cols-[repeat(auto-fill,minmax(min(240px,100%),1fr))] md:gap-4">
       {categories
         .filter(({ gameCount }) => gameCount > 0)
-        .map(({ slug, name, thumbnailUrl }) => {
+        .map(({ slug, name, thumbnailUrl, thumbnailSrcSet }) => {
           const look = categoryLooks[slug];
           return (
             <li key={slug}>
@@ -25,8 +25,7 @@ export function CategoryBlocks({ categories }: { categories: CategorySummary[] }
                 </span>
                 {thumbnailUrl ? (
                   <img
-                    src={thumbnailUrl}
-                    srcSet={thumbnailSrcSet(thumbnailUrl)}
+                    {...gameArt({ thumbnailUrl, thumbnailSrcSet })}
                     sizes="(min-width: 768px) 92px, 66px"
                     alt=""
                     width={92}

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { loadEnv } from '../src/common/env.js';
-import { imageFields } from '../src/modules/catalog/game-images.js';
+import {
+  imageFields,
+  shareImageUrl,
+  squareImageFields,
+} from '../src/modules/catalog/game-images.js';
 
 const feedArt = 'https://static.playgama.com/p-img/alpha/big.png?width=448';
 const key = 'thumbnails/v1/alpha/0123456789abcdef';
@@ -20,6 +24,28 @@ describe('image fields', () => {
     const feedOnly = { thumbnailUrl: feedArt, thumbnailSrcSet: null };
     expect(imageFields(base, { thumbnailUrl: feedArt, thumbnailKey: null })).toEqual(feedOnly);
     expect(imageFields(undefined, { thumbnailUrl: feedArt, thumbnailKey: key })).toEqual(feedOnly);
+  });
+
+  it("serves square art's copy by the same rule, and null when a Game has no square art", () => {
+    const squareArt = 'https://static.playgama.com/p-img/alpha/square.png';
+    expect(
+      squareImageFields(base, { squareThumbnailUrl: squareArt, squareThumbnailKey: key }),
+    ).toEqual({
+      squareThumbnailUrl: `${base}/${key}/w640.webp`,
+      squareThumbnailSrcSet: expect.stringContaining(`${base}/${key}/w1280.webp 1280w`),
+    });
+    expect(
+      squareImageFields(undefined, { squareThumbnailUrl: squareArt, squareThumbnailKey: key }),
+    ).toEqual({ squareThumbnailUrl: squareArt, squareThumbnailSrcSet: null });
+    expect(squareImageFields(base, { squareThumbnailUrl: null, squareThumbnailKey: null })).toEqual(
+      { squareThumbnailUrl: null, squareThumbnailSrcSet: null },
+    );
+  });
+
+  it('serves our share.jpg only with the setting and a key', () => {
+    expect(shareImageUrl(`${base}/`, key)).toBe(`${base}/${key}/share.jpg`);
+    expect(shareImageUrl(base, null)).toBeNull();
+    expect(shareImageUrl(undefined, key)).toBeNull();
   });
 
   it('takes THUMBNAIL_PUBLIC_URL as an optional http(s) URL, empty meaning unset', () => {

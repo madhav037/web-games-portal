@@ -2,7 +2,7 @@ import type { Game } from '@wgp/api-contract';
 import Link from 'next/link';
 import { twoPlayerPath } from '../../lib/seo';
 import { soundFontVariable } from '../../lib/sound-font';
-import { thumbnailSrcSet } from '../../lib/thumbnails';
+import { gameArt } from '../../lib/thumbnails';
 import { SectionHeading } from '../ui/section-heading';
 import { SectionSubline } from '../ui/section-subline';
 
@@ -47,8 +47,7 @@ export function VersusPanel({
           className={`group relative overflow-hidden focus-visible:outline-none focus-visible:after:absolute focus-visible:after:inset-2 focus-visible:after:focus-ring ${sides[side].link}`}
         >
           <img
-            src={game.thumbnailUrl}
-            srcSet={thumbnailSrcSet(game.thumbnailUrl)}
+            {...gameArt(game)}
             sizes="(min-width: 1024px) 300px, 50vw"
             alt=""
             loading="lazy"
