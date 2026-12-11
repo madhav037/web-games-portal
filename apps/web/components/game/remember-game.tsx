@@ -8,13 +8,20 @@ import { deviceStorage } from '../../lib/device-list';
 import { type RecentGame, recentGamesFlag, rememberGame } from '../../lib/recent-games';
 
 export function RememberGame({
-  game: { slug, title, thumbnailUrl, squareThumbnailUrl },
+  game: { slug, title, thumbnailUrl, thumbnailSrcSet, squareThumbnailUrl, squareThumbnailSrcSet },
 }: {
   game: RecentGame;
 }) {
   useEffect(() => {
     const remember = () => {
-      rememberGame(deviceStorage(), { slug, title, thumbnailUrl, squareThumbnailUrl });
+      rememberGame(deviceStorage(), {
+        slug,
+        title,
+        thumbnailUrl,
+        thumbnailSrcSet,
+        squareThumbnailUrl,
+        squareThumbnailSrcSet,
+      });
       recentGamesFlag.set(true);
     };
     if (readSignedInLetter(deviceStorage()) === null) return remember();
@@ -26,6 +33,6 @@ export function RememberGame({
         forgetSignedIn(deviceStorage());
         remember();
       });
-  }, [slug, title, thumbnailUrl, squareThumbnailUrl]);
+  }, [slug, title, thumbnailUrl, thumbnailSrcSet, squareThumbnailUrl, squareThumbnailSrcSet]);
   return null;
 }

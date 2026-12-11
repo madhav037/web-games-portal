@@ -1,6 +1,21 @@
-export function fakeGamePages(slugs) {
+const samplePng = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAKAAAABaCAMAAAAIGK1gAAAAA1BMVEVqTP+T9JyoAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAJUlEQVRo3u3BgQAAAADDoPlTX+EAVQEAAAAAAAAAAAAAAAAAvAY4mgABuJr0lwAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+export function fakeGamePages(slugs, imageUrls = []) {
   const gamePageSlugs = new Set(slugs);
   const brokenSlugs = new Set();
+  const imagePaths = new Set(imageUrls.map((imageUrl) => new URL(imageUrl).pathname));
+
+  function answerImage(request, pathname, response) {
+    if (request.method !== 'GET' || !imagePaths.has(pathname)) {
+      return false;
+    }
+    response.writeHead(200, { 'content-type': 'image/png', 'content-length': samplePng.length });
+    response.end(samplePng);
+    return true;
+  }
 
   function answer(slug, response) {
     if (!gamePageSlugs.has(slug) || brokenSlugs.has(slug)) {
@@ -35,5 +50,5 @@ export function fakeGamePages(slugs) {
     return true;
   }
 
-  return { answer, handleSwitch };
+  return { answer, answerImage, handleSwitch };
 }

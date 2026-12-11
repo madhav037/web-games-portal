@@ -1,8 +1,8 @@
 import type { GamesLikeItem } from '@wgp/api-contract';
 import Link from 'next/link';
 import { gamePath } from '../../lib/seo';
+import { gameArt } from '../../lib/thumbnails';
 import { buttonClassName } from '../ui/button';
-import { thumbnailAt, thumbnailSrcSet } from '../ui/game-tile';
 import { Icon } from '../ui/icon';
 import { LinkPending } from '../ui/link-pending';
 import { MatchFacts } from './match-facts';
@@ -19,8 +19,7 @@ export function ClosestMatch({ item }: { item: GamesLikeItem }) {
     >
       <span className="relative block">
         <img
-          src={thumbnailAt(item.thumbnailUrl, 640)}
-          srcSet={thumbnailSrcSet(item.thumbnailUrl, [480, 640, 960, 1280])}
+          {...gameArt(item, { widths: [480, 640, 960, 1280] })}
           sizes={featuredSizes}
           alt=""
           width={1280}

@@ -1,6 +1,8 @@
 import { Logger } from '@nestjs/common';
 import type { GameStatus, PrismaClient } from '@wgp/db';
 import type { Env } from '../common/env.js';
+import { inBatches } from '../common/in-batches.js';
+import { withOrigin } from '../common/with-origin.js';
 import { GAMEPIX } from '../feed-sync/gamepix-source.js';
 import { PLAYGAMA } from '../feed-sync/playgama-source.js';
 
@@ -17,7 +19,6 @@ export function checkedFeeds(env: Env): GameOrigins {
 }
 
 const probeTimeoutMs = 15_000;
-const probesAtATime = 4;
 const safetyStopPercent = 20;
 const userAgent = 'Mozilla/5.0 (compatible; GameHealthCheck/1.0)';
 
@@ -163,24 +164,8 @@ async function checkGames(games: CheckedGame[], gameOrigin: string): Promise<Gam
   });
 }
 
-export async function inBatches<T, R>(items: T[], run: (item: T) => Promise<R>): Promise<R[]> {
-  const results: R[] = [];
-  let next = 0;
-  const lane = async () => {
-    while (next < items.length) {
-      const index = next++;
-      results[index] = await run(items[index] as T);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(probesAtATime, items.length) }, lane));
-  return results;
-}
-
 export async function probe(embedUrl: string, gameOrigin: string): Promise<ProbeResult> {
-  const url = new URL(embedUrl);
-  const origin = new URL(gameOrigin);
-  url.protocol = origin.protocol;
-  url.host = origin.host;
+  const url = withOrigin(embedUrl, gameOrigin);
   try {
     const response = await fetch(url, {
       redirect: 'follow',

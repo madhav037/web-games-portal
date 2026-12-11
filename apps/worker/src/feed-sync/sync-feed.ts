@@ -109,7 +109,10 @@ async function syncDownload<Entry extends FeedEntry>(
         (key) => existing[key] !== data[key],
       );
       if (changed) {
-        await prisma.game.update({ where: { id: existing.id }, data });
+        await prisma.game.update({
+          where: { id: existing.id },
+          data: { ...data, ...staleThumbnailKeys(existing, data) },
+        });
         updatedIds.add(existing.id);
       }
       synced.push([existing.id, entry]);
@@ -200,6 +203,16 @@ async function recordFailedRun(
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+function staleThumbnailKeys(
+  game: Game,
+  art: Pick<Game, 'thumbnailUrl' | 'squareThumbnailUrl'>,
+): Partial<Pick<Game, 'thumbnailKey' | 'squareThumbnailKey'>> {
+  return {
+    ...(art.thumbnailUrl !== game.thumbnailUrl && { thumbnailKey: null }),
+    ...(art.squareThumbnailUrl !== game.squareThumbnailUrl && { squareThumbnailKey: null }),
+  };
 }
 
 function syncedStatus(

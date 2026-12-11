@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { GameView, similarCount } from '../../../components/game/game-view';
-import { thumbnailAt } from '../../../components/ui/game-tile';
+import { shareImage } from '../../../lib/thumbnails';
 import { getGameOrNotFound, listSimilarGamesOrNone } from '../../../lib/games';
 import { pageMetadata } from '../../../lib/seo';
 import { siteName } from '../../../lib/site';
@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     path: `/game/${game.slug}`,
     title: `${game.title}: play free on ${siteName}`,
     description: game.description ?? `Play ${game.title} free in your browser on ${siteName}.`,
-    image: thumbnailAt(game.thumbnailUrl, 1200),
+    image: shareImage(game),
   });
 }
 
