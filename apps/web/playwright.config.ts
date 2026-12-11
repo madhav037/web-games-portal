@@ -7,6 +7,7 @@ const adminSpec = /admin\.spec\.ts/;
 const seededSpecs = 'seeded/**';
 const healthCheck = /health-check\.spec\.ts/;
 const sentryOff = /sentry-off\.spec\.ts/;
+const consent = /consent\.spec\.ts/;
 const specialSpecs = [
   outageSpecs,
   indexingOn,
@@ -15,6 +16,7 @@ const specialSpecs = [
   seededSpecs,
   healthCheck,
   sentryOff,
+  consent,
 ];
 
 export default defineConfig({
@@ -53,6 +55,16 @@ export default defineConfig({
     },
     { name: 'health-check', testMatch: healthCheck, use: { ...devices['Desktop Chrome'] } },
     { name: 'sentry-off', testMatch: sentryOff, use: { ...devices['Desktop Chrome'] } },
+    {
+      name: 'consent-desktop',
+      testMatch: consent,
+      use: { ...devices['Desktop Chrome'], serviceWorkers: 'block' },
+    },
+    {
+      name: 'consent-phone',
+      testMatch: consent,
+      use: { ...devices['Pixel 7'], serviceWorkers: 'block' },
+    },
     { name: 'outage-warm', testMatch: 'outage/warm.spec.ts' },
     { name: 'outage-check', testMatch: 'outage/check.spec.ts' },
   ],

@@ -4,12 +4,14 @@ import { memoryStorage } from './memory-storage';
 
 const chrome = {
   standalone: false,
+  consentAsked: false,
   promptReady: true,
   userAgent:
     'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
 };
 const iphoneSafari = {
   standalone: false,
+  consentAsked: false,
   promptReady: false,
   userAgent:
     'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1',
@@ -31,6 +33,7 @@ const iphoneGoogleApp = {
 };
 const desktopFirefox = {
   standalone: false,
+  consentAsked: false,
   promptReady: false,
   userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0',
 };
@@ -70,6 +73,14 @@ describe('when to offer the install', () => {
     expect(installOffer(secondVisit(), iphoneInstagram)).toBeNull();
     expect(installOffer(secondVisit(), iphoneGoogleApp)).toBeNull();
     expect(installOffer(secondVisit(), desktopFirefox)).toBeNull();
+  });
+
+  it('waits for a page view on which the Consent banner was not shown', () => {
+    expect(installOffer(secondVisit(), { ...chrome, consentAsked: true })).toBeNull();
+    expect(installOffer(secondVisit(), { ...iphoneSafari, consentAsked: true })).toBeNull();
+    const storage = secondVisit();
+    installOffer(storage, { ...chrome, consentAsked: true });
+    expect(installOffer(storage, chrome)).toBe('prompt');
   });
 
   it('offers nothing when this browser keeps no storage', () => {

@@ -108,6 +108,12 @@ jobs:
       - run: pnpm --filter @wgp/web exec playwright test --project=indexing-on
       - name: Break, fix, report and then fail every sample Game in the fake Playgama and GamePix and run the health checks, before the outage steps stop the API
         run: pnpm --filter @wgp/web exec playwright test --project=health-check
+      - name: Rebuild web with a test GA4 ID, then check the Consent banner gates GA4, against a stub of the Google hosts
+        env:
+          NEXT_PUBLIC_GA4_MEASUREMENT_ID: G-CI00TEST1
+        run: >-
+          bash infra/ci/build-web.sh && bash infra/ci/restart-web.sh
+          && pnpm --filter @wgp/web exec playwright test --project=consent-desktop --project=consent-phone
       - name: Rebuild web without the browser DSN but with a source-map upload to the fake, then check no request goes to Sentry and no source map is served
         env:
           NEXT_PUBLIC_SENTRY_DSN: ''
@@ -164,6 +170,7 @@ jobs:
       SITE_INDEXING: 'on'
       CONTACT_EMAIL: hello@ci.example.com
       NEXT_PUBLIC_SENTRY_DSN: http://public@127.0.0.1:3005/1
+      NEXT_PUBLIC_GA4_MEASUREMENT_ID: G-CI00TEST1
       SENTRY_RELEASE: ${{ github.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
