@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install offer waits while the banner shows</title>
+<link rel="stylesheet" href="consent.css">
+</head>
+<body data-scene="install">
+<section data-banner class="consent card" aria-label="Analytics cookies"><p>We'd like to use analytics cookies to see which pages people visit and where they come from, so we can improve the site. <a href="#">Privacy</a></p><div class="choices"><button type="button" class="btn btn-outline">Allow analytics</button><button type="button" class="btn btn-outline">No thanks</button></div></section>
+<div class="scrim"></div>
+<section class="sheet" role="dialog" aria-modal="true" aria-labelledby="wn-title">
+<div class="handle" aria-hidden="true"></div>
+<div class="head"><h2 id="wn-title">Nice one! Up next</h2><button type="button" class="icon-btn" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div class="tiles3"><img src="../canvas/assets/38952b3929c00b28f4a284f7d3359328.webp" alt=""><img src="../canvas/assets/48dffd16451942956f46b827a2c9cd85.webp" alt=""><img src="../canvas/assets/4ff6d2687904e45f37fb61cdf861bea9.webp" alt=""></div>
+<div class="twin"><button type="button" class="btn btn-outline">Back to the game</button><button type="button" class="btn btn-outline">Home</button></div>
+<p class="offer-gone"><b>Not shown here:</b> the "Play from your home screen" card. The install offer is due on this second visit, but the Consent banner is showing on this page view (under the scrim, below the title row), so the offer waits. It appears on the next What next sheet of a page view with no banner. Only one question at a time.</p>
+</section>
+<script src="scene.js"></script>
+</body>
+</html>

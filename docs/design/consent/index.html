@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Consent design variants</title><link rel="stylesheet" href="consent.css">
+<style>
+main{max-width:1500px;margin:0 auto;padding:24px 16px}
+section{margin-bottom:48px} h2{font-size:var(--text-display-lg);margin:24px 0 8px} h3{font-size:var(--text-display-sm);margin:20px 0 8px} h3 a{font:800 .875rem var(--font-sans);color:var(--color-cobalt)}
+.pair{display:flex;gap:24px;align-items:flex-start;overflow-x:auto}
+iframe{border:var(--line) solid var(--color-ink);border-radius:var(--radius-md);background:var(--color-ground)}
+.phone{width:390px;flex:none}
+.desk{width:768px;height:480px;flex:none;overflow:hidden}
+.desk iframe{width:1440px;height:900px;transform:scale(.5333);transform-origin:0 0}
+</style></head><body><main>
+<h1 class="display" style="font-size:var(--text-display-xl)">Spec 17 consent design variants</h1>
+<p class="soft" style="margin-top:8px">Each variant at 390 px (phone) and 1440 × 900 (desktop, scaled down). Open one on its own to resize it; add <code>?scene=home</code>, <code>game</code>, <code>settings</code> or <code>footer</code> to switch the page around it. README.md has the provisional pick and the reasons.</p>
+<section><h2>Consent banner on the home page</h2>
+<article><h3>A · Card <a href="banner-a.html?scene=home">open</a></h3><div class="pair"><iframe title="A · Card, phone" src="banner-a.html?scene=home" class="phone" style="height:844px"></iframe><div class="desk"><iframe title="A · Card, desktop" src="banner-a.html?scene=home"></iframe></div></div></article>
+<article><h3>B · Dock <a href="banner-b.html?scene=home">open</a></h3><div class="pair"><iframe title="B · Dock, phone" src="banner-b.html?scene=home" class="phone" style="height:844px"></iframe><div class="desk"><iframe title="B · Dock, desktop" src="banner-b.html?scene=home"></iframe></div></div></article>
+<article><h3>C · Top strip <a href="banner-c.html?scene=home">open</a></h3><div class="pair"><iframe title="C · Top strip, phone" src="banner-c.html?scene=home" class="phone" style="height:844px"></iframe><div class="desk"><iframe title="C · Top strip, desktop" src="banner-c.html?scene=home"></iframe></div></div></article>
+</section>
+<section><h2>Consent banner on a Game page (phone at 664 px tall: Safari with its toolbars, the tightest case)</h2>
+<article><h3>A · Card <a href="banner-a.html?scene=game">open</a></h3><div class="pair"><iframe title="A · Card, phone" src="banner-a.html?scene=game" class="phone" style="height:664px"></iframe><div class="desk"><iframe title="A · Card, desktop" src="banner-a.html?scene=game"></iframe></div></div></article>
+<article><h3>B · Dock <a href="banner-b.html?scene=game">open</a></h3><div class="pair"><iframe title="B · Dock, phone" src="banner-b.html?scene=game" class="phone" style="height:664px"></iframe><div class="desk"><iframe title="B · Dock, desktop" src="banner-b.html?scene=game"></iframe></div></div></article>
+<article><h3>C · Top strip <a href="banner-c.html?scene=game">open</a></h3><div class="pair"><iframe title="C · Top strip, phone" src="banner-c.html?scene=game" class="phone" style="height:664px"></iframe><div class="desk"><iframe title="C · Top strip, desktop" src="banner-c.html?scene=game"></iframe></div></div></article>
+</section>
+<section><h2>Cookie settings, opened from the footer</h2>
+<article><h3>A · Sheet, two buttons <a href="settings-a.html?scene=settings">open</a></h3><div class="pair"><iframe title="A · Sheet, two buttons, phone" src="settings-a.html?scene=settings" class="phone" style="height:844px"></iframe><div class="desk"><iframe title="A · Sheet, two buttons, desktop" src="settings-a.html?scene=settings"></iframe></div></div></article>
+<article><h3>B · Sheet, switch <a href="settings-b.html?scene=settings">open</a></h3><div class="pair"><iframe title="B · Sheet, switch, phone" src="settings-b.html?scene=settings" class="phone" style="height:844px"></iframe><div class="desk"><iframe title="B · Sheet, switch, desktop" src="settings-b.html?scene=settings"></iframe></div></div></article>
+<article><h3>C · Panel in the footer <a href="settings-c.html?scene=settings">open</a></h3><div class="pair"><iframe title="C · Panel in the footer, phone" src="settings-c.html?scene=settings" class="phone" style="height:844px"></iframe><div class="desk"><iframe title="C · Panel in the footer, desktop" src="settings-c.html?scene=settings"></iframe></div></div></article>
+</section>
+<section><h2>Footer with Cookie settings</h2>
+<article><h3>A · Fifth link <a href="footer-a.html?scene=footer">open</a></h3><div class="pair"><iframe title="A · Fifth link, phone" src="footer-a.html?scene=footer" class="phone" style="height:844px"></iframe><div class="desk"><iframe title="A · Fifth link, desktop" src="footer-a.html?scene=footer"></iframe></div></div></article>
+<article><h3>B · Own line with the answer <a href="footer-b.html?scene=footer">open</a></h3><div class="pair"><iframe title="B · Own line with the answer, phone" src="footer-b.html?scene=footer" class="phone" style="height:844px"></iframe><div class="desk"><iframe title="B · Own line with the answer, desktop" src="footer-b.html?scene=footer"></iframe></div></div></article>
+<article><h3>C · Pill after a divider <a href="footer-c.html?scene=footer">open</a></h3><div class="pair"><iframe title="C · Pill after a divider, phone" src="footer-c.html?scene=footer" class="phone" style="height:844px"></iframe><div class="desk"><iframe title="C · Pill after a divider, desktop" src="footer-c.html?scene=footer"></iframe></div></div></article>
+</section>
+<section><h2>When the install offer is also due</h2><article><h3>Banner A on a Game page, What next sheet open <a href="install-waits.html">open</a></h3><div class="pair"><iframe title="Install offer waits, phone" src="install-waits.html" class="phone" style="height:844px"></iframe><div class="desk"><iframe title="Install offer waits, desktop" src="install-waits.html"></iframe></div></div></article></section>
+</main></body></html>
