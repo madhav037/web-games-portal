@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadEnv } from '../src/common/env.js';
+import { loadEnv, thumbnailStorageSettings } from '../src/common/env.js';
 
 describe('worker env schema', () => {
   const required = {
@@ -182,5 +182,53 @@ describe('worker env schema', () => {
     ['GAMEPIX_FEED_URL', 'feeds.gamepix.com/v2/json'],
   ])('refuses %s=%s', (name, value) => {
     expect(() => loadEnv({ ...required, [name]: value })).toThrow(`\n  ${name}: `);
+  });
+  describe('thumbnail storage', () => {
+    const storage = {
+      THUMBNAIL_STORAGE_ENDPOINT: 'https://account.r2.cloudflarestorage.com',
+      THUMBNAIL_STORAGE_BUCKET: 'thumbnails',
+      THUMBNAIL_STORAGE_ACCESS_KEY_ID: 'access-key-id',
+      THUMBNAIL_STORAGE_SECRET_ACCESS_KEY: 'secret-access-key',
+    };
+
+    it('leaves copying off without the storage settings, or with them empty', () => {
+      expect(thumbnailStorageSettings(loadEnv(required))).toBeNull();
+      const empty = Object.fromEntries(Object.keys(storage).map((name) => [name, '']));
+      expect(thumbnailStorageSettings(loadEnv({ ...required, ...empty }))).toBeNull();
+    });
+
+    it('turns copying on with all four settings, in region auto unless one is set', () => {
+      expect(thumbnailStorageSettings(loadEnv({ ...required, ...storage }))).toEqual({
+        endpoint: 'https://account.r2.cloudflarestorage.com',
+        bucket: 'thumbnails',
+        accessKeyId: 'access-key-id',
+        secretAccessKey: 'secret-access-key',
+        region: 'auto',
+      });
+      expect(
+        thumbnailStorageSettings(
+          loadEnv({ ...required, ...storage, THUMBNAIL_STORAGE_REGION: 'us-east-1' }),
+        )?.region,
+      ).toBe('us-east-1');
+    });
+
+    it('refuses a partial set, naming each missing setting and never printing a value', () => {
+      const partial = () =>
+        loadEnv({
+          ...required,
+          THUMBNAIL_STORAGE_ENDPOINT: storage.THUMBNAIL_STORAGE_ENDPOINT,
+          THUMBNAIL_STORAGE_SECRET_ACCESS_KEY: storage.THUMBNAIL_STORAGE_SECRET_ACCESS_KEY,
+        });
+      expect(partial).toThrow(
+        /^Invalid environment variables[^\n]*\n {2}THUMBNAIL_STORAGE_BUCKET: [^\n]*\n {2}THUMBNAIL_STORAGE_ACCESS_KEY_ID: [^\n]*$/,
+      );
+      expect(partial).not.toThrow(/secret-access-key/);
+    });
+
+    it('refuses a storage endpoint that is not http(s)', () => {
+      expect(() =>
+        loadEnv({ ...required, ...storage, THUMBNAIL_STORAGE_ENDPOINT: 'r2.example.com' }),
+      ).toThrow(/^Invalid environment variables[^\n]*\n {2}THUMBNAIL_STORAGE_ENDPOINT: [^\n]*$/);
+    });
   });
 });
