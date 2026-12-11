@@ -16,7 +16,10 @@ import { Job, Queue, QueueEvents } from 'bullmq';
 import sharp from 'sharp';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type FakeS3, startFakeS3 } from '../../../infra/ci/fake-s3.mjs';
-import { loadEnv } from '../src/common/env.js';
+import { loadEnv, thumbnailStorageSettings } from '../src/common/env.js';
+import { queueJob } from '../src/queue-job.js';
+import { copyThumbnails as copyThumbnailsOf } from '../src/thumbnails/copy-thumbnails.js';
+import { S3ObjectStorage } from '../src/thumbnails/object-storage.js';
 import { createWorker } from '../src/worker.js';
 
 const bucket = 'thumbnails';
@@ -36,43 +39,73 @@ describe('thumbnails job', () => {
   let downloadError: Error | undefined;
   let png: Buffer;
 
+  const tooBig = Buffer.alloc(10 * 1024 * 1024 + 1);
+  let onImageRequest: ((path: string) => Promise<void>) | undefined;
+
   const images = createServer((request, response) => {
-    if (request.url?.includes('/missing/')) {
-      response.writeHead(404).end();
-      return;
-    }
-    response.writeHead(200, { 'content-type': 'image/png' }).end(png);
+    const path = request.url ?? '/';
+    response.on('error', () => undefined);
+    void (onImageRequest?.(path) ?? Promise.resolve()).then(() => {
+      if (path.includes('/missing/')) {
+        response.writeHead(404).end();
+      } else if (path.includes('/page/')) {
+        response.writeHead(200, { 'content-type': 'text/html' }).end('<html></html>');
+      } else if (path.includes('/huge-declared/')) {
+        response.writeHead(200, { 'content-type': 'image/png' }).end(tooBig);
+      } else if (path.includes('/huge-streamed/')) {
+        response.writeHead(200, { 'content-type': 'image/png' });
+        response.write(tooBig.subarray(0, 1024));
+        response.end(tooBig.subarray(1024));
+      } else if (path.includes('/loop/')) {
+        response.writeHead(302, { location: path }).end();
+      } else if (path.includes('/hop-')) {
+        const hop = Number(/\/hop-(\d+)\//.exec(path)?.[1]);
+        response
+          .writeHead(302, {
+            location:
+              hop > 1 ? path.replace(`/hop-${hop}/`, `/hop-${hop - 1}/`) : '/p-img/landed/big.png',
+          })
+          .end();
+      } else if (!path.includes('/slow/')) {
+        response.writeHead(200, { 'content-type': 'image/png' }).end(png);
+      }
+    });
   });
 
   function imagesOrigin(): string {
     return `http://127.0.0.1:${(images.address() as AddressInfo).port}`;
   }
 
-  async function startWorker(storage: boolean): Promise<void> {
-    await worker?.close();
-    worker = await createWorker(
-      loadEnv({
-        DATABASE_URL: postgres.getConnectionUri(),
-        REDIS_URL: redis.getConnectionUrl(),
-        PLAYGAMA_GAME_ORIGIN: imagesOrigin(),
-        ...(storage
-          ? {
-              THUMBNAIL_STORAGE_ENDPOINT: fakeS3.url,
-              THUMBNAIL_STORAGE_BUCKET: bucket,
-              THUMBNAIL_STORAGE_ACCESS_KEY_ID: 'test-access-key-id',
-              THUMBNAIL_STORAGE_SECRET_ACCESS_KEY: 'test-secret-access-key',
-            }
-          : {}),
-      }),
-      {
-        Playgama: async () => {
-          if (downloadError) {
-            throw downloadError;
+  function workerEnv(storage: boolean, extraEnv: Record<string, string> = {}) {
+    return loadEnv({
+      DATABASE_URL: postgres.getConnectionUri(),
+      REDIS_URL: redis.getConnectionUrl(),
+      PLAYGAMA_GAME_ORIGIN: imagesOrigin(),
+      ...(storage
+        ? {
+            THUMBNAIL_STORAGE_ENDPOINT: fakeS3.url,
+            THUMBNAIL_STORAGE_BUCKET: bucket,
+            THUMBNAIL_STORAGE_ACCESS_KEY_ID: 'test-access-key-id',
+            THUMBNAIL_STORAGE_SECRET_ACCESS_KEY: 'test-secret-access-key',
           }
-          return catalog;
-        },
+        : {}),
+      ...extraEnv,
+    });
+  }
+
+  async function startWorker(
+    storage: boolean,
+    extraEnv: Record<string, string> = {},
+  ): Promise<void> {
+    await worker?.close();
+    worker = await createWorker(workerEnv(storage, extraEnv), {
+      Playgama: async () => {
+        if (downloadError) {
+          throw downloadError;
+        }
+        return catalog;
       },
-    );
+    });
   }
 
   beforeAll(async () => {
@@ -109,6 +142,7 @@ describe('thumbnails job', () => {
     await feedSyncEvents?.close();
     await prisma?.$disconnect();
     await fakeS3?.stop();
+    images.closeAllConnections();
     await new Promise<void>((resolve) => images.close(() => resolve()));
     await Promise.all([postgres?.stop(), redis?.stop()]);
   });
@@ -120,6 +154,7 @@ describe('thumbnails job', () => {
     fakeS3.writes.length = 0;
     catalog = [];
     downloadError = undefined;
+    onImageRequest = undefined;
   });
 
   afterEach(async () => {
@@ -268,6 +303,222 @@ describe('thumbnails job', () => {
     expect(lines).toContainEqual(
       expect.objectContaining({ context: 'Thumbnails', copied: 1, failed: 1, level: 'warn' }),
     );
+  });
+
+  const playgamaEntry = (art: string) => ({
+    id: '1',
+    slug: 'game-1',
+    title: 'Game 1',
+    gameURL: 'https://playgama.com/export/game/game-1',
+    images: [art],
+    mobileReady: ['For Desktop'],
+    inGamePurchases: 'No',
+    screenOrientation: { horizontal: true, vertical: true },
+  });
+
+  async function syncFeed(): Promise<void> {
+    const jobId = await jobQueue.add('feed-sync', { version: 1, feedName: 'Playgama' });
+    await (await Job.fromId(queues['feed-sync'], jobId))?.waitUntilFinished(feedSyncEvents, 10_000);
+  }
+
+  it('copies the new art under a new key after a Feed sync changes the image, keeping the old files', async () => {
+    const firstArt = 'https://static.playgama.com/p-img/game-1/big.png';
+    const newArt = 'https://static.playgama.com/p-img/game-1/big-v2.png';
+    catalog = [playgamaEntry(firstArt)];
+    await syncFeed();
+    const firstKey = thumbnailKey('game-1', firstArt);
+    await vi.waitFor(async () => expect(await keys()).toEqual({ 'game-1': firstKey }), {
+      timeout: 20_000,
+      interval: 100,
+    });
+
+    catalog = [playgamaEntry(newArt)];
+    await syncFeed();
+
+    const newKey = thumbnailKey('game-1', newArt);
+    await vi.waitFor(async () => expect(await keys()).toEqual({ 'game-1': newKey }), {
+      timeout: 20_000,
+      interval: 100,
+    });
+    expect(newKey).not.toBe(firstKey);
+    expect([...fakeS3.objects.keys()].sort()).toEqual(
+      [...storedFiles(firstKey), ...storedFiles(newKey)].sort(),
+    );
+    await vi.waitFor(
+      async () =>
+        expect(await payloads('cache-purge')).toEqual(
+          Array.from({ length: 4 }, () => ({ version: 1, gameSlugs: ['game-1'] })),
+        ),
+      { timeout: 20_000, interval: 100 },
+    );
+  });
+
+  it('leaves the key null when the Feed changes the image while it is being copied', async () => {
+    await addGames([{ slug: 'alpha' }, { slug: 'racer' }]);
+    onImageRequest = async (path) => {
+      if (path.includes('/racer/')) {
+        await prisma.game.updateMany({
+          where: { slug: 'racer' },
+          data: { thumbnailUrl: wideArt('racer-v2') },
+        });
+      }
+    };
+
+    await copyThumbnails();
+
+    expect(await keys()).toEqual({ alpha: thumbnailKey('alpha', wideArt('alpha')), racer: null });
+    expect(await payloads('cache-purge')).toEqual([{ version: 1, gameSlugs: ['alpha'] }]);
+  });
+
+  it('counts each unsafe or broken source as one failure, leaves its key null and copies the rest', async () => {
+    const art = (route: string) => `https://static.playgama.com/p-img/${route}/big.png`;
+    const bad = {
+      gone: art('missing'),
+      'not-an-image': art('page'),
+      'plain-http': 'http://static.playgama.com/p-img/plain-http/big.png',
+      'huge-declared': art('huge-declared'),
+      'huge-streamed': art('huge-streamed'),
+      'redirect-loop': art('loop'),
+      'four-redirects': art('hop-4'),
+    };
+    await addGames([
+      { slug: 'alpha' },
+      { slug: 'three-redirects', art: art('hop-3') },
+      ...Object.entries(bad).map(([slug, badArt]) => ({ slug, art: badArt })),
+    ]);
+
+    const lines = await captureLogs(copyThumbnails);
+
+    expect(await keys()).toEqual({
+      alpha: thumbnailKey('alpha', wideArt('alpha')),
+      'three-redirects': thumbnailKey('three-redirects', art('hop-3')),
+      ...Object.fromEntries(Object.keys(bad).map((slug) => [slug, null])),
+    });
+    expect(lines).toContainEqual(
+      expect.objectContaining({
+        context: 'Thumbnails',
+        level: 'warn',
+        copied: 2,
+        skipped: 0,
+        failed: Object.keys(bad).length,
+      }),
+    );
+  }, 30_000);
+
+  it('counts a source that does not answer in time as failed and copies the rest', async () => {
+    await addGames([
+      { slug: 'alpha' },
+      { slug: 'slow', art: 'https://static.playgama.com/p-img/slow/big.png' },
+    ]);
+    const env = workerEnv(true);
+    const settings = thumbnailStorageSettings(env);
+    if (!settings) {
+      throw new Error('Storage settings are missing');
+    }
+
+    const result = await copyThumbnailsOf(prisma, new S3ObjectStorage(settings), 'Playgama', {
+      imageOrigin: imagesOrigin(),
+      downloadTimeoutMs: 300,
+    });
+
+    expect(result.counts).toEqual({ copied: 1, skipped: 0, failed: 1 });
+    expect(await keys()).toEqual({ alpha: thumbnailKey('alpha', wideArt('alpha')), slow: null });
+  });
+
+  it('counts a Game as failed when storage answers 500 and copies the rest', async () => {
+    await addGames([{ slug: 'alpha' }, { slug: 'bravo' }]);
+    const failing = await fetch(`${fakeS3.url}/__fake/fail/1`, { method: 'POST' });
+    expect(failing.status).toBe(204);
+
+    const lines = await captureLogs(copyThumbnails);
+
+    expect(Object.values(await keys()).filter((key) => key === null)).toHaveLength(1);
+    expect(lines).toContainEqual(
+      expect.objectContaining({ context: 'Thumbnails', copied: 1, failed: 1, level: 'warn' }),
+    );
+  });
+
+  describe('metrics', () => {
+    let metricsUrl: string;
+
+    beforeAll(async () => {
+      const port = await new Promise<number>((resolve) => {
+        const probe = createServer().listen(0, '127.0.0.1', () => {
+          const { port: free } = probe.address() as AddressInfo;
+          probe.close(() => resolve(free));
+        });
+      });
+      metricsUrl = `http://127.0.0.1:${port}/metrics`;
+      await startWorker(true, { METRICS_PORT: String(port) });
+    });
+
+    afterAll(() => startWorker(true));
+
+    function sample(body: string, series: string): number | undefined {
+      const line = body.split('\n').find((text) => text.startsWith(`${series} `));
+      return line === undefined ? undefined : Number(line.slice(series.length + 1));
+    }
+
+    it('counts copies by Feed and outcome to match the log line, and watches the thumbnails dead-letter queue', async () => {
+      await addGames([
+        { slug: 'alpha' },
+        { slug: 'bravo' },
+        { slug: 'gone', art: 'https://static.playgama.com/p-img/missing/big.png' },
+      ]);
+      await copyThumbnails();
+      await prisma.game.updateMany({ where: { slug: 'bravo' }, data: { thumbnailKey: null } });
+
+      const lines = await captureLogs(copyThumbnails);
+      const body = await (await fetch(metricsUrl)).text();
+
+      const thumbnailLines = lines.filter((line) => line.context === 'Thumbnails');
+      expect(thumbnailLines).toEqual([
+        expect.objectContaining({
+          level: 'warn',
+          feedName: 'Playgama',
+          copied: 0,
+          skipped: 1,
+          failed: 1,
+          durationMs: expect.any(Number),
+        }),
+      ]);
+      expect(JSON.stringify(thumbnailLines)).not.toMatch(/https?:|thumbnails\/v1/);
+      const series = (outcome: string) =>
+        sample(body, `wgp_thumbnail_copies_total{feed="Playgama",outcome="${outcome}"}`);
+      expect([series('copied'), series('skipped'), series('failed')]).toEqual([2, 1, 2]);
+      expect(sample(body, 'wgp_queue_dead_letter_jobs{queue="thumbnails"}')).toBe(0);
+    });
+  });
+
+  describe('pnpm thumbnails', () => {
+    async function queueByHand(storage: boolean): Promise<string[]> {
+      const messages: string[] = [];
+      await queueJob('thumbnails', workerEnv(storage, { GAMEPIX_SID: 'test-sid' }), jobQueue, {
+        log: (message) => messages.push(message),
+      });
+      return messages;
+    }
+
+    it('queues one thumbnails job per configured Feed', async () => {
+      const messages = await queueByHand(true);
+
+      const queued = await payloads('thumbnails');
+      expect(queued).toHaveLength(2);
+      expect(queued).toEqual(
+        expect.arrayContaining([
+          { version: 1, feedName: 'Playgama' },
+          { version: 1, feedName: 'GamePix' },
+        ]),
+      );
+      expect(messages).toHaveLength(2);
+    });
+
+    it('queues none and says so with storage off', async () => {
+      const messages = await queueByHand(false);
+
+      expect(await payloads('thumbnails')).toEqual([]);
+      expect(messages).toEqual(['Thumbnail copies are off because THUMBNAIL_STORAGE_* is not set']);
+    });
   });
 
   it('is queued for the Feed after a successful Feed sync, and not after a failed one', async () => {

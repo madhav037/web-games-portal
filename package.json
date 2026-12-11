@@ -19,6 +19,7 @@
     "admin:reset-2fa": "pnpm --silent --filter @wgp/api admin reset-2fa",
     "health-check": "pnpm --filter @wgp/worker health-check",
     "reported-games-check": "pnpm --filter @wgp/worker reported-games-check",
+    "thumbnails": "pnpm --filter @wgp/worker thumbnails",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

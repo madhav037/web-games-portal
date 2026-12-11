@@ -1,6 +1,7 @@
 import type { JobName, JobOutcome, JobQueue } from '@wgp/jobs';
 import { Counter, Gauge, metricNames, metricsRegistry } from '@wgp/observability';
 import type { FeedSyncRunStatus } from '../feed-sync/sync-feed.js';
+import type { ThumbnailCopyOutcome } from '../thumbnails/copy-thumbnails.js';
 
 const queueStates = ['waiting', 'active', 'delayed', 'failed'] as const;
 
@@ -21,12 +22,25 @@ export class WorkerMetrics {
     registers: [this.registry],
   });
 
+  private readonly thumbnailCopies = new Counter({
+    name: metricNames.thumbnailCopies,
+    help: 'Thumbnail copies by Feed and outcome',
+    labelNames: ['feed', 'outcome'],
+    registers: [this.registry],
+  });
+
   countJob(job: JobName, outcome: JobOutcome): void {
     this.jobs.inc({ job, outcome });
   }
 
   countFeedSyncRun(feed: string, status: FeedSyncRunStatus): void {
     this.feedSyncRuns.inc({ feed, status });
+  }
+
+  countThumbnailCopies(feed: string, counts: Record<ThumbnailCopyOutcome, number>): void {
+    for (const [outcome, count] of Object.entries(counts)) {
+      this.thumbnailCopies.inc({ feed, outcome }, count);
+    }
   }
 
   watchQueues(jobQueue: JobQueue): void {
