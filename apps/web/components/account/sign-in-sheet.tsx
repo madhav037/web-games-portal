@@ -3,7 +3,9 @@
 import { useState } from 'react';
 import { readAgeAnswer } from '../../lib/account';
 import { deviceStorage } from '../../lib/device-list';
+import { privacyPath, termsPage } from '../../lib/legal';
 import { siteName } from '../../lib/site';
+import { TextLink } from '../legal/text-link';
 import { Button, buttonClassName } from '../ui/button';
 import { closeSheet, Sheet } from '../ui/sheet';
 import { AgeQuestion, ageQuestion, NoAccountYet } from './age-question';
@@ -77,6 +79,17 @@ export function SignInSheet({ reason, onClose }: { reason?: SignInReason; onClos
               submitLabel="Email me a sign-in link"
               onSent={(email) => setStep({ name: 'sent', email })}
             />
+            <p className="text-sm font-bold text-soft">
+              By signing in you agree to our{' '}
+              <TextLink href={termsPage.path} newTab>
+                Terms
+              </TextLink>{' '}
+              and{' '}
+              <TextLink href={privacyPath} newTab>
+                Privacy policy
+              </TextLink>
+              .
+            </p>
           </>
         ) : null}
         {step.name === 'sent' ? (

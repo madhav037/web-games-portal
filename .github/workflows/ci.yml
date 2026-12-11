@@ -104,7 +104,7 @@ jobs:
       - run: pnpm --filter @wgp/web exec playwright install --with-deps chromium
       - run: bash infra/ci/start-stack.sh
       - run: pnpm e2e
-      - run: SITE_INDEXING=on bash infra/ci/restart-web.sh
+      - run: SITE_INDEXING=on CONTACT_EMAIL=hello@ci.example.com bash infra/ci/restart-web.sh
       - run: pnpm --filter @wgp/web exec playwright test --project=indexing-on
       - name: Break, fix, report and then fail every sample Game in the fake Playgama and GamePix and run the health checks, before the outage steps stop the API
         run: pnpm --filter @wgp/web exec playwright test --project=health-check
@@ -119,7 +119,7 @@ jobs:
           bash infra/ci/build-web.sh && bash infra/ci/restart-web.sh
           && pnpm --filter @wgp/web exec playwright test --project=sentry-off
       - name: Seed play stats for Trending and Popular this week, after the specs that expect none and the health checks, and restart web on an empty page cache
-        run: SITE_INDEXING=on bash infra/ci/seed-play-stats.sh
+        run: SITE_INDEXING=on CONTACT_EMAIL=hello@ci.example.com bash infra/ci/seed-play-stats.sh
       - run: pnpm --filter @wgp/web exec playwright test --project=seeded-desktop --project=seeded-phone
       - name: Outage 1/3, last because it stops the API, warm pages with the API up
         run: pnpm --filter @wgp/web exec playwright test --project=outage-warm
@@ -162,6 +162,7 @@ jobs:
       DATABASE_URL: postgresql://wgp:wgp@localhost:5432/wgp
       REDIS_URL: redis://localhost:6379
       SITE_INDEXING: 'on'
+      CONTACT_EMAIL: hello@ci.example.com
       NEXT_PUBLIC_SENTRY_DSN: http://public@127.0.0.1:3005/1
       SENTRY_RELEASE: ${{ github.sha }}
     steps:

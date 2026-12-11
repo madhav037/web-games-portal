@@ -5,6 +5,7 @@ import type { Instrumentation } from 'next';
 import {
   readApiBaseUrl,
   readCatalogRevalidateSeconds,
+  readContactEmail,
   readIndexNowKey,
   readRevalidateSecret,
   readSentryDsn,
@@ -18,7 +19,7 @@ export function exitOnInvalidConfig(): void {
     readApiBaseUrl(process.env.API_BASE_URL);
     readCatalogRevalidateSeconds(process.env.CATALOG_REVALIDATE_SECONDS);
     readSiteUrl(process.env.SITE_URL);
-    readSiteIndexing(process.env.SITE_INDEXING);
+    readContactEmail(process.env.CONTACT_EMAIL, readSiteIndexing(process.env.SITE_INDEXING));
     readIndexNowKey(process.env.INDEXNOW_KEY);
     readSentryDsn('SENTRY_DSN', process.env.SENTRY_DSN);
     if (!readRevalidateSecret(process.env.REVALIDATE_SECRET)) {

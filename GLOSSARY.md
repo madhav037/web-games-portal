@@ -132,6 +132,20 @@ _Avoid_: Invite, referral, share link
 A Game two people play together on one device. It is picked by hand, because no Feed field tells it apart from games against the computer: first from a hand list in the Feed sync's filter file, and an Admin's choice wins over that list.
 _Avoid_: Local multiplayer, versus game, 2-player (the Category mixes in games against the computer)
 
+### Trust and legal
+
+**Legal pages**:
+The privacy policy (`/privacy`), the terms (`/terms`) and the Contact page (`/contact`), linked from the footer of every page.
+_Avoid_: Policies, legal docs, T&C
+
+**Draft notice**:
+The "Draft: owner and legal review before launch" line at the top of every Legal page, shown until the owner turns off the draft switch after the legal review. While it shows, the Legal pages are not indexed and not in the sitemap.
+_Avoid_: Disclaimer, banner
+
+**Contact address**:
+The one email address Players, parents and rights holders write to, set per environment in the web app's `CONTACT_EMAIL` value and shown as a link. There is no contact form.
+_Avoid_: Support email, contact form, inbox
+
 ### Running the site
 
 **Admin**:

@@ -292,6 +292,7 @@ Feed order (business B6, work in progress): **Playgama** first, plus **GamePix**
 | Ad blockers | The site and games stay fully playable. No blocking walls (same policy as Poki). |
 | Performance budget | ≤ 150 KB of JavaScript on the first load for home and game pages; fonts self-hosted with fallbacks. |
 | Accessibility | Keyboard navigation, visible focus, alt text, color contrast AA. |
+| Legal pages | The privacy policy (`/privacy`), the terms (`/terms`) and the Contact page (`/contact`), built by spec 16 (#135) and recorded in ADR 0023 (provisional until the owner answers). Hand-written TSX in `components/legal/` on one shared `LegalPage` layout, no new package; the pages make no API calls, so they render during an API outage. Linked from the footer of every page (the Game page included) and from the sign-in sheet's "By signing in you agree to our Terms and Privacy policy" line. **Draft switch:** `legalDraft` in `apps/web/lib/legal.ts` shows the Draft notice on all three pages, makes them `noindex, follow` and keeps them out of the pages sitemap. The owner turns it off in a one-line PR after the legal review; the pages then follow `SITE_INDEXING` like any fixed page and join the pages sitemap. **Contact address:** the web env value `CONTACT_EMAIL`, shown as a `mailto:` link (no form). It may be empty while `SITE_INDEXING` is off (the pages say the address is being set up); a set value must be a plain email address, and with `SITE_INDEXING=on` the web app refuses to start without one. |
 
 ### 8.1 SEO + AEO technical checklist (T19)
 
@@ -666,7 +667,8 @@ Each rule carries `severity: phone` or `severity: email`. Every alert goes to on
 - **GDPR (EU/UK):** cookie consent before analytics and ads. A Google-certified consent tool is required for Google ads in the EEA/UK [E, check at setup].
 - **CCPA (California):** "Do not sell or share" link and privacy policy wording.
 - **COPPA:** general-audience site, not directed to children, with no age-targeted content. Accounts take a neutral age screen before the first sign-in on a device ("What year were you born?"); under 13 gets no Account and only "13+ confirmed" is stored (§7.3, decided 2026-12-10). Revisit if analytics show a large under-13 audience.
-- Minimal personal data; account deletion; data processing listed in the privacy policy.
+- Minimal personal data; account deletion; data processing listed in the privacy policy at `/privacy` (spec 16, ADR 0023). It is written from what the code stores and sends today and stays a draft, marked and not indexed, until the owner and a lawyer review it (§8, Legal pages).
+- **Keep the policy true** (ADR 0023): a change that adds or changes a data flow (a cookie, a vendor, a stored field about a Player, analytics or ads) updates `/privacy` and its last-updated date in the same PR, the same way diagrams stay true. The cookie-consent and GA4 spec is the first to follow it.
 - Family-safe catalog: feed content ratings checked at import; reported games reviewed.
 
 ---
