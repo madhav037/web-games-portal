@@ -2,12 +2,13 @@ import type { Game } from '@wgp/api-contract';
 import Link from 'next/link';
 import type { LostPath } from '../../lib/game-path';
 import { GameTopBar } from '../game/game-top-bar';
-import { KeepPlayingSlot } from '../home/keep-playing';
+import { LazyKeepPlayingSlot } from '../home/lazy-keep-playing-slot';
 import { Button } from '../ui/button';
 import { GameGrid } from '../ui/game-grid';
 import { thumbnailAt } from '../ui/game-tile';
 import { Icon } from '../ui/icon';
-import { Rail, RailTile } from '../ui/rail';
+import { Rail } from '../ui/rail';
+import { RailTile } from '../ui/rail-tile';
 import { SectionHeading } from '../ui/section-heading';
 import { StagePanel } from './stage-panel';
 import { SurpriseMe } from './surprise-me';
@@ -100,7 +101,7 @@ export function LostGame({
             </div>
           </section>
         ) : (
-          <KeepPlayingSlot />
+          <LazyKeepPlayingSlot />
         )}
       </div>
     </main>

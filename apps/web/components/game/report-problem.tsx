@@ -4,15 +4,18 @@ import type { ReportReason, ReportReasonKey, SimilarGame } from '@wgp/api-contra
 import { createContext, type ReactNode, use, useEffect, useId, useRef, useState } from 'react';
 import { browserApi } from '../../lib/browser-api';
 import { Button } from '../ui/button';
-import { Icon } from '../ui/icon';
-import { QuickPicks } from './quick-picks';
+import { LazyQuickPicks } from './lazy-quick-picks';
 
 type From = 'list' | 'loading';
 
 type Report =
   { phase: 'idle' } | { phase: 'sending' | 'failed' | 'sent'; reason: ReportReasonKey; from: From };
 
-type ReportSession = { report: Report; send: (reason: ReportReasonKey, from: From) => void };
+type ReportSession = {
+  report: Report;
+  send: (reason: ReportReasonKey, from: From) => void;
+  doneIcon: ReactNode;
+};
 
 const sendTimeoutMs = 5000;
 
@@ -24,27 +27,36 @@ function useReport(): ReportSession {
   return session;
 }
 
-export function ReportProvider({ slug, children }: { slug: string; children: ReactNode }) {
+export function ReportProvider({
+  slug,
+  doneIcon,
+  children,
+}: {
+  slug: string;
+  doneIcon: ReactNode;
+  children: ReactNode;
+}) {
   const [report, setReport] = useState<Report>({ phase: 'idle' });
 
   function send(reason: ReportReasonKey, from: From) {
     if (report.phase === 'sending' || report.phase === 'sent') return;
     setReport({ phase: 'sending', reason, from });
     browserApi(AbortSignal.timeout(sendTimeoutMs), { keepalive: true })
-      .createReport({ gameSlug: slug, reason })
+      .then((api) => api.createReport({ gameSlug: slug, reason }))
       .then(
         () => setReport({ phase: 'sent', reason, from }),
         () => setReport({ phase: 'failed', reason, from }),
       );
   }
 
-  return <ReportContext value={{ report, send }}>{children}</ReportContext>;
+  return <ReportContext value={{ report, send, doneIcon }}>{children}</ReportContext>;
 }
 
 function Done({ children }: { children: ReactNode }) {
+  const { doneIcon } = useReport();
   return (
     <span className="inline-flex min-h-11 items-center gap-2">
-      <Icon name="check" size={20} className="shrink-0 text-safe" />
+      {doneIcon}
       {children}
     </span>
   );
@@ -71,7 +83,15 @@ export function TellUs() {
   );
 }
 
-function Thanks({ reason, picks }: { reason: ReportReasonKey; picks: SimilarGame[] }) {
+function Thanks({
+  reason,
+  picks,
+  icon,
+}: {
+  reason: ReportReasonKey;
+  picks: SimilarGame[];
+  icon: ReactNode;
+}) {
   const card = useRef<HTMLDivElement>(null);
   useEffect(() => card.current?.focus(), []);
   const offerPicks = reason === 'not-loading' && picks.length > 0;
@@ -83,7 +103,7 @@ function Thanks({ reason, picks }: { reason: ReportReasonKey; picks: SimilarGame
       className="mt-1 max-w-[520px] rounded-lg border-line border-ink bg-panel p-4 focus:outline-none focus-visible:focus-ring"
     >
       <div className="flex items-start gap-2.5">
-        <Icon name="check" size={24} className="shrink-0 text-safe" />
+        {icon}
         <div>
           <h2 className="text-display-sm">
             {offerPicks ? 'Thanks, we’ll check this game' : 'Thanks for telling us'}
@@ -95,17 +115,22 @@ function Thanks({ reason, picks }: { reason: ReportReasonKey; picks: SimilarGame
       </div>
       {offerPicks ? (
         <div className="mt-3">
-          <QuickPicks picks={picks} framed />
+          <LazyQuickPicks picks={picks} framed />
         </div>
       ) : null}
     </div>
   );
 }
 
+type ReportIcons = { icon: ReactNode; reasonIcon: ReactNode; thanksIcon: ReactNode };
+
 export function ReportProblem({
   reasons,
   picks,
-}: {
+  icon,
+  reasonIcon,
+  thanksIcon,
+}: ReportIcons & {
   reasons: ReportReason[];
   picks: SimilarGame[];
 }) {
@@ -120,7 +145,9 @@ export function ReportProblem({
         <p className="font-display font-bold text-soft">
           <Done>Reported, thanks</Done>
         </p>
-        {report.from === 'list' ? <Thanks reason={report.reason} picks={picks} /> : null}
+        {report.from === 'list' ? (
+          <Thanks reason={report.reason} picks={picks} icon={thanksIcon} />
+        ) : null}
       </div>
     );
   }
@@ -134,7 +161,7 @@ export function ReportProblem({
         aria-controls={panelId}
         onClick={() => setOpen(!open)}
       >
-        <Icon name="report" size={20} />
+        {icon}
         Report a problem
       </Button>
       <div
@@ -169,7 +196,7 @@ export function ReportProblem({
                 className="flex min-h-12 w-full items-center justify-between gap-3 rounded-md border-line border-ink bg-ground px-4 text-left font-display text-lg leading-tight font-bold hover:bg-skeleton focus-visible:focus-ring"
               >
                 {reason.text}
-                <Icon name="chevron" size={20} className="shrink-0 -rotate-90" />
+                {reasonIcon}
               </button>
             </li>
           ))}

@@ -1,19 +1,25 @@
 'use client';
 
 import { useState } from 'react';
-import type { SignInReason, SignInSheet } from './sign-in-sheet';
+import { useOnDemand } from '../../lib/use-on-demand';
+import type { SignInReason } from './sign-in-sheet';
 
 export function useSignInSheet() {
-  const [Sheet, setSheet] = useState<typeof SignInSheet>();
+  const {
+    Loaded: Sheet,
+    open: load,
+    close,
+  } = useOnDemand(
+    () => import('./sign-in-sheet').then(({ SignInSheet }) => SignInSheet),
+    'sign-in sheet',
+  );
   const [reason, setReason] = useState<SignInReason>();
 
   const open = (why?: SignInReason) => {
     setReason(why);
-    import('./sign-in-sheet')
-      .then(({ SignInSheet: Loaded }) => setSheet(() => Loaded))
-      .catch((error: unknown) => console.warn('The sign-in sheet did not load', error));
+    load();
   };
 
-  const sheet = Sheet ? <Sheet reason={reason} onClose={() => setSheet(undefined)} /> : null;
+  const sheet = Sheet ? <Sheet reason={reason} onClose={close} /> : null;
   return { open, sheet };
 }

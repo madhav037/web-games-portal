@@ -1,6 +1,6 @@
 import type { GamesLikeItem } from '@wgp/api-contract';
 import Link from 'next/link';
-import { gamePath } from '../../lib/seo';
+import { gamePath } from '../../lib/game-path';
 import { buttonClassName } from '../ui/button';
 import { thumbnailAt, thumbnailSrcSet } from '../ui/game-tile';
 import { Icon } from '../ui/icon';

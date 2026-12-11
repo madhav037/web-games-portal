@@ -1,7 +1,7 @@
 import type { GamesLike } from '@wgp/api-contract';
 import Link from 'next/link';
 import { answerSentence } from '../../lib/games-like';
-import { gamePath } from '../../lib/seo';
+import { gamePath } from '../../lib/game-path';
 import { thumbnailAt } from '../ui/game-tile';
 
 export function GamesLikeHeader({ gamesLike }: { gamesLike: GamesLike }) {

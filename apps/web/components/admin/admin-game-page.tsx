@@ -1,7 +1,7 @@
 'use client';
 
 import type { AdminGameDetail } from '@wgp/api-contract/admin';
-import { ApiError } from '@wgp/api-contract';
+import { ApiError } from '@wgp/api-contract/api-error';
 import { useEffect, useId, useState } from 'react';
 import { adminApi } from '../../lib/admin';
 import { Button } from '../ui/button';

@@ -3,10 +3,9 @@ import Link from 'next/link';
 import type { CSSProperties, ReactNode } from 'react';
 import { lookOf } from '../../lib/category-looks';
 import { LinkPending } from './link-pending';
+import { tileArtClassName } from './skeleton';
 
 export type TileGame = Pick<Game, 'slug' | 'title' | 'thumbnailUrl' | 'squareThumbnailUrl'>;
-
-export const tileArtClassName = 'aspect-square w-full rounded-md bg-skeleton';
 
 // shortcut: sizes thumbnails through Playgama's CDN width parameter, until the worker pre-sizes them into R2 (technical-design §8)
 export function thumbnailAt(thumbnailUrl: string, width: number): string | undefined {

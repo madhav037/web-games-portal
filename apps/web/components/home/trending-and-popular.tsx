@@ -1,6 +1,7 @@
 import type { RankedGame } from '@wgp/api-contract';
 import { countPlays } from '../../lib/games';
-import { Rail, RailTile } from '../ui/rail';
+import { Rail } from '../ui/rail';
+import { RailTile } from '../ui/rail-tile';
 import { SectionHeading } from '../ui/section-heading';
 import { SectionSubline } from '../ui/section-subline';
 

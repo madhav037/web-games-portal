@@ -1,21 +1,27 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { Button } from '../ui/button';
-import { Icon } from '../ui/icon';
 import { useGameSession } from './game-session';
 
-export function FullscreenButton() {
+export function FullscreenButton({
+  icon,
+  compactIcon,
+}: {
+  icon: ReactNode;
+  compactIcon: ReactNode;
+}) {
   const { enterFullscreen } = useGameSession();
   return (
     <>
       <span className="md:hidden">
         <Button variant="icon" aria-label="Play fullscreen" onClick={enterFullscreen}>
-          <Icon name="fullscreen" size={22} />
+          {compactIcon}
         </Button>
       </span>
       <span className="hidden md:inline-flex">
         <Button variant="outline" onClick={enterFullscreen}>
-          <Icon name="fullscreen" size={20} />
+          {icon}
           Fullscreen
         </Button>
       </span>

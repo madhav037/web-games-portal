@@ -1,5 +1,9 @@
 import createClient, { type ClientOptions } from 'openapi-fetch';
+import { ApiError } from '@wgp/api-contract/api-error';
 import type { components, paths } from './generated/schema.js';
+
+export { ApiError } from '@wgp/api-contract/api-error';
+export { playEventsPath } from '@wgp/api-contract/play-events-path';
 
 type Schemas = components['schemas'];
 
@@ -44,20 +48,6 @@ export type SimilarGamesQuery = NonNullable<
 
 export type RankedGame = Schemas['RankedGame'];
 export type RankingQuery = NonNullable<paths['/v1/popular-games']['get']['parameters']['query']>;
-
-export const playEventsPath = '/v1/events' satisfies keyof paths;
-
-export class ApiError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: ErrorCode,
-    readonly requestId: string,
-    message: string,
-  ) {
-    super(message);
-    this.name = 'ApiError';
-  }
-}
 
 function isErrorResponse(value: unknown): value is Schemas['ErrorResponse'] {
   return (

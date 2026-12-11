@@ -1,7 +1,8 @@
 import type { Game, GameDetail } from '@wgp/api-contract';
 import { largestAppIconSize } from './app-icon';
 import { listingPageSize } from './games';
-import { absoluteUrl, gamePath } from './seo';
+import { gamePath } from './game-path';
+import { absoluteUrl } from './seo';
 import { siteName } from './site';
 
 type Step = { name: string; path: string };

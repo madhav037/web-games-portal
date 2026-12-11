@@ -59,7 +59,7 @@ export function AdminShell({
 
   const signOut = async () => {
     await browserApi()
-      .signOut()
+      .then((api) => api.signOut())
       .catch(() => undefined);
     forgetSignedIn(deviceStorage());
     router.replace('/');

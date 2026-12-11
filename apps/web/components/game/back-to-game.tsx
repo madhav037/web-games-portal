@@ -1,11 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { Button } from '../ui/button';
-import { Icon } from '../ui/icon';
 import { useGameSession } from './game-session';
 
-export function BackToGame() {
+export function BackToGame({ icon }: { icon: ReactNode }) {
   const { stage } = useGameSession();
   const [stageAbove, setStageAbove] = useState(false);
   const [footerShown, setFooterShown] = useState(false);
@@ -40,7 +39,7 @@ export function BackToGame() {
           })
         }
       >
-        <Icon name="back" size={20} className="rotate-90" />
+        {icon}
         Back to game
       </Button>
     </div>

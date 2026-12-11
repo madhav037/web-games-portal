@@ -11,7 +11,7 @@ function useCountOpenOnce(code: string) {
     if (counted.current) return;
     counted.current = true;
     browserApi()
-      .countChallengeOpen(code)
+      .then((api) => api.countChallengeOpen(code))
       .catch(() => undefined);
   }, [code]);
 }

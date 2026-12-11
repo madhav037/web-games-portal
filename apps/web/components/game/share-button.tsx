@@ -1,12 +1,11 @@
 'use client';
 
 import type { ChallengeLine, ChallengeLineKey } from '@wgp/api-contract';
-import { useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { browserApi, defaultChallengeLine } from '../../lib/browser-api';
-import { gamePath } from '../../lib/seo';
+import { gamePath } from '../../lib/game-path';
 import { siteName } from '../../lib/site';
 import { Button } from '../ui/button';
-import { Icon } from '../ui/icon';
 import { StatusBubble } from '../ui/status-bubble';
 
 type ShareState = 'idle' | 'copied' | 'failed';
@@ -27,12 +26,12 @@ async function challengeOrGameLink(
   messageKey: ChallengeLineKey,
 ): Promise<Shared> {
   try {
-    const { url, message } = await browserApi(AbortSignal.timeout(createTimeoutMs)).createChallenge(
-      {
-        gameSlug: slug,
-        messageKey,
-      },
-    );
+    const { url, message } = await (
+      await browserApi(AbortSignal.timeout(createTimeoutMs))
+    ).createChallenge({
+      gameSlug: slug,
+      messageKey,
+    });
     return { title, text: message, url };
   } catch {
     return {
@@ -77,9 +76,9 @@ function ShareStatus({ state }: { state: ShareState }) {
   );
 }
 
-type ShareProps = { title: string; slug: string };
+type ShareProps = { title: string; slug: string; icon: ReactNode; doneIcon: ReactNode };
 
-export function ShareIconButton({ title, slug }: ShareProps) {
+export function ShareIconButton({ title, slug, icon, doneIcon }: ShareProps) {
   const { share, state } = useShareGame(title, slug);
   return (
     <span className="relative">
@@ -89,7 +88,7 @@ export function ShareIconButton({ title, slug }: ShareProps) {
         aria-label="Share this game"
         onClick={() => void share()}
       >
-        <Icon name={state === 'copied' ? 'check' : 'share'} size={20} />
+        {state === 'copied' ? doneIcon : icon}
       </Button>
       <StatusBubble text={statusText[state]} />
     </span>
@@ -110,11 +109,13 @@ function LinePicker({
   id,
   lines,
   picked,
+  pickedIcon,
   onPick,
 }: {
   id: string;
   lines: ChallengeLine[];
   picked: ChallengeLineKey;
+  pickedIcon: ReactNode;
   onPick: (key: ChallengeLineKey) => void;
 }) {
   const popover = useRef<HTMLDivElement>(null);
@@ -142,11 +143,7 @@ function LinePicker({
               }}
               className="flex min-h-12 w-full items-center gap-2.5 rounded-md px-3 text-left font-display text-lg leading-tight font-bold hover:bg-skeleton focus-visible:bg-skeleton"
             >
-              <Icon
-                name="check"
-                size={20}
-                className={line.key === picked ? undefined : 'invisible'}
-              />
+              {pickedIcon}
               {line.text}
             </button>
           </li>
@@ -156,9 +153,21 @@ function LinePicker({
   );
 }
 
-type PlayWithMeProps = ShareProps & { lines: ChallengeLine[] };
+type PlayWithMeProps = ShareProps & {
+  lines: ChallengeLine[];
+  moreIcon: ReactNode;
+  pickedIcon: ReactNode;
+};
 
-export function PlayWithMeButton({ title, slug, lines }: PlayWithMeProps) {
+export function PlayWithMeButton({
+  title,
+  slug,
+  lines,
+  icon,
+  doneIcon,
+  moreIcon,
+  pickedIcon,
+}: PlayWithMeProps) {
   const { share, state } = useShareGame(title, slug);
   const [picked, setPicked] = useState(defaultChallengeLine);
   const pickerId = useId();
@@ -172,7 +181,7 @@ export function PlayWithMeButton({ title, slug, lines }: PlayWithMeProps) {
           aria-describedby={`${pickerId}-hint`}
           onClick={() => void share(picked)}
         >
-          <Icon name={state === 'copied' ? 'check' : 'friends'} size={20} />
+          {state === 'copied' ? doneIcon : icon}
           {state === 'copied'
             ? 'Link copied!'
             : state === 'failed'
@@ -186,7 +195,7 @@ export function PlayWithMeButton({ title, slug, lines }: PlayWithMeProps) {
             aria-label="Change the message"
             popoverTarget={pickerId}
           >
-            <Icon name="chevron" size={20} />
+            {moreIcon}
           </Button>
         ) : null}
       </div>
@@ -194,7 +203,13 @@ export function PlayWithMeButton({ title, slug, lines }: PlayWithMeProps) {
         Shares a link to this game with this message
       </span>
       {lines.length > 0 ? (
-        <LinePicker id={pickerId} lines={lines} picked={picked} onPick={setPicked} />
+        <LinePicker
+          id={pickerId}
+          lines={lines}
+          picked={picked}
+          pickedIcon={pickedIcon}
+          onPick={setPicked}
+        />
       ) : null}
       <ShareStatus state={state} />
     </div>

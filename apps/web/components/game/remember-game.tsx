@@ -1,6 +1,6 @@
 'use client';
 
-import { ApiError } from '@wgp/api-contract';
+import { ApiError } from '@wgp/api-contract/api-error';
 import { useEffect } from 'react';
 import { forgetSignedIn, readSignedInLetter } from '../../lib/account';
 import { browserApi } from '../../lib/browser-api';
@@ -19,7 +19,7 @@ export function RememberGame({
     };
     if (readSignedInLetter(deviceStorage()) === null) return remember();
     browserApi()
-      .markPlayed(slug)
+      .then((api) => api.markPlayed(slug))
       .then(remember)
       .catch((error: unknown) => {
         if (!(error instanceof ApiError && error.code === 'NOT_SIGNED_IN')) return;

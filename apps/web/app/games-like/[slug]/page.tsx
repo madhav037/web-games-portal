@@ -11,7 +11,8 @@ import { SectionHeading } from '../../../components/ui/section-heading';
 import { getGamesLikeOrNotFound } from '../../../lib/games';
 import { lookOf } from '../../../lib/category-looks';
 import { browseMoreLinks } from '../../../lib/games-like';
-import { gamePath, gamesLikeCopy, gamesLikePath, pageMetadata } from '../../../lib/seo';
+import { gamePath } from '../../../lib/game-path';
+import { gamesLikeCopy, gamesLikePath, pageMetadata } from '../../../lib/seo';
 import { listingPageGraph } from '../../../lib/structured-data';
 
 // shortcut: rendered on every request so the build needs no running API (catalog reads are cached instead, ADR 0011), revisit page ISR or edge caching at the hosting decision (T9/T16)
