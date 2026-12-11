@@ -62,7 +62,7 @@ test('a Game page previews with the Game’s own picture', async ({ page }) => {
   await page.goto('/game/master-chess');
 
   const image = await content(page, 'meta[property="og:image"]');
-  expect(image).toMatch(/^https:\/\/([a-z0-9-]+\.)?playgama\.com\//);
+  expect(image).toMatch(/^http:\/\/127\.0\.0\.1:3007\/thumbnails\/thumbnails\/v1\/master-chess\//);
   expect(await content(page, 'meta[name="twitter:image"]')).toBe(image);
 });
 
