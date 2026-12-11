@@ -27,3 +27,68 @@ for (const [slug, title, atLeast, atMost] of [
     );
   });
 }
+
+for (const [slug, robots] of [
+  ['tile-valley', 'index, follow'],
+  ['golf-orbit', 'noindex, follow'],
+] as const) {
+  test(`with indexing on, the Games like page for ${slug} is ${robots}`, async ({ page }) => {
+    await page.goto(`/games-like/${slug}`);
+
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', robots);
+  });
+}
+
+test('an indexable Games like page states its title, description, canonical URL and the Game’s preview card', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const { data } = (await (
+    await request.get(`${apiBaseUrl}/v1/games/tile-valley/games-like`)
+  ).json()) as {
+    data: { game: { thumbnailUrl: string }; games: { title: string }[] };
+  };
+  const [first, second, third] = data.games.map(({ title }) => title);
+  const canonical = new URL('/games-like/tile-valley', baseURL).href;
+  const card = new URL(data.game.thumbnailUrl);
+  card.searchParams.set('width', '1200');
+
+  await page.goto('/games-like/tile-valley');
+
+  await expect(page).toHaveTitle(
+    `Games like Tile Valley: ${data.games.length} free games to play now on Playnest`,
+  );
+  const meta = (selector: string, attribute = 'content') =>
+    page.locator(selector).first().getAttribute(attribute);
+  expect(await meta('meta[name="description"]')).toBe(
+    `Like Tile Valley? Try ${first}, ${second}, ${third} and more free games in your browser on Playnest. No downloads, no sign-up.`,
+  );
+  expect(await meta('link[rel="canonical"]', 'href')).toBe(canonical);
+  expect(await meta('meta[property="og:url"]')).toBe(canonical);
+  expect(await meta('meta[property="og:title"]')).toBe(await page.title());
+  expect(await meta('meta[property="og:image"]')).toBe(card.href);
+  expect(await meta('meta[name="twitter:image"]')).toBe(card.href);
+  expect(await meta('meta[name="twitter:card"]')).toBe('summary_large_image');
+});
+
+test('the Games like sitemap lists the page with 8 or more close matches and not the one with fewer', async ({
+  request,
+  baseURL,
+}) => {
+  const index = await (await request.get('/sitemap.xml')).text();
+  const sitemapUrl = new URL('/sitemaps/games-like/sitemap.xml', baseURL).href;
+  expect(index).toContain(`<loc>${sitemapUrl}</loc>`);
+  const response = await request.get(sitemapUrl);
+  expect(response.status()).toBe(200);
+  const xml = await response.text();
+  const listed = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, loc]) => loc);
+
+  const { data } = (await (await request.get(`${apiBaseUrl}/v1/games-like?limit=500`)).json()) as {
+    data: { slug: string }[];
+  };
+  expect(listed).toEqual(data.map(({ slug }) => new URL(`/games-like/${slug}`, baseURL).href));
+  expect(listed).toContain(new URL('/games-like/tile-valley', baseURL).href);
+  expect(listed).not.toContain(new URL('/games-like/golf-orbit', baseURL).href);
+  expect(xml).not.toContain('<lastmod>');
+});

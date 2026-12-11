@@ -103,6 +103,19 @@ describe('API client', () => {
     expect(requests[0]?.url).toBe('http://api.test/v1/tags?cursor=abc&limit=500');
   });
 
+  it('lists the indexable Games like pages with the cursor and limit', async () => {
+    const list = {
+      data: [{ slug: 'tile-valley', updatedAt: '2026-12-01T08:00:00.000Z' }],
+      meta: { nextCursor: 'next' },
+    };
+    const { client, requests } = respondWith(200, JSON.stringify(list), {
+      'content-type': 'application/json',
+    });
+
+    expect(await client.listGamesLikePages({ cursor: 'abc', limit: 500 })).toEqual(list);
+    expect(requests[0]?.url).toBe('http://api.test/v1/games-like?cursor=abc&limit=500');
+  });
+
   it('throws an ApiError carrying the code, requestId and status from the error envelope', async () => {
     const { client } = respondWith(
       400,

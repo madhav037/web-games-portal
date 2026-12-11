@@ -18,6 +18,8 @@ import {
   GameList,
   GameResponse,
   type GamesLikeDto,
+  type GamesLikePageDto,
+  GamesLikePageList,
   GamesLikeResponse,
   ListGamesQuery,
   RandomGameResponse,
@@ -137,6 +139,17 @@ export class CatalogController {
   })
   getGamesLike(@Param('slug') slug: string): Promise<GamesLikeDto> {
     return this.catalog.getGamesLike(slug);
+  }
+
+  @Get('games-like')
+  @Header('Cache-Control', catalogCacheControl)
+  @ApiOkResponse({
+    description: 'Games whose "games like" page is indexable, by slug, for the sitemap',
+    type: GamesLikePageList,
+  })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
+  listGamesLikePages(@Query() query: ListTagsQuery): Promise<Page<GamesLikePageDto>> {
+    return this.catalog.listGamesLikePages(query);
   }
 
   @Get('categories')

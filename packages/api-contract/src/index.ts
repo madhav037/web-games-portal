@@ -8,6 +8,7 @@ export type GameDetail = Schemas['GameDetail'];
 export type SimilarGame = Schemas['SimilarGame'];
 export type GamesLike = Schemas['GamesLike'];
 export type GamesLikeItem = Schemas['GamesLikeItem'];
+export type GamesLikePage = Schemas['GamesLikePage'];
 export type GameOrientation = Schemas['GameOrientation'];
 export type Category = Schemas['Category'];
 export type CategorySummary = Schemas['CategorySummary'];
@@ -33,6 +34,9 @@ export type ReportReason = Schemas['ReportReason'];
 export type ReportReasonKey = Schemas['ReportReasonKey'];
 export type ListGamesQuery = NonNullable<paths['/v1/games']['get']['parameters']['query']>;
 export type ListTagsQuery = NonNullable<paths['/v1/tags']['get']['parameters']['query']>;
+export type ListGamesLikePagesQuery = NonNullable<
+  paths['/v1/games-like']['get']['parameters']['query']
+>;
 export type SearchGamesQuery = paths['/v1/search']['get']['parameters']['query'];
 export type SimilarGamesQuery = NonNullable<
   paths['/v1/games/{slug}/similar']['get']['parameters']['query']
@@ -134,6 +138,11 @@ export function createApiClient(options: ClientOptions) {
     async getGamesLike(slug: string): Promise<GamesLike> {
       return unwrap(await client.GET('/v1/games/{slug}/games-like', { params: { path: { slug } } }))
         .data;
+    },
+    async listGamesLikePages(
+      query: ListGamesLikePagesQuery = {},
+    ): Promise<Schemas['GamesLikePageList']> {
+      return unwrap(await client.GET('/v1/games-like', { params: { query } }));
     },
     async listPopularGames(query: RankingQuery = {}): Promise<Schemas['RankedGameList']> {
       return unwrap(await client.GET('/v1/popular-games', { params: { query } }));

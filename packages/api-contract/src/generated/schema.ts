@@ -132,6 +132,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/games-like": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CatalogController_listGamesLikePages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/categories": {
         parameters: {
             query?: never;
@@ -844,6 +860,8 @@ export interface components {
             categories: components["schemas"]["Category"][];
             /** @description The whole-number share of Likes among Ratings; null below 20 Ratings */
             likedPercent: number | null;
+            /** @description Whether the Game has an indexable "games like" page (enough close matches) */
+            hasGamesLikePage: boolean;
         };
         GameResponse: {
             data: components["schemas"]["GameDetail"];
@@ -965,6 +983,18 @@ export interface components {
         };
         GamesLikeResponse: {
             data: components["schemas"]["GamesLike"];
+        };
+        GamesLikePage: {
+            slug: string;
+            /**
+             * Format: date-time
+             * @description When the Feed last changed the Game
+             */
+            updatedAt: string;
+        };
+        GamesLikePageList: {
+            data: components["schemas"]["GamesLikePage"][];
+            meta: components["schemas"]["PageMeta"];
         };
         CategorySummary: {
             slug: components["schemas"]["CategorySlug"];
@@ -1560,6 +1590,48 @@ export interface operations {
             };
             /** @description GAME_NOT_FOUND for an unknown, Hidden or broken Game, or one with no close match */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CatalogController_listGamesLikePages: {
+        parameters: {
+            query?: {
+                /** @description `meta.nextCursor` from the previous page */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Games whose "games like" page is indexable, by slug, for the sitemap */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GamesLikePageList"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

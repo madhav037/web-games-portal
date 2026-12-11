@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional, ApiSchema } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, ApiSchema, PickType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   type CategorySlug,
@@ -94,6 +94,11 @@ export class GameDetailDto extends GameDto {
     description: 'The whole-number share of Likes among Ratings; null below 20 Ratings',
   })
   likedPercent!: number | null;
+
+  @ApiProperty({
+    description: 'Whether the Game has an indexable "games like" page (enough close matches)',
+  })
+  hasGamesLikePage!: boolean;
 }
 
 @ApiSchema({ name: 'GameResponse' })
@@ -203,6 +208,18 @@ export class GamesLikeDto {
 export class GamesLikeResponse {
   @ApiProperty()
   data!: GamesLikeDto;
+}
+
+@ApiSchema({ name: 'GamesLikePage' })
+export class GamesLikePageDto extends PickType(GameDto, ['slug', 'updatedAt'] as const) {}
+
+@ApiSchema({ name: 'GamesLikePageList' })
+export class GamesLikePageList {
+  @ApiProperty({ type: [GamesLikePageDto] })
+  data!: GamesLikePageDto[];
+
+  @ApiProperty()
+  meta!: PageMeta;
 }
 
 @ApiSchema({ name: 'GameList' })

@@ -3,6 +3,7 @@ import {
   gamesLikeLimit,
   indexableMatchCount,
   isCategorySlug,
+  listIndexableGamesLikePages,
   Prisma,
   PrismaClient,
   rankSimilarGames,
@@ -25,6 +26,7 @@ import type {
   GameDetailDto,
   GameDto,
   GamesLikeDto,
+  GamesLikePageDto,
   ListGamesQuery,
   SearchGamesQuery,
   SimilarGameDto,
@@ -220,12 +222,17 @@ export class CatalogService implements OnModuleDestroy {
     });
     if (!game) throw new AppError('GAME_NOT_FOUND', 'Game not found');
     const { id, categories, descriptionOverride, howToPlayOverride, ...details } = game;
+    const [likedPercent, gamesLikePages] = await Promise.all([
+      this.ratingTotals.likedPercent(id),
+      listIndexableGamesLikePages(this.prisma, { gameIds: [id], limit: 1 }),
+    ]);
     return {
       ...details,
       description: descriptionOverride ?? details.description,
       howToPlay: howToPlayOverride ?? details.howToPlay,
       categories: mostSpecificFirst(categories),
-      likedPercent: await this.ratingTotals.likedPercent(id),
+      likedPercent,
+      hasGamesLikePage: gamesLikePages.length > 0,
     };
   }
 
@@ -334,6 +341,14 @@ export class CatalogService implements OnModuleDestroy {
         ];
       }),
     };
+  }
+
+  async listGamesLikePages({ cursor, limit }: ListTagsQuery): Promise<Page<GamesLikePageDto>> {
+    const afterSlug = cursor === undefined ? undefined : decodeTagCursor(cursor);
+    const rows = await listIndexableGamesLikePages(this.prisma, { afterSlug, limit: limit + 1 });
+    const pages = rows.slice(0, limit).map(({ slug, updatedAt }) => ({ slug, updatedAt }));
+    const last = pages.at(-1);
+    return new Page(pages, rows.length > limit && last ? encodeTagCursor(last.slug) : null);
   }
 
   private async similarGameRows(ids: string[]): Promise<Map<string, SimilarGameRow>> {
