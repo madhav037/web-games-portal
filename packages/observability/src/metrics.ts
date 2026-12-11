@@ -8,6 +8,7 @@ export const metricNames = {
   queueDeadLetterJobs: 'wgp_queue_dead_letter_jobs',
   jobs: 'wgp_jobs_total',
   feedSyncRuns: 'wgp_feed_sync_runs_total',
+  thumbnailCopies: 'wgp_thumbnail_copies_total',
 } as const;
 
 export interface MetricsServer {

@@ -24,6 +24,13 @@ export class CategorySummaryDto extends CategoryDto {
       'Square art (else the 16:9 art) of one of its active Games, preferring Games in fewest Categories',
   })
   thumbnailUrl!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'srcset of our Thumbnail copy of that art; null while it comes from the Feed',
+  })
+  thumbnailSrcSet!: string | null;
 }
 
 @ApiSchema({ name: 'CategoryList' })

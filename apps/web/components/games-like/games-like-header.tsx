@@ -2,7 +2,7 @@ import type { GamesLike } from '@wgp/api-contract';
 import Link from 'next/link';
 import { answerSentence } from '../../lib/games-like';
 import { gamePath } from '../../lib/seo';
-import { thumbnailAt } from '../ui/game-tile';
+import { gameArt } from '../../lib/thumbnails';
 
 export function GamesLikeHeader({ gamesLike }: { gamesLike: GamesLike }) {
   const { game } = gamesLike;
@@ -14,7 +14,8 @@ export function GamesLikeHeader({ gamesLike }: { gamesLike: GamesLike }) {
         className="mb-3.5 flex items-center gap-3 rounded-md md:order-2 md:mb-0 md:w-33 md:shrink-0 md:flex-col md:items-start"
       >
         <img
-          src={thumbnailAt(game.thumbnailUrl, 320)}
+          {...gameArt(game)}
+          sizes="(min-width: 768px) 8.25rem, 3.5rem"
           alt=""
           width={320}
           height={320}

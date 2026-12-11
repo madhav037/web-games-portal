@@ -3,6 +3,7 @@ import { PrismaClient } from '@wgp/db';
 import { Redis } from 'ioredis';
 import { Page } from '../../common/page.js';
 import { gameFields } from './catalog.service.js';
+import { GameImages } from './game-images.js';
 import type { RankedGameDto } from './game.dto.js';
 import { minimumQualifyingGames, popular, rankingCacheSeconds, trending } from './rankings.js';
 
@@ -27,6 +28,7 @@ export class RankingsService implements OnModuleDestroy {
   constructor(
     private readonly prisma: PrismaClient,
     private readonly redis: Redis,
+    private readonly gameImages: GameImages,
   ) {}
 
   listPopular(limit: number, now = new Date()): Promise<Page<RankedGameDto>> {
@@ -93,7 +95,7 @@ export class RankingsService implements OnModuleDestroy {
       where: { id: { in: ranked.map(({ id }) => id) }, status: 'active' },
       select: { id: true, ...gameFields },
     });
-    const byId = new Map(rows.map(({ id, ...game }) => [id, game]));
+    const byId = new Map(rows.map(({ id, ...game }) => [id, this.gameImages.of(game)]));
     return ranked.flatMap(({ id, plays, minutes }) => {
       const game = byId.get(id);
       return game ? [{ ...game, plays, minutes }] : [];

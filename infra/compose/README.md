@@ -84,6 +84,43 @@ The admin panel lives at `/admin` (technical design §15, ADR 0022, picture in `
 
 Every admin change is written to the `admin_actions` table; technical design §10 has the SQL query that reads it.
 
+## Switch on Thumbnail copies (Cloudflare R2)
+
+Thumbnail copies (technical design §7.7, ADR 0025, diagram `docs/diagrams/playgama-feed-sync.html`) are built but off: until the settings below are set, the worker copies nothing and every page shows the Feeds' own image URLs. Nothing in the repo creates the Cloudflare side; these steps are the owner's.
+
+**Before you start:** ask Playgama and GamePix, in the emails already planned, "May we store resized copies of your game thumbnails on our own CDN, to serve them faster to our players?" Copying a Feed's art is not self-hosting its game, but Playgama's terms (user chapter §6.1) bar automated copying for commercial use without written permission. Switch storage on only after every Feed you have on says yes; the copying covers all of them.
+
+1. **Create the bucket.** Cloudflare dashboard → R2 Object Storage → Create bucket. Any name (for example `wgp-thumbnails`), location automatic. Leave public access through `r2.dev` off.
+2. **Create a scoped API token.** R2 → API tokens ("Manage API tokens") → Create API token, with the permission **Object Read & Write** applied to **this bucket only**, no expiry or one you will renew. Copy the **Access Key ID** and **Secret Access Key** shown once, and note the **account ID** from the S3 endpoint it shows (`https://<account id>.r2.cloudflarestorage.com`). Keep all three out of git and out of chat; they go into the host's secret store.
+3. **Connect the public domain.** Open the bucket → Settings → Custom Domains → Connect Domain → `cdn.<our domain>` (the domain must already be a zone on this Cloudflare account; technical design §6.2). Wait until it shows Active.
+4. **Set the worker's settings** (all four, or the worker refuses to start and names the missing ones; values are never logged):
+
+   | Setting                               | Value                                                             |
+   | ------------------------------------- | ----------------------------------------------------------------- |
+   | `THUMBNAIL_STORAGE_ENDPOINT`          | `https://<account id>.r2.cloudflarestorage.com` (no bucket in it) |
+   | `THUMBNAIL_STORAGE_BUCKET`            | the bucket's name from step 1                                     |
+   | `THUMBNAIL_STORAGE_ACCESS_KEY_ID`     | the token's Access Key ID from step 2                             |
+   | `THUMBNAIL_STORAGE_SECRET_ACCESS_KEY` | the token's Secret Access Key from step 2                         |
+   | `THUMBNAIL_STORAGE_REGION`            | leave empty (defaults to `auto`, what R2 expects)                 |
+
+5. **Set the API's setting:** `THUMBNAIL_PUBLIC_URL` = `https://cdn.<our domain>` (no trailing slash). Until it is set the API keeps answering the Feeds' URLs even when copies exist, so it is safe to set it after the first copy run.
+6. **Restart the worker and the api** with the new settings. On this Compose stack, export the settings in your shell before `pnpm dev:full`; `compose.yaml` passes them through and they are empty by default. The worker no longer logs `Thumbnail copies are off because THUMBNAIL_STORAGE_* is not set`.
+7. **Fill the bucket now** instead of waiting for the nightly Feed sync. From the repo root, with `DATABASE_URL` and `REDIS_URL` pointing at the stack (as in "Play a Game on the full stack") and the same four `THUMBNAIL_STORAGE_*` settings in the shell (the command checks them too; with `GAMEPIX_SID` set it also queues GamePix):
+
+   ```sh
+   pnpm thumbnails
+   ```
+
+   It logs one `Queued thumbnails job … for the <Feed> Feed` line per Feed. The worker then writes one `Thumbnail copies finished` line per Feed with `copied`, `skipped` and `failed` counts; the first fill of a few thousand Games takes minutes, newest Games first. A non-zero `failed` is normal for a few broken Feed images; those Games keep the Feed's URL and are tried again after the next Feed sync.
+
+8. **Check one tile.** Open the home page, right-click a Game tile's image → Open image in new tab: its address is `https://cdn.<our domain>/thumbnails/v1/<slug>/<hash>/w<width>.webp`. A Game page's `og:image` (view source) ends in `/share.jpg`. Pages refresh within one cache refresh (10 minutes at most) after the run.
+
+**Turning it off** is emptying `THUMBNAIL_PUBLIC_URL` (pages go back to the Feeds' URLs at once) and the four worker settings (copying stops). The bucket's files can stay; nothing reads them.
+
+The dashboard labels above are as of December 2026 [E]; Cloudflare renames them now and then.
+
+**Cost [E]:** the first fill is about 280,000 uploads for 20,000 Games, inside R2's free 1 million writes a month, and a few GB, inside its free 10 GB; reads through the custom domain cost nothing. Re-check R2's pricing page when you create the bucket.
+
 ## How the containers talk
 
 The web container renders every page on the server and calls the api over the compose network at `http://api:3001` (`API_BASE_URL`). The browser only talks to web, so the api port is not published. The api's `WEB_ORIGIN` (`http://localhost:3000`) only sets the CORS origin for future browser calls; nothing in the walking skeleton calls the api from the browser, so opening the site from a phone's LAN address works without changing it. Web's `SITE_URL` (default `http://localhost:3000`) is the public address used in canonical URLs and preview cards, and `SITE_INDEXING` (default `off`) keeps search engines out; `CONTACT_EMAIL` (empty by default) is the Contact address on the Legal pages and must be set before `SITE_INDEXING=on`, or web refuses to start; set either in the shell before `docker compose up` to override. `REVALIDATE_SECRET` (at least 32 characters, empty by default) is passed to both web and the worker, which calls web at `http://web:3000` after a Feed sync changes Games; left empty, web refuses refresh calls, the worker skips them, and pages refresh every 10 minutes instead. Web reports errors to Sentry when `WEB_SENTRY_DSN` (server, read at start) and `NEXT_PUBLIC_SENTRY_DSN` (browser, built into the image) are set; `SENTRY_ENVIRONMENT` and `SENTRY_RELEASE` (the git SHA) tag the reports. All are empty by default, which keeps Sentry off.

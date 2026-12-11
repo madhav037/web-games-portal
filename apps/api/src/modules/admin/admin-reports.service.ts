@@ -26,8 +26,19 @@ export class AdminReportsService {
       items.flatMap(({ gameId, openReports, newestAt }) => {
         const game = games.get(gameId);
         if (!game) return [];
-        const { slug, title, thumbnailUrl, status, hiddenReason } = game;
-        return [{ slug, title, thumbnailUrl, status, hiddenReason, openReports, newestAt }];
+        const { slug, title, thumbnailUrl, thumbnailSrcSet, status, hiddenReason } = game;
+        return [
+          {
+            slug,
+            title,
+            thumbnailUrl,
+            thumbnailSrcSet,
+            status,
+            hiddenReason,
+            openReports,
+            newestAt,
+          },
+        ];
       }),
       nextCursor,
     );

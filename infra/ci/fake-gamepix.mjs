@@ -10,6 +10,7 @@ const gamePageUrl = /^https:\/\/play\.gamepix\.com\/([^/]+)\/embed$/;
 const gamePagePath = /^\/([^/]+)\/embed$/;
 const gamePages = fakeGamePages(
   games.flatMap((game) => gamePageUrl.exec(game.url ?? '')?.slice(1) ?? []),
+  games.flatMap((game) => [game.image, game.banner_image].filter(Boolean)),
 );
 
 createServer((request, response) => {
@@ -20,6 +21,9 @@ createServer((request, response) => {
     return;
   }
   if (gamePages.handleSwitch(request, url.pathname, response)) {
+    return;
+  }
+  if (gamePages.answerImage(request, url.pathname, response)) {
     return;
   }
   const page = Number(url.searchParams.get('page') ?? '1');
