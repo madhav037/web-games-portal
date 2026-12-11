@@ -1,6 +1,7 @@
 import { type APIRequestContext, expect, type Page, type Request, test } from '@playwright/test';
 import { blockGameHosts } from './block-game-hosts';
 import { comparable } from './comparable-html';
+import { playOnThisDevice } from './sign-in-steps';
 
 test.beforeEach(async ({ page }) => {
   await blockGameHosts({ page });
@@ -141,7 +142,7 @@ test('with reports failing, the short error shows, the Game still plays and a re
 });
 
 test('the report island writes no cookie or storage entry', async ({ page }) => {
-  await page.goto('/game/golf-orbit');
+  await playOnThisDevice(page, 'golf-orbit');
   await expect(page.getByRole('button', { name: 'Report a problem' })).toBeVisible();
   const before = await storageOf(page);
 

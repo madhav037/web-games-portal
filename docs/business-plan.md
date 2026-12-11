@@ -470,6 +470,8 @@ Running costs stay very low because most traffic is served from Cloudflare's cac
 
 **Sign-in for beta testers needs a domain.** Google sign-in cannot run on a quick-tunnel address, and every email service needs our own verified domain before it mails real people [V 2026-12-10]. Sign-in therefore switches on for outside testers when a domain is bought together with the hosting decision (T9/T16, deliverable 5b); a working-name domain is enough. Google's "Testing" mode allows only 100 test users, so the 100–300 person beta needs the sign-in app in production status, which needs that domain, a homepage and the privacy policy (deliverable 4).
 
+**Deliverable 4: the legal pages are spec 16 (#135).** The privacy policy (`/privacy`), the terms (`/terms`) and the Contact page (`/contact`) are built as drafts written from what the code stores today. They carry the notice "Draft: owner and legal review before launch" and stay out of search until the owner fills the `[owner: …]` placeholders, a lawyer reviews both texts and `CONTACT_EMAIL` is set in each environment; ending the draft is then a one-line change (technical design §8, ADR 0023). Account deletion was built in spec 9. Cookie consent, GA4 and the "Do not sell or share" link stay with their own spec (Phase B item 2).
+
 **Targets**
 
 | Metric | On pace | Stretch |
