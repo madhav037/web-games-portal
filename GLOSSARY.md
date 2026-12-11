@@ -46,6 +46,14 @@ _Avoid_: Promoted, pinned
 The identifier a Feed gives us so plays of its games are attributed to us for revenue share (Playgama calls it `clid`; GamePix calls it `sid`).
 _Avoid_: Affiliate code, publisher key
 
+**Thumbnail**:
+A Game's cover art as its Feed supplies it: a wide image, and on many Games a square one too. Tiles, the Game page poster and share cards all show it.
+_Avoid_: Cover, icon, poster (the poster is the Game page's frame before Play), banner
+
+**Thumbnail copy**:
+Our own resized copy of a Thumbnail, kept in our file storage at several widths. Pages show the copy when it exists and the Feed's own image when it does not, so a missing copy never leaves a Game without art. A copy is made again whenever the Feed changes the image, and is never edited in place.
+_Avoid_: Mirror, cache, CDN image
+
 ### Keeping the Catalog healthy
 
 **Broken**:
