@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { type BrowserContext, expect, type Page } from '@playwright/test';
 
 const gtagUrl = /^https:\/\/www\.googletagmanager\.com\/gtag\/js\?/;
 const collectUrl = /^https:\/\/([a-z0-9-]+\.)*(google-analytics\.com|analytics\.google\.com)\//;
@@ -55,4 +55,27 @@ export async function expectOnePageView(traffic: Ga4Traffic, path: string): Prom
   expect(location.search).toBe('');
   expect(location.hash).toBe('');
   return location;
+}
+
+export async function allowAnalytics(context: BrowserContext): Promise<void> {
+  await context.addInitScript(() =>
+    localStorage.setItem(
+      'consent',
+      JSON.stringify({ v: 1, analytics: 'granted', at: new Date().toISOString() }),
+    ),
+  );
+}
+
+export async function expectPageView(
+  page: Page,
+  traffic: Ga4Traffic,
+  count: number,
+  path: string,
+): Promise<void> {
+  await expect.poll(() => traffic.pageViews.length).toBe(count);
+  const hit = traffic.pageViews[count - 1];
+  const location = new URL(hit?.searchParams.get('dl') ?? '');
+  expect(location.origin + location.pathname).toBe(new URL(path, page.url()).href);
+  expect(location.search).toBe('');
+  expect(hit?.searchParams.get('dt')).toBe(await page.title());
 }

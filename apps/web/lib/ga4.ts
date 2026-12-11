@@ -4,6 +4,8 @@ type GtagWindow = Window & { dataLayer?: unknown[]; gtag?: Gtag };
 export const ga4MeasurementId = process.env.NEXT_PUBLIC_GA4_MEASUREMENT_ID || undefined;
 
 let started = false;
+let previous: { location: string; title: string } | undefined;
+const titleWaitMs = 2000;
 
 const withoutQuery = (url: string) => {
   const { origin, pathname } = new URL(url);
@@ -31,13 +33,61 @@ export function startGa4(id: string): void {
     allow_google_signals: false,
     allow_ad_personalization_signals: false,
   });
-  page.gtag('event', 'page_view', {
-    page_location: withoutQuery(location.href),
-    page_title: document.title,
-    ...(document.referrer && { page_referrer: withoutQuery(document.referrer) }),
-  });
   const script = document.createElement('script');
   script.async = true;
   script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(id)}`;
   document.head.append(script);
+}
+
+export const pageViewParams = ({
+  origin,
+  path,
+  title,
+  referrer,
+}: {
+  origin: string;
+  path: string;
+  title: string;
+  referrer: string;
+}) => ({
+  page_location: origin + path,
+  page_title: title,
+  ...(referrer && { page_referrer: withoutQuery(referrer) }),
+});
+
+function afterNewTitle(oldTitle: string | undefined, run: () => void): () => void {
+  const ready = () => document.title !== '' && document.title !== oldTitle;
+  if (ready()) {
+    run();
+    return () => {};
+  }
+  const stop = () => {
+    observer.disconnect();
+    clearTimeout(timer);
+  };
+  const finish = () => {
+    stop();
+    run();
+  };
+  const observer = new MutationObserver(() => {
+    if (ready()) finish();
+  });
+  const timer = setTimeout(finish, titleWaitMs);
+  observer.observe(document.head, { childList: true, subtree: true, characterData: true });
+  return stop;
+}
+
+export function sendGa4PageView(path: string): () => void {
+  const { gtag } = window as GtagWindow;
+  if (!gtag) return () => {};
+  return afterNewTitle(previous?.title, () => {
+    const params = pageViewParams({
+      origin: location.origin,
+      path,
+      title: document.title,
+      referrer: previous?.location ?? document.referrer,
+    });
+    previous = { location: params.page_location, title: params.page_title };
+    gtag('event', 'page_view', params);
+  });
 }

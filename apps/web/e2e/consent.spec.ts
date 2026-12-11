@@ -2,9 +2,15 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 import { blockGameHosts } from './block-game-hosts';
 import { comparable } from './comparable-html';
-import { expectOnePageView, fakeGa4, settle } from './fake-ga4';
+import { allowAnalytics, expectOnePageView, expectPageView, fakeGa4, settle } from './fake-ga4';
 
 test.beforeEach(blockGameHosts);
+
+const clientNavigate = (page: Page, path: string) =>
+  page.evaluate((to) => {
+    const { next } = window as unknown as { next: { router: { push: (href: string) => void } } };
+    next.router.push(to);
+  }, path);
 
 const banner = (page: Page) => page.getByRole('region', { name: 'Analytics cookies' });
 
@@ -110,12 +116,7 @@ test('the admin path shows no banner and asks no Google host, even with analytic
   await settle(page);
   await expect(banner(page)).toHaveCount(0);
 
-  await context.addInitScript(() =>
-    localStorage.setItem(
-      'consent',
-      JSON.stringify({ v: 1, analytics: 'granted', at: new Date().toISOString() }),
-    ),
-  );
+  await allowAnalytics(context);
   await page.goto('/admin');
   await settle(page);
   await expect(banner(page)).toHaveCount(0);
@@ -168,4 +169,84 @@ test('the banner passes axe and the keyboard reaches it and moves on past it', a
   await expect(banner(page).getByRole('button', { name: 'No thanks' })).toBeFocused();
   await page.keyboard.press('Tab');
   expect(await inBanner()).toBe(false);
+});
+
+test('client navigation home, Category, Game sends one page view each, path and title only', async ({
+  page,
+  context,
+}) => {
+  await allowAnalytics(context);
+  const traffic = await fakeGa4(page);
+  await page.goto('/?utm_source=newsletter');
+  await expectPageView(page, traffic, 1, '/');
+  await page.evaluate(() => Object.assign(window, { sameDocument: true }));
+
+  await clientNavigate(page, '/category/puzzle');
+  await expect(page).toHaveTitle('Puzzle games: play free on Playnest');
+  await expectPageView(page, traffic, 2, '/category/puzzle');
+
+  const game = page.getByRole('main').locator('a[href^="/game/"]').first();
+  const gamePath = (await game.getAttribute('href')) ?? '';
+  await game.click();
+  await expect(page).toHaveURL(gamePath);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page).toHaveTitle(
+    `${await page.getByRole('heading', { level: 1 }).textContent()}: play free on Playnest`,
+  );
+  await expectPageView(page, traffic, 3, gamePath);
+
+  await settle(page);
+  expect(await page.evaluate(() => 'sameDocument' in window)).toBe(true);
+  expect(traffic.pageViews).toHaveLength(3);
+  expect(traffic.gtagLoads).toHaveLength(1);
+});
+
+test('a reload sends one page view, not two', async ({ page, context }) => {
+  await allowAnalytics(context);
+  const traffic = await fakeGa4(page);
+  await page.goto('/category/puzzle');
+  await expectPageView(page, traffic, 1, '/category/puzzle');
+
+  await page.reload();
+  await expectPageView(page, traffic, 2, '/category/puzzle');
+  await settle(page);
+  expect(traffic.pageViews).toHaveLength(2);
+});
+
+test('a client navigation that changes only the query sends nothing', async ({ page, context }) => {
+  await allowAnalytics(context);
+  const traffic = await fakeGa4(page);
+  await page.goto('/search?q=golf');
+  await expectPageView(page, traffic, 1, '/search');
+
+  await clientNavigate(page, '/search?q=chess');
+  await expect(page).toHaveURL('/search?q=chess');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Results for “chess”');
+  await settle(page);
+  expect(traffic.pageViews).toHaveLength(1);
+});
+
+test('a client navigation into the admin path sends nothing', async ({ page, context }) => {
+  await allowAnalytics(context);
+  const traffic = await fakeGa4(page);
+  await page.goto('/');
+  await expectPageView(page, traffic, 1, '/');
+
+  await clientNavigate(page, '/admin');
+  await expect(page).toHaveURL(/\/admin(\/|$)/);
+  await settle(page);
+  expect(traffic.pageViews).toHaveLength(1);
+});
+
+test('after "No thanks" client navigation sends nothing to Google', async ({ page }) => {
+  const traffic = await fakeGa4(page);
+  await page.goto('/');
+  await banner(page).getByRole('button', { name: 'No thanks' }).click();
+
+  await clientNavigate(page, '/category/puzzle');
+  await expect(page).toHaveURL('/category/puzzle');
+  await page.getByRole('main').locator('a[href^="/game/"]').first().click();
+  await expect(page).toHaveURL(/\/game\//);
+  await settle(page);
+  expect(traffic.googleRequests).toEqual([]);
 });
