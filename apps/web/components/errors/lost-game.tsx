@@ -20,13 +20,11 @@ export function LostGame({
   lost,
   matches,
   picks,
-  surprise,
   gameBar,
 }: {
   lost: LostPath;
   matches: Game[];
   picks: Game[];
-  surprise: Game | undefined;
   gameBar: boolean;
 }) {
   const [closest, ...alsoClose] = matches;
@@ -51,7 +49,7 @@ export function LostGame({
                 Play it now
               </Button>
             ) : null}
-            <SurpriseMe game={surprise} size="lg" variant={closest ? 'outline' : 'sun'} />
+            <SurpriseMe size="lg" variant={closest ? 'outline' : 'sun'} />
           </>
         }
         aside={

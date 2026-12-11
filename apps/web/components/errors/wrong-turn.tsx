@@ -4,15 +4,14 @@ import { MosaicSection } from '../home/mosaic-section';
 import { PickBand } from '../home/pick-band';
 import { SearchField } from '../layout/search-field';
 import { loadOptional } from '../../lib/api';
-import { listPicksOrNone, randomGameOrNone } from '../../lib/games';
+import { listPicksOrNone } from '../../lib/games';
 
 const mosaicSize = 9;
 
 export async function WrongTurn() {
-  const [[pick], picks, surprise] = await Promise.all([
+  const [[pick], picks] = await Promise.all([
     loadOptional('Today’s pick', async (api) => [await api.getTodaysPick()]),
     listPicksOrNone(mosaicSize + 1),
-    randomGameOrNone(),
   ]);
   const mosaic = picks.filter(({ slug }) => slug !== pick?.slug).slice(0, mosaicSize);
   return (
@@ -25,7 +24,7 @@ export async function WrongTurn() {
         </p>
         <div className="mt-5 flex max-w-120 flex-wrap items-center gap-3 md:mt-7">
           <SearchField className="min-w-0 flex-[1_1_220px]" />
-          <SurpriseMe game={surprise} />
+          <SurpriseMe />
         </div>
       </PickBand>
       <div className="page-container">
