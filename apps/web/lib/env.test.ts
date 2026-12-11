@@ -3,6 +3,7 @@ import {
   readApiBaseUrl,
   readCatalogRevalidateSeconds,
   readContactEmail,
+  readGa4MeasurementId,
   readIndexNowKey,
   readRevalidateSecret,
   readSiteIndexing,
@@ -163,5 +164,35 @@ describe('Contact address check', () => {
       /CONTACT_EMAIL is required when SITE_INDEXING=on/,
     );
     expect(() => readContactEmail('', true)).toThrow(/CONTACT_EMAIL is required/);
+  });
+});
+
+describe('GA4 measurement ID check', () => {
+  it('allows an empty or missing value, which keeps GA4 off', () => {
+    expect(readGa4MeasurementId(undefined)).toBeUndefined();
+    expect(readGa4MeasurementId('')).toBeUndefined();
+  });
+
+  it('accepts G- and 4 to 16 upper-case letters and digits', () => {
+    expect(readGa4MeasurementId('G-AB12')).toBe('G-AB12');
+    expect(readGa4MeasurementId('G-1A2B3C4D5E')).toBe('G-1A2B3C4D5E');
+    expect(readGa4MeasurementId('G-ABCDEFGHIJ123456')).toBe('G-ABCDEFGHIJ123456');
+  });
+
+  it('refuses anything else, naming the example env file', () => {
+    for (const value of [
+      'G-ABC',
+      'G-ABCDEFGHIJ1234567',
+      'g-1A2B3C4D5E',
+      'G-1a2b3c4d5e',
+      'UA-12345-1',
+      'AW-123456789',
+      ' G-1A2B3C4D5E',
+      'G-1A2B3C4D5E"',
+    ]) {
+      expect(() => readGa4MeasurementId(value), value).toThrow(
+        /NEXT_PUBLIC_GA4_MEASUREMENT_ID .*apps\/web\/\.env\.example/,
+      );
+    }
   });
 });
