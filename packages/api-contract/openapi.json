@@ -3421,6 +3421,11 @@
             "type": "string",
             "format": "uri"
           },
+          "thumbnailSrcSet": {
+            "type": "string",
+            "nullable": true,
+            "description": "srcset of our Thumbnail copy at every width; null while the art comes from the Feed"
+          },
           "squareThumbnailUrl": {
             "type": "string",
             "format": "uri",
@@ -3446,6 +3451,7 @@
           "title",
           "embedUrl",
           "thumbnailUrl",
+          "thumbnailSrcSet",
           "publishedAt",
           "updatedAt",
           "featured"
@@ -3526,6 +3532,11 @@
             "type": "string",
             "format": "uri"
           },
+          "thumbnailSrcSet": {
+            "type": "string",
+            "nullable": true,
+            "description": "srcset of our Thumbnail copy at every width; null while the art comes from the Feed"
+          },
           "squareThumbnailUrl": {
             "type": "string",
             "format": "uri",
@@ -3590,6 +3601,7 @@
           "title",
           "embedUrl",
           "thumbnailUrl",
+          "thumbnailSrcSet",
           "publishedAt",
           "updatedAt",
           "featured",
@@ -3631,6 +3643,11 @@
             "type": "string",
             "format": "uri"
           },
+          "thumbnailSrcSet": {
+            "type": "string",
+            "nullable": true,
+            "description": "srcset of our Thumbnail copy at every width; null while the art comes from the Feed"
+          },
           "squareThumbnailUrl": {
             "type": "string",
             "format": "uri",
@@ -3664,6 +3681,7 @@
           "title",
           "embedUrl",
           "thumbnailUrl",
+          "thumbnailSrcSet",
           "publishedAt",
           "updatedAt",
           "featured",
@@ -3722,6 +3740,11 @@
             "type": "string",
             "format": "uri"
           },
+          "thumbnailSrcSet": {
+            "type": "string",
+            "nullable": true,
+            "description": "srcset of our Thumbnail copy at every width; null while the art comes from the Feed"
+          },
           "squareThumbnailUrl": {
             "type": "string",
             "format": "uri",
@@ -3757,6 +3780,7 @@
           "title",
           "embedUrl",
           "thumbnailUrl",
+          "thumbnailSrcSet",
           "publishedAt",
           "updatedAt",
           "featured",

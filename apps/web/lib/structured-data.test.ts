@@ -9,6 +9,7 @@ const chess: GameDetail = {
   title: 'Master Chess',
   embedUrl: 'https://playgama.com/export/game/master-chess',
   thumbnailUrl: 'https://static.playgama.com/master-chess/preview.webp',
+  thumbnailSrcSet: null,
   squareThumbnailUrl: null,
   publishedAt: '2026-11-01T00:00:00.000Z',
   updatedAt: '2026-11-02T00:00:00.000Z',

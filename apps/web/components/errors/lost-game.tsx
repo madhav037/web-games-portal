@@ -5,7 +5,7 @@ import { GameTopBar } from '../game/game-top-bar';
 import { KeepPlayingSlot } from '../home/keep-playing';
 import { Button } from '../ui/button';
 import { GameGrid } from '../ui/game-grid';
-import { thumbnailAt } from '../ui/game-tile';
+import { thumbnailAt } from '../../lib/thumbnails';
 import { Icon } from '../ui/icon';
 import { Rail, RailTile } from '../ui/rail';
 import { SectionHeading } from '../ui/section-heading';

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { ChallengeRibbon } from '../../../components/game/challenge-ribbon';
 import { GameView, similarCount } from '../../../components/game/game-view';
-import { thumbnailAt } from '../../../components/ui/game-tile';
+import { thumbnailAt } from '../../../lib/thumbnails';
 import {
   getChallengeOrNotFound,
   getGameOrNotFound,

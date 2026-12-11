@@ -10,6 +10,7 @@ import type {
   ListAdminGamesQuery,
 } from './admin-game.dto.js';
 import { decodeGameCursor, encodeGameCursor } from './game-cursor.js';
+import { GameImages, type StoredArt } from './game-images.js';
 import type { CatalogSummaryDto } from './catalog-summary.dto.js';
 import type { CategoryDto, CategorySummaryDto } from './category.dto.js';
 import type { ListTagsQuery, TagDto } from './tag.dto.js';
@@ -28,6 +29,7 @@ export const gameFields = {
   title: true,
   embedUrl: true,
   thumbnailUrl: true,
+  thumbnailKey: true,
   squareThumbnailUrl: true,
   publishedAt: true,
   updatedAt: true,
@@ -66,9 +68,33 @@ const toTagDto = ({ slug, name, _count }: CountedTag): TagDto => ({
 });
 
 const gameColumns = Prisma.sql`g.slug, g.title, g.embed_url as "embedUrl", g.thumbnail_url as "thumbnailUrl",
-  g.square_thumbnail_url as "squareThumbnailUrl", g.published_at as "publishedAt", g.updated_at as "updatedAt", g.featured`;
+  g.thumbnail_key as "thumbnailKey", g.square_thumbnail_url as "squareThumbnailUrl", g.published_at as "publishedAt", g.updated_at as "updatedAt", g.featured`;
 
 const searchDocument = Prisma.sql`to_tsvector('english', g.title || ' ' || coalesce(g.description, ''))`;
+
+type GameRow = Omit<GameDto, 'thumbnailSrcSet'> & StoredArt;
+
+const gameRow = ({
+  slug,
+  title,
+  embedUrl,
+  thumbnailUrl,
+  thumbnailKey,
+  squareThumbnailUrl,
+  publishedAt,
+  updatedAt,
+  featured,
+}: GameRow): GameRow => ({
+  slug,
+  title,
+  embedUrl,
+  thumbnailUrl,
+  thumbnailKey,
+  squareThumbnailUrl,
+  publishedAt,
+  updatedAt,
+  featured,
+});
 
 type SizedCategory = { category: { slug: string; name: string; _count: { games: number } } };
 
@@ -84,6 +110,7 @@ export class CatalogService implements OnModuleDestroy {
   constructor(
     private readonly prisma: PrismaClient,
     private readonly ratingTotals: RatingTotals,
+    private readonly gameImages: GameImages,
   ) {}
 
   async listGames({
@@ -116,27 +143,7 @@ export class CatalogService implements OnModuleDestroy {
     const games = rows.slice(0, limit);
     const last = games.at(-1);
     return new Page(
-      games.map(
-        ({
-          slug,
-          title,
-          embedUrl,
-          thumbnailUrl,
-          squareThumbnailUrl,
-          publishedAt,
-          updatedAt,
-          featured,
-        }) => ({
-          slug,
-          title,
-          embedUrl,
-          thumbnailUrl,
-          squareThumbnailUrl,
-          publishedAt,
-          updatedAt,
-          featured,
-        }),
-      ),
+      games.map((game) => this.gameImages.of(gameRow(game))),
       rows.length > limit && last ? encodeGameCursor(last) : null,
     );
   }
@@ -179,7 +186,7 @@ export class CatalogService implements OnModuleDestroy {
     if (!game) throw new AppError('GAME_NOT_FOUND', 'Game not found');
     const { id, categories, descriptionOverride, howToPlayOverride, ...details } = game;
     return {
-      ...details,
+      ...this.gameImages.of(details),
       description: descriptionOverride ?? details.description,
       howToPlay: howToPlayOverride ?? details.howToPlay,
       categories: mostSpecificFirst(categories),
@@ -214,7 +221,7 @@ export class CatalogService implements OnModuleDestroy {
       where: { id: { in: ids }, status: 'active' },
       select: { id: true, ...gameFields },
     });
-    const byId = new Map(rows.map(({ id, ...game }) => [id, game]));
+    const byId = new Map(rows.map(({ id, ...game }) => [id, this.gameImages.of(game)]));
     return ids.flatMap((id) => byId.get(id) ?? []);
   }
 
@@ -258,28 +265,10 @@ export class CatalogService implements OnModuleDestroy {
       ranked.flatMap(({ id }) => {
         const row = byId.get(id);
         if (!row) return [];
-        const {
-          slug,
-          title,
-          embedUrl,
-          thumbnailUrl,
-          squareThumbnailUrl,
-          publishedAt,
-          updatedAt,
-          featured,
-          categories,
-        } = row;
         return [
           {
-            slug,
-            title,
-            embedUrl,
-            thumbnailUrl,
-            squareThumbnailUrl,
-            publishedAt,
-            updatedAt,
-            featured,
-            category: mostSpecificFirst(categories)[0] ?? null,
+            ...this.gameImages.of(gameRow(row)),
+            category: mostSpecificFirst(row.categories)[0] ?? null,
           },
         ];
       }),
@@ -306,17 +295,21 @@ export class CatalogService implements OnModuleDestroy {
   }
 
   async searchGames({ q, limit }: SearchGamesQuery): Promise<Page<GameDto>> {
-    const rows = await this.prisma.$queryRaw<GameDto[]>`
+    const rows = await this.prisma.$queryRaw<GameRow[]>`
       select ${gameColumns}
       from games g, websearch_to_tsquery('english', ${q}) query
       where g.status = 'active' and (${searchDocument} @@ query or ${q} <% g.title)
       order by word_similarity(${q}, g.title) desc, ts_rank(${searchDocument}, query) desc,
         g.published_at desc, g.id desc
       limit ${limit}`;
-    return new Page(rows.length > 0 ? rows : await this.searchAnyWord(q, limit), null);
+    const games = rows.length > 0 ? rows : await this.searchAnyWord(q, limit);
+    return new Page(
+      games.map((game) => this.gameImages.of(game)),
+      null,
+    );
   }
 
-  private async searchAnyWord(q: string, limit: number): Promise<GameDto[]> {
+  private async searchAnyWord(q: string, limit: number): Promise<GameRow[]> {
     const words = q.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
     if (words.length < 2) return [];
     const titleScore = Prisma.join(
@@ -326,7 +319,7 @@ export class CatalogService implements OnModuleDestroy {
       ),
       ' + ',
     );
-    return this.prisma.$queryRaw<GameDto[]>`
+    return this.prisma.$queryRaw<GameRow[]>`
       select ${gameColumns}
       from games g, websearch_to_tsquery('english', ${words.join(' or ')}) query
       where g.status = 'active' and ${searchDocument} @@ query
@@ -337,10 +330,10 @@ export class CatalogService implements OnModuleDestroy {
 
   async getRandomGame(): Promise<GameDto> {
     // shortcut: order by random() sorts every active Game, switch to a sampled pick past about 100k Games
-    const [game] = await this.prisma.$queryRaw<GameDto[]>`
+    const [game] = await this.prisma.$queryRaw<GameRow[]>`
       select ${gameColumns} from games g where g.status = 'active' order by random() limit 1`;
     if (!game) throw new AppError('GAME_NOT_FOUND', 'Game not found');
-    return game;
+    return this.gameImages.of(game);
   }
 
   async listTags({ cursor, limit }: ListTagsQuery): Promise<Page<TagDto>> {

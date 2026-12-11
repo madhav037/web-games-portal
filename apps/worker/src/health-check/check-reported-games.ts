@@ -2,7 +2,8 @@ import { setTimeout } from 'node:timers/promises';
 import { Logger } from '@nestjs/common';
 import type { PrismaClient } from '@wgp/db';
 import { PLAYGAMA } from '../feed-sync/playgama-source.js';
-import { inBatches, PLAYGAMA_GAME_ORIGIN, probe, saveHealthCheck } from './check-feed-health.js';
+import { inBatches } from '../common/in-batches.js';
+import { PLAYGAMA_GAME_ORIGIN, probe, saveHealthCheck } from './check-feed-health.js';
 
 const gamesPerRun = 20;
 const secondProbeDelayMs = 30_000;

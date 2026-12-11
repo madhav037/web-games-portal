@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { GameView, similarCount } from '../../../components/game/game-view';
-import { thumbnailAt } from '../../../components/ui/game-tile';
+import { thumbnailAt } from '../../../lib/thumbnails';
 import { getGameOrNotFound, listSimilarGamesOrNone } from '../../../lib/games';
 import { pageMetadata } from '../../../lib/seo';
 import { siteName } from '../../../lib/site';

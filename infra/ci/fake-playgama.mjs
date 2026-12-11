@@ -7,6 +7,7 @@ const games = JSON.parse(readFileSync(catalogPath, 'utf8'));
 const gamePagePrefix = '/export/game/';
 const gamePages = fakeGamePages(
   games.map((game) => new URL(game.gameURL).pathname.slice(gamePagePrefix.length)),
+  games.flatMap((game) => game.images ?? []),
 );
 
 createServer((request, response) => {
@@ -16,6 +17,9 @@ createServer((request, response) => {
     return;
   }
   if (gamePages.handleSwitch(request, pathname, response)) {
+    return;
+  }
+  if (gamePages.answerImage(request, pathname, response)) {
     return;
   }
   let body = '';

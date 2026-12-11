@@ -66,7 +66,9 @@ test('a Game page describes the VideoGame and its breadcrumb trail', async ({
 
   const game = nodeOf(graph, 'VideoGame');
   expect(game).toMatchObject({ name: 'Master Chess', url: canonical, isAccessibleForFree: true });
-  expect(game.image).toMatch(/^https:\/\//);
+  expect(game.image).toMatch(
+    /^http:\/\/127\.0\.0\.1:3007\/thumbnails\/thumbnails\/v1\/master-chess\//,
+  );
   const trail = itemsOf(nodeOf(graph, 'BreadcrumbList'));
   expect(trail[0]).toMatchObject({ position: 1, name: 'Home', item: origin });
   expect(trail.at(-1)).toMatchObject({ name: 'Master Chess', item: canonical });

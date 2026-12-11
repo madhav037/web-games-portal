@@ -16,6 +16,7 @@ export type {
   PlayEventType,
   StatsRollupPayloadV1,
   ReportedGamesCheckPayloadV1,
+  ThumbnailsPayloadV1,
   JobRef,
   QueueCounts,
 } from './job-queue.js';

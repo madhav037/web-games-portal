@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger, type OnApplicationBootstrap } from '@nestjs
 import { PrismaClient } from '@wgp/db';
 import type { JobQueue } from '@wgp/jobs';
 import { FEEDS, JOB_QUEUE } from '../common/tokens.js';
-import { Env } from '../common/env.js';
+import { Env, thumbnailStorageSettings } from '../common/env.js';
 import { WorkerMetrics } from '../common/metrics.js';
 import { type ConfiguredFeed, feedsOff } from './feeds.js';
 import { syncFeed } from './sync-feed.js';
@@ -35,6 +35,9 @@ export class FeedSyncJob implements OnApplicationBootstrap {
       }
       if (gameSlugs.length > 0) {
         await this.jobQueue.add('cache-purge', { version: 1, gameSlugs });
+      }
+      if (thumbnailStorageSettings(this.env)) {
+        await this.jobQueue.add('thumbnails', { version: 1, feedName });
       }
     });
     for (const { name, cron } of this.feeds) {
