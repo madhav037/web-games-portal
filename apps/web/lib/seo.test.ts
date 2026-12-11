@@ -183,6 +183,24 @@ describe('sitemaps', () => {
     ]);
   });
 
+  it('leaves the Legal pages out while they are a draft', () => {
+    const urls = pageSitemap([], [], siteUrl, true).map(({ url }) => url);
+    expect(urls).not.toContain('https://games.example.com/privacy');
+    expect(urls).not.toContain('https://games.example.com/terms');
+    expect(urls).not.toContain('https://games.example.com/contact');
+  });
+
+  it('lists the Legal pages once the draft ends', () => {
+    expect(pageSitemap([], [], siteUrl, false).map(({ url }) => url)).toEqual([
+      'https://games.example.com',
+      'https://games.example.com/browse',
+      'https://games.example.com/two-player',
+      'https://games.example.com/privacy',
+      'https://games.example.com/terms',
+      'https://games.example.com/contact',
+    ]);
+  });
+
   it('points one index at the Games, pages and Games like sitemaps', () => {
     expect(sitemapIndex(siteUrl)).toBe(`<?xml version="1.0" encoding="UTF-8"?>
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

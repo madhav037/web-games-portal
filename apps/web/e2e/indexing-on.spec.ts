@@ -36,6 +36,9 @@ for (const path of [
   '/library',
   '/tag/relaxing',
   '/games-like/tile-valley',
+  '/privacy',
+  '/terms',
+  '/contact',
 ]) {
   test(`${path} stays out of the index but its links are followed`, async ({ page }) => {
     await page.goto(path);
@@ -110,7 +113,15 @@ test('the pages sitemap lists home, browse, the two-player page, Categories and 
       at('/tag/casual'),
     ]),
   );
-  for (const path of ['/tag/relaxing', '/offline', '/search', '/library']) {
+  for (const path of [
+    '/tag/relaxing',
+    '/offline',
+    '/search',
+    '/library',
+    '/privacy',
+    '/terms',
+    '/contact',
+  ]) {
     expect(urls).not.toContain(at(path));
   }
 });
@@ -124,4 +135,28 @@ test('the Games like sitemap leaves out a page with fewer than 8 close matches',
 
   expect(locs(xml)).not.toContain(new URL('/games-like/tile-valley', baseURL).href);
   expect(xml).not.toContain('<lastmod>');
+});
+
+test('the privacy policy shows the Contact address as an email link', async ({ page }) => {
+  await page.goto('/privacy');
+
+  const address = page.getByRole('link', { name: 'hello@ci.example.com' }).first();
+  await expect(address).toHaveAttribute('href', 'mailto:hello@ci.example.com');
+  await expect(page.getByText('Our contact address is being set up.')).toHaveCount(0);
+});
+
+test('the Contact page shows the Contact address as a large email link', async ({ page }) => {
+  await page.goto('/contact');
+
+  const address = page.getByRole('link', { name: 'hello@ci.example.com' });
+  await expect(address).toHaveAttribute('href', 'mailto:hello@ci.example.com');
+  await expect(page.getByText('Our contact address is being set up.')).toHaveCount(0);
+});
+
+test('the terms show the Contact address as an email link', async ({ page }) => {
+  await page.goto('/terms');
+
+  const address = page.getByRole('link', { name: 'hello@ci.example.com' }).first();
+  await expect(address).toHaveAttribute('href', 'mailto:hello@ci.example.com');
+  await expect(page.getByText('Our contact address is being set up.')).toHaveCount(0);
 });

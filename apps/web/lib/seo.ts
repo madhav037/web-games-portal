@@ -1,6 +1,7 @@
 import type { Game, GamesLikePage, Tag } from '@wgp/api-contract';
 import type { Metadata, MetadataRoute } from 'next';
 import { readSiteIndexing, readSiteUrl } from './env';
+import { legalDraft, legalPages } from './legal';
 import { siteName, siteTagline } from './site';
 
 export const socialCard = {
@@ -125,11 +126,13 @@ export function pageSitemap(
   categories: { slug: string }[],
   tags: Pick<Tag, 'slug' | 'gameCount'>[],
   siteUrl?: string,
+  draft = legalDraft,
 ): MetadataRoute.Sitemap {
   return [
     '/',
     '/browse',
     twoPlayerPath,
+    ...(draft ? [] : legalPages.map(({ path }) => path)),
     ...categories.map(({ slug }) => `/category/${slug}`),
     ...tags.filter(isIndexableTag).map(({ slug }) => `/tag/${slug}`),
   ].map((path) => ({ url: absoluteUrl(path, siteUrl) }));
