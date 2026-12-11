@@ -3,7 +3,7 @@
 > **Purpose of this file:** the single source of truth for the business side of the project: market understanding, what we build, how we make money, how we grow, and the month-by-month plan for the first 6 months.
 > **Audience:** humans (project owner and developer) and AI agents working on the project.
 > **Companion file:** `technical-design.md` (architecture and every technical decision).
-> **Last updated:** 2026-12-10 (accounts grilled: month 2 deliverable 1 split into specs 8–10; spec 7 deferred until there is a server; earlier: spec 6 widened) · **Project working name:** TBD (placeholder: "the portal")
+> **Last updated:** 2026-12-11 (month 2 deliverable 2: "games like X" built as spec 15, B11 partly settled as provisional; earlier: accounts grilled: month 2 deliverable 1 split into specs 8–10; spec 7 deferred until there is a server; earlier: spec 6 widened) · **Project working name:** TBD (placeholder: "the portal")
 
 ---
 
@@ -47,7 +47,7 @@ We copy Poki's **business model and feature set**, but use **our own name, UI, b
 | B8 | Launch with the **full player product** (section 5). **Developer portal + our own SDK in phase 2.** | DECIDED |
 | B9 | Timeline: ~2 months to build, ~1 month to launch and measure, then grow. Friends and local people test before launch. | DECIDED |
 | B10 | Growth: SEO + AEO (AI search) + daily short videos + "play with friends" sharing + Meta ads. | DECIDED |
-| B11 | SEO and AEO details | OPEN (to be worked out together) |
+| B11 | SEO and AEO details. The "games like X" page type was settled provisionally by spec 15 (#124, section 8, month 2); the rest (question pages, the 20 tracked AI questions, the content process) is still to be worked out together. | OPEN ("games like X" parts PROVISIONAL until the owner keeps them) |
 | B15 | **SEO and AEO (answer / AI engine optimization) are one combined workstream with equal focus.** AI answers draw on search indexes, so the same foundation serves both, plus AEO-specific extras (section 9.1). | DECIDED |
 | B16 | **Friend rooms with private text chat and voice**, for invited friends only, with safety controls. Phase 2: text chat month 4, voice month 5. Public chat with strangers stays out of scope. | DECIDED |
 | B12 | Roles: developer = all development + all UI decisions. Project owner = Meta ads, videos and social, feed sign-ups, investors, business decisions. | DECIDED |
@@ -472,6 +472,24 @@ Running costs stay very low because most traffic is served from Cloudflare's cac
 
 **Deliverable 4: the legal pages are spec 16 (#135).** The privacy policy (`/privacy`), the terms (`/terms`) and the Contact page (`/contact`) are built as drafts written from what the code stores today. They carry the notice "Draft: owner and legal review before launch" and stay out of search until the owner fills the `[owner: …]` placeholders, a lawyer reviews both texts and `CONTACT_EMAIL` is set in each environment; ending the draft is then a one-line change (technical design §8, ADR 0023). Account deletion was built in spec 9. Cookie consent, GA4 and the "Do not sell or share" link stay with their own spec (Phase B item 2).
 
+**Deliverable 2: "games like X" is spec 15 (#124); question pages wait for reviewed content.** Spec 15 adds `/games-like/<slug>` for each active Game with enough real matches, built only from our own Catalog data (technical design §8 and §8.1, ADR 0026). Question pages, the other half of the deliverable, are not built yet: each needs owner-reviewed wording and, for the AEO value section 9.1 expects, real play counts and Ratings, so they get their own spec once that content exists.
+
+**B11, the parts spec 15 settled (PROVISIONAL until the owner keeps or changes each).** The owner was away, so the spec took the recommended option for each and listed it on #124 as "owner: keep / change":
+
+1. **URL** `/games-like/<slug>`, reusing the Game's slug.
+2. **Close match:** score = 3 × shared Categories + 1 × shared Tags, at least 4 (a shared Category plus a shared Tag, or four shared Tags). A shared Category alone is not enough, because the big Categories hold hundreds of Games.
+3. **Who gets a page:** 8 or more Close matches → indexable, linked from the Game page, in the sitemap and pinged to IndexNow; 1 to 7 → the page answers but is `noindex, follow` and unlinked; none, or a Game that is not active → the Game not-found page.
+4. **Up to 24 Games** per page, one page, no paging.
+5. **Ranking:** score first; minutes played in the last 7 days (counted only at 10 or more plays) breaks ties; then newest.
+6. **Real content only:** each Game's shared Categories and Tags, its phone/PC fact and, above the 10-play minimum, real minutes played this week; one answer-first sentence assembled from those fields; Category and Tag links. No FAQ, no description excerpt, no generated or templated text, in line with the SEO quality rule (section 9).
+7. **Computed when the page is requested** from one shared query, cached like every public page and refreshed after each Feed sync; no new table, job, package or vendor.
+8. **Sitemap and IndexNow:** a third sitemap file without `lastmod`; IndexNow is pinged only for the changed Games' own pages.
+9. **Internal links:** only from the Game page ("See all games like <title>"), and only when the page is indexable.
+10. **Title and description** name the Game and the first three matches ("Games like <title>: <N> free games to play now").
+11. **Design A** (closest match first, then a grid) and the Game page link A were picked provisionally from three variants each.
+
+**Reality check (SEO):** most of our ~2,900 active Games [V 2026-12-01] are Feed titles few people search for by name, so most of these pages will get little search traffic on their own [E]; their first value is for Players on our own site and as internal links. Thousands of list pages from one template are exactly what Google's helpful-content systems look at, which is why the 8-match threshold and the no-filler rule matter. On the 10-Game sample no Game reaches 8 Close matches, so before indexing goes on at launch the owner should (a) run the 0 / 1–7 / 8+ distribution on the real Catalog and (b) read about 20 indexable pages, and raise the threshold if many look weak.
+
 **Targets**
 
 | Metric | On pace | Stretch |
@@ -727,7 +745,7 @@ Income = MAU × sessions per user (3–6 a month) × $0.6–3 per 1,000 sessions
 
 | ID | Question | Next step |
 |---|---|---|
-| B11 | SEO and AEO details | Learn together, then decide page types, the 20 tracked AI questions and the content process |
+| B11 | SEO and AEO details | Keep or change the provisional "games like X" choices (section 8, month 2); then learn together and decide question pages, the 20 tracked AI questions and the content process |
 | B13 | Final name and domain | Decide before the month 3 launch |
 | B14 | Investor plan | Decide as we go |
 
