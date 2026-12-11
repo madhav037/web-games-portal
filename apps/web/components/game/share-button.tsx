@@ -2,45 +2,16 @@
 
 import type { ChallengeLine, ChallengeLineKey } from '@wgp/api-contract';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
-import { browserApi, defaultChallengeLine } from '../../lib/browser-api';
-import { gamePath } from '../../lib/game-path';
-import { siteName } from '../../lib/site';
+import { defaultChallengeLine } from '../../lib/browser-api';
 import { Button } from '../ui/button';
 import { StatusBubble } from '../ui/status-bubble';
-
-type ShareState = 'idle' | 'copied' | 'failed';
+import type { ShareState } from './share-game';
 
 const statusText: Record<ShareState, string> = {
   idle: '',
   copied: 'Link copied',
   failed: 'Could not copy the link',
 };
-
-const createTimeoutMs = 3000;
-
-type Shared = { title: string; text: string; url: string };
-
-async function challengeOrGameLink(
-  title: string,
-  slug: string,
-  messageKey: ChallengeLineKey,
-): Promise<Shared> {
-  try {
-    const { url, message } = await (
-      await browserApi(AbortSignal.timeout(createTimeoutMs))
-    ).createChallenge({
-      gameSlug: slug,
-      messageKey,
-    });
-    return { title, text: message, url };
-  } catch {
-    return {
-      title,
-      text: `Play ${title} with me on ${siteName}`,
-      url: new URL(gamePath(slug), window.location.origin).href,
-    };
-  }
-}
 
 function useShareGame(title: string, slug: string) {
   const [state, setState] = useState<ShareState>('idle');
@@ -52,17 +23,9 @@ function useShareGame(title: string, slug: string) {
   }, [state]);
 
   async function share(messageKey = defaultChallengeLine) {
-    const data = await challengeOrGameLink(title, slug, messageKey);
-    if (navigator.share && navigator.canShare?.(data) && matchMedia('(pointer: coarse)').matches) {
-      await navigator.share(data).catch(() => undefined);
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(data.url);
-      setState('copied');
-    } catch {
-      setState('failed');
-    }
+    const { shareGame } = await import('./share-game');
+    const shared = await shareGame(title, slug, messageKey);
+    if (shared !== 'idle') setState(shared);
   }
 
   return { share, state };

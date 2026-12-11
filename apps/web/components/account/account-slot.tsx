@@ -1,16 +1,8 @@
 'use client';
 
-import { ApiError } from '@wgp/api-contract/api-error';
 import { useEffect, useSyncExternalStore } from 'react';
-import {
-  forgetSignedIn,
-  readSignedInLetter,
-  rememberSignedIn,
-  subscribeToSignedIn,
-} from '../../lib/account';
-import { browserApi } from '../../lib/browser-api';
+import { readSignedInLetter, subscribeToSignedIn } from '../../lib/account';
 import { deviceStorage } from '../../lib/device-list';
-import { takePendingFavorite } from '../../lib/favorites';
 import { Button } from '../ui/button';
 import { useSignInSheet } from './use-sign-in-sheet';
 
@@ -24,25 +16,17 @@ export function AccountSlot() {
   useEffect(() => {
     if (!readSignedInLetter(deviceStorage())) return;
     const controller = new AbortController();
-    browserApi(controller.signal)
-      .then((api) => api.getMe())
-      .then(({ email }) => rememberSignedIn(deviceStorage(), email))
-      .catch((error: unknown) => {
-        if (error instanceof ApiError && error.code === 'NOT_SIGNED_IN') {
-          forgetSignedIn(deviceStorage());
-        }
-      });
+    import('../../lib/account-sync')
+      .then(({ confirmSignedIn }) => confirmSignedIn(controller.signal))
+      .catch(() => undefined);
     return () => controller.abort();
   }, []);
 
   useEffect(() => {
-    const slug = signedIn ? takePendingFavorite(deviceStorage()) : undefined;
-    if (!slug) return;
-    browserApi()
-      .then((api) => api.addFavorite(slug))
-      .catch((error: unknown) =>
-        console.warn('The Favorite asked for before sign-in was not saved', error),
-      );
+    if (!signedIn) return;
+    import('../../lib/account-sync')
+      .then(({ savePendingFavorite }) => savePendingFavorite())
+      .catch(() => undefined);
   }, [signedIn]);
 
   return (

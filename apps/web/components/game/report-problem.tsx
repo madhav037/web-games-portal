@@ -1,10 +1,10 @@
 'use client';
 
 import type { ReportReason, ReportReasonKey, SimilarGame } from '@wgp/api-contract';
-import { createContext, type ReactNode, use, useEffect, useId, useRef, useState } from 'react';
+import { createContext, type ReactNode, use, useId, useState } from 'react';
 import { browserApi } from '../../lib/browser-api';
+import { lazyComponent } from '../../lib/lazy-component';
 import { Button } from '../ui/button';
-import { LazyQuickPicks } from './lazy-quick-picks';
 
 type From = 'list' | 'loading';
 
@@ -18,6 +18,8 @@ type ReportSession = {
 };
 
 const sendTimeoutMs = 5000;
+
+const LazyThanks = lazyComponent(() => import('./report-thanks').then(({ Thanks }) => Thanks));
 
 const ReportContext = createContext<ReportSession | null>(null);
 
@@ -83,45 +85,6 @@ export function TellUs() {
   );
 }
 
-function Thanks({
-  reason,
-  picks,
-  icon,
-}: {
-  reason: ReportReasonKey;
-  picks: SimilarGame[];
-  icon: ReactNode;
-}) {
-  const card = useRef<HTMLDivElement>(null);
-  useEffect(() => card.current?.focus(), []);
-  const offerPicks = reason === 'not-loading' && picks.length > 0;
-  return (
-    <div
-      ref={card}
-      role="status"
-      tabIndex={-1}
-      className="mt-1 max-w-[520px] rounded-lg border-line border-ink bg-panel p-4 focus:outline-none focus-visible:focus-ring"
-    >
-      <div className="flex items-start gap-2.5">
-        {icon}
-        <div>
-          <h2 className="text-display-sm">
-            {offerPicks ? 'Thanks, we’ll check this game' : 'Thanks for telling us'}
-          </h2>
-          <p className="mt-1.5 font-bold text-soft">
-            {offerPicks ? 'Play one of these meanwhile:' : 'We’ll take a look at this game.'}
-          </p>
-        </div>
-      </div>
-      {offerPicks ? (
-        <div className="mt-3">
-          <LazyQuickPicks picks={picks} framed />
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
 type ReportIcons = { icon: ReactNode; reasonIcon: ReactNode; thanksIcon: ReactNode };
 
 export function ReportProblem({
@@ -146,7 +109,7 @@ export function ReportProblem({
           <Done>Reported, thanks</Done>
         </p>
         {report.from === 'list' ? (
-          <Thanks reason={report.reason} picks={picks} icon={thanksIcon} />
+          <LazyThanks reason={report.reason} picks={picks} icon={thanksIcon} />
         ) : null}
       </div>
     );
