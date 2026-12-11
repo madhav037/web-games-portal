@@ -2,7 +2,7 @@ import type { Game } from '@wgp/api-contract';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Button } from '../ui/button';
-import { thumbnailAt, thumbnailSrcSet } from '../ui/game-tile';
+import { thumbnailAt, thumbnailSrcSet } from '../../lib/thumbnails';
 import { Icon } from '../ui/icon';
 
 export function PickBand({

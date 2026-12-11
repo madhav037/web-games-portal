@@ -2,7 +2,7 @@ import type { Game } from '@wgp/api-contract';
 import Link from 'next/link';
 import { twoPlayerPath } from '../../lib/seo';
 import { soundFontVariable } from '../../lib/sound-font';
-import { thumbnailSrcSet } from '../ui/game-tile';
+import { thumbnailSrcSet } from '../../lib/thumbnails';
 import { SectionHeading } from '../ui/section-heading';
 import { SectionSubline } from '../ui/section-subline';
 

@@ -2,7 +2,7 @@ import type { CategorySummary } from '@wgp/api-contract';
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import { categoryLooks } from '../../lib/category-looks';
-import { thumbnailSrcSet } from '../ui/game-tile';
+import { thumbnailSrcSet } from '../../lib/thumbnails';
 import { Icon } from '../ui/icon';
 
 export function CategoryBlocks({ categories }: { categories: CategorySummary[] }) {

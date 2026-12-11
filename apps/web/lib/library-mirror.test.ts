@@ -12,6 +12,7 @@ const tile = (slug: string) => ({
   title: slug,
   embedUrl: `https://play.test/${slug}`,
   thumbnailUrl: `https://img.test/${slug}.png`,
+  thumbnailSrcSet: null,
   squareThumbnailUrl: null,
   publishedAt: '2026-12-01T00:00:00.000Z',
   updatedAt: '2026-12-01T00:00:00.000Z',
