@@ -45,6 +45,23 @@ test('the privacy policy describes Google Analytics, its _ga cookies and the Con
   await expect(page.getByText(/We set no analytics or advertising cookies today/)).toHaveCount(0);
 });
 
+test('the privacy policy says how to withdraw through Cookie settings and that Global Privacy Control is honoured', async ({
+  page,
+}) => {
+  await page.goto('/privacy');
+
+  const rights = page.locator('section', {
+    has: page.getByRole('heading', { name: 'Your rights' }),
+  });
+  await expect(
+    rights.getByText(/withdraw your consent at any time in Cookie settings/),
+  ).toBeVisible();
+  await expect(rights.getByText(/We honour Global Privacy Control/)).toBeVisible();
+  await expect(
+    page.getByText(/clear this site.s data in your browser settings, and the site/),
+  ).toHaveCount(0);
+});
+
 test('the Contact page has one title, its last-updated date, the Draft notice, a canonical URL and stays out of the index', async ({
   page,
   baseURL,

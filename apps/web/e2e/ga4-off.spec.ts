@@ -17,3 +17,10 @@ for (const path of ['/', '/game/master-chess']) {
     expect(traffic.googleRequests).toEqual([]);
   });
 }
+
+test('built without a GA4 ID, the footer has no Cookie settings', async ({ page }) => {
+  await page.goto('/');
+  const legal = page.getByRole('navigation', { name: 'Legal' });
+  await expect(legal.getByRole('link', { name: 'Contact' })).toBeVisible();
+  await expect(legal.getByRole('button', { name: 'Cookie settings' })).toHaveCount(0);
+});

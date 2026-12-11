@@ -152,8 +152,10 @@ const sections: LegalSection[] = [
           personalisation are off, and nothing is sent from the admin pages.
         </p>
         <p>
-          To change your answer, clear this site&apos;s data in your browser settings, and the site
-          will ask again.
+          You can change your answer at any time in Cookie settings, at the bottom of every page.
+          Your answer lasts 12 months, then the site asks again. If your browser sends Global
+          Privacy Control, we treat it as &ldquo;No thanks&rdquo; and don&apos;t show the banner;
+          you can still allow analytics in Cookie settings.
         </p>
       </>
     ),
@@ -291,6 +293,11 @@ const sections: LegalSection[] = [
         <p>
           <b>EU and UK (GDPR):</b> you can ask for access to your data, to correct it or delete it,
           and object to how we use it. You can also complain to your data protection regulator.
+        </p>
+        <p>
+          <b>Analytics:</b> you can withdraw your consent at any time in Cookie settings, at the
+          bottom of every page. Google Analytics then stops straight away and its cookies are
+          removed. We honour Global Privacy Control as a &ldquo;No thanks&rdquo;.
         </p>
         <p>
           To use any of these rights, write to <ContactAddress />

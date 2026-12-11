@@ -6,7 +6,7 @@ import { isAdminPath } from '../../lib/admin-path';
 import { whenLoadedAndIdle } from '../../lib/after-load';
 import { consentChangeEvent, readConsent } from '../../lib/consent';
 import { deviceStorage } from '../../lib/device-list';
-import { ga4MeasurementId, startGa4 } from '../../lib/ga4';
+import { ga4MeasurementId, startGa4, stopGa4 } from '../../lib/ga4';
 
 export function Ga4Start() {
   const admin = isAdminPath(usePathname());
@@ -14,14 +14,19 @@ export function Ga4Start() {
   useEffect(() => {
     const id = ga4MeasurementId;
     if (!id || admin) return;
-    const startIfGranted = () => {
-      if (readConsent(deviceStorage()).analytics === 'granted') {
-        whenLoadedAndIdle(() => startGa4(id));
+    const granted = () => readConsent(deviceStorage()).analytics === 'granted';
+    const followConsent = () => {
+      if (granted()) {
+        whenLoadedAndIdle(() => {
+          if (granted()) startGa4(id);
+        });
+      } else {
+        stopGa4(id);
       }
     };
-    startIfGranted();
-    window.addEventListener(consentChangeEvent, startIfGranted);
-    return () => window.removeEventListener(consentChangeEvent, startIfGranted);
+    followConsent();
+    window.addEventListener(consentChangeEvent, followConsent);
+    return () => window.removeEventListener(consentChangeEvent, followConsent);
   }, [admin]);
 
   return null;

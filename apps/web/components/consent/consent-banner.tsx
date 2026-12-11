@@ -24,7 +24,7 @@ const placements = {
   inPage: 'mt-4 md:[&>div]:max-w-100',
 };
 
-const choose = (analytics: AnalyticsChoice) => {
+export const chooseAnalytics = (analytics: AnalyticsChoice) => {
   writeConsent(deviceStorage(), analytics);
   stopAsking();
 };
@@ -41,10 +41,10 @@ export function ConsentBanner({ placement }: { placement: keyof typeof placement
         from, so we can improve the site. <TextLink href={privacyPath}>Privacy</TextLink>
       </p>
       <div className="mt-2.5 grid grid-cols-2 gap-2 *:px-3">
-        <Button variant="outline" size="sm" onClick={() => choose('granted')}>
+        <Button variant="outline" size="sm" onClick={() => chooseAnalytics('granted')}>
           Allow analytics
         </Button>
-        <Button variant="outline" size="sm" onClick={() => choose('denied')}>
+        <Button variant="outline" size="sm" onClick={() => chooseAnalytics('denied')}>
           No thanks
         </Button>
       </div>
