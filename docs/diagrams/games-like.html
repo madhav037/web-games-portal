@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Games like X · Web Games Portal</title>
+    <link rel="stylesheet" href="assets/diagram.css" />
+  </head>
+  <body>
+    <main>
+      <h1>"Games like X": Close matches, the 8-match rule and the refresh (spec 15)</h1>
+      <p class="meta">
+        UML activity and sequence diagrams · updated 2026-12-11 · source:
+        <code>docs/adr/0026-close-matches-computed-at-request-time-from-one-shared-query.md</code>,
+        <code>docs/technical-design.md</code> §8, §8.1, §9.1, §12, spec #124
+      </p>
+
+      <p>
+        A Game's <code>/games-like/&lt;slug&gt;</code> page lists its Close matches, computed when
+        the page is requested by one shared function in <code>packages/db</code>. The first figure
+        shows how a match is scored and which Games get an indexable page, a <code>noindex</code>
+        page or the not-found page. The second shows how a Feed sync refreshes those pages, the
+        <code>games-like</code> sitemap and IndexNow. Every threshold here is
+        <b>provisional</b> until the owner keeps or changes it. Press <b>Play</b> to walk each
+        figure, or click any step below.
+      </p>
+
+      <h2>1. Scoring a Close match and deciding which page a Game gets</h2>
+      <figure class="diagram" data-animated>
+        <svg
+          viewBox="0 64 900 276"
+          role="img"
+          aria-label="Activity diagram: a request for a games-like page reads the Game; a Hidden, broken or unknown Game gets the not-found page. For an active Game every other active Game is scored three per shared Category plus one per shared Tag; below 4 it is not listed; at 4 or more it is a Close match. Matches are ranked and capped at 24. Eight or more Close matches give an indexable page, one to seven a noindex page, none the not-found page."
+        >
+          <defs>
+            <marker id="arrow-gl1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="currentColor" />
+            </marker>
+          </defs>
+
+          <g data-step="1">
+            <circle class="solid" cx="24" cy="110" r="8" fill="#1d1d1f" />
+            <path class="flow" d="M32 110 H50" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-gl1)" />
+            <rect class="box" x="50" y="88" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="110" y="107" text-anchor="middle">Open the page</text>
+            <text class="sub" x="110" y="123" text-anchor="middle">/games-like/…</text>
+          </g>
+
+          <g data-step="2">
+            <path class="flow" d="M170 110 H198" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-gl1)" />
+            <polygon class="box" points="220,88 242,110 220,132 198,110" fill="#fff" stroke="#1d1d1f" />
+            <path class="flow" d="M220 132 V278" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-gl1)" />
+            <text class="label" x="228" y="200">[Hidden, broken</text>
+            <text class="label" x="228" y="214">or unknown]</text>
+            <rect class="object" x="150" y="278" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="220" y="297" text-anchor="middle">Game not-found</text>
+            <text class="sub" x="220" y="313" text-anchor="middle">404 + suggestions</text>
+          </g>
+
+          <g data-step="3">
+            <path class="flow" d="M242 110 H290" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-gl1)" />
+            <text class="label" x="266" y="102" text-anchor="middle">[active]</text>
+            <rect class="box" x="290" y="88" width="130" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="355" y="107" text-anchor="middle">Score each Game</text>
+            <text class="sub" x="355" y="123" text-anchor="middle">3×Cat + 1×Tag</text>
+          </g>
+
+          <g data-step="4">
+            <path class="flow" d="M420 110 H448" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-gl1)" />
+            <polygon class="box" points="470,88 492,110 470,132 448,110" fill="#fff" stroke="#1d1d1f" />
+            <path class="flow dashed" d="M470 132 V198" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-gl1)" />
+            <text class="label" x="478" y="170">[score &lt; 4]</text>
+            <rect class="object" x="410" y="198" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="470" y="217" text-anchor="middle">Not listed</text>
+            <text class="sub" x="470" y="233" text-anchor="middle">Category only</text>
+          </g>
+
+          <g data-step="5">
+            <path class="flow" d="M492 110 H540" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-gl1)" />
+            <text class="label" x="516" y="102" text-anchor="middle">[≥ 4]</text>
+            <rect class="box" x="540" y="88" width="130" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="605" y="107" text-anchor="middle">Rank, keep 24</text>
+            <text class="sub" x="605" y="123" text-anchor="middle">score, then time</text>
+          </g>
+
+          <g data-step="6">
+            <path class="flow" d="M670 110 H698" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-gl1)" />
+            <polygon class="box" points="720,88 742,110 720,132 698,110" fill="#fff" stroke="#1d1d1f" />
+            <text class="label" x="720" y="80" text-anchor="middle">matchCount</text>
+          </g>
+
+          <g data-step="7">
+            <path class="flow" d="M742 110 H770" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-gl1)" />
+            <text class="label" x="756" y="102" text-anchor="middle">[8+]</text>
+            <rect class="box" x="770" y="88" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="830" y="107" text-anchor="middle">Indexable page</text>
+            <text class="sub" x="830" y="123" text-anchor="middle">linked · pinged</text>
+          </g>
+
+          <g data-step="8">
+            <path class="flow" d="M720 132 V188" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-gl1)" />
+            <text class="label" x="728" y="165">[&lt; 8]</text>
+            <polygon class="box" points="720,188 742,210 720,232 698,210" fill="#fff" stroke="#1d1d1f" />
+            <path class="flow" d="M742 210 H770" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-gl1)" />
+            <text class="label" x="756" y="202" text-anchor="middle">[1–7]</text>
+            <rect class="box" x="770" y="188" width="120" height="44" rx="22" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="830" y="207" text-anchor="middle">noindex, follow</text>
+            <text class="sub" x="830" y="223" text-anchor="middle">unlinked</text>
+          </g>
+
+          <g data-step="9">
+            <path class="flow" d="M720 232 V300 H292" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-gl1)" />
+            <text class="label" x="728" y="268">[0]</text>
+          </g>
+        </svg>
+        <figcaption>
+          Rounded boxes are actions, square boxes are outcomes, diamonds are decisions with their
+          <code>[guard]</code> on each outgoing arrow. The dashed arrow is a Game that is dropped,
+          not a page outcome.
+        </figcaption>
+        <ol class="steps">
+          <li>
+            <b>A Player or a crawler opens <code>/games-like/&lt;slug&gt;</code>.</b>
+            <code>web</code> renders it per request and reads
+            <code>GET /v1/games/:slug/games-like</code> through the cached API client (ADR 0011).
+          </li>
+          <li>
+            <b>The API looks up the Game.</b> An unknown, Hidden or broken Game answers
+            <code>GAME_NOT_FOUND</code>, and <code>web</code> shows the existing Game not-found page
+            with its suggestions (404).
+          </li>
+          <li>
+            <b><code>rankSimilarGames</code> in <code>packages/db</code> scores every other active
+            Game in one query:</b> 3 for each Category it shares with the Game, plus 1 for each
+            shared Tag. Hidden and broken Games and the Game itself never take part.
+          </li>
+          <li>
+            <b>A score below 4 is not a Close match.</b> Sharing only a Category scores 3, so a Game
+            in the same big Category (Puzzle, Arcade) with nothing else in common is left out; a
+            Category plus one Tag, or four Tags, is enough (<code>closeMatchMinScore</code>).
+          </li>
+          <li>
+            <b>Close matches are ranked</b> by score, then minutes played in the last 7 days
+            (counted only at 10 or more plays, from <code>game_stats_daily</code>), then newest,
+            then <code>id</code>. Play time only breaks ties; it never lifts a weaker match above a
+            stronger one. The page shows up to 24 (<code>gamesLikeLimit</code>), each with its
+            shared Categories and up to 3 shared Tags (<code>sharedTagLimit</code>), and the API
+            reports the true <code>matchCount</code> before the cap.
+          </li>
+          <li>
+            <b>The number of Close matches decides the page.</b> The rule lives once, beside the
+            function (<code>indexableMatchCount = 8</code>); the API answers
+            <code>indexable</code> and <code>GameDetail.hasGamesLikePage</code>, and neither
+            <code>web</code> nor the worker re-derives it.
+          </li>
+          <li>
+            <b>8 or more:</b> an indexable page (still <code>noindex</code> while
+            <code>SITE_INDEXING</code> is off), linked from the Game page as "See all games like
+            &lt;title&gt;", listed in <code>/sitemaps/games-like/sitemap.xml</code> and pinged to
+            IndexNow when the Game changes.
+          </li>
+          <li>
+            <b>1 to 7:</b> the page still answers with those matches, so an old link never breaks,
+            but it is <code>noindex, follow</code>, the Game page does not link to it and the
+            sitemap leaves it out. This mirrors the thin-Tag rule.
+          </li>
+          <li>
+            <b>None:</b> the API answers <code>GAME_NOT_FOUND</code> and the Player sees the same
+            Game not-found page as for a Hidden Game. Nothing is padded with unrelated Games.
+          </li>
+        </ol>
+      </figure>
+
+      <h2>2. How a Feed sync refreshes the pages, the sitemap and IndexNow</h2>
+      <figure class="diagram" data-animated>
+        <svg
+          viewBox="0 0 920 470"
+          role="img"
+          aria-label="Sequence diagram: the feed-sync job queues a cache-purge job with the changed Games. cache-purge asks web to revalidate, which marks catalog data stale. When indexing is on it asks packages/db which changed Games have 8 or more Close matches and pings IndexNow with their games-like pages. Later a crawler reads the games-like sitemap from web, which reads GET /v1/games-like from the API, which uses the same shared function."
+        >
+          <defs>
+            <marker id="arrow-gl2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="currentColor" />
+            </marker>
+          </defs>
+
+          <g class="participants">
+            <rect class="object" x="10" y="10" width="110" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="65" y="29" text-anchor="middle">feed-sync</text>
+            <text class="sub" x="65" y="45" text-anchor="middle">worker job</text>
+            <rect class="object" x="140" y="10" width="110" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="195" y="29" text-anchor="middle">cache-purge</text>
+            <text class="sub" x="195" y="45" text-anchor="middle">worker job</text>
+            <rect class="object" x="270" y="10" width="110" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="325" y="29" text-anchor="middle">packages/db</text>
+            <text class="sub" x="325" y="45" text-anchor="middle">shared query</text>
+            <rect class="object" x="400" y="10" width="110" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="455" y="29" text-anchor="middle">api</text>
+            <text class="sub" x="455" y="45" text-anchor="middle">catalog module</text>
+            <rect class="object" x="530" y="10" width="110" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="585" y="29" text-anchor="middle">web</text>
+            <text class="sub" x="585" y="45" text-anchor="middle">Next.js</text>
+            <rect class="object" x="660" y="10" width="110" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="715" y="29" text-anchor="middle">IndexNow</text>
+            <text class="sub" x="715" y="45" text-anchor="middle">Bing and others</text>
+            <rect class="object" x="790" y="10" width="110" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="845" y="29" text-anchor="middle">Crawler</text>
+            <text class="sub" x="845" y="45" text-anchor="middle">search engine</text>
+            <line class="lane" x1="65" y1="54" x2="65" y2="458" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="195" y1="54" x2="195" y2="458" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="325" y1="54" x2="325" y2="458" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="455" y1="54" x2="455" y2="458" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="585" y1="54" x2="585" y2="458" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="715" y1="54" x2="715" y2="458" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="845" y1="54" x2="845" y2="458" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <rect class="lane" x="170" y="200" width="620" height="112" fill="none" stroke="#d6d3cb" />
+            <text class="label" x="178" y="300">opt [indexing on, key set]</text>
+          </g>
+
+          <g data-step="1">
+            <path class="flow" d="M65 100 H193" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-gl2)" />
+            <text class="label" x="130" y="93" text-anchor="middle">changed slugs</text>
+          </g>
+          <g data-step="2">
+            <path class="flow" d="M195 140 H583" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-gl2)" />
+            <text class="label" x="389" y="133" text-anchor="middle">POST /api/revalidate</text>
+            <path class="flow dashed" d="M585 175 H197" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-gl2)" />
+            <text class="label" x="389" y="168" text-anchor="middle">200 · catalog marked stale</text>
+          </g>
+          <g data-step="3">
+            <path class="flow" d="M195 225 H323" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-gl2)" />
+            <text class="label" x="260" y="218" text-anchor="middle">which are 8+?</text>
+            <path class="flow dashed" d="M325 255 H197" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-gl2)" />
+            <text class="label" x="260" y="248" text-anchor="middle">indexable slugs</text>
+          </g>
+          <g data-step="4">
+            <path class="flow" d="M195 280 H713" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-gl2)" />
+            <text class="label" x="520" y="273" text-anchor="middle">ping /game/‹slug› … /games-like/‹slug›</text>
+          </g>
+          <g data-step="5">
+            <path class="flow" d="M845 340 H587" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-gl2)" />
+            <text class="label" x="780" y="333" text-anchor="middle">GET games-like sitemap</text>
+          </g>
+          <g data-step="6">
+            <path class="flow" d="M585 370 H457" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-gl2)" />
+            <text class="label" x="521" y="363" text-anchor="middle">GET /v1/games-like</text>
+            <path class="flow" d="M455 395 H327" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-gl2)" />
+            <text class="label" x="391" y="388" text-anchor="middle">list 8+ pages</text>
+          </g>
+          <g data-step="7">
+            <path class="flow dashed" d="M325 420 H583" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-gl2)" />
+            <text class="label" x="454" y="413" text-anchor="middle">slugs, 500 a page</text>
+            <path class="flow dashed" d="M585 445 H843" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-gl2)" />
+            <text class="label" x="714" y="438" text-anchor="middle">sitemap.xml, no lastmod</text>
+          </g>
+        </svg>
+        <figcaption>
+          Boxes across the top are participants with dashed lifelines. Solid arrows are calls,
+          dashed arrows are answers. The <code>opt</code> frame runs only when
+          <code>SITE_INDEXING</code> is on and an IndexNow key is set.
+        </figcaption>
+        <ol class="steps">
+          <li>
+            <b>A Feed sync (or health check, re-check or admin change) changes at least one
+            Game</b> and queues one <code>cache-purge</code> job with the changed slugs. No job,
+            table or queue was added for "games like X".
+          </li>
+          <li>
+            <b><code>cache-purge</code> calls <code>web</code>'s revalidate endpoint</b>, which
+            runs <code>revalidateTag('catalog', 'max')</code>. Every cached catalog read, including
+            every <code>/games-like/&lt;slug&gt;</code> answer, is marked stale but kept; the next
+            view serves the old list at once and refetches in the background, so a new Game shows
+            up on matching pages after the sync. During an API outage the last good list keeps
+            serving (ADR 0011).
+          </li>
+          <li>
+            <b>When indexing is on, the job asks <code>listIndexableGamesLikePages</code></b>,
+            limited to the changed Games, which of them have 8 or more Close matches. It is the same
+            function the API uses, so the ping and the Game page link always agree.
+          </li>
+          <li>
+            <b>One IndexNow ping</b> carries the changed Games' pages, home, <code>/browse</code>,
+            their Category and indexable Tag pages and <code>/games-like/&lt;slug&gt;</code> for
+            each changed Game whose page is indexable. Pages whose list changed only because another
+            Game changed are not pinged; the sitemap covers them. A failed ping is logged, never
+            retried.
+          </li>
+          <li>
+            <b>Later, a crawler reads the <code>games-like</code> sitemap</b>
+            (<code>/sitemaps/games-like/sitemap.xml</code>, named in <code>sitemap.xml</code>).
+          </li>
+          <li>
+            <b><code>web</code> reads <code>GET /v1/games-like</code></b> (cursor by slug, 500 per
+            request), and the catalog service asks the shared function for every indexable page.
+          </li>
+          <li>
+            <b>The sitemap lists only pages with 8 or more Close matches</b>, without
+            <code>lastmod</code> (it would need every list's dates). Pages with 1 to 7 matches never
+            appear in it.
+          </li>
+        </ol>
+      </figure>
+    </main>
+    <script src="assets/player.js"></script>
+  </body>
+</html>

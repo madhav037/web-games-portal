@@ -31,6 +31,21 @@ await db.query(
    on conflict (slug) do nothing`,
   [seedFeedId],
 );
+for (const [table, linked] of [
+  ['game_categories', 'category_id'],
+  ['game_tags', 'tag_id'],
+]) {
+  await db.query(
+    `insert into ${table} (game_id, ${linked})
+     select copy.id, original.${linked}
+     from games copy
+     join games g on copy.slug in (g.slug || '-classic', g.slug || '-deluxe')
+     join ${table} original on original.game_id = g.id
+     where copy.feed_id = $1 and g.feed_id <> $1
+     on conflict do nothing`,
+    [seedFeedId],
+  );
+}
 const { rows: games } = await db.query(
   `select id, feed_id = $1 as copy from games where status = 'active' order by slug`,
   [seedFeedId],

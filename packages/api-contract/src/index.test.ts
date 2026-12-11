@@ -103,6 +103,19 @@ describe('API client', () => {
     expect(requests[0]?.url).toBe('http://api.test/v1/tags?cursor=abc&limit=500');
   });
 
+  it('lists the indexable Games like pages with the cursor and limit', async () => {
+    const list = {
+      data: [{ slug: 'tile-valley', updatedAt: '2026-12-01T08:00:00.000Z' }],
+      meta: { nextCursor: 'next' },
+    };
+    const { client, requests } = respondWith(200, JSON.stringify(list), {
+      'content-type': 'application/json',
+    });
+
+    expect(await client.listGamesLikePages({ cursor: 'abc', limit: 500 })).toEqual(list);
+    expect(requests[0]?.url).toBe('http://api.test/v1/games-like?cursor=abc&limit=500');
+  });
+
   it('throws an ApiError carrying the code, requestId and status from the error envelope', async () => {
     const { client } = respondWith(
       400,
@@ -135,6 +148,27 @@ describe('API client', () => {
 
     expect(page.data).toEqual([similar]);
     expect(requests[0]?.url).toBe('http://api.test/v1/games/golf-orbit/similar?limit=3');
+  });
+
+  it('reads the close matches of one Game for its games-like page', async () => {
+    const gamesLike = {
+      game: {
+        slug: 'golf-orbit',
+        title: 'Golf Orbit',
+        thumbnailUrl: game.thumbnailUrl,
+        categories: [],
+        tags: [],
+      },
+      matchCount: 1,
+      indexable: false,
+      games: [],
+    };
+    const { client, requests } = respondWith(200, JSON.stringify({ data: gamesLike }), {
+      'content-type': 'application/json',
+    });
+
+    expect(await client.getGamesLike('golf-orbit')).toEqual(gamesLike);
+    expect(requests[0]?.url).toBe('http://api.test/v1/games/golf-orbit/games-like');
   });
 
   it.each([

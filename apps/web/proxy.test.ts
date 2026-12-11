@@ -40,3 +40,12 @@ describe('IndexNow key file', () => {
     expect(get('/.txt').headers.get('x-middleware-next')).toBe('1');
   });
 });
+
+describe('the path for the not-found pages', () => {
+  it.each(['/game/robot-battle', '/games-like/robot-battle'])(
+    'passes %s on in the x-pathname request header',
+    (path) => {
+      expect(get(path).headers.get('x-middleware-request-x-pathname')).toBe(path);
+    },
+  );
+});

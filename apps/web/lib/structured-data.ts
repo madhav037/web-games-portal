@@ -56,8 +56,8 @@ export function gamePageGraph(game: GameDetail, siteUrl?: string) {
   ];
 }
 
-export function listingPageGraph(listing: Step, games: ListedGame[], siteUrl?: string) {
-  return [breadcrumbs([listing], siteUrl), gameList(games.slice(0, listingPageSize), siteUrl)];
+export function listingPageGraph(trail: Step | Step[], games: ListedGame[], siteUrl?: string) {
+  return [breadcrumbs([trail].flat(), siteUrl), gameList(games.slice(0, listingPageSize), siteUrl)];
 }
 
 export function homePageGraph(siteUrl?: string) {

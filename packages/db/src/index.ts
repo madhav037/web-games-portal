@@ -3,6 +3,18 @@ import { PrismaClient } from './generated/client.js';
 
 export { applyMigrations, migrationNames } from './apply-migrations.js';
 export { type CategorySlug, categories, categorySlugList, isCategorySlug } from './categories.js';
+export {
+  closeMatchMinScore,
+  type GamesLikePage,
+  gamesLikeLimit,
+  indexableMatchCount,
+  listIndexableGamesLikePages,
+  rankSimilarGames,
+  type SharedName,
+  sharedTagLimit,
+  type SimilarGameMatch,
+  type SimilarGames,
+} from './similar-games.js';
 export { GameStatus, Prisma, PrismaClient } from './generated/client.js';
 export type {
   Feed,

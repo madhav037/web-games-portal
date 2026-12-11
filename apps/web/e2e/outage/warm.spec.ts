@@ -9,6 +9,7 @@ const pagesToWarm = [
   '/game/master-chess',
   '/category/puzzle',
   '/tag/relaxing',
+  '/games-like/tile-valley',
   '/browse',
   '/browse?page=2',
 ];
