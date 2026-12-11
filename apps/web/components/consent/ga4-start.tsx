@@ -6,7 +6,7 @@ import { isAdminPath } from '../../lib/admin-path';
 import { whenLoadedAndIdle } from '../../lib/after-load';
 import { consentChangeEvent, readConsent } from '../../lib/consent';
 import { deviceStorage } from '../../lib/device-list';
-import { ga4MeasurementId, sendGa4PageView, startGa4 } from '../../lib/ga4';
+import { ga4MeasurementId, sendGa4PageView, startGa4, stopGa4 } from '../../lib/ga4';
 
 export function Ga4Start() {
   const path = usePathname();
@@ -17,20 +17,23 @@ export function Ga4Start() {
     const id = ga4MeasurementId;
     if (!id || admin) return;
     let leftForAdmin = false;
-    const startIfGranted = () => {
-      if (readConsent(deviceStorage()).analytics === 'granted') {
+    const granted = () => readConsent(deviceStorage()).analytics === 'granted';
+    const followConsent = () => {
+      if (granted()) {
         whenLoadedAndIdle(() => {
-          if (leftForAdmin) return;
+          if (leftForAdmin || !granted()) return;
           startGa4(id);
           setStarted(true);
         });
+      } else {
+        stopGa4(id);
       }
     };
-    startIfGranted();
-    window.addEventListener(consentChangeEvent, startIfGranted);
+    followConsent();
+    window.addEventListener(consentChangeEvent, followConsent);
     return () => {
       leftForAdmin = true;
-      window.removeEventListener(consentChangeEvent, startIfGranted);
+      window.removeEventListener(consentChangeEvent, followConsent);
     };
   }, [admin]);
 

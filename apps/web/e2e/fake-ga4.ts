@@ -6,12 +6,15 @@ const googleHost =
   /(^|\.)(google(-analytics|tagmanager|apis|syndication)?|gstatic|doubleclick)\.[a-z.]+$/;
 
 const fakeGtag = `(() => {
+  let id;
   const send = (params) => {
+    if (window['ga-disable-' + id] === true) return;
     const hit = new URLSearchParams({ v: '2', en: 'page_view', dl: params.page_location ?? location.href, dt: params.page_title ?? document.title, dr: params.page_referrer ?? document.referrer });
     fetch('https://region1.google-analytics.com/g/collect?' + hit, { method: 'POST', keepalive: true });
   };
   const run = (entry) => {
     if (Object.prototype.toString.call(entry) !== '[object Arguments]') return;
+    if (entry[0] === 'config') id = entry[1];
     if (entry[0] === 'config' && entry[2]?.send_page_view !== false) send({});
     if (entry[0] === 'event' && entry[1] === 'page_view') send(entry[2] ?? {});
   };

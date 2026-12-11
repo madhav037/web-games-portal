@@ -1,5 +1,10 @@
 import Link from 'next/link';
+import { ga4MeasurementId } from '../../lib/ga4';
 import { legalPages } from '../../lib/legal';
+import { CookieSettingsButton } from '../consent/cookie-settings';
+
+const legalLinkClass =
+  'inline-flex min-h-11 items-center px-2 text-sm font-extrabold text-ink underline underline-offset-3';
 
 export function SiteFooter() {
   return (
@@ -13,14 +18,16 @@ export function SiteFooter() {
           <ul className="mt-2 -ml-2 flex flex-wrap">
             {legalPages.map(({ path, label }) => (
               <li key={path}>
-                <Link
-                  href={path}
-                  className="inline-flex min-h-11 items-center px-2 text-sm font-extrabold text-ink underline underline-offset-3"
-                >
+                <Link href={path} className={legalLinkClass}>
                   {label}
                 </Link>
               </li>
             ))}
+            {ga4MeasurementId && (
+              <li>
+                <CookieSettingsButton className={legalLinkClass} />
+              </li>
+            )}
           </ul>
         </nav>
       </div>
