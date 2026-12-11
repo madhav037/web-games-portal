@@ -928,9 +928,11 @@ export interface components {
             data: components["schemas"]["SimilarGame"][];
             meta: components["schemas"]["PageMeta"];
         };
-        TagName: {
+        Tag: {
             slug: string;
             name: string;
+            /** @description Active Games with this Tag */
+            gameCount: number;
         };
         GamesLikeGame: {
             slug: string;
@@ -940,7 +942,11 @@ export interface components {
             /** @description Most specific Category first */
             categories: components["schemas"]["Category"][];
             /** @description Most specific Tag first */
-            tags: components["schemas"]["TagName"][];
+            tags: components["schemas"]["Tag"][];
+        };
+        TagName: {
+            slug: string;
+            name: string;
         };
         GamesLikeItem: {
             slug: string;
@@ -1010,12 +1016,6 @@ export interface components {
         CategoryList: {
             data: components["schemas"]["CategorySummary"][];
             meta: components["schemas"]["PageMeta"];
-        };
-        Tag: {
-            slug: string;
-            name: string;
-            /** @description Active Games with this Tag */
-            gameCount: number;
         };
         TagList: {
             data: components["schemas"]["Tag"][];

@@ -1,6 +1,27 @@
-import { expect, test } from '@playwright/test';
+import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
+import type { GamesLike } from '@wgp/api-contract';
+import { answerSentence } from '../lib/games-like';
+import { minIndexableTagGames } from '../lib/seo';
 import { blockGameHosts } from './block-game-hosts';
 import { apiBaseUrl } from './site';
+
+const devices = { both: 'Phone and PC', phone: 'Phone and tablet', pc: 'PC only' } as const;
+
+async function tileValleyAnswer(request: APIRequestContext) {
+  const response = await request.get(`${apiBaseUrl}/v1/games/tile-valley/games-like`);
+  return ((await response.json()) as { data: GamesLike }).data;
+}
+
+const closeMatches = (page: Page) => page.getByRole('list', { name: 'Close matches' });
+
+function browseMoreHrefs({ game }: GamesLike): string[] {
+  return [
+    ...game.categories.map(({ slug }) => `/category/${slug}`),
+    ...game.tags
+      .filter(({ gameCount }) => gameCount >= minIndexableTagGames)
+      .map(({ slug }) => `/tag/${slug}`),
+  ];
+}
 
 test.beforeEach(blockGameHosts);
 
@@ -11,10 +32,7 @@ test.describe('without JavaScript', () => {
     page,
     request,
   }) => {
-    const answer = (await (
-      await request.get(`${apiBaseUrl}/v1/games/tile-valley/games-like`)
-    ).json()) as { data: { games: { slug: string; title: string }[] } };
-    const matches = answer.data.games;
+    const matches = (await tileValleyAnswer(request)).games;
     expect(matches.length).toBeGreaterThan(0);
 
     const response = await page.goto('/games-like/tile-valley');
@@ -25,7 +43,7 @@ test.describe('without JavaScript', () => {
       'href',
       '/game/tile-valley',
     );
-    const tiles = page.getByRole('main').getByRole('list').getByRole('link');
+    const tiles = closeMatches(page).getByRole('link');
     await expect(tiles).toHaveCount(matches.length);
     for (const [index, { slug, title }] of matches.entries()) {
       await expect(tiles.nth(index)).toHaveAttribute('href', `/game/${slug}`);
@@ -33,6 +51,120 @@ test.describe('without JavaScript', () => {
     }
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
   });
+
+  test('each tile shows what it shares with the Game and where it plays, from the API answer', async ({
+    page,
+    request,
+  }) => {
+    const { games } = await tileValleyAnswer(request);
+
+    await page.goto('/games-like/tile-valley');
+
+    const tiles = closeMatches(page).getByRole('link');
+    for (const [index, game] of games.entries()) {
+      const shared = [...game.sharedCategories, ...game.sharedTags].map(({ name }) => name);
+      expect(shared.length, game.slug).toBeGreaterThan(0);
+      const where =
+        game.playsOnPhone && game.playsOnPc
+          ? devices.both
+          : game.playsOnPhone
+            ? devices.phone
+            : devices.pc;
+      await expect(tiles.nth(index)).toContainText(`Shares ${shared.join(', ')} · ${where}`);
+    }
+  });
+
+  test('the answer sentence names the first three Games and what they share, in the first HTML', async ({
+    page,
+    request,
+  }) => {
+    const answer = await tileValleyAnswer(request);
+    const firstThree = answer.games.slice(0, 3).map(({ title }) => title);
+    expect(firstThree).toHaveLength(3);
+
+    await page.goto('/games-like/tile-valley');
+
+    const sentence = page.getByRole('main').locator('header p').first();
+    await expect(sentence).toHaveText(answerSentence(answer));
+    await expect(sentence).toContainText(
+      `The closest matches to Tile Valley on Playnest are ${new Intl.ListFormat('en').format(firstThree)}: they share its `,
+    );
+    const sharedByFirstThree = answer.games
+      .slice(0, 3)
+      .flatMap(({ sharedCategories, sharedTags }) => [...sharedCategories, ...sharedTags])
+      .map(({ name }) => name);
+    const named = (await sentence.textContent())?.split(': they share ')[1] ?? '';
+    expect(sharedByFirstThree.some((name) => named.includes(name))).toBe(true);
+  });
+
+  test('Browse more links every Category of the Game and only its indexable Tags', async ({
+    page,
+    request,
+  }) => {
+    const answer = await tileValleyAnswer(request);
+    expect(
+      answer.game.tags.some(({ gameCount }) => gameCount < minIndexableTagGames),
+      'the sample Game has a thin Tag to leave out',
+    ).toBe(true);
+
+    await page.goto('/games-like/tile-valley');
+
+    const links = page.getByRole('navigation', { name: 'Browse more' }).getByRole('link');
+    const hrefs = await links.evaluateAll((anchors) =>
+      anchors.map((anchor) => anchor.getAttribute('href')),
+    );
+    expect(hrefs).toEqual(browseMoreHrefs(answer));
+  });
+
+  test('the page holds only the heading, the answer, the way back, the list and Browse more', async ({
+    page,
+    request,
+  }) => {
+    const answer = await tileValleyAnswer(request);
+
+    await page.goto('/games-like/tile-valley');
+
+    const main = page.getByRole('main');
+    await expect(main.getByRole('heading')).toHaveText(['Games like Tile Valley', 'Browse more']);
+    await expect(main.locator('p')).toHaveText([answerSentence(answer), 'Back to Tile Valley']);
+    await expect(main.getByRole('list')).toHaveCount(2);
+    await expect(main.locator(':scope > *')).toHaveCount(3);
+    await expect(main.locator('details, dl, table, article, aside, blockquote')).toHaveCount(0);
+  });
+});
+
+test('the keyboard reaches every tile and Browse more link, and each tile is read with its shares line', async ({
+  page,
+  request,
+}) => {
+  const answer = await tileValleyAnswer(request);
+  const expected = [
+    `/game/tile-valley`,
+    ...answer.games.map(({ slug }) => `/game/${slug}`),
+    ...browseMoreHrefs(answer),
+  ];
+
+  await page.goto('/games-like/tile-valley');
+
+  const tiles = closeMatches(page).getByRole('link');
+  for (const [index, { title }] of answer.games.entries()) {
+    await expect(tiles.nth(index)).toHaveAccessibleName(
+      new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*Shares `),
+    );
+  }
+  await page.getByRole('heading', { level: 1 }).click();
+  const reached: string[] = [];
+  for (let press = 0; press < 200 && reached.length < expected.length; press += 1) {
+    await page.keyboard.press('Tab');
+    const href = await page.evaluate(() => {
+      const focused = document.activeElement;
+      return focused instanceof HTMLAnchorElement && focused.closest('main')
+        ? focused.getAttribute('href')
+        : null;
+    });
+    if (href && reached.at(-1) !== href) reached.push(href);
+  }
+  expect(reached).toEqual(expected);
 });
 
 for (const [slug, title] of [

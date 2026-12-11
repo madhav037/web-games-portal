@@ -4,6 +4,7 @@ import { GameGrid } from '../../../components/ui/game-grid';
 import { thumbnailAt } from '../../../components/ui/game-tile';
 import { JsonLd } from '../../../components/ui/json-ld';
 import { getGamesLikeOrNotFound } from '../../../lib/games';
+import { answerSentence, browseMoreLinks, sharesLine } from '../../../lib/games-like';
 import { gamePath, gamesLikeCopy, gamesLikePath, pageMetadata } from '../../../lib/seo';
 import { listingPageGraph } from '../../../lib/structured-data';
 
@@ -23,7 +24,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 }
 
 export default async function GamesLikePage({ params }: Params) {
-  const { game, games } = await getGamesLikeOrNotFound((await params).slug);
+  const gamesLike = await getGamesLikeOrNotFound((await params).slug);
+  const { game, games } = gamesLike;
   return (
     <main className="page-container py-4 md:py-6">
       <JsonLd
@@ -37,13 +39,28 @@ export default async function GamesLikePage({ params }: Params) {
       />
       <header className="mb-5 md:mb-6">
         <h1 className="text-display-xl">Games like {game.title}</h1>
+        <p className="mt-1.5 max-w-[80ch]">{answerSentence(gamesLike)}</p>
         <p className="mt-1.5 font-bold text-soft">
           <Link href={`/game/${game.slug}`} className="underline">
             Back to {game.title}
           </Link>
         </p>
       </header>
-      <GameGrid games={games} />
+      <GameGrid games={games} label="Close matches" noteOf={sharesLine} />
+      <nav aria-labelledby="browse-more" className="mt-10 md:mt-12">
+        <h2 id="browse-more" className="text-display-lg">
+          Browse more
+        </h2>
+        <ul className="mt-2.5 flex flex-wrap gap-x-4 gap-y-2 font-bold">
+          {browseMoreLinks(game).map(({ href, name }) => (
+            <li key={href}>
+              <Link href={href} className="underline">
+                {name}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
     </main>
   );
 }

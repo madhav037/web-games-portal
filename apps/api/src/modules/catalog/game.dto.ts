@@ -21,7 +21,7 @@ import {
 } from 'class-validator';
 import { PageMeta } from '../../common/api-schemas.js';
 import { CategoryDto } from './category.dto.js';
-import { TagNameDto } from './tag.dto.js';
+import { TagDto, TagNameDto } from './tag.dto.js';
 import { slugPattern } from '../../common/slug.js';
 import { BooleanQuery } from '../../common/boolean-query.js';
 
@@ -177,8 +177,8 @@ export class GamesLikeGameDto {
   @ApiProperty({ type: [CategoryDto], description: 'Most specific Category first' })
   categories!: CategoryDto[];
 
-  @ApiProperty({ type: [TagNameDto], description: 'Most specific Tag first' })
-  tags!: TagNameDto[];
+  @ApiProperty({ type: [TagDto], description: 'Most specific Tag first' })
+  tags!: TagDto[];
 }
 
 @ApiSchema({ name: 'GamesLike' })

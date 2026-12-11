@@ -3898,7 +3898,7 @@
           "meta"
         ]
       },
-      "TagName": {
+      "Tag": {
         "type": "object",
         "properties": {
           "slug": {
@@ -3906,11 +3906,16 @@
           },
           "name": {
             "type": "string"
+          },
+          "gameCount": {
+            "type": "integer",
+            "description": "Active Games with this Tag"
           }
         },
         "required": [
           "slug",
-          "name"
+          "name",
+          "gameCount"
         ]
       },
       "GamesLikeGame": {
@@ -3937,7 +3942,7 @@
             "description": "Most specific Tag first",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/TagName"
+              "$ref": "#/components/schemas/Tag"
             }
           }
         },
@@ -3947,6 +3952,21 @@
           "thumbnailUrl",
           "categories",
           "tags"
+        ]
+      },
+      "TagName": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name"
         ]
       },
       "GamesLikeItem": {
@@ -4156,26 +4176,6 @@
         "required": [
           "data",
           "meta"
-        ]
-      },
-      "Tag": {
-        "type": "object",
-        "properties": {
-          "slug": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "gameCount": {
-            "type": "integer",
-            "description": "Active Games with this Tag"
-          }
-        },
-        "required": [
-          "slug",
-          "name",
-          "gameCount"
         ]
       },
       "TagList": {
