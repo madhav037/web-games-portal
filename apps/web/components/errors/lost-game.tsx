@@ -21,18 +21,20 @@ export function LostGame({
   matches,
   picks,
   surprise,
+  gameBar,
 }: {
   lost: LostPath;
   matches: Game[];
   picks: Game[];
   surprise: Game | undefined;
+  gameBar: boolean;
 }) {
   const [closest, ...alsoClose] = matches;
   const shown = new Set(matches.map(({ slug }) => slug));
   const more = picks.filter(({ slug }) => !shown.has(slug)).slice(0, gridSize);
   return (
     <main className="page-container pb-6">
-      <GameTopBar />
+      {gameBar ? <GameTopBar /> : null}
       <StagePanel
         id="game-gone"
         title={`${lost.title ?? 'This game'} has left the arcade`}

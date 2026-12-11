@@ -5,6 +5,7 @@ import {
   type ErrorCode,
   type Game,
   type GameDetail,
+  type GamesLike,
   type ListGamesQuery,
   type RankedGame,
   type ReportReason,
@@ -49,6 +50,26 @@ const findGame = cache(async (slug: string): Promise<GameDetail | null> => {
     throw error;
   }
 });
+
+const findGamesLike = cache(async (slug: string): Promise<GamesLike | null> => {
+  try {
+    return await apiClient().getGamesLike(slug);
+  } catch (error) {
+    if (error instanceof ApiError && error.code === 'GAME_NOT_FOUND') return null;
+    throw error;
+  }
+});
+
+export async function getGamesLikeOrNotFound(slug: string): Promise<GamesLike> {
+  return (await findGamesLike(slug)) ?? notFound();
+}
+
+export function isGamesLikeMissing(slug: string): Promise<boolean> {
+  return findGamesLike(slug).then(
+    (gamesLike) => gamesLike === null,
+    () => false,
+  );
+}
 
 export async function getGameOrNotFound(slug: string): Promise<GameDetail> {
   return (await findGame(slug)) ?? notFound();

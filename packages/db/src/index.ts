@@ -11,6 +11,18 @@ export {
   type ThumbnailWidth,
   thumbnailWidths,
 } from './thumbnails.js';
+export {
+  closeMatchMinScore,
+  type GamesLikePage,
+  gamesLikeLimit,
+  indexableMatchCount,
+  listIndexableGamesLikePages,
+  rankSimilarGames,
+  type SharedName,
+  sharedTagLimit,
+  type SimilarGameMatch,
+  type SimilarGames,
+} from './similar-games.js';
 export { GameStatus, Prisma, PrismaClient } from './generated/client.js';
 export type {
   Feed,

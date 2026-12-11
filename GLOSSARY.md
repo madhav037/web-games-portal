@@ -54,6 +54,16 @@ _Avoid_: Cover, icon, poster (the poster is the Game page's frame before Play), 
 Our own resized copy of a Thumbnail, kept in our file storage at several widths. Pages show the copy when it exists and the Feed's own image when it does not, so a missing copy never leaves a Game without art. A copy is made again whenever the Feed changes the image, and is never edited in place.
 _Avoid_: Mirror, cache, CDN image
 
+### Finding more games
+
+**Close match**:
+Another active Game that shares enough with a Game to be listed as "like" it: a shared Category plus at least one shared Tag, or at least four shared Tags. Close matches are ranked by how much they share; play time only breaks ties. A Game that shares only a Category is not a Close match.
+_Avoid_: Similar game (the looser Play next and "More games like this" rows, which fill up with new Games), related game, recommendation
+
+**Games-like page**:
+The page at `/games-like/<slug>` listing a Game's Close matches, each with what it shares, built only from Catalog data. It is indexed, linked from the Game page and listed in the sitemap only when the Game has at least 8 Close matches; with fewer it still answers but stays out of search.
+_Avoid_: Alternatives page, similar-games page, recommendations page
+
 ### Keeping the Catalog healthy
 
 **Broken**:

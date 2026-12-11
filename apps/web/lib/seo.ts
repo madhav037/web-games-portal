@@ -1,4 +1,4 @@
-import type { Game, Tag } from '@wgp/api-contract';
+import type { Game, GamesLikePage, Tag } from '@wgp/api-contract';
 import type { Metadata, MetadataRoute } from 'next';
 import { readSiteIndexing, readSiteUrl } from './env';
 import { legalDraft, legalPages } from './legal';
@@ -15,6 +15,9 @@ export const minIndexableTagGames = 3;
 
 export const isIndexableTag = ({ gameCount }: Pick<Tag, 'gameCount'>) =>
   gameCount >= minIndexableTagGames;
+
+export const tagTitle = ({ name }: Pick<Tag, 'name'>) =>
+  `${name.charAt(0).toUpperCase()}${name.slice(1)} games`;
 
 const aiSearchCrawlers = [
   'OAI-SearchBot',
@@ -83,6 +86,29 @@ export function pageMetadata(
 
 export const gamePath = (slug: string) => `/game/${slug}`;
 
+export const gamesLikePath = (slug: string) => `/games-like/${slug}`;
+
+const namedGamesInDescription = 3;
+const listNames = new Intl.ListFormat('en-GB', { type: 'conjunction' });
+
+export function gamesLikeCopy({
+  game,
+  games,
+}: {
+  game: Pick<Game, 'title'>;
+  games: Pick<Game, 'title'>[];
+}): { title: string; description: string } {
+  const named = games.slice(0, namedGamesInDescription).map(({ title }) => title);
+  const offer =
+    games.length > named.length
+      ? `${listNames.format([...named, 'more'])} free games`
+      : `${listNames.format(named)}, free`;
+  return {
+    title: `Games like ${game.title}: ${games.length} free ${games.length === 1 ? 'game' : 'games'} to play now on ${siteName}`,
+    description: `Like ${game.title}? Try ${offer} in your browser on ${siteName}. No downloads, no sign-up.`,
+  };
+}
+
 export const twoPlayerPath = '/two-player';
 
 export function absoluteUrl(path: string, siteUrl = readSiteUrl(process.env.SITE_URL)): string {
@@ -115,7 +141,14 @@ export function pageSitemap(
   ].map((path) => ({ url: absoluteUrl(path, siteUrl) }));
 }
 
-export const sitemapIds = ['games', 'pages'] as const;
+export function gamesLikeSitemap(
+  pages: Pick<GamesLikePage, 'slug'>[],
+  siteUrl?: string,
+): MetadataRoute.Sitemap {
+  return pages.map(({ slug }) => ({ url: absoluteUrl(gamesLikePath(slug), siteUrl) }));
+}
+
+export const sitemapIds = ['games', 'pages', 'games-like'] as const;
 
 export function sitemapIndex(siteUrl?: string): string {
   const entries = sitemapIds.map(

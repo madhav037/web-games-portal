@@ -27,6 +27,7 @@ const chess: GameDetail = {
     { slug: 'puzzle', name: 'Puzzle' },
   ],
   likedPercent: null,
+  hasGamesLikePage: false,
 };
 
 describe('personal data', () => {
@@ -150,6 +151,47 @@ describe('the Category or Tag page graph', () => {
 
     expect(list?.itemListElement).toHaveLength(48);
     expect(list?.itemListElement.at(-1)).toMatchObject({ position: 48, name: 'Game 48' });
+  });
+});
+
+describe('the Games like page graph', () => {
+  it('trails Home, the Game, then its Games like page, and lists the Games shown', () => {
+    const trail = [
+      { name: 'Master Chess', path: '/game/master-chess' },
+      { name: 'Games like Master Chess', path: '/games-like/master-chess' },
+    ];
+
+    expect(listingPageGraph(trail, [{ slug: 'tile-valley', title: 'Tile Valley' }], site)).toEqual([
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          home,
+          {
+            '@type': 'ListItem',
+            position: 2,
+            name: 'Master Chess',
+            item: 'https://games.example.com/game/master-chess',
+          },
+          {
+            '@type': 'ListItem',
+            position: 3,
+            name: 'Games like Master Chess',
+            item: 'https://games.example.com/games-like/master-chess',
+          },
+        ],
+      },
+      {
+        '@type': 'ItemList',
+        itemListElement: [
+          {
+            '@type': 'ListItem',
+            position: 1,
+            name: 'Tile Valley',
+            url: 'https://games.example.com/game/tile-valley',
+          },
+        ],
+      },
+    ]);
   });
 });
 

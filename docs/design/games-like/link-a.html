@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game page link A: Heading link</title>
+<link rel="stylesheet" href="../sign-in-library/base.css">
+<link rel="stylesheet" href="games-like.css">
+</head>
+<body>
+<div class="page"><header class="topbar">
+  <a class="icon-btn sun" href="#" aria-label="Back to games"><svg class="i" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+  <div class="wm"><span class="wordmark">playnest</span></div>
+  <p class="title" aria-hidden="true">Solitaire The Collection</p>
+  <div class="acts"><button class="icon-btn outline" aria-label="Fullscreen"><svg class="i" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><button class="icon-btn outline" aria-label="Share this game"><svg class="i" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg></button></div>
+</header>
+<div class="layout"><div class="main-col"><div class="stage"><img src="https://static.playgama.com/p-img/pg/solitaire-the-collection/big_preview/c84b321790284d9196e415def1f52692?width=448" alt=""><span class="disc">Play</span></div><div class="heading-row">
+  <div><h1 class="display title-lg">Solitaire The Collection</h1><div class="meta"><a class="chip sm cat" style="--cat:var(--cat-puzzle)" href="#">Puzzle</a><span class="small soft">Phone and PC</span></div></div>
+  <button class="btn btn-sun">Play this with me</button>
+</div></div><aside class="side-col"><h2 class="section-h">Play next</h2><div class="grid"><a class="tile" href="#"><img src="https://static.playgama.com/p-img/pg/backfill/game-117445/icon/80ee9240fab549e25d48af7a64e32e5678938228d2613bc63cddd072b258ba4c?width=448" alt="">Tile Valley</a><a class="tile" href="#"><img src="https://static.playgama.com/p-img/pg/mahjong-lines/icon/c414c10941374924b807e56c0676f190?width=448" alt="">Mahjong Lines</a><a class="tile" href="#"><img src="https://static.playgama.com/p-img/pg/word-finder/icon/f9f24184faad4da2a268bed307505737?width=448" alt="">Word Finder</a><a class="tile" href="#"><img src="https://static.playgama.com/p-img/pg/backfill/game-98051/icon/bfcccc85758ed6ed656badde0a711b8cc345c2e938cc0bee50dc7199d0e5dfbb?width=448" alt="">Backgammon</a><a class="tile" href="#"><img src="https://static.playgama.com/p-img/pg/backfill/game-86262/icon/f565a4e4737045152e0e5800694d608304b9e28d3f23ea052257e6699fd3a27c?width=448" alt="">Master Chess</a><a class="tile" href="#"><img src="https://static.playgama.com/p-img/pg/icon/5da6d80614114d65b5dd81d61df948e4?width=448" alt="">Sudoku Online</a></div></aside></div><section aria-labelledby="more-like-this"><div class="more-head"><h2 id="more-like-this">More games like this</h2><a class="btn btn-text new" href="#">See all games like Solitaire The Collection</a></div><div class="grid"><a class="tile" href="#"><img src="https://static.playgama.com/p-img/pg/nuts-puzzle-sort-by-color/icon/e5ff5a52e7d94ef188546cedbac10676?width=448" alt="">Nuts Puzzle: Sort By Color</a><a class="tile" href="#"><img src="https://static.playgama.com/p-img/pg/find-the-frog--hidden-objects/icon/96bb7ca516e7433783929a40085e136a?width=448" alt="">Find the Frog - Hidden Objects</a><a class="tile" href="#"><img src="https://static.playgama.com/p-img/pg/backfill/game-117406/icon/74f1da783d9e4cd8917a6d359a1f33f4769f6268f9b9fe752835fe229380c500?width=448" alt="">Golf Orbit</a></div></section></div><div class="page" style="padding-top:0;padding-bottom:120px"><p class="note"><b>A · Heading link.</b> Shown as if Solitaire The Collection had 8 or more close matches. In the 10-Game sample Catalog it has 7, so the real Game page would show no link. The link is server-rendered HTML: no client JavaScript and no LCP cost. The link is the trailing text Button of the “More games like this” SectionHeading (the slot “See all” uses on home), in soft display text, 44 px tall. On phone it wraps under the heading.</p><p class="mock-bar">States: <a href="#now">now</a> · <a href="?clean#now">clean</a></p></div><script>
+const states=[...new Set([...document.querySelectorAll('[data-show]')].flatMap(e=>e.dataset.show.split(' ')))];
+function show(){const s=location.hash.slice(1)||'now';document.querySelectorAll('[data-show]').forEach(e=>e.hidden=!e.dataset.show.split(' ').includes(s));document.querySelectorAll('.mock-bar a').forEach(a=>a.toggleAttribute('aria-current',a.hash==='#'+s))}
+addEventListener('hashchange',show);show();
+document.body.classList.toggle('clean',location.search.includes('clean'));
+</script>
+</body>
+</html>
