@@ -66,6 +66,9 @@ const sections: LegalSection[] = [
             signing in, so it can be added to Favorites afterwards.
           </li>
           <li>
+            <b>Your Consent choice</b>: whether you allowed analytics or said no thanks, and when.
+          </li>
+          <li>
             For the length of a visit only: that this visit was counted, and which games already
             showed you what to play next.
           </li>
@@ -123,8 +126,34 @@ const sections: LegalSection[] = [
           </li>
         </ul>
         <p>
-          We set no analytics or advertising cookies today. If we add any, this policy will say so
-          first and the site will ask for your choice before setting them.
+          If you choose &ldquo;Allow analytics&rdquo;, Google Analytics sets two more cookies,{' '}
+          <b>_ga</b> and <b>_ga_&lt;id&gt;</b>, which tell one visit from another. They last about 2
+          years, Google&apos;s default, unless we shorten that. If you choose &ldquo;No
+          thanks&rdquo;, or don&apos;t answer, they are never set. We set no advertising cookies.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'analytics',
+    title: 'Analytics',
+    body: (
+      <>
+        <p>
+          We use Google Analytics to see which pages people visit and where they come from, so we
+          can improve the site. It runs only after you choose &ldquo;Allow analytics&rdquo; in the
+          banner; until then nothing is sent to Google.
+        </p>
+        <p>
+          It receives the page address without anything after a &ldquo;?&rdquo; or &ldquo;#&rdquo;,
+          the page title, the page you came from, your type of device and browser, and a rough
+          location worked out from your IP address, which Google does not store. It never receives
+          your Account, your email address or anything you type. Google signals and ad
+          personalisation are off, and nothing is sent from the admin pages.
+        </p>
+        <p>
+          To change your answer, clear this site&apos;s data in your browser settings, and the site
+          will ask again.
         </p>
       </>
     ),
@@ -196,6 +225,7 @@ const sections: LegalSection[] = [
         <li>Google, when you choose to sign in with Google.</li>
         <li>Resend, which sends sign-in emails to the address you type.</li>
         <li>Sentry, for error reports with personal data removed.</li>
+        <li>Google Analytics, only if you choose &ldquo;Allow analytics&rdquo;.</li>
         <li>
           Playgama and GamePix, the game Feeds. Each game is served by its Feed inside a frame on
           our page. The Feed&apos;s own ads, cookies and privacy policy apply inside the game.

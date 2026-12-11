@@ -32,6 +32,19 @@ test('the privacy policy says the Contact address is being set up while CONTACT_
   await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
 });
 
+test('the privacy policy describes Google Analytics, its _ga cookies and the Consent choice, even with no GA4 ID', async ({
+  page,
+}) => {
+  await page.goto('/privacy');
+
+  await expect(page.getByText('Last updated December 11, 2026')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Analytics' })).toBeVisible();
+  await expect(page.getByText(/sets two more cookies,\s+_ga and _ga_<id>/)).toBeVisible();
+  await expect(page.getByText(/Your Consent choice/)).toBeVisible();
+  await expect(page.getByText('Google Analytics, only if you choose')).toBeVisible();
+  await expect(page.getByText(/We set no analytics or advertising cookies today/)).toHaveCount(0);
+});
+
 test('the Contact page has one title, its last-updated date, the Draft notice, a canonical URL and stays out of the index', async ({
   page,
   baseURL,

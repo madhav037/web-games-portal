@@ -7,6 +7,7 @@ import { gamePageGraph } from '../../lib/structured-data';
 import { GameGrid } from '../ui/game-grid';
 import { JsonLd } from '../ui/json-ld';
 import { SectionHeading } from '../ui/section-heading';
+import { ConsentBanner } from '../consent/consent-banner';
 import { BackToGame } from './back-to-game';
 import { FavoriteButton } from './favorite-button';
 import { FullscreenButton } from './fullscreen-button';
@@ -58,6 +59,7 @@ export function GameView({
             </div>
             <div className="lg:col-start-1">
               <GameHeading game={game} />
+              <ConsentBanner placement="inPage" />
               <ReportControl picks={picks} />
             </div>
             <div className="lg:col-start-2 lg:row-span-3 lg:row-start-1">
