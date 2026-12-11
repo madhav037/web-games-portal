@@ -159,7 +159,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
 
 <header class="top">
   <div class="wrap">
-    <div class="eyebrow">Business plan · Updated 10 Dec 2026 · Working name: TBD</div>
+    <div class="eyebrow">Business plan · Updated 11 Dec 2026 · Working name: TBD</div>
     <h1>Web Games Portal: Business Plan</h1>
     <p class="lede">A free, instant-play browser games site in the style of Poki, with our own name, UI and brand. How the market works, what we build, how we make money, and the month-by-month plan to 1 million users.</p>
     <div class="legend">
@@ -213,7 +213,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
         <tr><td class="num">B8</td><td>Launch with the full player product; <b>developer portal + SDK in phase 2</b></td><td><span class="chip ok">Decided</span></td></tr>
         <tr><td class="num">B9</td><td>~2 months build, ~1 month launch and measure, then grow; friends test before launch</td><td><span class="chip ok">Decided</span></td></tr>
         <tr><td class="num">B10</td><td>Growth through SEO + AEO, daily short videos, play-with-friends sharing and Meta ads</td><td><span class="chip ok">Decided</span></td></tr>
-        <tr><td class="num">B11</td><td>SEO and AEO details</td><td><span class="chip open">Open</span></td></tr>
+        <tr><td class="num">B11</td><td>SEO and AEO details. "Games like X" settled provisionally by spec 15 (see <a href="#m2">Month 2</a>); question pages, the 20 tracked AI questions and the content process still to work out together</td><td><span class="chip open">Open</span> <span class="chip open">Provisional</span></td></tr>
         <tr><td class="num">B15</td><td><b>SEO and AEO (AI search) as one workstream, equal focus.</b> The same pages serve both, plus AEO extras.</td><td><span class="chip ok">Decided</span></td></tr>
         <tr><td class="num">B16</td><td><b>Friend rooms with private chat and voice</b>, invited friends only. Text month 4, voice month 5.</td><td><span class="chip ok">Decided</span></td></tr>
         <tr><td class="num">B12</td><td>Developer: all development + UI. Project owner: ads, videos, feeds, investors, business.</td><td><span class="chip ok">Decided</span></td></tr>
@@ -634,6 +634,9 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
         </tbody></table></div>
         <p class="small"><b>Sign-in for beta testers needs a domain:</b> Google sign-in can't run on a quick-tunnel address and every email service needs our own verified domain [V]. Sign-in opens to testers when a domain is bought with the hosting decision; Google's Testing mode allows only 100 test users, so the beta needs the app in production status with that domain, a homepage and the privacy policy.</p>
         <p class="small"><b>Deliverable 4, legal pages = spec 16 (#135):</b> <code>/privacy</code>, <code>/terms</code> and <code>/contact</code> are built as drafts written from the code, marked "Draft: owner and legal review before launch" and kept out of search until the owner fills the <code>[owner: …]</code> placeholders, a lawyer reviews both texts and <code>CONTACT_EMAIL</code> is set per environment; ending the draft is a one-line change (ADR 0023). Account deletion came with spec 9. Cookie consent and GA4 are spec 17 (#143, ADR 0024, provisional): a self-built Consent banner asks once, GA4 loads only after "Allow analytics", Cookie settings in the footer changes the answer, and the privacy policy describes it. "Do not sell or share" and the Google-certified consent tool wait for ads.</p>
+        <p class="small"><b>Deliverable 2, "games like X" = spec 15 (#124); question pages wait for reviewed content.</b> <code>/games-like/&lt;slug&gt;</code> for each active Game with enough real matches, built only from our Catalog data (technical design §8, §8.1, ADR 0026). Question pages need owner-reviewed wording and real play counts and Ratings first, so they get their own spec.</p>
+        <p class="small"><b>B11, parts settled by spec 15</b> <span class="chip open">Provisional</span> (owner: keep / change each, listed on #124): (1) URL <code>/games-like/&lt;slug&gt;</code>; (2) Close match = 3 × shared Categories + 1 × shared Tags, at least 4; (3) 8+ Close matches → indexable, linked, in the sitemap, pinged to IndexNow; 1–7 → answers, <code>noindex, follow</code>, unlinked; none or not active → Game not-found page; (4) up to 24 Games, one page; (5) score first, then 7-day minutes played (10+ plays only), then newest; (6) real content only: shared Categories and Tags, phone/PC fact, real minutes above the 10-play minimum, one sentence assembled from fields, Category and Tag links, no FAQ or generated text; (7) computed per request from one shared query, cached and refreshed after each Feed sync, no new table, job, package or vendor; (8) a third sitemap without <code>lastmod</code>, IndexNow for the changed Games' own pages only; (9) linked only from the Game page, when indexable; (10) title "Games like &lt;title&gt;: &lt;N&gt; free games to play now", description naming the first three matches; (11) design A and link A picked from three variants each.</p>
+        <p class="small"><b>Reality check:</b> most of our ~2,900 active Games <span class="chip v">V</span> are Feed titles few people search for by name, so most of these pages get little search traffic on their own <span class="chip est">Est.</span>; their first value is on-site and as internal links. On the 10-Game sample no Game reaches 8 Close matches, so before indexing goes on the owner runs the 0 / 1–7 / 8+ distribution on the real Catalog and reads ~20 indexable pages, raising the threshold if many look weak.</p>
         <div class="tbl"><table><thead><tr><th>Metric</th><th>On pace</th><th>Stretch</th></tr></thead><tbody>
           <tr><td>Games live</td><td class="num">1,000+</td><td class="num">2,000+</td></tr>
           <tr><td>Beta testers</td><td class="num">100+</td><td class="num">300+</td></tr>
@@ -872,7 +875,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
     <h2>Open decisions</h2>
   </div>
   <div class="grid4">
-    <div class="panel"><span class="chip open">B11</span><h3>SEO + AEO details</h3><p class="small">Learn together, then decide page types, the 20 tracked AI questions and the content process</p></div>
+    <div class="panel"><span class="chip open">B11</span><h3>SEO + AEO details</h3><p class="small">Keep or change the provisional "games like X" choices (Month 2); then learn together and decide question pages, the 20 tracked AI questions and the content process</p></div>
     <div class="panel"><span class="chip open">B13</span><h3>Name and domain</h3><p class="small">Before the month 3 launch</p></div>
     <div class="panel"><span class="chip open">B14</span><h3>Investors</h3><p class="small">Decide as we go</p></div>
   </div>

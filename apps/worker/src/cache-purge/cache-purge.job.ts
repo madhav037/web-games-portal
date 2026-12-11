@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
-import { PrismaClient } from '@wgp/db';
+import { listIndexableGamesLikePages, PrismaClient } from '@wgp/db';
 import type { JobQueue } from '@wgp/jobs';
 import { Env } from '../common/env.js';
 import { JOB_QUEUE } from '../common/tokens.js';
@@ -84,7 +84,7 @@ export class CachePurgeJob implements OnApplicationBootstrap {
   }
 
   private async changedPaths(gameSlugs: string[]): Promise<string[]> {
-    const [categories, tags] = await Promise.all([
+    const [categories, tags, gamesLikePages] = await Promise.all([
       this.prisma.category.findMany({
         where: linkedToGames(gameSlugs),
         select: { slug: true },
@@ -98,6 +98,7 @@ export class CachePurgeJob implements OnApplicationBootstrap {
         },
         orderBy: { slug: 'asc' },
       }),
+      this.gamesLikePages(gameSlugs),
     ]);
     return [
       '/',
@@ -107,6 +108,18 @@ export class CachePurgeJob implements OnApplicationBootstrap {
       ...tags
         .filter(({ _count }) => _count.games >= minActiveGamesOfIndexableTag)
         .map(({ slug }) => `/tag/${slug}`),
+      ...gamesLikePages.map(({ slug }) => `/games-like/${slug}`),
     ];
+  }
+
+  private async gamesLikePages(gameSlugs: string[]) {
+    const games = await this.prisma.game.findMany({
+      where: { slug: { in: gameSlugs } },
+      select: { id: true },
+    });
+    return listIndexableGamesLikePages(this.prisma, {
+      gameIds: games.map(({ id }) => id),
+      limit: games.length,
+    });
   }
 }

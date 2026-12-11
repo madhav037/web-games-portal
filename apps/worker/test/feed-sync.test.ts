@@ -1552,6 +1552,31 @@ describe('feed-sync job', () => {
       expect(printed()).not.toContain(indexNowKey);
     }, 15_000);
 
+    it('adds the Games like page of each changed Game with 8 or more close matches, and of none below 8', async () => {
+      catalog = [
+        ...Array.from({ length: 9 }, (_, index) =>
+          playgamaEntry(String(index + 1), { genres: ['puzzle'], tags: ['golf-games'] }),
+        ),
+        playgamaEntry('10', { genres: ['cooking'], tags: ['golf-games'] }),
+        playgamaEntry('11', { genres: ['cooking'], tags: ['golf-games'] }),
+      ];
+      await startWorker(indexingEnv());
+
+      await syncFeed('Playgama');
+      await cachePurgeCompleted();
+
+      const { urlList } = calls.find(({ url }) => url === '/indexnow')?.body as {
+        urlList: string[];
+      };
+      expect(urlList.filter((url) => url.includes('/games-like/'))).toEqual(
+        Array.from(
+          { length: 9 },
+          (_, index) => `https://playnest.test/games-like/game-${index + 1}`,
+        ),
+      );
+      expect(urlList).toContain('https://playnest.test/game/game-10');
+    }, 15_000);
+
     it('still pings when web is not configured for refresh calls', async () => {
       await startWorker(indexingEnv({ WEB_INTERNAL_URL: '' }));
 

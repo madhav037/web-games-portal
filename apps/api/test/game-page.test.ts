@@ -96,6 +96,7 @@ describe('the Game page data over HTTP', () => {
           { slug: 'arcade', name: 'Arcade' },
         ],
         likedPercent: null,
+        hasGamesLikePage: false,
       });
     });
 

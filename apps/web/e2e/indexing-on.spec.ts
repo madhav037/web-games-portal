@@ -35,6 +35,7 @@ for (const path of [
   '/search?q=chess',
   '/library',
   '/tag/relaxing',
+  '/games-like/tile-valley',
   '/privacy',
   '/terms',
   '/contact',
@@ -60,13 +61,14 @@ async function sitemapsFromRobots(request: APIRequestContext): Promise<string[]>
   return locs(await sitemapAt(request, index));
 }
 
-test('robots.txt points at a sitemap index of the Games and pages sitemaps', async ({
+test('robots.txt points at a sitemap index of the Games, pages and Games like sitemaps', async ({
   request,
   baseURL,
 }) => {
   expect(await sitemapsFromRobots(request)).toEqual([
     new URL('/sitemaps/games/sitemap.xml', baseURL).href,
     new URL('/sitemaps/pages/sitemap.xml', baseURL).href,
+    new URL('/sitemaps/games-like/sitemap.xml', baseURL).href,
   ]);
 });
 
@@ -122,6 +124,17 @@ test('the pages sitemap lists home, browse, the two-player page, Categories and 
   ]) {
     expect(urls).not.toContain(at(path));
   }
+});
+
+test('the Games like sitemap leaves out a page with fewer than 8 close matches', async ({
+  request,
+  baseURL,
+}) => {
+  const [, , gamesLikeSitemap = ''] = await sitemapsFromRobots(request);
+  const xml = await sitemapAt(request, gamesLikeSitemap);
+
+  expect(locs(xml)).not.toContain(new URL('/games-like/tile-valley', baseURL).href);
+  expect(xml).not.toContain('<lastmod>');
 });
 
 test('the privacy policy shows the Contact address as an email link', async ({ page }) => {

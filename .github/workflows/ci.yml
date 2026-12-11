@@ -124,7 +124,7 @@ jobs:
         run: >-
           bash infra/ci/build-web.sh && bash infra/ci/restart-web.sh
           && pnpm --filter @wgp/web exec playwright test --project=sentry-off
-      - name: Seed play stats for Trending and Popular this week, after the specs that expect none and the health checks, and restart web on an empty page cache
+      - name: Seed play stats for Trending and Popular this week and Category and Tag copies for Games like pages, after the specs that expect none and the health checks, and restart web on an empty page cache
         run: SITE_INDEXING=on CONTACT_EMAIL=hello@ci.example.com bash infra/ci/seed-play-stats.sh
       - run: pnpm --filter @wgp/web exec playwright test --project=seeded-desktop --project=seeded-phone
       - name: Outage 1/3, last because it stops the API, warm pages with the API up

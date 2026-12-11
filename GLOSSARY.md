@@ -46,6 +46,16 @@ _Avoid_: Promoted, pinned
 The identifier a Feed gives us so plays of its games are attributed to us for revenue share (Playgama calls it `clid`; GamePix calls it `sid`).
 _Avoid_: Affiliate code, publisher key
 
+### Finding more games
+
+**Close match**:
+Another active Game that shares enough with a Game to be listed as "like" it: a shared Category plus at least one shared Tag, or at least four shared Tags. Close matches are ranked by how much they share; play time only breaks ties. A Game that shares only a Category is not a Close match.
+_Avoid_: Similar game (the looser Play next and "More games like this" rows, which fill up with new Games), related game, recommendation
+
+**Games-like page**:
+The page at `/games-like/<slug>` listing a Game's Close matches, each with what it shares, built only from Catalog data. It is indexed, linked from the Game page and listed in the sitemap only when the Game has at least 8 Close matches; with fewer it still answers but stays out of search.
+_Avoid_: Alternatives page, similar-games page, recommendations page
+
 ### Keeping the Catalog healthy
 
 **Broken**:

@@ -1,17 +1,12 @@
 import type { GameDetail, SimilarGame } from '@wgp/api-contract';
 import { lookOf } from '../../lib/category-looks';
 import { listChallengeLinesOrNone, listReportReasonsOrNone } from '../../lib/games';
+import { devicesOf } from '../../lib/plays-on';
 import { Chip } from '../ui/chip';
 import { ClampedText } from '../ui/clamped-text';
 import { RatingButtons } from './rating-buttons';
 import { ReportProblem } from './report-problem';
 import { PlayWithMeButton } from './share-button';
-
-function devicesOf(game: GameDetail): string | null {
-  if (game.playsOnPhone && game.playsOnPc) return 'Phone and PC';
-  if (game.playsOnPhone) return 'Phone and tablet';
-  return game.playsOnPc ? 'PC only' : null;
-}
 
 function platformLine(game: GameDetail): string {
   const devices = devicesOf(game);

@@ -1,6 +1,6 @@
 import type { Category, Game } from '@wgp/api-contract';
 import Link from 'next/link';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { lookOf } from '../../lib/category-looks';
 import { LinkPending } from './link-pending';
 
@@ -72,7 +72,7 @@ export function GameTile({
   look?: TileLook;
   category?: Category | null;
   isNew?: boolean;
-  note?: string;
+  note?: ReactNode;
 }) {
   const style = looks[look];
   const art = (style.wide ? undefined : game.squareThumbnailUrl) ?? game.thumbnailUrl;

@@ -3,14 +3,17 @@ import { Type } from 'class-transformer';
 import { IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 import { PageMeta } from '../../common/api-schemas.js';
 
-@ApiSchema({ name: 'Tag' })
-export class TagDto {
+@ApiSchema({ name: 'TagName' })
+export class TagNameDto {
   @ApiProperty()
   slug!: string;
 
   @ApiProperty()
   name!: string;
+}
 
+@ApiSchema({ name: 'Tag' })
+export class TagDto extends TagNameDto {
   @ApiProperty({ type: 'integer', description: 'Active Games with this Tag' })
   gameCount!: number;
 }

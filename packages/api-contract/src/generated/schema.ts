@@ -116,6 +116,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/games/{slug}/games-like": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CatalogController_getGamesLike"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/games-like": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CatalogController_listGamesLikePages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/categories": {
         parameters: {
             query?: never;
@@ -828,6 +860,8 @@ export interface components {
             categories: components["schemas"]["Category"][];
             /** @description The whole-number share of Likes among Ratings; null below 20 Ratings */
             likedPercent: number | null;
+            /** @description Whether the Game has an indexable "games like" page (enough close matches) */
+            hasGamesLikePage: boolean;
         };
         GameResponse: {
             data: components["schemas"]["GameDetail"];
@@ -894,6 +928,82 @@ export interface components {
             data: components["schemas"]["SimilarGame"][];
             meta: components["schemas"]["PageMeta"];
         };
+        Tag: {
+            slug: string;
+            name: string;
+            /** @description Active Games with this Tag */
+            gameCount: number;
+        };
+        GamesLikeGame: {
+            slug: string;
+            title: string;
+            /** Format: uri */
+            thumbnailUrl: string;
+            /** @description Most specific Category first */
+            categories: components["schemas"]["Category"][];
+            /** @description Most specific Tag first */
+            tags: components["schemas"]["Tag"][];
+        };
+        TagName: {
+            slug: string;
+            name: string;
+        };
+        GamesLikeItem: {
+            slug: string;
+            title: string;
+            /** Format: uri */
+            embedUrl: string;
+            /** Format: uri */
+            thumbnailUrl: string;
+            /**
+             * Format: uri
+             * @description Square art for tiles; fall back to thumbnailUrl when missing
+             */
+            squareThumbnailUrl?: string | null;
+            /** Format: date-time */
+            publishedAt: string;
+            /**
+             * Format: date-time
+             * @description When the Feed last changed the Game
+             */
+            updatedAt: string;
+            /** @description Hand-picked for the home page */
+            featured: boolean;
+            /** @description The Game’s most specific Category */
+            category: components["schemas"]["Category"] | null;
+            /** @description Categories shared with the Game, most specific first */
+            sharedCategories: components["schemas"]["Category"][];
+            /** @description Tags shared with the Game, most specific first */
+            sharedTags: components["schemas"]["TagName"][];
+            playsOnPhone: boolean;
+            playsOnPc: boolean;
+            /** @description Minutes played in the last 7 days, null below the 10-play minimum */
+            minutesThisWeek: number | null;
+        };
+        GamesLike: {
+            game: components["schemas"]["GamesLikeGame"];
+            /** @description Close matches in the Catalog, before the list is capped */
+            matchCount: number;
+            /** @description Whether the Game has enough close matches for an indexable page */
+            indexable: boolean;
+            /** @description Closest matches first */
+            games: components["schemas"]["GamesLikeItem"][];
+        };
+        GamesLikeResponse: {
+            data: components["schemas"]["GamesLike"];
+        };
+        GamesLikePage: {
+            slug: string;
+            /**
+             * Format: date-time
+             * @description When the Feed last changed the Game
+             */
+            updatedAt: string;
+        };
+        GamesLikePageList: {
+            data: components["schemas"]["GamesLikePage"][];
+            meta: components["schemas"]["PageMeta"];
+        };
         CategorySummary: {
             slug: components["schemas"]["CategorySlug"];
             name: string;
@@ -908,12 +1018,6 @@ export interface components {
         CategoryList: {
             data: components["schemas"]["CategorySummary"][];
             meta: components["schemas"]["PageMeta"];
-        };
-        Tag: {
-            slug: string;
-            name: string;
-            /** @description Active Games with this Tag */
-            gameCount: number;
         };
         TagList: {
             data: components["schemas"]["Tag"][];
@@ -1448,6 +1552,88 @@ export interface operations {
             };
             /** @description GAME_NOT_FOUND */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CatalogController_getGamesLike: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The close matches of an active Game for its "games like" page, closest first, with what each shares */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GamesLikeResponse"];
+                };
+            };
+            /** @description GAME_NOT_FOUND for an unknown, Hidden or broken Game, or one with no close match */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CatalogController_listGamesLikePages: {
+        parameters: {
+            query?: {
+                /** @description `meta.nextCursor` from the previous page */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Games whose "games like" page is indexable, by slug, for the sitemap */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GamesLikePageList"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

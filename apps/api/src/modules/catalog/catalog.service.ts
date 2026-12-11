@@ -1,5 +1,13 @@
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
-import { isCategorySlug, Prisma, PrismaClient } from '@wgp/db';
+import {
+  gamesLikeLimit,
+  indexableMatchCount,
+  isCategorySlug,
+  listIndexableGamesLikePages,
+  Prisma,
+  PrismaClient,
+  rankSimilarGames,
+} from '@wgp/db';
 import { AppError } from '../../common/errors.js';
 import { Page } from '../../common/page.js';
 import { RatingTotals } from '../ratings/rating-totals.js';
@@ -13,10 +21,13 @@ import { decodeGameCursor, encodeGameCursor } from './game-cursor.js';
 import type { CatalogSummaryDto } from './catalog-summary.dto.js';
 import type { CategoryDto, CategorySummaryDto } from './category.dto.js';
 import type { ListTagsQuery, TagDto } from './tag.dto.js';
+import { popular } from './rankings.js';
 import { decodeTagCursor, encodeTagCursor } from './tag-cursor.js';
 import type {
   GameDetailDto,
   GameDto,
+  GamesLikeDto,
+  GamesLikePageDto,
   ListGamesQuery,
   SearchGamesQuery,
   SimilarGameDto,
@@ -71,6 +82,40 @@ const gameColumns = Prisma.sql`g.slug, g.title, g.embed_url as "embedUrl", g.thu
 const searchDocument = Prisma.sql`to_tsvector('english', g.title || ' ' || coalesce(g.description, ''))`;
 
 type SizedCategory = { category: { slug: string; name: string; _count: { games: number } } };
+
+const similarGameFields = {
+  id: true,
+  ...gameFields,
+  playsOnPhone: true,
+  playsOnPc: true,
+  categories: categoriesBySize,
+} as const;
+
+type SimilarGameRow = Prisma.GameGetPayload<{ select: typeof similarGameFields }>;
+
+function toSimilarGame({
+  slug,
+  title,
+  embedUrl,
+  thumbnailUrl,
+  squareThumbnailUrl,
+  publishedAt,
+  updatedAt,
+  featured,
+  categories,
+}: SimilarGameRow): SimilarGameDto {
+  return {
+    slug,
+    title,
+    embedUrl,
+    thumbnailUrl,
+    squareThumbnailUrl,
+    publishedAt,
+    updatedAt,
+    featured,
+    category: mostSpecificFirst(categories)[0] ?? null,
+  };
+}
 
 function mostSpecificFirst(links: SizedCategory[]): CategoryDto[] {
   return links
@@ -178,12 +223,17 @@ export class CatalogService implements OnModuleDestroy {
     });
     if (!game) throw new AppError('GAME_NOT_FOUND', 'Game not found');
     const { id, categories, descriptionOverride, howToPlayOverride, ...details } = game;
+    const [likedPercent, gamesLikePages] = await Promise.all([
+      this.ratingTotals.likedPercent(id),
+      listIndexableGamesLikePages(this.prisma, { gameIds: [id], limit: 1 }),
+    ]);
     return {
       ...details,
       description: descriptionOverride ?? details.description,
       howToPlay: howToPlayOverride ?? details.howToPlay,
       categories: mostSpecificFirst(categories),
-      likedPercent: await this.ratingTotals.likedPercent(id),
+      likedPercent,
+      hasGamesLikePage: gamesLikePages.length > 0,
     };
   }
 
@@ -230,61 +280,87 @@ export class CatalogService implements OnModuleDestroy {
     slug: string,
     { limit }: SimilarGamesQuery,
   ): Promise<Page<SimilarGameDto>> {
-    const game = await this.prisma.game.findFirst({
-      where: { slug, status: 'active' },
-      select: { id: true },
+    const { games } = await rankSimilarGames(this.prisma, await this.activeGameId(slug), {
+      limit,
+      minScore: 0,
+      playWindow: popular,
     });
-    if (!game) throw new AppError('GAME_NOT_FOUND', 'Game not found');
-    const ranked = await this.prisma.$queryRaw<{ id: string }[]>`
-      with mine_c as (select category_id from game_categories where game_id = ${game.id}::uuid),
-           mine_t as (select tag_id from game_tags where game_id = ${game.id}::uuid),
-           score as (
-             select game_id, sum(w) as s from (
-               select gc.game_id, 3 as w from game_categories gc join mine_c using (category_id)
-               union all
-               select gt.game_id, 1 from game_tags gt join mine_t using (tag_id)
-             ) shared group by game_id)
-      select g.id from games g left join score on score.game_id = g.id
-      where g.status = 'active' and g.id <> ${game.id}::uuid
-      order by coalesce(score.s, 0) desc, g.published_at desc, g.id desc
-      limit ${limit}`;
-    const rows = await this.prisma.game.findMany({
-      where: { id: { in: ranked.map(({ id }) => id) } },
-      select: { id: true, ...gameFields, categories: categoriesBySize },
-    });
-    const byId = new Map(rows.map((row) => [row.id, row]));
+    const rows = await this.similarGameRows(games.map(({ id }) => id));
     // shortcut: one ranked page of at most 48 Games with no cursor, page it when a "more like this" list needs more
     return new Page(
-      ranked.flatMap(({ id }) => {
-        const row = byId.get(id);
-        if (!row) return [];
-        const {
-          slug,
-          title,
-          embedUrl,
-          thumbnailUrl,
-          squareThumbnailUrl,
-          publishedAt,
-          updatedAt,
-          featured,
-          categories,
-        } = row;
-        return [
-          {
-            slug,
-            title,
-            embedUrl,
-            thumbnailUrl,
-            squareThumbnailUrl,
-            publishedAt,
-            updatedAt,
-            featured,
-            category: mostSpecificFirst(categories)[0] ?? null,
-          },
-        ];
+      games.flatMap(({ id }) => {
+        const row = rows.get(id);
+        return row ? [toSimilarGame(row)] : [];
       }),
       null,
     );
+  }
+
+  async getGamesLike(slug: string): Promise<GamesLikeDto> {
+    const game = await this.prisma.game.findFirst({
+      where: { slug, status: 'active' },
+      select: {
+        id: true,
+        slug: true,
+        title: true,
+        thumbnailUrl: true,
+        categories: categoriesBySize,
+        tags: { select: { tag: { select: tagFields } } },
+      },
+    });
+    if (!game) throw new AppError('GAME_NOT_FOUND', 'Game not found');
+    const { matchCount, games } = await rankSimilarGames(this.prisma, game.id, {
+      limit: gamesLikeLimit,
+      playWindow: popular,
+    });
+    if (matchCount === 0) throw new AppError('GAME_NOT_FOUND', 'Game has no close match');
+    const rows = await this.similarGameRows(games.map(({ id }) => id));
+    return {
+      game: {
+        slug: game.slug,
+        title: game.title,
+        thumbnailUrl: game.thumbnailUrl,
+        categories: mostSpecificFirst(game.categories),
+        tags: game.tags
+          .map(({ tag }) => tag)
+          .sort((a, b) => a._count.games - b._count.games || a.name.localeCompare(b.name))
+          .map(toTagDto),
+      },
+      matchCount,
+      indexable: matchCount >= indexableMatchCount,
+      games: games.flatMap(({ id, minutesThisWeek, sharedCategories, sharedTags }) => {
+        const row = rows.get(id);
+        if (!row) return [];
+        return [
+          {
+            ...toSimilarGame(row),
+            sharedCategories: sharedCategories.flatMap(({ slug, name }) =>
+              isCategorySlug(slug) ? [{ slug, name }] : [],
+            ),
+            sharedTags,
+            playsOnPhone: row.playsOnPhone,
+            playsOnPc: row.playsOnPc,
+            minutesThisWeek,
+          },
+        ];
+      }),
+    };
+  }
+
+  async listGamesLikePages({ cursor, limit }: ListTagsQuery): Promise<Page<GamesLikePageDto>> {
+    const afterSlug = cursor === undefined ? undefined : decodeTagCursor(cursor);
+    const rows = await listIndexableGamesLikePages(this.prisma, { afterSlug, limit: limit + 1 });
+    const pages = rows.slice(0, limit).map(({ slug, updatedAt }) => ({ slug, updatedAt }));
+    const last = pages.at(-1);
+    return new Page(pages, rows.length > limit && last ? encodeTagCursor(last.slug) : null);
+  }
+
+  private async similarGameRows(ids: string[]): Promise<Map<string, SimilarGameRow>> {
+    const rows = await this.prisma.game.findMany({
+      where: { id: { in: ids } },
+      select: similarGameFields,
+    });
+    return new Map(rows.map((row) => [row.id, row]));
   }
 
   async listCategories(): Promise<Page<CategorySummaryDto>> {

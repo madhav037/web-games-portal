@@ -2,8 +2,10 @@ import type { GameDetail, SimilarGame } from '@wgp/api-contract';
 import type { ReactNode } from 'react';
 import { preconnect } from 'react-dom';
 import { lookOf } from '../../lib/category-looks';
+import { gamesLikePath } from '../../lib/seo';
 import { soundFontVariable } from '../../lib/sound-font';
 import { gamePageGraph } from '../../lib/structured-data';
+import { Button } from '../ui/button';
 import { GameGrid } from '../ui/game-grid';
 import { JsonLd } from '../ui/json-ld';
 import { SectionHeading } from '../ui/section-heading';
@@ -68,7 +70,18 @@ export function GameView({
           </div>
           {moreLikeThis.length > 0 ? (
             <section aria-labelledby="more-like-this" className="mt-10 md:mt-12">
-              <SectionHeading id="more-like-this">More games like this</SectionHeading>
+              <SectionHeading
+                id="more-like-this"
+                action={
+                  game.hasGamesLikePage ? (
+                    <Button variant="text" href={gamesLikePath(game.slug)}>
+                      See all games like {game.title}
+                    </Button>
+                  ) : null
+                }
+              >
+                More games like this
+              </SectionHeading>
               <div className="mt-4">
                 <GameGrid games={moreLikeThis} aboveTheFold={false} />
               </div>
