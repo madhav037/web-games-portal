@@ -768,6 +768,8 @@ export interface components {
             embedUrl: string;
             /** Format: uri */
             thumbnailUrl: string;
+            /** @description srcset of our Thumbnail copy at every width; null while the art comes from the Feed */
+            thumbnailSrcSet: string | null;
             /**
              * Format: uri
              * @description Square art for tiles; fall back to thumbnailUrl when missing
@@ -804,6 +806,8 @@ export interface components {
             embedUrl: string;
             /** Format: uri */
             thumbnailUrl: string;
+            /** @description srcset of our Thumbnail copy at every width; null while the art comes from the Feed */
+            thumbnailSrcSet: string | null;
             /**
              * Format: uri
              * @description Square art for tiles; fall back to thumbnailUrl when missing
@@ -839,6 +843,8 @@ export interface components {
             embedUrl: string;
             /** Format: uri */
             thumbnailUrl: string;
+            /** @description srcset of our Thumbnail copy at every width; null while the art comes from the Feed */
+            thumbnailSrcSet: string | null;
             /**
              * Format: uri
              * @description Square art for tiles; fall back to thumbnailUrl when missing
@@ -873,6 +879,8 @@ export interface components {
             embedUrl: string;
             /** Format: uri */
             thumbnailUrl: string;
+            /** @description srcset of our Thumbnail copy at every width; null while the art comes from the Feed */
+            thumbnailSrcSet: string | null;
             /**
              * Format: uri
              * @description Square art for tiles; fall back to thumbnailUrl when missing
