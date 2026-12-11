@@ -314,7 +314,7 @@ export class CatalogService implements OnModuleDestroy {
         tags: game.tags
           .map(({ tag }) => tag)
           .sort((a, b) => a._count.games - b._count.games || a.name.localeCompare(b.name))
-          .map(({ slug, name }) => ({ slug, name })),
+          .map(toTagDto),
       },
       matchCount,
       indexable: matchCount >= indexableMatchCount,

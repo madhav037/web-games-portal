@@ -18,7 +18,13 @@ interface GamesLikeItem {
 }
 
 interface GamesLike {
-  game: { slug: string; title: string; thumbnailUrl: string; categories: Named[]; tags: Named[] };
+  game: {
+    slug: string;
+    title: string;
+    thumbnailUrl: string;
+    categories: Named[];
+    tags: (Named & { gameCount: number })[];
+  };
   matchCount: number;
   indexable: boolean;
   games: GamesLikeItem[];
@@ -151,9 +157,9 @@ describe('GET /v1/games/:slug/games-like', () => {
         { slug: 'puzzle', name: 'Puzzle' },
       ],
       tags: [
-        { slug: 'mahjong', name: 'Mahjong' },
-        { slug: 'relaxing', name: 'Relaxing' },
-        { slug: 'tiles', name: 'Tiles' },
+        { slug: 'mahjong', name: 'Mahjong', gameCount: 2 },
+        { slug: 'relaxing', name: 'Relaxing', gameCount: 2 },
+        { slug: 'tiles', name: 'Tiles', gameCount: 31 },
       ],
     });
     expect(matchCount).toBe(30);

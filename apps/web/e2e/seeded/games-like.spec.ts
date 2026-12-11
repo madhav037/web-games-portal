@@ -22,7 +22,7 @@ for (const [slug, title, atLeast, atMost] of [
     await page.goto(`/games-like/${slug}`);
 
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Games like ${title}`);
-    await expect(page.getByRole('main').getByRole('list').getByRole('link')).toHaveCount(
+    await expect(page.getByRole('list', { name: 'Close matches' }).getByRole('link')).toHaveCount(
       data.games.length,
     );
   });
