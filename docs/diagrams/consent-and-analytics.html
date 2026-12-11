@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Consent and analytics · Web Games Portal</title>
+    <link rel="stylesheet" href="assets/diagram.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Consent and analytics (spec 17)</h1>
+      <p class="meta">
+        UML sequence and state machine diagrams · updated 2026-12-11 · source:
+        <code>docs/adr/0024-self-built-consent-banner-gates-ga4.md</code>, spec #143,
+        <code>docs/technical-design.md</code> §14, §15, <code>apps/web/lib/consent.ts</code>,
+        <code>lib/ga4.ts</code>, <code>components/consent/</code>
+      </p>
+
+      <p>
+        Every visitor gets the same HTML. Whether the Consent banner shows is decided in the
+        browser, before first paint, from the Consent choice stored on the device. GA4 loads only
+        after "Allow analytics", and Cookie settings in the footer can take that back at any time.
+        The first figure follows one Player from a first visit to withdrawing; the second shows the
+        states one device's Consent choice moves through. None of it renders when
+        <code>NEXT_PUBLIC_GA4_MEASUREMENT_ID</code> is empty.
+      </p>
+
+      <h2>1. First visit, a "yes", page views, then withdrawing</h2>
+      <figure class="diagram" data-animated>
+        <svg
+          viewBox="0 0 980 640"
+          role="img"
+          aria-label="Sequence diagram: the web server sends the same HTML to everyone with the banner hidden. The inline flag script reads the consent key from localStorage, finds no valid choice and no Global Privacy Control, and sets data-consent-ask so CSS shows the banner. The Player presses Allow analytics; the banner writes the choice and fires consentchange. Ga4Start waits for load and idle, then adds gtag.js and sends a path-only page view, and another on each in-site navigation. Later the Player picks No thanks in Cookie settings; the choice is written, consentchange fires, and stopGa4 sets ga-disable and deletes the _ga cookies."
+        >
+          <defs>
+            <marker id="arrow-cs" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="currentColor" />
+            </marker>
+          </defs>
+
+          <g class="participants">
+            <rect class="object" x="10" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="80" y="29" text-anchor="middle">web server</text>
+            <text class="sub" x="80" y="45" text-anchor="middle">public page</text>
+            <rect class="object" x="170" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="240" y="29" text-anchor="middle">Flag script</text>
+            <text class="sub" x="240" y="45" text-anchor="middle">inline, in &lt;head&gt;</text>
+            <rect class="object" x="330" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="400" y="29" text-anchor="middle">localStorage</text>
+            <text class="sub" x="400" y="45" text-anchor="middle">key consent</text>
+            <rect class="object" x="490" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="560" y="29" text-anchor="middle">Banner</text>
+            <text class="sub" x="560" y="45" text-anchor="middle">· Cookie settings</text>
+            <rect class="object" x="650" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="720" y="29" text-anchor="middle">Ga4Start</text>
+            <text class="sub" x="720" y="45" text-anchor="middle">lib/ga4.ts</text>
+            <rect class="object" x="810" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="880" y="29" text-anchor="middle">Google</text>
+            <text class="sub" x="880" y="45" text-anchor="middle">gtag.js · collect</text>
+            <line class="lane" x1="80" y1="54" x2="80" y2="630" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="240" y1="54" x2="240" y2="630" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="400" y1="54" x2="400" y2="630" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="560" y1="54" x2="560" y2="630" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="720" y1="54" x2="720" y2="630" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="880" y1="54" x2="880" y2="630" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <rect class="lane" x="640" y="398" width="330" height="52" fill="none" stroke="#d6d3cb" />
+            <text class="label" x="648" y="414">loop [each in-site navigation]</text>
+            <rect class="lane" x="470" y="462" width="500" height="160" fill="none" stroke="#d6d3cb" />
+            <text class="label" x="478" y="478">opt [later: Cookie settings → No thanks]</text>
+          </g>
+
+          <g data-step="1">
+            <path class="flow" d="M80 90 H238" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-cs)" />
+            <text class="label" x="160" y="83" text-anchor="middle">same HTML for all</text>
+          </g>
+          <g data-step="2">
+            <path class="flow" d="M240 130 H398" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-cs)" />
+            <text class="label" x="320" y="123" text-anchor="middle">getItem("consent")</text>
+          </g>
+          <g data-step="3">
+            <path class="flow dashed" d="M400 170 H242" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-cs)" />
+            <text class="label" x="320" y="163" text-anchor="middle">none · expired · other v</text>
+          </g>
+          <g data-step="4">
+            <path class="flow" d="M240 210 H558" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-cs)" />
+            <text class="label" x="400" y="203" text-anchor="middle">[no GPC] data-consent-ask on &lt;html&gt; → CSS shows it</text>
+          </g>
+          <g data-step="5">
+            <path class="flow" d="M560 250 H402" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-cs)" />
+            <text class="label" x="480" y="243" text-anchor="middle">{ v: 1, granted, at }</text>
+          </g>
+          <g data-step="6">
+            <path class="flow" d="M560 290 H718" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-cs)" />
+            <text class="label" x="640" y="283" text-anchor="middle">consentchange</text>
+          </g>
+          <g data-step="7">
+            <path class="flow" d="M720 330 H878" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-cs)" />
+            <text class="label" x="800" y="323" text-anchor="middle">load + idle: gtag.js</text>
+          </g>
+          <g data-step="8">
+            <path class="flow" d="M720 370 H878" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-cs)" />
+            <text class="label" x="800" y="363" text-anchor="middle">page_view · path only</text>
+          </g>
+          <g data-step="9">
+            <path class="flow" d="M720 436 H878" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-cs)" />
+            <text class="label" x="800" y="429" text-anchor="middle">page_view, new title</text>
+          </g>
+          <g data-step="10">
+            <path class="flow" d="M560 510 H402" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-cs)" />
+            <text class="label" x="480" y="503" text-anchor="middle">{ v: 1, denied, at }</text>
+          </g>
+          <g data-step="11">
+            <path class="flow" d="M560 550 H718" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-cs)" />
+            <text class="label" x="640" y="543" text-anchor="middle">consentchange</text>
+          </g>
+          <g data-step="12">
+            <path class="flow" d="M720 576 H770 V604 H722" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-cs)" />
+            <text class="label" x="780" y="586">stopGa4: ga-disable,</text>
+            <text class="label" x="780" y="600">delete _ga cookies</text>
+          </g>
+        </svg>
+        <figcaption>
+          Boxes across the top are the participants, all in the Player's browser except the web
+          server and Google; dashed vertical lines are their lifelines. Solid arrows are calls or
+          events, the dashed arrow is an answer, and the bent arrow is a call a participant makes on
+          itself. Time runs top to bottom. The <code>loop</code> frame repeats; the
+          <code>opt</code> frame happens only if the Player withdraws.
+        </figcaption>
+        <ol class="steps">
+          <li>
+            <b>The web server sends the page.</b> Every visitor gets the same bytes: the banner is
+            in the HTML, hidden, and the flag script (<code>ConsentFlag</code>) sits in the head.
+            The server never sees the choice, so public pages stay cacheable (ADR 0011).
+          </li>
+          <li>
+            <b>Before first paint, the flag script reads the <code>consent</code> key</b> from
+            <code>localStorage</code>. It is a tiny inline script, like the signed-in and recent
+            Games flags, so nothing waits for React.
+          </li>
+          <li>
+            <b>No valid choice comes back:</b> nothing stored, a record older than one calendar
+            year from its <code>at</code>, a missing date, or a version other than
+            <code>v: 1</code>. Blocked storage counts the same.
+          </li>
+          <li>
+            <b>With no Global Privacy Control signal, the script sets
+            <code>data-consent-ask</code> on <code>&lt;html&gt;</code></b> and CSS shows the
+            banner: a floating card above the tab bar on public pages, in the page flow under the
+            title row on a Game page, never on admin pages. A footer spacer shows with it, so
+            nothing shifts. With the signal on, the script does nothing and the choice reads as
+            "No thanks".
+          </li>
+          <li>
+            <b>The Player presses "Allow analytics".</b> <code>writeConsent</code> stores
+            <code>{ v: 1, analytics: "granted", at }</code> and the banner hides at once
+            (<code>stopAsking</code>). The install offer waits for a later page load.
+            "No thanks" stores <code>denied</code> instead and the flow ends here: nothing is
+            sent to Google.
+          </li>
+          <li>
+            <b>The write fires <code>consentchange</code> on <code>window</code>.</b>
+            <code>Ga4Start</code>, mounted in the root layout, listens and re-reads the choice. A
+            returning Player with <code>granted</code> already stored skips steps 2–6.
+          </li>
+          <li>
+            <b>After <code>load</code>, when the browser is idle</b> (the same start as Sentry),
+            <code>startGa4</code> sets the consent default (analytics granted, every ad key
+            denied), configures GA4 with no automatic page view, Google signals and ad
+            personalisation off, and adds Google's <code>gtag.js</code>. It re-checks the choice
+            first, so a quick "yes then no" never loads it.
+          </li>
+          <li>
+            <b>One page view goes to Google</b> with <code>page_location</code> = origin + path,
+            <code>page_title</code> and a path-only <code>page_referrer</code>. No query string or
+            hash, no user id, no Account and no custom events.
+          </li>
+          <li>
+            <b>Each in-site navigation sends one more page view</b> when the pathname changes. It
+            waits for the new page's title (up to 2 seconds). A change of query only, or a move
+            into the admin path, sends nothing.
+          </li>
+          <li>
+            <b>Later, the Player opens Cookie settings in the footer and picks "No thanks".</b>
+            The panel shows the current answer and its date, and the choice applies at once:
+            <code>{ v: 1, analytics: "denied", at }</code> is stored.
+          </li>
+          <li>
+            <b>The write fires <code>consentchange</code> again</b>, and <code>Ga4Start</code>
+            sees a choice that is not <code>granted</code>.
+          </li>
+          <li>
+            <b><code>stopGa4</code> stops GA4 without a reload:</b> it sets
+            <code>window['ga-disable-&lt;ID&gt;']</code>, updates GA4 consent to denied, and
+            deletes the <code>_ga</code> and <code>_ga_&lt;container&gt;</code> cookies on the
+            host and every parent domain. <code>gtag.js</code> stays in memory until the next full
+            load but sends nothing. Allowing again clears the flag and resumes.
+          </li>
+        </ol>
+      </figure>
+
+      <h2>2. The Consent choice on one device</h2>
+      <figure class="diagram" data-animated>
+        <svg
+          viewBox="0 0 940 340"
+          role="img"
+          aria-label="State machine: a first visit without Global Privacy Control starts in Not chosen, where the banner shows; with the signal it starts in Declined and no banner shows. Allow analytics moves Not chosen to Allowed and starts GA4; No thanks moves it to Declined. Cookie settings switches between Allowed and Declined. A year after the choice, or a version change, returns either state to Not chosen."
+        >
+          <defs>
+            <marker id="arrow-st" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="currentColor" />
+            </marker>
+          </defs>
+
+          <circle class="solid" cx="30" cy="170" r="10" fill="#1d1d1f" stroke="#1d1d1f" />
+          <rect class="box" x="200" y="148" width="160" height="44" rx="12" fill="#fff" stroke="#1d1d1f" />
+          <text class="name" x="280" y="167" text-anchor="middle">Not chosen</text>
+          <text class="sub" x="280" y="183" text-anchor="middle">unset · banner shows</text>
+          <rect class="box" x="540" y="50" width="160" height="44" rx="12" fill="#fff" stroke="#1d1d1f" />
+          <text class="name" x="620" y="69" text-anchor="middle">Allowed</text>
+          <text class="sub" x="620" y="85" text-anchor="middle">granted · GA4 runs</text>
+          <rect class="box" x="540" y="246" width="160" height="44" rx="12" fill="#fff" stroke="#1d1d1f" />
+          <text class="name" x="620" y="265" text-anchor="middle">Declined</text>
+          <text class="sub" x="620" y="281" text-anchor="middle">denied · GA4 off</text>
+
+          <g data-step="1">
+            <path class="flow" d="M40 170 H198" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-st)" />
+            <text class="label" x="120" y="162" text-anchor="middle">first visit</text>
+            <text class="label" x="120" y="186" text-anchor="middle">[no GPC]</text>
+          </g>
+          <g data-step="2">
+            <path class="flow" d="M30 180 V316 H660 V292" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-st)" />
+            <text class="label" x="200" y="308" text-anchor="middle">first visit [GPC on] / no banner</text>
+          </g>
+          <g data-step="3">
+            <path class="flow" d="M360 160 L538 80" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-st)" />
+            <text class="label" x="440" y="100" text-anchor="end">Allow analytics</text>
+            <text class="label" x="440" y="114" text-anchor="end">/ start GA4</text>
+          </g>
+          <g data-step="4">
+            <path class="flow" d="M360 180 L538 252" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-st)" />
+            <text class="label" x="470" y="200" text-anchor="start">No thanks</text>
+          </g>
+          <g data-step="5">
+            <path class="flow" d="M700 72 H760 V268 H702" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-st)" />
+            <text class="label" x="770" y="164">Cookie settings:</text>
+            <text class="label" x="770" y="178">No thanks / stopGa4</text>
+          </g>
+          <g data-step="6">
+            <path class="flow" d="M620 244 V96" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-st)" />
+            <text class="label" x="628" y="164">Cookie settings:</text>
+            <text class="label" x="628" y="178">Allow / start GA4</text>
+          </g>
+          <g data-step="7">
+            <path class="flow dashed" d="M540 60 H300 V146" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-st)" />
+            <path class="flow dashed" d="M540 268 H300 V194" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-st)" />
+            <text class="label" x="420" y="52" text-anchor="middle">a year after at, or v changed</text>
+            <text class="label" x="420" y="262" text-anchor="middle">a year after at, or v changed</text>
+          </g>
+        </svg>
+        <figcaption>
+          Rounded boxes are states of the stored Consent choice; the filled circle is the first
+          visit. Arrows are transitions labelled <code>event [guard] / action</code>. Dashed
+          arrows happen by themselves, when the stored record stops being valid.
+        </figcaption>
+        <ol class="steps">
+          <li>
+            <b>A first visit without Global Privacy Control starts in Not chosen.</b> The flag
+            script shows the banner. Ignoring it keeps the device here, and analytics stays off:
+            silence is never a yes. Blocked storage also stays here; an answer then hides the
+            banner for that page view only.
+          </li>
+          <li>
+            <b>A first visit with Global Privacy Control reads as Declined</b> without a banner.
+            Nothing is stored, so the signal is a default, not a lock: Cookie settings says the browser
+            sends Global Privacy Control and can still opt in. A stored choice always
+            wins over the signal.
+          </li>
+          <li>
+            <b>"Allow analytics" stores <code>granted</code></b> and GA4 starts once the page has
+            loaded and the browser is idle.
+          </li>
+          <li>
+            <b>"No thanks" stores <code>denied</code>.</b> The banner does not come back on the
+            next page or the next visit, and no request ever goes to Google.
+          </li>
+          <li>
+            <b>Cookie settings → "No thanks" withdraws.</b> GA4 stops on the spot and its cookies
+            are deleted, with no reload.
+          </li>
+          <li>
+            <b>Cookie settings → "Allow analytics" opts in from Declined</b>, GPC included. GA4
+            starts in the same page and sends a page view; if it had already run on this page, it
+            only resumes, with no extra page view.
+          </li>
+          <li>
+            <b>A choice lasts one calendar year from its <code>at</code> date (UTC).</b> After that,
+            or when the stored version differs (ads will raise <code>v</code> to 2 with a new
+            purpose), the record reads as unset and the banner asks again.
+          </li>
+        </ol>
+      </figure>
+    </main>
+    <script src="assets/player.js"></script>
+  </body>
+</html>
