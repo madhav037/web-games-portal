@@ -9,11 +9,22 @@ import type { ObjectStorage } from './object-storage.js';
 import { resizeThumbnail } from './resize-thumbnail.js';
 
 const immutable = 'public, max-age=31536000, immutable';
-const downloadTimeoutMs = 20_000;
+const maxRedirects = 3;
+const maxImageBytes = 10 * 1024 * 1024;
 
 const logger = new Logger('Thumbnails');
 
-type Outcome = 'copied' | 'skipped' | 'failed';
+export type ThumbnailCopyOutcome = 'copied' | 'skipped' | 'failed';
+
+export interface CopyOptions {
+  imageOrigin?: string;
+  downloadTimeoutMs?: number;
+}
+
+export interface CopyResult {
+  gameSlugs: string[];
+  counts: Record<ThumbnailCopyOutcome, number>;
+}
 
 interface CopiedGame {
   id: string;
@@ -29,15 +40,56 @@ export function imageOriginOverride(env: Env, feedName: string): string | undefi
   return overrides[feedName] || undefined;
 }
 
-async function download(href: string, origin: string | undefined): Promise<Uint8Array> {
-  const response = await fetch(origin ? withOrigin(href, origin) : href, {
-    signal: AbortSignal.timeout(downloadTimeoutMs),
-  });
-  if (!response.ok) {
-    await response.body?.cancel();
-    throw new Error(`Feed image answered HTTP ${response.status}`);
+async function download(
+  href: string,
+  imageOrigin: string | undefined,
+  timeoutMs: number,
+): Promise<Uint8Array> {
+  if (new URL(href).protocol !== 'https:') {
+    throw new Error('Feed image URL is not https');
   }
-  return new Uint8Array(await response.arrayBuffer());
+  const allowedProtocol = imageOrigin ? new URL(imageOrigin).protocol : 'https:';
+  const signal = AbortSignal.timeout(timeoutMs);
+  let url = imageOrigin ? withOrigin(href, imageOrigin) : new URL(href);
+  for (let redirects = 0; redirects <= maxRedirects; redirects++) {
+    if (url.protocol !== allowedProtocol) {
+      throw new Error('Feed image redirected away from https');
+    }
+    const response = await fetch(url, { signal, redirect: 'manual' });
+    const location = response.headers.get('location');
+    if (response.status < 300 || response.status >= 400 || !location) {
+      return readImage(response);
+    }
+    await response.body?.cancel();
+    url = new URL(location, url);
+  }
+  throw new Error(`Feed image redirected more than ${maxRedirects} times`);
+}
+
+async function readImage(response: Response): Promise<Uint8Array> {
+  const contentType = response.headers.get('content-type')?.toLowerCase() ?? '';
+  const declaredBytes = Number(response.headers.get('content-length') ?? 0);
+  const refusal = !response.ok
+    ? `Feed image answered HTTP ${response.status}`
+    : !contentType.startsWith('image/')
+      ? 'Feed image is not an image'
+      : declaredBytes > maxImageBytes
+        ? 'Feed image is too large'
+        : undefined;
+  if (refusal || !response.body) {
+    await response.body?.cancel();
+    throw new Error(refusal ?? 'Feed image has no body');
+  }
+  const chunks: Uint8Array[] = [];
+  let bytes = 0;
+  for await (const chunk of response.body) {
+    bytes += chunk.byteLength;
+    if (bytes > maxImageBytes) {
+      throw new Error('Feed image is too large');
+    }
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
 }
 
 async function upload(storage: ObjectStorage, key: string, source: Uint8Array): Promise<void> {
@@ -58,12 +110,12 @@ async function copyGame(
   prisma: PrismaClient,
   storage: ObjectStorage,
   game: CopiedGame,
-  imageOrigin: string | undefined,
-): Promise<{ outcome: Outcome; keyed: boolean }> {
+  { imageOrigin, downloadTimeoutMs = 20_000 }: CopyOptions,
+): Promise<{ outcome: ThumbnailCopyOutcome; keyed: boolean }> {
   const key = thumbnailKey(game.slug, game.thumbnailUrl);
   const stored = await storage.head(thumbnailFile(key, 1280));
   if (!stored) {
-    await upload(storage, key, await download(game.thumbnailUrl, imageOrigin));
+    await upload(storage, key, await download(game.thumbnailUrl, imageOrigin, downloadTimeoutMs));
   }
   const { count } = await prisma.game.updateMany({
     where: { id: game.id, thumbnailUrl: game.thumbnailUrl },
@@ -76,8 +128,8 @@ export async function copyThumbnails(
   prisma: PrismaClient,
   storage: ObjectStorage,
   feedName: string,
-  imageOrigin: string | undefined,
-): Promise<string[]> {
+  options: CopyOptions,
+): Promise<CopyResult> {
   const startedAt = Date.now();
   const games = await prisma.game.findMany({
     where: { feed: { name: feedName }, status: 'active', thumbnailKey: null },
@@ -85,7 +137,7 @@ export async function copyThumbnails(
     orderBy: { publishedAt: 'desc' },
   });
   const results = await inBatches(games, (game) =>
-    copyGame(prisma, storage, game, imageOrigin).catch(() => ({
+    copyGame(prisma, storage, game, options).catch(() => ({
       outcome: 'failed' as const,
       keyed: false,
     })),
@@ -105,8 +157,9 @@ export async function copyThumbnails(
   } else {
     logger.log(fields);
   }
-  return games
+  const gameSlugs = games
     .filter((_, index) => results[index]?.keyed)
     .map(({ slug }) => slug)
     .sort();
+  return { gameSlugs, counts };
 }
