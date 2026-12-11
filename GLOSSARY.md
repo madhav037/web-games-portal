@@ -151,3 +151,19 @@ _Avoid_: Moderator, editor, staff, superuser
 **Action log**:
 The record of every change an Admin made: which Admin, what they did, to which Game, and when. It holds no text, email or before-and-after copy.
 _Avoid_: Audit trail, history (that is a Player's Recently played)
+
+**Origin**:
+Our own servers that Cloudflare fetches from when a page or API answer is not in its cache. Players never reach the Origin directly.
+_Avoid_: Backend server, box, host (a host is the company we rent the Origin from)
+
+**Release**:
+One set of web, api and worker images built from one git commit and tagged with that commit's SHA, which is also the release name Sentry shows.
+_Avoid_: Version, build
+
+**Deploy**:
+Putting a Release onto the Origin: migrations run first as a one-off step, then each service restarts on the new images one at a time.
+_Avoid_: Push, ship, publish
+
+**Rollback**:
+A Deploy of the previous Release after a failed health check or by one command. Migrations are never undone; they stay backward-compatible so the previous Release still works.
+_Avoid_: Revert (that is a git operation)
