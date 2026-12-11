@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   readApiBaseUrl,
   readCatalogRevalidateSeconds,
+  readContactEmail,
   readIndexNowKey,
   readRevalidateSecret,
   readSiteIndexing,
@@ -130,5 +131,37 @@ describe('Sentry environment', () => {
     expect(readSentryEnvironment(undefined)).toBe('development');
     expect(readSentryEnvironment('')).toBe('development');
     expect(readSentryEnvironment('production')).toBe('production');
+  });
+});
+
+describe('Contact address check', () => {
+  it('is unset when missing or empty while indexing is off', () => {
+    expect(readContactEmail(undefined, false)).toBeUndefined();
+    expect(readContactEmail('', false)).toBeUndefined();
+  });
+
+  it('accepts a plain email address', () => {
+    expect(readContactEmail('hello@games.example.com', true)).toBe('hello@games.example.com');
+  });
+
+  it('refuses a value that is not a plain email address', () => {
+    for (const value of [
+      'hello',
+      'hello@example',
+      '@example.com',
+      'a b@example.com',
+      'mailto:a@b.co',
+    ]) {
+      expect(() => readContactEmail(value, false)).toThrow(
+        /CONTACT_EMAIL must be an email address/,
+      );
+    }
+  });
+
+  it('refuses a missing value while indexing is on', () => {
+    expect(() => readContactEmail(undefined, true)).toThrow(
+      /CONTACT_EMAIL is required when SITE_INDEXING=on/,
+    );
+    expect(() => readContactEmail('', true)).toThrow(/CONTACT_EMAIL is required/);
   });
 });

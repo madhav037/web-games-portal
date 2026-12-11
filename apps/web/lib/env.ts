@@ -23,6 +23,25 @@ export function readSiteIndexing(value: string | undefined): boolean {
   throw new Error(`SITE_INDEXING must be on or off, got: ${JSON.stringify(value)}`);
 }
 
+const plainEmail = /^[^\s@:]+@[^\s@.]+(\.[^\s@.]+)+$/;
+
+export function readContactEmail(value: string | undefined, indexing: boolean): string | undefined {
+  if (!value) {
+    if (indexing) {
+      throw new Error(
+        'CONTACT_EMAIL is required when SITE_INDEXING=on, so the Legal pages show a way to reach us (see apps/web/.env.example)',
+      );
+    }
+    return undefined;
+  }
+  if (!plainEmail.test(value)) {
+    throw new Error(
+      `CONTACT_EMAIL must be an email address such as hello@example.com, got: ${JSON.stringify(value)}`,
+    );
+  }
+  return value;
+}
+
 const defaultCatalogRevalidateSeconds = 600;
 
 export function readCatalogRevalidateSeconds(value: string | undefined): number {
