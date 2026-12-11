@@ -57,10 +57,11 @@ PORT=3001 WEB_ORIGIN=http://localhost:3000 RESEND_BASE_URL=http://127.0.0.1:3003
   GOOGLE_AUTHORIZATION_URL=$fake_google/o/oauth2/v2/auth GOOGLE_TOKEN_URL=$fake_google/token GOOGLE_USERINFO_URL=$fake_google/v1/userinfo \
   ADMIN_TOTP_KEY=$admin_totp_key node apps/api/dist/main.js >"$logs/api.log" 2>&1 &
 echo $! >"$logs/api.pid"
-PLAYGAMA_EXPORT_URL=http://127.0.0.1:3002/ PLAYGAMA_GAME_ORIGIN=http://127.0.0.1:3002 node apps/worker/dist/main.js >"$logs/worker.log" 2>&1 &
 cp -r apps/web/.next/static apps/web/.next/standalone/apps/web/.next/
 cp -r apps/web/public apps/web/.next/standalone/apps/web/
 bash infra/ci/start-web.sh
+PLAYGAMA_EXPORT_URL=http://127.0.0.1:3002/ PLAYGAMA_GAME_ORIGIN=http://127.0.0.1:3002 WEB_INTERNAL_URL=http://localhost:3000 REVALIDATE_SECRET="${REVALIDATE_SECRET:-}" \
+  node apps/worker/dist/main.js >"$logs/worker.log" 2>&1 &
 
 wait_until "feed-sync to fill the Catalog with $sample_games Playgama and $gamepix_ordinary_games GamePix Games" catalog_filled
 wait_until "web on port 3000" web_up
