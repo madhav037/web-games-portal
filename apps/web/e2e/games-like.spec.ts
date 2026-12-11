@@ -12,7 +12,8 @@ async function tileValleyAnswer(request: APIRequestContext) {
   return ((await response.json()) as { data: GamesLike }).data;
 }
 
-const closeMatches = (page: Page) => page.getByRole('list', { name: 'Close matches' });
+const closeMatches = (page: Page) =>
+  page.getByRole('main').getByRole('link').filter({ hasText: 'Shares ' });
 
 function browseMoreHrefs({ game }: GamesLike): string[] {
   return [
@@ -43,8 +44,9 @@ test.describe('without JavaScript', () => {
       'href',
       '/game/tile-valley',
     );
-    const tiles = closeMatches(page).getByRole('link');
+    const tiles = closeMatches(page);
     await expect(tiles).toHaveCount(matches.length);
+    await expect(tiles.first()).toContainText('Closest match');
     for (const [index, { slug, title }] of matches.entries()) {
       await expect(tiles.nth(index)).toHaveAttribute('href', `/game/${slug}`);
       await expect(tiles.nth(index)).toContainText(title);
@@ -60,17 +62,22 @@ test.describe('without JavaScript', () => {
 
     await page.goto('/games-like/tile-valley');
 
-    const tiles = closeMatches(page).getByRole('link');
+    const tiles = closeMatches(page);
     for (const [index, game] of games.entries()) {
-      const shared = [...game.sharedCategories, ...game.sharedTags].map(({ name }) => name);
+      const categories = game.sharedCategories.map(({ name }) => name).join(', ');
+      const tags = game.sharedTags.map(({ name }) => name).join(', ');
+      const shared = [categories, tags].filter(Boolean).join(' · ');
       expect(shared.length, game.slug).toBeGreaterThan(0);
+      if (categories) {
+        await expect(tiles.nth(index).locator('b')).toHaveText(categories);
+      }
       const where =
         game.playsOnPhone && game.playsOnPc
           ? devices.both
           : game.playsOnPhone
             ? devices.phone
             : devices.pc;
-      await expect(tiles.nth(index)).toContainText(`Shares ${shared.join(', ')} · ${where}`);
+      await expect(tiles.nth(index)).toContainText(`Shares ${shared}${where}`);
     }
   });
 
@@ -84,7 +91,7 @@ test.describe('without JavaScript', () => {
 
     await page.goto('/games-like/tile-valley');
 
-    const sentence = page.getByRole('main').locator('header p').first();
+    const sentence = page.getByRole('main').locator('header p');
     await expect(sentence).toHaveText(answerSentence(answer));
     await expect(sentence).toContainText(
       `The closest matches to Tile Valley on Playnest are ${new Intl.ListFormat('en').format(firstThree)}: they share its `,
@@ -114,9 +121,15 @@ test.describe('without JavaScript', () => {
       anchors.map((anchor) => anchor.getAttribute('href')),
     );
     expect(hrefs).toEqual(browseMoreHrefs(answer));
+    await expect(links).toHaveText([
+      ...answer.game.categories.map(({ name }) => name),
+      ...answer.game.tags
+        .filter(({ gameCount }) => gameCount >= minIndexableTagGames)
+        .map(({ name }) => `${name.charAt(0).toUpperCase()}${name.slice(1)} games`),
+    ]);
   });
 
-  test('the page holds only the heading, the answer, the way back, the list and Browse more', async ({
+  test('the page holds only the heading with the way back and the answer, the closest match, the others and Browse more', async ({
     page,
     request,
   }) => {
@@ -125,10 +138,14 @@ test.describe('without JavaScript', () => {
     await page.goto('/games-like/tile-valley');
 
     const main = page.getByRole('main');
-    await expect(main.getByRole('heading')).toHaveText(['Games like Tile Valley', 'Browse more']);
-    await expect(main.locator('p')).toHaveText([answerSentence(answer), 'Back to Tile Valley']);
+    await expect(main.getByRole('heading')).toHaveText([
+      'Games like Tile Valley',
+      'Also close',
+      'Browse more',
+    ]);
+    await expect(main.locator('p')).toHaveText([answerSentence(answer)]);
     await expect(main.getByRole('list')).toHaveCount(2);
-    await expect(main.locator(':scope > *')).toHaveCount(3);
+    await expect(main.locator(':scope > :not(script)')).toHaveCount(4);
     await expect(main.locator('details, dl, table, article, aside, blockquote')).toHaveCount(0);
   });
 });
@@ -146,13 +163,14 @@ test('the keyboard reaches every tile and Browse more link, and each tile is rea
 
   await page.goto('/games-like/tile-valley');
 
-  const tiles = closeMatches(page).getByRole('link');
+  const tiles = closeMatches(page);
   for (const [index, { title }] of answer.games.entries()) {
     await expect(tiles.nth(index)).toHaveAccessibleName(
-      new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*Shares `),
+      new RegExp(
+        `^${index === 0 ? 'Closest match\\s*' : ''}${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*Shares `,
+      ),
     );
   }
-  await page.getByRole('heading', { level: 1 }).click();
   const reached: string[] = [];
   for (let press = 0; press < 200 && reached.length < expected.length; press += 1) {
     await page.keyboard.press('Tab');

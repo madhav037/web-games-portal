@@ -112,8 +112,8 @@ test('a Games like page trails Home, the Game and itself, and lists the Games it
   await page.goto('/games-like/tile-valley');
   const shown = await page
     .getByRole('main')
-    .getByRole('list')
     .getByRole('link')
+    .filter({ hasText: 'Shares ' })
     .evaluateAll((links) => links.map((link) => (link as HTMLAnchorElement).href));
   expect(shown.length).toBeGreaterThan(0);
   expect(itemsOf(nodeOf(graph, 'ItemList')).map(({ position, url }) => [position, url])).toEqual(

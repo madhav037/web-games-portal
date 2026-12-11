@@ -5,6 +5,7 @@ import { soundFontVariable } from '../../lib/sound-font';
 import { thumbnailSrcSet } from '../ui/game-tile';
 import { SectionHeading } from '../ui/section-heading';
 import { SectionSubline } from '../ui/section-subline';
+import { SeeAll } from '../ui/see-all';
 
 const sides = {
   p1: {
@@ -82,7 +83,7 @@ export function TwoPlayerPanel({ games }: { games: Game[] }) {
   if (games.length < 2) return null;
   return (
     <section aria-labelledby="two-players" className="min-w-0 flex-[1_1_380px]">
-      <SectionHeading id="two-players" seeAllHref={twoPlayerPath}>
+      <SectionHeading id="two-players" action={<SeeAll href={twoPlayerPath} />}>
         Two players, one screen
       </SectionHeading>
       <SectionSubline>Grab a friend and play side by side.</SectionSubline>

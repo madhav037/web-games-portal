@@ -16,6 +16,9 @@ export const minIndexableTagGames = 3;
 export const isIndexableTag = ({ gameCount }: Pick<Tag, 'gameCount'>) =>
   gameCount >= minIndexableTagGames;
 
+export const tagTitle = ({ name }: Pick<Tag, 'name'>) =>
+  `${name.charAt(0).toUpperCase()}${name.slice(1)} games`;
+
 const aiSearchCrawlers = [
   'OAI-SearchBot',
   'ChatGPT-User',

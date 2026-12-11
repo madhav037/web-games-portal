@@ -22,11 +22,34 @@ for (const [slug, title, atLeast, atMost] of [
     await page.goto(`/games-like/${slug}`);
 
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Games like ${title}`);
-    await expect(page.getByRole('list', { name: 'Close matches' }).getByRole('link')).toHaveCount(
-      data.games.length,
-    );
+    await expect(
+      page.getByRole('main').getByRole('link').filter({ hasText: 'Shares ' }),
+    ).toHaveCount(data.games.length);
   });
 }
+
+test('the Game page of a Game with 8 or more close matches links its Games like page beside More games like this', async ({
+  page,
+}) => {
+  await page.goto('/game/tile-valley');
+
+  const section = page.getByRole('region', { name: 'More games like this' });
+  const link = section.getByRole('link', { name: 'See all games like Tile Valley' });
+  await expect(link).toHaveAttribute('href', '/games-like/tile-valley');
+  await link.focus();
+  await expect(link).toBeFocused();
+  await expect(link).toHaveCSS('outline-style', 'solid');
+});
+
+test('the Game page of a Game with 1 to 7 close matches does not link a Games like page', async ({
+  page,
+}) => {
+  await page.goto('/game/golf-orbit');
+
+  await expect(page.getByRole('region', { name: 'More games like this' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^See all games like/ })).toHaveCount(0);
+  await expect(page.locator('a[href^="/games-like/"]')).toHaveCount(0);
+});
 
 for (const [slug, robots] of [
   ['tile-valley', 'index, follow'],

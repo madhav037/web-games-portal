@@ -1,6 +1,6 @@
 import type { GamesLike, GamesLikeItem } from '@wgp/api-contract';
 import { describe, expect, it } from 'vitest';
-import { answerSentence, browseMoreLinks, sharesLine } from './games-like';
+import { answerSentence, browseMoreLinks, matchFacts } from './games-like';
 
 const puzzle = { slug: 'puzzle', name: 'Puzzle' } as const;
 const boardCard = { slug: 'board-card', name: 'Board & Card' } as const;
@@ -93,40 +93,48 @@ describe('answerSentence', () => {
   });
 });
 
-describe('sharesLine', () => {
-  it('lists every shared Category, the shared Tags and the phone and PC fact', () => {
+describe('matchFacts', () => {
+  it('lists every shared Category apart from the shared Tags, and the phone and PC fact', () => {
     expect(
-      sharesLine(
+      matchFacts(
         match('Tile Trip', { sharedCategories: [boardCard, puzzle], sharedTags: [mahjong, tiles] }),
       ),
-    ).toBe('Shares Board & Card, Puzzle, Mahjong, Tiles · Phone and PC');
+    ).toEqual({
+      categories: 'Board & Card, Puzzle',
+      tags: 'Mahjong, Tiles',
+      devices: 'Phone and PC',
+    });
   });
 
-  it('leaves out the device fact when the Game plays on neither', () => {
+  it('leaves out what the Game does not share and the device fact when it plays on neither', () => {
     expect(
-      sharesLine(
+      matchFacts(
         match('Tile Trip', { sharedCategories: [], playsOnPhone: false, playsOnPc: false }),
       ),
-    ).toBe('Shares Tiles');
+    ).toEqual({ categories: null, tags: 'Tiles', devices: null });
+    expect(matchFacts(match('Tile Trip', { sharedTags: [] }))).toMatchObject({
+      categories: 'Puzzle',
+      tags: null,
+    });
   });
 
   it('uses the Game page wording for phone-only and PC-only Games', () => {
-    expect(sharesLine(match('Tile Trip', { playsOnPc: false }))).toBe(
-      'Shares Puzzle, Tiles · Phone and tablet',
-    );
-    expect(sharesLine(match('Tile Trip', { playsOnPhone: false }))).toBe(
-      'Shares Puzzle, Tiles · PC only',
-    );
+    expect(matchFacts(match('Tile Trip', { playsOnPc: false })).devices).toBe('Phone and tablet');
+    expect(matchFacts(match('Tile Trip', { playsOnPhone: false })).devices).toBe('PC only');
   });
 });
 
 describe('browseMoreLinks', () => {
-  it('links every Category of the Game and only its indexable Tags', () => {
-    expect(browseMoreLinks(gamesLike([match('Tile Trip')]).game)).toEqual([
-      { href: '/category/board-card', name: 'Board & Card' },
-      { href: '/category/puzzle', name: 'Puzzle' },
-      { href: '/tag/relaxing', name: 'Relaxing' },
-      { href: '/tag/tiles', name: 'Tiles' },
-    ]);
+  it('links every Category of the Game and only its indexable Tags, by their Tag page titles', () => {
+    expect(browseMoreLinks(gamesLike([match('Tile Trip')]).game)).toEqual({
+      categories: [
+        { href: '/category/board-card', slug: 'board-card', name: 'Board & Card' },
+        { href: '/category/puzzle', slug: 'puzzle', name: 'Puzzle' },
+      ],
+      tags: [
+        { href: '/tag/relaxing', name: 'Relaxing games' },
+        { href: '/tag/tiles', name: 'Tiles games' },
+      ],
+    });
   });
 });

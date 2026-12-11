@@ -1,10 +1,16 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import { ClosestMatch } from '../../../components/games-like/closest-match';
+import { GamesLikeHeader } from '../../../components/games-like/games-like-header';
+import { MatchFacts } from '../../../components/games-like/match-facts';
+import { Button } from '../../../components/ui/button';
+import { Chip } from '../../../components/ui/chip';
 import { GameGrid } from '../../../components/ui/game-grid';
 import { thumbnailAt } from '../../../components/ui/game-tile';
 import { JsonLd } from '../../../components/ui/json-ld';
+import { SectionHeading } from '../../../components/ui/section-heading';
 import { getGamesLikeOrNotFound } from '../../../lib/games';
-import { answerSentence, browseMoreLinks, sharesLine } from '../../../lib/games-like';
+import { lookOf } from '../../../lib/category-looks';
+import { browseMoreLinks } from '../../../lib/games-like';
 import { gamePath, gamesLikeCopy, gamesLikePath, pageMetadata } from '../../../lib/seo';
 import { listingPageGraph } from '../../../lib/structured-data';
 
@@ -26,6 +32,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 export default async function GamesLikePage({ params }: Params) {
   const gamesLike = await getGamesLikeOrNotFound((await params).slug);
   const { game, games } = gamesLike;
+  const [closest, ...alsoClose] = games;
+  const browse = browseMoreLinks(game);
   return (
     <main className="page-container py-4 md:py-6">
       <JsonLd
@@ -37,26 +45,35 @@ export default async function GamesLikePage({ params }: Params) {
           games,
         )}
       />
-      <header className="mb-5 md:mb-6">
-        <h1 className="text-display-xl">Games like {game.title}</h1>
-        <p className="mt-1.5 max-w-[80ch]">{answerSentence(gamesLike)}</p>
-        <p className="mt-1.5 font-bold text-soft">
-          <Link href={`/game/${game.slug}`} className="underline">
-            Back to {game.title}
-          </Link>
-        </p>
-      </header>
-      <GameGrid games={games} label="Close matches" noteOf={sharesLine} />
+      <GamesLikeHeader gamesLike={gamesLike} />
+      {closest ? <ClosestMatch item={closest} /> : null}
+      {alsoClose.length > 0 ? (
+        <section aria-labelledby="also-close" className="mt-9 md:mt-10">
+          <SectionHeading id="also-close">Also close</SectionHeading>
+          <div className="mt-3.5">
+            <GameGrid
+              games={alsoClose}
+              aboveTheFold={false}
+              noteOf={(item) => <MatchFacts item={item} />}
+            />
+          </div>
+        </section>
+      ) : null}
       <nav aria-labelledby="browse-more" className="mt-10 md:mt-12">
-        <h2 id="browse-more" className="text-display-lg">
-          Browse more
-        </h2>
-        <ul className="mt-2.5 flex flex-wrap gap-x-4 gap-y-2 font-bold">
-          {browseMoreLinks(game).map(({ href, name }) => (
+        <SectionHeading id="browse-more">Browse more</SectionHeading>
+        <ul className="mt-3.5 flex flex-wrap gap-2.5">
+          {browse.categories.map(({ href, slug, name }) => (
             <li key={href}>
-              <Link href={href} className="underline">
+              <Chip href={href} look={lookOf(slug)}>
                 {name}
-              </Link>
+              </Chip>
+            </li>
+          ))}
+          {browse.tags.map(({ href, name }) => (
+            <li key={href}>
+              <Button variant="outline" size="sm" href={href}>
+                {name}
+              </Button>
             </li>
           ))}
         </ul>
