@@ -106,7 +106,7 @@ function afterNewTitle(oldTitle: string | undefined, run: () => void): () => voi
 }
 
 export function sendGa4PageView(path: string): () => void {
-  const { gtag } = window as GtagWindow;
+  const { gtag } = ga4Window();
   if (!gtag) return () => {};
   return afterNewTitle(previous?.title, () => {
     const params = pageViewParams({
