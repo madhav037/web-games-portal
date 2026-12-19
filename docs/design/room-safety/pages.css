@@ -1,0 +1,226 @@
+@import url('../admin/base.css');
+
+.tbl.chat td:first-child {
+  width: auto;
+}
+.state-bar {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 6px 8px;
+  background: var(--color-skeleton);
+  font: 700 0.8125rem/1 var(--font-sans);
+}
+.state-bar a {
+  flex: none;
+  padding: 8px 10px;
+  border-radius: 999px;
+  color: var(--color-ink);
+  text-decoration: none;
+}
+.state-bar a[aria-current='true'] {
+  background: var(--color-bar);
+  color: var(--color-white);
+}
+.embed .state-bar {
+  display: none;
+}
+
+.pill.paused {
+  background: var(--color-sun);
+  color: var(--color-on-brand);
+  border-color: var(--color-on-brand);
+}
+.pill.removed {
+  background: var(--color-bar);
+  color: var(--color-white);
+  border-color: var(--color-bar);
+}
+
+.evidence {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.ev {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  gap: 2px 10px;
+  align-items: center;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 0.9375rem;
+}
+.ev .who {
+  font: 700 0.875rem/1.2 var(--font-display);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ev .txt {
+  overflow-wrap: anywhere;
+}
+.ev time {
+  grid-column: 1;
+  color: var(--color-soft);
+  font-size: 0.75rem;
+}
+.ev .hide-btn {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+}
+.ev.reported {
+  background: var(--color-sun);
+  color: var(--color-on-brand);
+}
+.ev.reported time {
+  color: var(--color-on-brand);
+}
+.ev.gone .txt {
+  color: var(--color-soft);
+  text-decoration: line-through;
+}
+.mini {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 0.875rem;
+  border-width: 2px;
+}
+.confirm {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--color-ground);
+  border: var(--line) solid var(--color-ink);
+  font-weight: 700;
+}
+.decide {
+  display: grid;
+  gap: 10px;
+}
+.decide .group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+}
+.history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 0.9375rem;
+}
+.rcard {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: var(--line) solid var(--color-skeleton);
+  border-radius: var(--radius-lg);
+  background: var(--color-panel);
+}
+.qcards {
+  display: grid;
+  gap: 12px;
+}
+@media (min-width: 768px) {
+  .qcards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.aside-grid {
+  display: grid;
+  gap: 16px;
+}
+@media (min-width: 1024px) {
+  .aside-grid {
+    grid-template-columns: minmax(0, 1fr) 360px;
+    align-items: start;
+  }
+  .aside-grid .sticky {
+    position: sticky;
+    top: 12px;
+    order: 2;
+  }
+}
+.inbox {
+  display: grid;
+  gap: 16px;
+}
+@media (min-width: 1024px) {
+  .inbox {
+    grid-template-columns: 340px minmax(0, 1fr);
+    align-items: start;
+  }
+}
+.action-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  padding: 12px 0;
+  background: var(--color-ground);
+  border-top: var(--line) solid var(--color-ink);
+}
+
+.blocked-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.blocked-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-skeleton);
+}
+.blocked-list .n {
+  flex: 1;
+  min-width: 0;
+  font: 700 1.0625rem/1.2 var(--font-display);
+}
+.setting-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+}
+.setting-row .n {
+  flex: 1;
+  font: 700 1.0625rem/1.2 var(--font-display);
+}
+.name-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.name-chips button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 8px 0 16px;
+  border-radius: 999px;
+  border: var(--line) solid var(--color-ink);
+  background: var(--color-panel);
+  font: 700 1rem/1 var(--font-display);
+}
+.rcard > .pill,
+.card > .pill {
+  justify-self: start;
+}
