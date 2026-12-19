@@ -1,35 +1,36 @@
 'use client';
 
 import type { Game } from '@wgp/api-contract';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { refreshLibrary } from '../../lib/library-mirror';
 import { signedInOnDevice, useSignedIn } from '../../lib/use-signed-in';
 import { useSignInSheet } from '../account/use-sign-in-sheet';
 import { RecentGamesGrid } from '../discovery/recent-games-grid';
 import { Button } from '../ui/button';
-import { Card } from '../ui/card';
 import { EmptyState } from '../ui/empty-state';
 import { GameGrid, GameGridSkeleton } from '../ui/game-grid';
-import { SectionHeading } from '../ui/section-heading';
 
 function SignInCard() {
   const signIn = useSignInSheet();
   return (
-    <section aria-labelledby="library-sign-in">
-      <Card className="flex! flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <div className="flex-[1_1_280px]">
-          <h2 id="library-sign-in" className="text-display-md">
-            Keep your games on every device
-          </h2>
-          <p className="mt-1.5">
-            Sign in to save Favorites and see Recently played on your phone and laptop. Free, no
-            password.
-          </p>
-        </div>
-        <Button variant="ink" onClick={() => signIn.open()}>
-          Sign in
-        </Button>
-      </Card>
+    <section
+      aria-labelledby="library-sign-in"
+      className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-xl p-5 sun-surface md:px-7"
+    >
+      <div className="flex-[1_1_280px]">
+        <h2 id="library-sign-in" className="text-display-md">
+          Keep your games on every device
+        </h2>
+        <p className="mt-1.5">
+          Sign in to save Favorites and see Recently played on your phone and laptop. Free, no
+          password.
+        </p>
+      </div>
+      <Button variant="ink" onClick={() => signIn.open()}>
+        Sign in
+      </Button>
       {signIn.sheet}
     </section>
   );
@@ -53,8 +54,7 @@ function FavoritesSection() {
   }, [signedIn]);
 
   return (
-    <section aria-labelledby="favorites" className="grid gap-4">
-      <SectionHeading id="favorites">Favorites</SectionHeading>
+    <section aria-label="Favorites">
       {favorites.name === 'loading' ? (
         <div aria-busy="true">
           <GameGridSkeleton />
@@ -75,19 +75,51 @@ function FavoritesSection() {
   );
 }
 
+const tabs = [
+  { name: 'recent', label: 'Recently played', href: '/library' },
+  { name: 'favorites', label: 'Favorites', href: '/library?tab=favorites' },
+] as const;
+
+type Tab = (typeof tabs)[number]['name'];
+
 export function LibraryView() {
   return (
-    <div className="grid gap-8">
-      <div className="[html[data-signed-in]_&]:hidden">
-        <SignInCard />
+    <LibraryTabs tab={useSearchParams().get('tab') === 'favorites' ? 'favorites' : 'recent'} />
+  );
+}
+
+export function LibraryTabs({ tab }: { tab: Tab }) {
+  return (
+    <>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <h1 className="text-display-xl">Library</h1>
+        <nav aria-label="Library lists" className="flex gap-1 rounded-full bg-skeleton p-1">
+          {tabs.map(({ name, label, href }) => (
+            <Link
+              key={name}
+              href={href}
+              aria-current={tab === name ? 'page' : undefined}
+              className="inline-flex min-h-11 items-center rounded-full px-4.5 font-display font-bold whitespace-nowrap aria-[current=page]:bg-bar aria-[current=page]:text-white"
+            >
+              {label}
+            </Link>
+          ))}
+        </nav>
       </div>
-      <div className="hidden [html[data-signed-in]_&]:block">
-        <FavoritesSection />
+      <div className="grid gap-4">
+        <div className="[html[data-signed-in]_&]:hidden">
+          <SignInCard />
+        </div>
+        {tab === 'favorites' ? (
+          <div className="hidden [html[data-signed-in]_&]:block">
+            <FavoritesSection />
+          </div>
+        ) : (
+          <section aria-label="Recently played">
+            <RecentGamesGrid />
+          </section>
+        )}
       </div>
-      <section aria-labelledby="recently-played" className="grid gap-4">
-        <SectionHeading id="recently-played">Recently played</SectionHeading>
-        <RecentGamesGrid />
-      </section>
-    </div>
+    </>
   );
 }

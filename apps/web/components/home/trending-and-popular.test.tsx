@@ -20,25 +20,33 @@ function ranked(count: number, prefix: string): RankedGame[] {
 }
 
 const render = (trending: RankedGame[], popular: RankedGame[]) =>
-  renderToStaticMarkup(<TrendingAndPopular trending={trending} popular={popular} />);
+  renderToStaticMarkup(
+    <TrendingAndPopular
+      trending={trending}
+      popular={popular}
+      now={Date.parse('2026-12-19T00:00:00.000Z')}
+    />,
+  );
 
 describe('TrendingAndPopular', () => {
-  it('labels each row by its heading and says what its window is', () => {
-    const html = render(ranked(6, 'hot'), ranked(6, 'top'));
+  it('labels each row by its heading and gives the real total plays of its Games in its window', () => {
+    const html = render(ranked(4, 'hot'), ranked(9, 'top'));
 
     expect(html).toContain('aria-labelledby="trending"');
     expect(html).toContain('<h2 id="trending"');
-    expect(html).toContain('Catching on in the last 2 days');
+    expect(html).toContain('These games: 5,526 plays in the last 2 days');
     expect(html).toContain('aria-labelledby="popular"');
     expect(html).toContain('<h2 id="popular"');
-    expect(html).toContain('Most time played in the last 7 days');
+    expect(html).toContain('These games: 12,456 plays in the last 7 days');
   });
 
-  it('shows each Game with its real play count inside its link', () => {
-    const html = render(ranked(4, 'hot'), []);
+  it('shows each Game as a mosaic tile with no play count on it', () => {
+    const html = render([], ranked(9, 'top'));
 
-    expect(html).toMatch(/<a [^>]*href="\/game\/hot-0".*?hot 0.*?1,380 plays.*?<\/a>/);
-    expect(html).toContain('1,383 plays');
+    expect(html).toMatch(/<a [^>]*href="\/game\/top-0"/);
+    expect(html.match(/href="\/game\//g)).toHaveLength(9);
+    expect(html).toContain('data-big="true"');
+    expect(html).not.toMatch(/<a [^>]*>(?:(?!<\/a>).)*plays/);
   });
 
   it('renders nothing when neither ranking has Games', () => {

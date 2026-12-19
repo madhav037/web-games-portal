@@ -22,15 +22,15 @@ import { notSaved, StatusBubble } from '../ui/status-bubble';
 
 interface Props {
   slug: string;
-  likedPercent: number | null;
   likeIcon: ReactNode;
   dislikeIcon: ReactNode;
+  closeIcon: ReactNode;
 }
 
 const readOwn: AccountRead<RatingValue | null> = async (slug, signal) =>
   (await (await browserApi(signal)).getOwnRatings([slug]))[0]?.value ?? null;
 
-export function RatingButtons({ slug, likedPercent, likeIcon, dislikeIcon }: Props) {
+export function RatingButtons({ slug, likeIcon, dislikeIcon, closeIcon }: Props) {
   const choices = [
     { value: 1, label: 'Like', icon: likeIcon },
     { value: -1, label: 'Dislike', icon: dislikeIcon },
@@ -77,40 +77,36 @@ export function RatingButtons({ slug, likedPercent, likeIcon, dislikeIcon }: Pro
   };
 
   return (
-    <div className="relative flex flex-wrap items-center gap-x-3 max-md:basis-full">
-      <div role="group" aria-label="Rate this game" className="flex gap-2">
+    <>
+      <div role="group" aria-label="Rate this game" className="relative flex gap-2">
         {choices.map(({ value, label, icon }) => (
           <Button
             key={value}
-            variant="outline"
-            size="sm"
+            variant="icon"
+            tone="toggle"
+            aria-label={label}
             aria-pressed={current === value}
             onClick={() => void press(value)}
           >
             {icon}
-            {label}
           </Button>
         ))}
+        <StatusBubble text={failed ? notSaved : ''} />
       </div>
-      {likedPercent === null ? null : (
-        <p className="font-display font-bold">{`${likedPercent}% liked`}</p>
-      )}
-      <p role="status" className="basis-full text-sm text-soft">
+      <div role="status" className="toast-bar">
         {guestLine && !signedIn ? (
-          <>
-            <button
-              type="button"
-              className="min-h-11 font-bold text-ink underline"
-              onClick={() => signIn.open()}
-            >
+          <p className="motion-safe:animate-sheet-up">
+            <button type="button" className="min-h-11 underline" onClick={() => signIn.open()}>
               Sign in
-            </button>{' '}
+            </button>
             so your vote counts
-          </>
+            <Button variant="icon" aria-label="Close" onClick={() => setGuestLine(false)}>
+              {closeIcon}
+            </Button>
+          </p>
         ) : null}
-      </p>
-      <StatusBubble text={failed ? notSaved : ''} />
+      </div>
       {signIn.sheet}
-    </div>
+    </>
   );
 }

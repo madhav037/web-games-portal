@@ -2,13 +2,23 @@ import type { ReactNode } from 'react';
 import { Icon } from '../ui/icon';
 
 export type ActionIcons = Record<
-  'like' | 'dislike' | 'heart' | 'share' | 'shared' | 'report' | 'reason' | 'done' | 'thanks',
+  | 'like'
+  | 'dislike'
+  | 'close'
+  | 'heart'
+  | 'share'
+  | 'shared'
+  | 'report'
+  | 'reason'
+  | 'done'
+  | 'thanks',
   ReactNode
 >;
 
 export const actionIcons: ActionIcons = {
   like: <Icon name="like" size={20} className="in-aria-pressed:fill-current" />,
   dislike: <Icon name="dislike" size={20} className="in-aria-pressed:fill-current" />,
+  close: <Icon name="close" size={20} className="text-white" />,
   heart: (
     <Icon
       name="heart"
