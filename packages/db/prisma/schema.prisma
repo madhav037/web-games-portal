@@ -245,6 +245,7 @@ model ChatMessage {
 
   @@index([roomId, id])
   @@index([userId])
+  @@index([createdAt])
   @@map("chat_messages")
 }
 
