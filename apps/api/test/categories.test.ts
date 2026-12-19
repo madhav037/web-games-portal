@@ -127,6 +127,7 @@ describe('GET /v1/categories', () => {
         name: 'Sports',
         gameCount: 1,
         thumbnailUrl: sports.squareThumbnailUrl ?? sports.thumbnailUrl,
+        thumbnailSrcSet: null,
       });
       expect(bySlug.get('puzzle')?.gameCount).toBe(6);
       const puzzleOnly = await prisma.game.findMany({
@@ -142,6 +143,7 @@ describe('GET /v1/categories', () => {
         name: 'Cooking',
         gameCount: 0,
         thumbnailUrl: null,
+        thumbnailSrcSet: null,
       });
     });
 

@@ -32,6 +32,14 @@ for (const url of ['/game/never-viewed-before-the-outage', '/search?q=outage']) 
   });
 }
 
+test('Surprise me sends the player to Browse', async ({ request }) => {
+  const response = await request.get('/surprise', { maxRedirects: 0 });
+
+  expect(response.status()).toBe(307);
+  expect(response.headers()['location']).toBe('/browse');
+  expect(response.headers()['cache-control']).toBe('no-store');
+});
+
 test('the privacy policy still shows its title and text', async ({ page }) => {
   const response = await page.goto('/privacy');
 

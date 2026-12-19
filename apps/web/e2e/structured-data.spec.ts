@@ -67,7 +67,9 @@ test('a Game page describes the VideoGame and its breadcrumb trail', async ({
 
   const game = nodeOf(graph, 'VideoGame');
   expect(game).toMatchObject({ name: 'Master Chess', url: canonical, isAccessibleForFree: true });
-  expect(game.image).toMatch(/^https:\/\//);
+  expect(game.image).toMatch(
+    /^http:\/\/127\.0\.0\.1:3007\/thumbnails\/thumbnails\/v1\/master-chess\/[0-9a-f]{16}\/share\.jpg$/,
+  );
   const trail = itemsOf(nodeOf(graph, 'BreadcrumbList'));
   expect(trail[0]).toMatchObject({ position: 1, name: 'Home', item: origin });
   expect(trail.at(-1)).toMatchObject({ name: 'Master Chess', item: canonical });
@@ -115,8 +117,12 @@ test('a Games like page trails Home, the Game and itself, and lists the Games it
     .getByRole('link')
     .filter({ hasText: 'Shares ' })
     .evaluateAll((links) => links.map((link) => (link as HTMLAnchorElement).href));
+  const sameView = JSON.parse(
+    (await page.locator('script[type="application/ld+json"]').textContent()) ?? '',
+  ) as { '@graph': Node[] };
   expect(shown.length).toBeGreaterThan(0);
-  expect(itemsOf(nodeOf(graph, 'ItemList')).map(({ position, url }) => [position, url])).toEqual(
-    shown.map((url, index) => [index + 1, url]),
-  );
+  expect(
+    itemsOf(nodeOf(sameView['@graph'], 'ItemList')).map(({ position, url }) => [position, url]),
+  ).toEqual(shown.map((url, index) => [index + 1, url]));
+  expect(itemsOf(nodeOf(graph, 'ItemList')).length).toBeGreaterThan(0);
 });

@@ -5,7 +5,7 @@ import { GameTopBar } from '../game/game-top-bar';
 import { LazyKeepPlayingSlot } from '../home/lazy-keep-playing-slot';
 import { Button } from '../ui/button';
 import { GameGrid } from '../ui/game-grid';
-import { thumbnailAt } from '../ui/game-tile';
+import { gameArt } from '../../lib/thumbnails';
 import { Icon } from '../ui/icon';
 import { Rail } from '../ui/rail';
 import { RailTile } from '../ui/rail-tile';
@@ -21,13 +21,11 @@ export function LostGame({
   lost,
   matches,
   picks,
-  surprise,
   gameBar,
 }: {
   lost: LostPath;
   matches: Game[];
   picks: Game[];
-  surprise: Game | undefined;
   gameBar: boolean;
 }) {
   const [closest, ...alsoClose] = matches;
@@ -52,7 +50,7 @@ export function LostGame({
                 Play it now
               </Button>
             ) : null}
-            <SurpriseMe game={surprise} size="lg" variant={closest ? 'outline' : 'sun'} />
+            <SurpriseMe size="lg" variant={closest ? 'outline' : 'sun'} />
           </>
         }
         aside={
@@ -64,7 +62,8 @@ export function LostGame({
               className="relative block min-w-0 flex-[1_1_320px] overflow-hidden rounded-md shadow-float"
             >
               <img
-                src={thumbnailAt(closest.thumbnailUrl, 960) ?? closest.thumbnailUrl}
+                {...gameArt(closest, { widths: [480, 960] })}
+                sizes="(min-width: 768px) 50vw, 100vw"
                 alt=""
                 width={960}
                 height={600}

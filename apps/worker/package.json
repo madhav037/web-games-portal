@@ -9,10 +9,12 @@
     "@wgp/db": "workspace:*",
     "@wgp/jobs": "workspace:*",
     "@wgp/observability": "workspace:*",
+    "aws4fetch": "^1.0.20",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.2"
+    "rxjs": "^7.8.2",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@swc/core": "^1.16.22",
@@ -35,6 +37,7 @@
     "feed-sync": "tsc -p tsconfig.build.json && node dist/queue-feed-job.js feed-sync",
     "health-check": "tsc -p tsconfig.build.json && node dist/queue-feed-job.js health-check",
     "reported-games-check": "tsc -p tsconfig.build.json && node dist/queue-feed-job.js reported-games-check",
+    "thumbnails": "tsc -p tsconfig.build.json && node dist/queue-feed-job.js thumbnails",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   }

@@ -4,6 +4,7 @@ import { Expose, plainToInstance, Transform } from 'class-transformer';
 import {
   IsIn,
   IsInt,
+  IsNotEmpty,
   IsOptional,
   IsString,
   IsUrl,
@@ -16,6 +17,20 @@ import {
 } from 'class-validator';
 
 const httpUrl = { protocols: ['http', 'https'], require_protocol: true, require_tld: false };
+
+const thumbnailStorageNames = [
+  'THUMBNAIL_STORAGE_ENDPOINT',
+  'THUMBNAIL_STORAGE_BUCKET',
+  'THUMBNAIL_STORAGE_ACCESS_KEY_ID',
+  'THUMBNAIL_STORAGE_SECRET_ACCESS_KEY',
+] as const;
+
+const anyThumbnailStorageSet = (env: Env) =>
+  thumbnailStorageNames.some((name) => Boolean(env[name]));
+
+const withOtherStorageSettings = {
+  message: '$property must be set with the other THUMBNAIL_STORAGE_* settings, or all left empty',
+};
 
 export class Env extends SentryEnv {
   @Expose()
@@ -89,6 +104,32 @@ export class Env extends SentryEnv {
   INDEXNOW_ENDPOINT?: string;
 
   @Expose()
+  @ValidateIf(anyThumbnailStorageSet)
+  @IsNotEmpty(withOtherStorageSettings)
+  @IsUrl(httpUrl)
+  THUMBNAIL_STORAGE_ENDPOINT?: string;
+
+  @Expose()
+  @ValidateIf(anyThumbnailStorageSet)
+  @IsNotEmpty(withOtherStorageSettings)
+  THUMBNAIL_STORAGE_BUCKET?: string;
+
+  @Expose()
+  @ValidateIf(anyThumbnailStorageSet)
+  @IsNotEmpty(withOtherStorageSettings)
+  THUMBNAIL_STORAGE_ACCESS_KEY_ID?: string;
+
+  @Expose()
+  @ValidateIf(anyThumbnailStorageSet)
+  @IsNotEmpty(withOtherStorageSettings)
+  THUMBNAIL_STORAGE_SECRET_ACCESS_KEY?: string;
+
+  @Expose()
+  @IsOptional()
+  @IsString()
+  THUMBNAIL_STORAGE_REGION?: string;
+
+  @Expose()
   @Transform(({ value }: { value: unknown }) => (value ? Number(value) : undefined))
   @ValidateIf((env: Env) => env.METRICS_PORT !== undefined)
   @IsInt()
@@ -107,4 +148,31 @@ export function loadEnv(source: Record<string, string | undefined>): Env {
     throw new Error(`Invalid environment variables (see .env.example):\n${lines.join('\n')}`);
   }
   return env;
+}
+
+export interface ThumbnailStorageSettings {
+  endpoint: string;
+  bucket: string;
+  accessKeyId: string;
+  secretAccessKey: string;
+  region: string;
+}
+
+export function thumbnailStorageSettings(env: Env): ThumbnailStorageSettings | null {
+  const {
+    THUMBNAIL_STORAGE_ENDPOINT: endpoint,
+    THUMBNAIL_STORAGE_BUCKET: bucket,
+    THUMBNAIL_STORAGE_ACCESS_KEY_ID: accessKeyId,
+    THUMBNAIL_STORAGE_SECRET_ACCESS_KEY: secretAccessKey,
+  } = env;
+  if (!endpoint || !bucket || !accessKeyId || !secretAccessKey) {
+    return null;
+  }
+  return {
+    endpoint,
+    bucket,
+    accessKeyId,
+    secretAccessKey,
+    region: env.THUMBNAIL_STORAGE_REGION || 'auto',
+  };
 }

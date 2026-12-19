@@ -180,7 +180,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
     </div>
     <div class="down" aria-hidden="true">↓</div>
     <div class="tier"><span class="lbl">Edge</span>
-      <div class="row"><div class="box edge"><b>Cloudflare</b><span>DNS · TLS · CDN cache · WAF · DDoS · bot rules · rate limits · R2 storage (thumbnails, our own games)</span></div></div>
+      <div class="row"><div class="box edge"><b>Cloudflare</b><span>DNS · TLS · CDN cache · WAF · DDoS · bot rules · rate limits · R2 storage (Thumbnail copies on <code>cdn.&lt;our domain&gt;</code>, our own games later)</span></div></div>
     </div>
     <div class="down" aria-hidden="true">↓</div>
     <div class="tier"><span class="lbl">Our containers (Docker)</span>
@@ -382,8 +382,9 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
     <div class="panel"><h3>Nightly feed sync</h3>
       <ol class="seq">
         <li>Worker reads each feed's catalog API.</li>
-        <li>Adds or updates games (one copy per game); thumbnails copied to R2.</li>
+        <li>Adds or updates games (one copy per game); a changed image URL clears that Game's Thumbnail copy key.</li>
         <li>Queues health checks; purges the cache for changed pages.</li>
+        <li>After a successful sync, queues a <code>thumbnails</code> job that copies missing art to R2 (below).</li>
       </ol>
       <p class="small"><b>GameDistribution's terms</b> bar access "for monitoring availability" without consent. Open question: does that cover our health check? If yes, its games rely on player reports + feed status. Until it is answered, the health check covers Playgama and GamePix only. <span class="chip open">Ask</span></p>
       <p class="small">Brand-name filter at import; when a game is on several feeds, keep the copy that pays us most. <span class="chip ok">Decided</span></p>
@@ -430,6 +431,18 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
       <li><b>Changes</b> go into one <code>cache-purge</code> job. <code>pnpm health-check</code> and <code>pnpm reported-games-check</code> run them by hand. Before the beta, run it once where playgama.com and play.gamepix.com are reachable and confirm a removed Game of each Feed answers an error status, not a <code>200</code> page.</li>
     </ul>
   </div>
+  <div class="panel" style="margin-top:1rem">
+    <h3>Thumbnail copies (month 2 spec #151) <span class="chip sketch">Provisional</span> <span class="small muted">built 11 Dec 2026 · ADR 0025 · diagram <code>docs/diagrams/playgama-feed-sync.html</code></span></h3>
+    <ul class="small">
+      <li><b>Off until configured:</b> the worker copies only when all four <code>THUMBNAIL_STORAGE_ENDPOINT</code>, <code>_BUCKET</code>, <code>_ACCESS_KEY_ID</code>, <code>_SECRET_ACCESS_KEY</code> are set (optional <code>_REGION</code>, default <code>auto</code>); a partial set stops the worker at boot, naming the missing ones. The API serves our copies only when <code>THUMBNAIL_PUBLIC_URL</code> is set and the Game has a key; otherwise pages use the Feed's image URL exactly as before.</li>
+      <li><b>When:</b> after every successful Feed sync of either Feed, one <code>thumbnails</code> job for that Feed; <code>pnpm thumbnails</code> by hand. Active Games with a missing key, newest first, four at a time; Hidden and broken Games skipped.</li>
+      <li><b>Copy:</b> key <code>thumbnails/v1/&lt;slug&gt;/&lt;16 hex of sha256(Feed URL)&gt;</code>; <code>sharp</code> writes 160–1280 px WebP (six widths, never enlarged) plus a 1200 px <code>share.jpg</code> of the wide art, <code>w1280</code> last, each cached for a year as immutable; then a guarded write of the key. Existing files are not uploaded again.</li>
+      <li><b>Safe downloads:</b> https only, 3 redirects, 20 s for the whole download, <code>image/*</code>, 10 MB.</li>
+      <li><b>Stays true:</b> both Feed syncs clear the key when the image URL changes, so pages fall back to the Feed's new art and the next job copies it under a new key. Old files are never overwritten or deleted (clean-up job when the bucket passes 8 GB).</li>
+      <li><b>Failures and records:</b> a failed Game is counted, keeps a null key and is retried by the next job; a job that throws gets 3 attempts, then the dead-letter queue. One log line per job and <code>wgp_thumbnail_copies_total{feed, outcome}</code>; newly keyed Games go into one <code>cache-purge</code>.</li>
+      <li><b>Owner:</b> create the R2 bucket, token and <code>cdn.</code> domain (checklist in <code>infra/compose/README.md</code>) and ask Playgama and GamePix whether storing resized copies of their thumbnails is allowed. <span class="chip open">Ask</span></li>
+    </ul>
+  </div>
   <h3 style="margin-top:1.5rem">Feed catalog endpoints <span class="small muted">(found 2026-11-28)</span></h3>
   <div class="tbl">
     <table>
@@ -454,11 +467,11 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
     <table>
       <thead><tr><th>Topic</th><th>Decision</th></tr></thead>
       <tbody>
-        <tr><td>Rendering</td><td>Server-rendered on each request. Public catalog reads use Next's data cache: fresh 10 min, refreshed in the background and right after a Feed sync changes a Game; last good data kept while the API is down. Search not cached. Replaces the planned page ISR (ADR 0011). Personal parts: in the browser.</td></tr>
+        <tr><td>Rendering</td><td>Server-rendered on each request. Public catalog reads use Next's data cache: fresh 10 min, refreshed in the background and right after a Feed sync changes a Game; last good data kept while the API is down. Search not cached. “Surprise me” links to <code>/surprise</code>, which picks a random Game on the press and answers 307 (<code>no-store</code>, <code>noindex</code>, <code>/browse</code> if the API fails), so public pages give the same HTML on every visit (ADR 0027). Replaces the planned page ISR (ADR 0011). Personal parts: in the browser.</td></tr>
         <tr><td>Data access</td><td><b>Only through the generated API client.</b> No database access from Next.js.</td></tr>
         <tr><td>Styling</td><td>Tailwind; our own brand tokens; components chosen by the developer. Design system: the spec 2 box below and <code>apps/web/DESIGN.md</code></td></tr>
         <tr><td>PWA</td><td>Manifest, <b>hand-written</b> service worker, no library: caches the offline page, icons, manifest and hashed static files, <b>never HTML or API data</b>; offline page only on a network failure; registered after <code>load</code>. Install prompt after a second visit and after a game, once</td></tr>
-        <tr><td>Images</td><td>Thumbnails pre-sized (WebP/AVIF, 1×/2×) by the worker, stored in R2, served via Cloudflare. No Next.js image optimization.</td></tr>
+        <tr><td>Images</td><td>Thumbnail copies (spec #151, ADR 0025) <span class="chip sketch">Provisional</span>: the worker pre-sizes wide and square art to six WebP widths (160–1280 px) plus a 1200 px <code>share.jpg</code> for preview cards, stored in R2 and served from <code>cdn.&lt;our domain&gt;</code>. No AVIF yet. The API sends our 640 px copy, a <code>srcSet</code> and <code>shareImageUrl</code> when a copy exists, else the Feed's URL; the web app falls back to Playgama's <code>?width=</code> rewrite, then the Feed URL. Plain <code>&lt;img&gt;</code>; no Next.js image optimization.</td></tr>
         <tr><td>SEO</td><td>Metadata, absolute canonical URLs (<code>SITE_URL</code>), split sitemaps, robots.txt behind an indexing switch (off until launch), <code>VideoGame</code>, <code>BreadcrumbList</code>, <code>ItemList</code>, <code>Organization</code>, <code>WebSite</code> structured data, preview cards, IndexNow; search, library (was recent) and thin Tag pages <code>noindex</code>. <b>"Games like X"</b> (spec 15, <a href="adr/0026-close-matches-computed-at-request-time-from-one-shared-query.md">ADR 0026</a>, diagram <code>docs/diagrams/games-like.html</code>) <span class="chip sketch">Provisional</span>: <code>/games-like/&lt;slug&gt;</code> lists the Game's Close matches; 8+ Close matches = indexable, linked from the Game page ("See all games like &lt;title&gt;" when <code>hasGamesLikePage</code>), in the <code>games-like</code> sitemap (no <code>lastmod</code>) and pinged to IndexNow; 1–7 = answers but <code>noindex, follow</code>, unlinked; 0 or not active = Game not-found page. The web app reads <code>indexable</code> from the API; <code>hreflang</code> when languages arrive</td></tr>
         <tr><td>Game iframe</td><td><code>sandbox</code> (scripts, same-origin, popups, forms, adjusted per feed), <code>allow="fullscreen; autoplay; gamepad"</code>, lazy-loaded, fullscreen button</td></tr>
         <tr><td>Ads / ad blockers</td><td>Our ads load only after consent, in reserved space. Site stays fully playable with ad blockers; no walls. The ads consent purpose comes later: today the Consent banner asks about analytics only (spec 17, ADR 0024); ads add an <code>ads</code> purpose and raise the stored version to 2, so every Player is asked again, and a Google-certified consent tool replaces or wraps the banner before Google ads serve in the EEA/UK.</td></tr>
@@ -592,7 +605,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
         <tr><td><code>users</code></td><td>id, email, adult_confirmed_at, role, deleted_at</td><td>Email only; tombstone after deletion</td></tr>
         <tr><td><code>auth_identities</code></td><td>user_id, provider, provider_user_id</td><td>google / email; unique per provider</td></tr>
         <tr><td><code>sessions</code></td><td>user_id, token_hash, expires_at, last_seen_at, second_factor_at</td><td>Readable from any language; no user agent; <code>second_factor_at</code> = admin passed two-factor (12 hours, ADR 0022)</td></tr>
-        <tr><td><code>games</code></td><td>slug, title, description, how_to_play, controls, thumbnail_url (16:9), square_thumbnail_url (the feed’s <code>/icon/</code> image, nullable), orientation, is_multiplayer, phone/PC flags, has_in_game_purchases, status, hidden_reason (brand, not-family-safe, unsupported-host, removed-from-feed, manual, and from spec #106 low-quality and duplicate, ADR 0021), feed_id, feed_game_id, embed_url, featured, same_screen_two_player, same_screen_two_player_override, description_override, how_to_play_override</td><td>One copy per game; thumbnails linked from the feed in month 1, R2 key added in month 2; the overrides are written only from the admin panel and beat the Feed sync (ADR 0022)</td></tr>
+        <tr><td><code>games</code></td><td>slug, title, description, how_to_play, controls, thumbnail_url (16:9), square_thumbnail_url (the feed’s <code>/icon/</code> image, nullable), thumbnail_key, square_thumbnail_key (nullable, spec #151), orientation, is_multiplayer, phone/PC flags, has_in_game_purchases, status, hidden_reason (brand, not-family-safe, unsupported-host, removed-from-feed, manual, and from spec #106 low-quality and duplicate, ADR 0021), feed_id, feed_game_id, embed_url, featured, same_screen_two_player, same_screen_two_player_override, description_override, how_to_play_override</td><td>One copy per game; a Thumbnail copy key belongs to the current image URL; the Feed sync clears it when the URL changes, and a null key means pages use the Feed's URL; the overrides are written only from the admin panel and beat the Feed sync (ADR 0022)</td></tr>
         <tr><td><code>feeds</code></td><td>name, api_config, revenue_terms_note</td><td>One row per feed</td></tr>
         <tr><td><code>categories</code> · <code>tags</code></td><td>slug, name (+ updated_at on categories; join tables)</td><td>The sync renames a Category when the mapping file does</td></tr>
         <tr><td><code>favorites</code> · <code>play_history</code> · <code>ratings</code></td><td>user_id, game_id, …</td><td>Accounts only; Rating value +1 / −1 (CHECK)</td></tr>
@@ -620,8 +633,8 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
   </div>
   <div class="layers">
     <div class="layer"><b>Browser + service worker</b><span class="small">Site shell, JS, CSS, fonts, icons</span><span class="ttl">long · new file names per release</span></div>
-    <div class="layer"><b>Cloudflare edge</b><span class="small">Pages, thumbnails, public JSON; purged when a game changes</span><span class="ttl">pages 5–15 min + SWR · images 30 d</span></div>
-    <div class="layer"><b>Next.js data cache</b><span class="small">API answers for public pages (not search); last good copy kept while the API is down; refreshed after a Feed sync; a Hidden or broken Game's page turns 404 within one refresh time through a cached "left the catalog" flag (ADR 0011)</span><span class="ttl">10 min</span></div>
+    <div class="layer"><b>Cloudflare edge</b><span class="small">Pages, Thumbnail copies, public JSON; pages purged when a game changes; copies never overwritten, so never purged</span><span class="ttl">pages 5–15 min + SWR · Thumbnail copies 1 year, immutable</span></div>
+    <div class="layer"><b>Next.js data cache</b><span class="small">API answers for public pages (not search); last good copy kept while the API is down; refreshed after a Feed sync; a Hidden or broken Game's Game and Games-like pages turn 404 within one refresh time through a cached "left the catalog" flag (ADR 0011), and on the first view after the purge when the purge names it as left: its <code>game:&lt;slug&gt;</code> reads expire at once (ADR 0027 §2)</span><span class="ttl">10 min</span></div>
     <div class="layer"><b>Redis</b><span class="small">Trending and Popular lists, categories, game details, search, sessions, rate limits</span><span class="ttl">1–10 min</span></div>
     <div class="layer"><b>PostgreSQL</b><span class="small">Source of truth</span><span class="ttl">—</span></div>
   </div>
@@ -643,13 +656,13 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
       <tbody>
         <tr><td><code>play-events</code></td><td>API ingest</td><td>Insert one request's events; skip unknown slugs and duplicates</td><td>3 retries → dead-letter queue</td></tr>
         <tr><td><code>email</code></td><td>Login link</td><td>Send via provider</td><td>5 retries</td></tr>
-        <tr><td><code>thumbnails</code></td><td>Sync / upload</td><td>Resize, convert, upload to R2</td><td>3 retries</td></tr>
+        <tr><td><code>thumbnails</code></td><td>After every successful Feed sync, when <code>THUMBNAIL_STORAGE_*</code> is set; <code>pnpm thumbnails</code>; admin upload later</td><td><code>{ version: 1, feedName }</code>. Copy that Feed's active Games with a missing key: six WebP widths + <code>share.jpg</code> to R2, then write the key; newly keyed Games go into one <code>cache-purge</code></td><td>Log line + <code>wgp_thumbnail_copies_total</code>; failed Games retried next job; 3 attempts, dead-letter queue</td></tr>
         <tr><td><code>feed-sync</code></td><td>Nightly (UTC), one scheduler per Feed: Playgama 03:00, GamePix 03:30 when <code>GAMEPIX_SID</code> is set <span class="chip sketch">Provisional</span>; <code>pnpm feed-sync</code> queues each configured Feed</td><td><code>{ version: 1, feedName }</code>. Import or update that Feed's Games; every attempt queues its <code>health-check</code>; changes go into one <code>cache-purge</code></td><td>One <code>feed_sync_runs</code> row per Feed per run; alert</td></tr>
         <tr><td><code>health-check</code></td><td>After every Feed sync (so nightly); by hand</td><td>Probe active and broken Games of one checked Feed (Playgama, GamePix); <code>broken</code> after 2 failed probes in one run; recover on a pass; safety stop above 20% of that Feed's Games</td><td><code>health_check_runs</code> + log line; 3 attempts, dead-letter queue</td></tr>
         <tr><td><code>reported-games-check</code></td><td>Every 15 min; by hand</td><td>Re-check up to 20 Games with a not-loading or stuck report; 2 failures 30 s apart mark <code>broken</code></td><td>3 attempts, dead-letter queue</td></tr>
         <tr><td><code>stats-rollup</code></td><td>Every minute</td><td>Recompute today's <code>game_stats_daily</code> from raw events (and yesterday just after midnight UTC)</td><td>Idempotent; dead-letter queue</td></tr>
         <tr><td><code>play-events-retention</code></td><td>Nightly 03:30 UTC</td><td>Delete raw events older than 30 days in batches; keep daily stats</td><td>Idempotent; dead-letter queue</td></tr>
-        <tr><td><code>cache-purge</code></td><td>Feed sync, health check or an admin changed a Game</td><td>Mark <code>web</code>'s catalog data stale; IndexNow when indexing is on (changed Games, home, <code>/browse</code>, their Category and indexable Tag pages, and the changed Games' own indexable <code>/games-like/&lt;slug&gt;</code> pages); later purge Cloudflare URLs</td><td>3 retries, dead-letter queue</td></tr>
+        <tr><td><code>cache-purge</code></td><td>Feed sync, health check, <code>thumbnails</code> job or an admin changed a Game</td><td>Mark <code>web</code>'s catalog data stale and expire the reads of the Games that are no longer <code>active</code> (<code>{ leftGameSlugs }</code>, ADR 0027 §2); IndexNow when indexing is on (changed Games, home, <code>/browse</code>, their Category and indexable Tag pages, and the changed Games' own indexable <code>/games-like/&lt;slug&gt;</code> pages); later purge Cloudflare URLs</td><td>3 retries, dead-letter queue</td></tr>
       </tbody>
     </table>
   </div>
@@ -706,6 +719,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
           <tr><td><code>wgp_queue_dead_letter_jobs</code></td><td><code>queue</code></td><td>worker, same</td></tr>
           <tr><td><code>wgp_jobs_total</code></td><td><code>job</code>, <code>outcome</code></td><td>worker</td></tr>
           <tr><td><code>wgp_feed_sync_runs_total</code></td><td><code>feed</code>, <code>status</code></td><td>worker</td></tr>
+          <tr><td><code>wgp_thumbnail_copies_total</code></td><td><code>feed</code>, <code>outcome</code> (copied, skipped, failed)</td><td>worker, per <code>thumbnails</code> job; no panel or alert yet</td></tr>
           <tr><td>default <code>process_*</code>, <code>nodejs_*</code></td><td>—</td><td>api, worker</td></tr>
           <tr><td><code>node_*</code>, <code>pg_*</code>, <code>redis_*</code>, <code>up</code></td><td>—</td><td>Alloy exporters and scrapes</td></tr>
         </tbody>
@@ -744,7 +758,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
       <div class="rule"><span>Cloudflare WAF, DDoS protection, bot rules, per-IP rate limits</span></div>
       <div class="rule"><span>Origin accepts only Cloudflare traffic (allow-list or Tunnel)</span></div>
       <div class="rule"><span>HTTPS + HSTS; secure session cookies</span></div>
-      <div class="rule"><span>Content Security Policy; sandboxed game iframes. Not built yet; when it lands it allows <code>www.googletagmanager.com</code> (<code>script-src</code>), <code>*.google-analytics.com</code> and <code>*.analytics.google.com</code> (<code>connect-src</code>) for GA4, and the inline flag scripts by hash or nonce (ADR 0024)</span></div>
+      <div class="rule"><span>Content Security Policy; sandboxed game iframes. Not built yet; when it lands it allows <code>www.googletagmanager.com</code> (<code>script-src</code>), <code>*.google-analytics.com</code> and <code>*.analytics.google.com</code> (<code>connect-src</code>) for GA4, and the inline flag scripts by hash or nonce (ADR 0024); its <code>img-src</code> must also allow the <code>THUMBNAIL_PUBLIC_URL</code> host and the Feeds' image hosts (ADR 0025)</span></div>
       <div class="rule"><span>Secrets in env vars from a secret store, never in git</span></div>
       <div class="rule"><span>Dependabot + <code>pnpm audit</code> in CI</span></div>
       <div class="rule"><span>Admin (ADR 0022): role set only by <code>pnpm admin:grant</code> / <code>admin:revoke</code>; TOTP on Node's <code>crypto</code>, secret sealed with AES-256-GCM under <code>ADMIN_TOTP_KEY</code>, each code once, 5 tries per 15 min, 12 hours per session, <code>admin:reset-2fa</code> for a lost phone; non-admins get 404; every change in <code>admin_actions</code> <span class="chip sketch">Provisional</span></span></div>
@@ -834,7 +848,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
       </tbody>
     </table>
   </div>
-  <p class="small muted" style="margin-top:0.6rem">Income = MAU × 3–6 sessions per user × $0.6–3 per 1,000 sessions (blended rate after the feeds' costs and share; business plan 6.5). Game files cost nothing (feeds' CDNs). Meta ad spend not included.</p>
+  <p class="small muted" style="margin-top:0.6rem">Income = MAU × 3–6 sessions per user × $0.6–3 per 1,000 sessions (blended rate after the feeds' costs and share; business plan 6.5). Game files cost nothing (feeds' CDNs). Thumbnail copies <span class="chip est">Est.</span>: ≈280,000 uploads for the first fill and a few GB, inside R2's free writes and 10 GB; no download fees, so the R2 line is unchanged. Meta ad spend not included.</p>
   <p class="small muted" style="margin-top:0.6rem"><b>Monitoring free tiers</b> <span class="chip est">Estimate</span> (checked 2026-12-10 from third-party pricing write-ups; the official pages could not be reached from the build machine, so the owner confirms them at sign-up): Sentry Developer about 5,000 errors a month, one user, 30-day retention, errors past the quota dropped. Grafana Cloud free about 10,000 active series, 50 GB logs, 14-day retention, 3 users, stopping at its limits; since April 2026 free stacks email alerts only to users of their own instance; the Synthetic Monitoring allowance (reported 100,000 API checks a month) is the least certain. The beta should stay free on both.</p>
 </section>
 

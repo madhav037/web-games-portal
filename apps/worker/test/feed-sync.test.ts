@@ -380,6 +380,56 @@ describe('feed-sync job', () => {
     ]);
   });
 
+  async function thumbnailKeys(feedName: string) {
+    return prisma.game.findMany({
+      where: { feed: { name: feedName } },
+      orderBy: { feedGameId: 'asc' },
+      select: { feedGameId: true, thumbnailKey: true, squareThumbnailKey: true },
+    });
+  }
+
+  async function keyEveryGame(): Promise<void> {
+    await prisma.game.updateMany({
+      data: {
+        thumbnailKey: 'thumbnails/v1/old/wide',
+        squareThumbnailKey: 'thumbnails/v1/old/square',
+      },
+    });
+  }
+
+  it("clears a Thumbnail copy's key when the Feed changes that image, and keeps the keys of unchanged images", async () => {
+    catalog = [playgamaEntry('1'), playgamaEntry('2'), playgamaEntry('3')];
+    await syncFeed('Playgama');
+    await keyEveryGame();
+
+    catalog = [
+      playgamaEntry('1', {
+        images: [
+          'https://static.playgama.com/game-1/big-v2.png',
+          'https://static.playgama.com/game-1/icon/square.png',
+        ],
+      }),
+      playgamaEntry('2', {
+        images: [
+          'https://static.playgama.com/game-2/big.png',
+          'https://static.playgama.com/game-2/icon/square-v2.png',
+        ],
+      }),
+      playgamaEntry('3', { title: 'Game 3 Renamed' }),
+    ];
+    await syncFeed('Playgama');
+
+    expect(await thumbnailKeys('Playgama')).toEqual([
+      { feedGameId: '1', thumbnailKey: null, squareThumbnailKey: 'thumbnails/v1/old/square' },
+      { feedGameId: '2', thumbnailKey: 'thumbnails/v1/old/wide', squareThumbnailKey: null },
+      {
+        feedGameId: '3',
+        thumbnailKey: 'thumbnails/v1/old/wide',
+        squareThumbnailKey: 'thumbnails/v1/old/square',
+      },
+    ]);
+  });
+
   it('publishes first-run Games one millisecond apart in Playgama newest-first order', async () => {
     await syncFeed('Playgama');
 
@@ -1355,14 +1405,26 @@ describe('feed-sync job', () => {
   describe("calling web's revalidate endpoint", () => {
     const revalidateSecret = 'test-revalidate-secret-0123456789abcdef';
     const web = createServer((request, response) => {
-      webCalls.push({
-        method: request.method,
-        url: request.url,
-        authorization: request.headers.authorization,
+      let body = '';
+      request.on('data', (chunk: Buffer) => (body += chunk.toString()));
+      request.on('end', () => {
+        webCalls.push({
+          method: request.method,
+          url: request.url,
+          authorization: request.headers.authorization,
+          contentType: request.headers['content-type'],
+          body: body ? (JSON.parse(body) as unknown) : undefined,
+        });
+        response.writeHead(webStatus).end();
       });
-      response.writeHead(webStatus).end();
     });
-    let webCalls: { method?: string; url?: string; authorization?: string }[];
+    let webCalls: {
+      method?: string;
+      url?: string;
+      authorization?: string;
+      contentType?: string;
+      body?: unknown;
+    }[];
     let webStatus: number;
     let stdout: MockInstance<typeof process.stdout.write>;
 
@@ -1400,8 +1462,33 @@ describe('feed-sync job', () => {
               method: 'POST',
               url: '/api/revalidate',
               authorization: `Bearer ${revalidateSecret}`,
+              contentType: 'application/json',
+              body: { leftGameSlugs: [] },
             },
           ]),
+        { timeout: 10_000, interval: 100 },
+      );
+    }, 15_000);
+
+    it('names exactly the Games that are no longer active in leftGameSlugs', async () => {
+      await syncFeed('Playgama');
+      await vi.waitFor(() => expect(webCalls).toHaveLength(1), { timeout: 10_000, interval: 100 });
+      await prisma.game.update({
+        where: { slug: 'master-chess' },
+        data: { status: 'hidden', hiddenReason: 'manual' },
+      });
+      await prisma.game.update({ where: { slug: 'backgammon' }, data: { status: 'broken' } });
+
+      await jobQueue.add('cache-purge', {
+        version: 1,
+        gameSlugs: ['backgammon', 'golf-orbit', 'master-chess', 'no-such-game'],
+      });
+
+      await vi.waitFor(
+        () =>
+          expect(webCalls[1]?.body).toEqual({
+            leftGameSlugs: ['backgammon', 'master-chess', 'no-such-game'],
+          }),
         { timeout: 10_000, interval: 100 },
       );
     }, 15_000);
@@ -2020,6 +2107,37 @@ describe('feed-sync job', () => {
       expect(
         await prisma.feedSyncRun.findFirstOrThrow({ orderBy: { startedAt: 'desc' } }),
       ).toMatchObject({ status: 'ok', added: 0, updated: 1, uncategorised: 2 });
+    });
+
+    it("clears a GamePix Game's Thumbnail copy key when its banner or icon changes, and keeps the rest", async () => {
+      await syncFeed('GamePix');
+      await keyEveryGame();
+
+      gamepixItems = gamepixSample.map((item) => {
+        if (item.namespace === 'marble-garden') {
+          return { ...item, banner_image: `${item.banner_image}?v=2` };
+        }
+        if (item.namespace === 'rocket-rally') {
+          return { ...item, image: `${item.image}?v=2` };
+        }
+        return item;
+      });
+      await syncFeed('GamePix');
+
+      const keys = await thumbnailKeys('GamePix');
+      const changed: Record<string, Partial<(typeof keys)[number]>> = {
+        '40101': { thumbnailKey: null },
+        '40102': { squareThumbnailKey: null },
+      };
+      expect(keys).toEqual(
+        keys.map(({ feedGameId }) => ({
+          feedGameId,
+          thumbnailKey: 'thumbnails/v1/old/wide',
+          squareThumbnailKey: 'thumbnails/v1/old/square',
+          ...changed[feedGameId],
+        })),
+      );
+      expect(keys.length).toBeGreaterThan(2);
     });
 
     it('keeps a GamePix Game with no quality score active', async () => {

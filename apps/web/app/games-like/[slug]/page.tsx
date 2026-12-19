@@ -5,7 +5,6 @@ import { MatchFacts } from '../../../components/games-like/match-facts';
 import { Button } from '../../../components/ui/button';
 import { Chip } from '../../../components/ui/chip';
 import { GameGrid } from '../../../components/ui/game-grid';
-import { thumbnailAt } from '../../../components/ui/game-tile';
 import { JsonLd } from '../../../components/ui/json-ld';
 import { SectionHeading } from '../../../components/ui/section-heading';
 import { getGamesLikeOrNotFound } from '../../../lib/games';
@@ -14,6 +13,7 @@ import { browseMoreLinks } from '../../../lib/games-like';
 import { gamePath } from '../../../lib/game-path';
 import { gamesLikeCopy, gamesLikePath, pageMetadata } from '../../../lib/seo';
 import { listingPageGraph } from '../../../lib/structured-data';
+import { shareImage } from '../../../lib/thumbnails';
 
 // shortcut: rendered on every request so the build needs no running API (catalog reads are cached instead, ADR 0011), revisit page ISR or edge caching at the hosting decision (T9/T16)
 export const dynamic = 'force-dynamic';
@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   return pageMetadata({
     ...gamesLikeCopy(gamesLike),
     path: gamesLikePath(gamesLike.game.slug),
-    image: thumbnailAt(gamesLike.game.thumbnailUrl, 1200),
+    image: shareImage({ thumbnailUrl: gamesLike.game.thumbnailUrl, shareImageUrl: null }),
     indexable: gamesLike.indexable,
   });
 }

@@ -39,6 +39,14 @@ export class GameDto {
   @ApiProperty({ format: 'uri' })
   thumbnailUrl!: string;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'srcset of our Thumbnail copy at every width; null while the art comes from the Feed',
+  })
+  thumbnailSrcSet!: string | null;
+
   @ApiPropertyOptional({
     type: String,
     format: 'uri',
@@ -46,6 +54,14 @@ export class GameDto {
     description: 'Square art for tiles; fall back to thumbnailUrl when missing',
   })
   squareThumbnailUrl?: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'srcset of our Thumbnail copy of the square art at every width; null while it comes from the Feed or is missing',
+  })
+  squareThumbnailSrcSet!: string | null;
 
   @ApiProperty({ type: String, format: 'date-time' })
   publishedAt!: Date;
@@ -65,6 +81,15 @@ const gameOrientations = ['landscape', 'portrait', 'both'] as const satisfies Ga
 
 @ApiSchema({ name: 'GameDetail' })
 export class GameDetailDto extends GameDto {
+  @ApiProperty({
+    type: String,
+    format: 'uri',
+    nullable: true,
+    description:
+      'A 1200 px JPEG of our Thumbnail copy for preview cards; null while the art comes from the Feed',
+  })
+  shareImageUrl!: string | null;
+
   @ApiProperty({ type: String, nullable: true })
   description!: string | null;
 

@@ -3,6 +3,7 @@ import { largestAppIconSize } from './app-icon';
 import { listingPageSize } from './games';
 import { gamePath } from './game-path';
 import { absoluteUrl } from './seo';
+import { shareImage } from './thumbnails';
 import { siteName } from './site';
 
 type Step = { name: string; path: string };
@@ -14,7 +15,7 @@ function videoGame(game: GameDetail, siteUrl?: string) {
     name: game.title,
     ...(game.description ? { description: game.description } : {}),
     url: absoluteUrl(gamePath(game.slug), siteUrl),
-    image: game.thumbnailUrl,
+    image: shareImage(game),
     genre: game.categories.map(({ name }) => name),
     gamePlatform: 'Web browser',
     applicationCategory: 'GameApplication',

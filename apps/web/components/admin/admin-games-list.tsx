@@ -10,6 +10,7 @@ import { Icon } from '../ui/icon';
 import { AdminSkeleton, ErrorLine, Retry } from './admin-states';
 import { useAdminRefusal } from './admin-shell';
 import { FlagPill, StatusPill } from './status-pill';
+import { gameArt } from '../../lib/thumbnails';
 
 const statusFilters: { label: string; status?: GameStatus }[] = [
   { label: 'All' },
@@ -142,7 +143,8 @@ export function AdminGamesList() {
                 <tr key={game.slug} className="border-b border-skeleton hover:bg-panel">
                   <td className="w-18 p-2">
                     <img
-                      src={game.thumbnailUrl}
+                      {...gameArt(game)}
+                      sizes="56px"
                       alt=""
                       width={56}
                       height={35}

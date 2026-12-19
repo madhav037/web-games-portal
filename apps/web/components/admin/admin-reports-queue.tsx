@@ -9,6 +9,7 @@ import { EmptyState } from '../ui/empty-state';
 import { AdminSkeleton, ErrorLine, Retry } from './admin-states';
 import { useAdminRefusal } from './admin-shell';
 import { StatusPill } from './status-pill';
+import { gameArt } from '../../lib/thumbnails';
 
 type Queue = { games: AdminReportedGame[]; nextCursor: string | null };
 
@@ -117,7 +118,8 @@ export function AdminReportsQueue() {
                   >
                     <td className="w-18 p-2 max-md:row-span-5 max-md:p-0">
                       <img
-                        src={game.thumbnailUrl}
+                        {...gameArt(game)}
+                        sizes="56px"
                         alt=""
                         width={56}
                         height={35}

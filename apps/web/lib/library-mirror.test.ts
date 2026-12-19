@@ -12,7 +12,9 @@ const tile = (slug: string) => ({
   title: slug,
   embedUrl: `https://play.test/${slug}`,
   thumbnailUrl: `https://img.test/${slug}.png`,
+  thumbnailSrcSet: null,
   squareThumbnailUrl: null,
+  squareThumbnailSrcSet: null,
   publishedAt: '2026-12-01T00:00:00.000Z',
   updatedAt: '2026-12-01T00:00:00.000Z',
   featured: false,
@@ -20,7 +22,10 @@ const tile = (slug: string) => ({
 
 const account: Library = {
   favorites: [],
-  recentlyPlayed: [tile('master-chess'), tile('golf-orbit')],
+  recentlyPlayed: [
+    { ...tile('master-chess'), thumbnailSrcSet: 'https://cdn.test/master-chess/w160.webp 160w' },
+    tile('golf-orbit'),
+  ],
 };
 
 function fakeApi(mergeLibrary: ApiClient['mergeLibrary']) {
@@ -42,13 +47,17 @@ describe("the device's copy of the Account's Library", () => {
         slug: 'master-chess',
         title: 'master-chess',
         thumbnailUrl: 'https://img.test/master-chess.png',
+        thumbnailSrcSet: 'https://cdn.test/master-chess/w160.webp 160w',
         squareThumbnailUrl: null,
+        squareThumbnailSrcSet: null,
       },
       {
         slug: 'golf-orbit',
         title: 'golf-orbit',
         thumbnailUrl: 'https://img.test/golf-orbit.png',
+        thumbnailSrcSet: null,
         squareThumbnailUrl: null,
+        squareThumbnailSrcSet: null,
       },
     ]);
   });

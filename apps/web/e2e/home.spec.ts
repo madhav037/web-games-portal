@@ -46,6 +46,34 @@ test('New this week shows dated, titled tiles that open their Game page', async 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
 });
 
+test('a home tile without square art loads it from our Thumbnail copy on port 3007', async ({
+  page,
+}) => {
+  await page.goto('/');
+
+  const art = page.locator('a[href="/game/paper-plane-drift"] img').first();
+  const copy =
+    /^http:\/\/127\.0\.0\.1:3007\/thumbnails\/thumbnails\/v1\/paper-plane-drift\/[0-9a-f]{16}\//;
+  await expect(art).toHaveAttribute('src', new RegExp(`${copy.source}w640\\.webp$`));
+  const srcSet = (await art.getAttribute('srcset')) ?? '';
+  expect(srcSet.split(', ').map((candidate) => candidate.split(' ')[1])).toEqual([
+    '160w',
+    '320w',
+    '480w',
+    '640w',
+    '960w',
+    '1280w',
+  ]);
+  for (const candidate of srcSet.split(', ')) {
+    expect(candidate).toMatch(copy);
+  }
+  await expect(art).toHaveAttribute('sizes', /\S/);
+  await art.scrollIntoViewIfNeeded();
+  await expect
+    .poll(() => art.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(0);
+});
+
 test('Mosaic cells are square on desktop, so square art is not cropped', async ({
   page,
 }, testInfo) => {

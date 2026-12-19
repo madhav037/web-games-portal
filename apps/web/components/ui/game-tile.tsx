@@ -2,26 +2,11 @@ import type { Category, Game } from '@wgp/api-contract';
 import Link from 'next/link';
 import type { CSSProperties, ReactNode } from 'react';
 import { lookOf } from '../../lib/category-looks';
+import { type GameArtFields, gameArt } from '../../lib/thumbnails';
 import { LinkPending } from './link-pending';
 import { tileArtClassName } from './skeleton';
 
-export type TileGame = Pick<Game, 'slug' | 'title' | 'thumbnailUrl' | 'squareThumbnailUrl'>;
-
-// shortcut: sizes thumbnails through Playgama's CDN width parameter, until the worker pre-sizes them into R2 (technical-design §8)
-export function thumbnailAt(thumbnailUrl: string, width: number): string | undefined {
-  if (!URL.canParse(thumbnailUrl)) return undefined;
-  const url = new URL(thumbnailUrl);
-  url.searchParams.set('width', String(width));
-  return url.href;
-}
-
-export function thumbnailSrcSet(
-  thumbnailUrl: string,
-  widths: number[] = [160, 240, 320, 384, 448],
-): string | undefined {
-  if (!URL.canParse(thumbnailUrl)) return undefined;
-  return widths.map((width) => `${thumbnailAt(thumbnailUrl, width)} ${width}w`).join(', ');
-}
+export type TileGame = Pick<Game, 'slug' | 'title'> & GameArtFields;
 
 type TileLook = 'grid' | 'next' | 'quick' | 'square' | 'mosaic';
 
@@ -74,7 +59,7 @@ export function GameTile({
   note?: ReactNode;
 }) {
   const style = looks[look];
-  const art = (style.wide ? undefined : game.squareThumbnailUrl) ?? game.thumbnailUrl;
+  const art = gameArt(game, { square: !style.wide });
   return (
     <Link
       href={`/game/${game.slug}`}
@@ -82,8 +67,8 @@ export function GameTile({
       className={`relative motion-lift motion-press motion-press-tile ${style.link}`}
     >
       <img
-        src={art}
-        srcSet={thumbnailSrcSet(art)}
+        src={art.src}
+        srcSet={art.srcSet}
         sizes={sizes}
         alt=""
         width={448}

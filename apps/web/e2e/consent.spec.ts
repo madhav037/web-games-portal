@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 import { blockGameHosts } from './block-game-hosts';
-import { comparable } from './comparable-html';
+import { comparable } from './same-html';
 import { allowAnalytics, expectOnePageView, expectPageView, fakeGa4, settle } from './fake-ga4';
 
 test.beforeEach(blockGameHosts);
