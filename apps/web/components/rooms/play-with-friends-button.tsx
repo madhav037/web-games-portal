@@ -1,24 +1,22 @@
 'use client';
 
-import { ApiError } from '@wgp/api-contract/api-error';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
-import { inviteHash, rememberAfterSignIn } from '../../lib/after-sign-in';
-import { roomPath } from '../../lib/room-path';
+import { type ReactNode, useState } from 'react';
 import { useSignedIn } from '../../lib/use-signed-in';
 import { useSignInSheet } from '../account/use-sign-in-sheet';
 import { Button } from '../ui/button';
-import { Icon } from '../ui/icon';
 import { StatusBubble } from '../ui/status-bubble';
 
 const failed = "Couldn't make a room, try again";
 
 export function PlayWithFriendsButton({
   slug,
+  icon,
   label = 'Play with friends',
   variant = 'outline',
 }: {
   slug: string;
+  icon: ReactNode;
   label?: string;
   variant?: 'outline' | 'ink';
 }) {
@@ -28,30 +26,22 @@ export function PlayWithFriendsButton({
   const [making, setMaking] = useState(false);
   const [status, setStatus] = useState('');
 
-  const signInFirst = () => {
-    rememberAfterSignIn({ createRoomFor: slug });
-    signInSheet.open('room');
-  };
-
   const makeRoom = async () => {
-    if (!signedIn) return signInFirst();
-    setMaking(true);
+    setMaking(signedIn);
     setStatus('');
-    try {
-      const { roomsApi } = await import('../../lib/rooms-api');
-      const { code } = await roomsApi().createRoom(slug);
-      router.push(`${roomPath(code)}${inviteHash}`);
-    } catch (error) {
-      setMaking(false);
-      if (error instanceof ApiError && error.code === 'NOT_SIGNED_IN') return signInFirst();
-      setStatus(failed);
-    }
+    const next = await import('../../lib/start-room')
+      .then(({ startRoom }) => startRoom(slug, signedIn))
+      .catch(() => 'failed' as const);
+    if (typeof next === 'object') return router.push(next.path);
+    setMaking(false);
+    if (next === 'sign-in') signInSheet.open('room');
+    else setStatus(failed);
   };
 
   return (
     <span className="relative">
       <Button variant={variant} disabled={making} onClick={() => void makeRoom()}>
-        <Icon name="friends" size={20} />
+        {icon}
         {label}
       </Button>
       <StatusBubble text={status} />
