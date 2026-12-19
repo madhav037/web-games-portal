@@ -13,6 +13,7 @@ import {
   Min,
 } from 'class-validator';
 import { PageMeta } from '../../common/api-schemas.js';
+import { cleanText } from './message-safety.js';
 
 export const chatNamePattern = /^[A-Za-z0-9_-]([A-Za-z0-9 _-]{0,18}[A-Za-z0-9_-])$/;
 
@@ -31,7 +32,7 @@ export class SetChatNameBody {
     pattern: chatNamePattern.source,
     description: '2 to 20 letters, digits, spaces, - or _, trimmed',
   })
-  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @Transform(({ value }: { value: unknown }) => cleanText(value))
   @IsString()
   @Matches(chatNamePattern, {
     message: 'chatName must be 2 to 20 letters, digits, spaces, - or _',
@@ -122,8 +123,12 @@ export class RoomStatusResponse {
 
 @ApiSchema({ name: 'SendChatMessage' })
 export class SendChatMessageBody {
-  @ApiProperty({ minLength: 1, maxLength: 500, description: 'Plain text, trimmed' })
-  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @ApiProperty({
+    minLength: 1,
+    maxLength: 500,
+    description: 'Plain text; control characters are removed, then it is trimmed',
+  })
+  @Transform(({ value }: { value: unknown }) => cleanText(value))
   @IsString()
   @Length(1, 500)
   body!: string;

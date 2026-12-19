@@ -5,9 +5,11 @@ import { Clock } from '../../common/clock.js';
 import { Env } from '../../common/env.js';
 import { AppError } from '../../common/errors.js';
 import { Page } from '../../common/page.js';
+import { type RateLimit, RateLimiter } from '../../common/rate-limiter.js';
 import { insertWithFreshCode, normaliseShortCode } from '../../common/short-code.js';
 import { CatalogService } from '../catalog/catalog.service.js';
 import { UsersService } from '../users/users.service.js';
+import { checkMessage, isSafeChatName } from './message-safety.js';
 import { RealtimeChannel } from './realtime-channel.js';
 import type {
   ChatMessageDto,
@@ -19,6 +21,10 @@ import type {
 } from './room.dto.js';
 
 export const roomCapacity = 8;
+
+const messageLimit: RateLimit = { name: 'room-message', max: 5, windowSeconds: 10 };
+const creationLimit: RateLimit = { name: 'room-create', max: 10, windowSeconds: 3600 };
+const joinLimit: RateLimit = { name: 'room-join', max: 30, windowSeconds: 3600 };
 
 type RoomAction = 'create' | 'join' | 'message';
 
@@ -35,9 +41,11 @@ export class RoomsService implements OnModuleDestroy {
     private readonly env: Env,
     private readonly clock: Clock,
     private readonly realtime: RealtimeChannel,
+    private readonly rateLimiter: RateLimiter,
   ) {}
 
   async create(userId: string, gameSlug: string): Promise<CreatedRoomDto> {
+    await this.rateLimiter.hit(creationLimit, userId);
     const gameId = await this.catalog.activeGameId(gameSlug);
     const room = await insertWithFreshCode((code) =>
       this.prisma.room.create({
@@ -97,6 +105,7 @@ export class RoomsService implements OnModuleDestroy {
 
   async join(userId: string, typedCode: string): Promise<RoomStatusDto> {
     const room = await this.find(typedCode);
+    await this.rateLimiter.hit(joinLimit, userId);
     const joined = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM rooms WHERE id = ${room.id}::uuid FOR UPDATE`;
       const own = await tx.roomMember.findUnique({
@@ -132,11 +141,19 @@ export class RoomsService implements OnModuleDestroy {
     return this.status(userId, room.code);
   }
 
-  async send(userId: string, typedCode: string, body: string): Promise<ChatMessageDto> {
+  async send(userId: string, typedCode: string, text: string): Promise<ChatMessageDto> {
     const room = await this.memberRoom(userId, typedCode);
     if (room.closedAt) throw new AppError('ROOM_CLOSED', 'This room has closed');
     const chatName = await this.users.chatName(userId);
     if (!chatName) throw new AppError('CHAT_NAME_REQUIRED', 'Pick a chat name first');
+    await this.rateLimiter.hit(messageLimit, userId);
+    const checked = checkMessage(text);
+    if ('refused' in checked) {
+      throw new AppError('MESSAGE_BLOCKED', 'This message cannot be sent', [
+        { field: 'body', message: checked.refused },
+      ]);
+    }
+    const { body } = checked;
     const [stored] = await this.prisma.$transaction([
       this.prisma.chatMessage.create({
         data: { roomId: room.id, userId, body },
@@ -178,6 +195,15 @@ export class RoomsService implements OnModuleDestroy {
       })),
       rows.length > limit ? (items.at(-1)?.id ?? null) : null,
     );
+  }
+
+  async setChatName(userId: string, chatName: string): Promise<void> {
+    if (!isSafeChatName(chatName)) {
+      throw new AppError('VALIDATION_FAILED', 'Pick a different chat name', [
+        { field: 'chatName', message: 'chatName must not hold swear words or contact details' },
+      ]);
+    }
+    await this.users.setChatName(userId, chatName);
   }
 
   async ticket(userId: string, typedCode: string): Promise<RealtimeTicketDto> {
