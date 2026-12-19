@@ -1,6 +1,8 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import type { SwipeGame } from '@wgp/api-contract';
 import { swipeFeedMarker } from '../components/swipe/swipe-feed-marker';
+import { recentGame, recentGamesKey } from '../lib/recent-games';
 import { gameHosts } from './block-game-hosts';
 import { signInFromHeader, uniqueEmail, useFreshClientIp } from './sign-in-steps';
 import { apiBaseUrl } from './site';
@@ -259,6 +261,7 @@ test.describe('card actions', () => {
       card(page, game.title).getByRole('button', { name: `Play ${game.title}` }),
     ).toBeInViewport();
     await play(page, game.title);
+    await page.mouse.move(0, 0);
     return game;
   }
 
@@ -390,6 +393,173 @@ test.describe('card actions', () => {
         new RegExp(`/game/${first.slug}$`),
       );
     });
+  });
+});
+
+const endCard = (page: Page) => card(page, 'That’s all for now');
+const announcement = (page: Page) => page.getByRole('status').filter({ hasText: /^Game \d+ of/ });
+const playButton = (page: Page, title: string) =>
+  card(page, title).getByRole('button', { name: `Play ${title}` });
+
+const openFeedHydrated = (page: Page) => page.goto('/swipe', { waitUntil: 'networkidle' });
+
+async function playedOnThisDevice(page: Page, game: SwipeGame) {
+  await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [
+    recentGamesKey,
+    JSON.stringify([recentGame(game)]),
+  ] as const);
+}
+
+test.describe('a finite session', () => {
+  test.beforeEach(({ page }) => fakeGameHost(page));
+
+  test('a Game played on this device comes last; the end card follows and Start again returns to the first', async ({
+    page,
+  }) => {
+    const games = await swipeFeedGames();
+    const [played, ...rest] = games;
+    if (!played) throw new Error('No Game in the swipe feed');
+    await playedOnThisDevice(page, played);
+    const order = [...rest, played];
+
+    await openFeedHydrated(page);
+
+    await expect(page.locator('article h2')).toHaveText([
+      ...order.map(({ title }) => title),
+      'That’s all for now',
+    ]);
+    const last = order.at(-1);
+    await card(page, last?.title ?? '').scrollIntoViewIfNeeded();
+    await play(page, last?.title ?? '');
+    await page.getByRole('button', { name: 'Next: the end of the feed' }).click();
+
+    await expect(gameFrame(page)).toHaveCount(0);
+    const choices = endCard(page).getByRole('link').or(endCard(page).getByRole('button'));
+    await expect(choices).toHaveText(['Browse all games', 'Home', 'Start again']);
+    await expect(endCard(page).getByRole('button', { name: 'Start again' })).toBeInViewport();
+    await expect(page.getByText(`End · ${games.length} of ${games.length}`)).toBeVisible();
+    await expect(page.locator('main').getByText(/\d+ seconds|loading more/i)).toHaveCount(0);
+
+    await endCard(page).getByRole('button', { name: 'Start again' }).click();
+
+    await expect(playButton(page, order[0]?.title ?? '')).toBeInViewport();
+    await expect(page.getByText(`1 of ${games.length}`, { exact: true })).toBeVisible();
+    await expect(gameFrame(page)).toHaveCount(0);
+  });
+
+  test('every card is labelled with its title and position', async ({ page }) => {
+    const games = await swipeFeedGames();
+    await openFeedHydrated(page);
+
+    for (const [index, { title }] of games.entries()) {
+      await expect(
+        page.getByRole('article', { name: `Game ${index + 1} of ${games.length}: ${title}` }),
+      ).toHaveCount(1);
+    }
+  });
+
+  test.describe('on desktop', () => {
+    test.skip(({ isMobile }) => isMobile, 'desktop keys and side buttons');
+
+    test('arrow keys and Previous / Next move between cards and the live region announces each', async ({
+      page,
+    }) => {
+      const [first, second] = await swipeFeedGames();
+      await openFeedHydrated(page);
+      await expect(playButton(page, first.title)).toBeInViewport();
+
+      await page.keyboard.press('ArrowDown');
+      await expect(playButton(page, second.title)).toBeInViewport();
+      await expect(announcement(page)).toHaveText(
+        `Game 2 of ${(await swipeFeedGames()).length}: ${second.title}`,
+      );
+
+      await page.keyboard.press('ArrowUp');
+      await expect(playButton(page, first.title)).toBeInViewport();
+      await expect(announcement(page)).toHaveText(new RegExp(`^Game 1 of \\d+: ${first.title}$`));
+
+      await page.getByRole('button', { name: 'Next', exact: true }).click();
+      await expect(playButton(page, second.title)).toBeInViewport();
+      await expect(announcement(page)).toHaveText(new RegExp(`^Game 2 of \\d+: ${second.title}$`));
+
+      await page.getByRole('button', { name: 'Previous', exact: true }).click();
+      await expect(playButton(page, first.title)).toBeInViewport();
+      await expect(page.getByRole('button', { name: 'Previous', exact: true })).toBeDisabled();
+    });
+
+    test('the keys still move on while a Game runs, and focus never goes into its frame', async ({
+      page,
+    }) => {
+      const [first, second] = await swipeFeedGames();
+      await openFeedHydrated(page);
+      await play(page, first.title);
+      expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe('IFRAME');
+
+      await page.keyboard.press('ArrowDown');
+
+      await expect(gameFrame(page)).toHaveCount(0);
+      await expect(playButton(page, second.title)).toBeInViewport();
+      expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe('IFRAME');
+    });
+
+    test('the feed is a phone-width column on desktop', async ({ page }) => {
+      await openFeedHydrated(page);
+      const column = await page.locator('main ol').boundingBox();
+      const viewport = page.viewportSize();
+
+      expect(column && column.width <= 448).toBe(true);
+      expect(
+        column && viewport && Math.abs(column.x + column.width / 2 - viewport.width / 2) < 2,
+      ).toBe(true);
+    });
+  });
+
+  test.describe('with reduced motion', () => {
+    test.use({ reducedMotion: 'reduce' });
+
+    test('moving jumps instead of gliding', async ({ page }) => {
+      const [, second] = await swipeFeedGames();
+      await openFeedHydrated(page);
+      await page.keyboard.press('ArrowDown');
+      await expect(playButton(page, second.title)).toBeInViewport();
+
+      const jump = await page.evaluate(() => {
+        const list = document.querySelector('main ol');
+        const third = list?.children[2];
+        if (!(list instanceof HTMLElement) || !(third instanceof HTMLElement)) return null;
+        document.body.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }),
+        );
+        return {
+          behavior: getComputedStyle(list).scrollBehavior,
+          scrollTop: list.scrollTop,
+          target: third.offsetTop - list.offsetTop,
+        };
+      });
+
+      expect(jump?.behavior).toBe('auto');
+      expect(jump && jump.scrollTop).toBe(jump?.target);
+    });
+  });
+
+  test('axe finds no violations before Play, while a Game runs, and on the end card', async ({
+    page,
+  }) => {
+    const games = await swipeFeedGames();
+    const violations = async () =>
+      (await new AxeBuilder({ page }).options({ iframes: false }).analyze()).violations.map(
+        ({ id, nodes }) => `${id}: ${nodes.map(({ target }) => target.join(' ')).join(', ')}`,
+      );
+    await openFeedHydrated(page);
+    await expect(playButton(page, games[0]?.title ?? '')).toBeInViewport();
+    expect(await violations()).toEqual([]);
+
+    await play(page, games[0]?.title ?? '');
+    expect(await violations()).toEqual([]);
+
+    await endCard(page).scrollIntoViewIfNeeded();
+    await expect(endCard(page).getByRole('button', { name: 'Start again' })).toBeInViewport();
+    expect(await violations()).toEqual([]);
   });
 });
 
