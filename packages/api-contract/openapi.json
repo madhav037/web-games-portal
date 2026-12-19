@@ -4566,6 +4566,16 @@
               }
             }
           },
+          "429": {
+            "description": "RATE_LIMITED above 20 links a day per Account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -4618,6 +4628,16 @@
           },
           "404": {
             "description": "FRIEND_LINK_NOT_FOUND for an unknown, used or expired link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED above 60 link reads an hour per Account",
             "content": {
               "application/json": {
                 "schema": {
@@ -4697,7 +4717,174 @@
             }
           },
           "409": {
-            "description": "CHAT_NAME_REQUIRED",
+            "description": "CHAT_NAME_REQUIRED, or FRIEND_LIMIT_REACHED when either Account has 200 Friends",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED above 30 accepts, declines and removals an hour per Account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Friends"
+        ]
+      }
+    },
+    "/v1/friend-links/{code}/decline": {
+      "post": {
+        "operationId": "FriendsController_decline",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The link is deleted; the sender is not told"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED for your own link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FRIEND_LINK_NOT_FOUND for an unknown, used or expired link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED above 30 accepts, declines and removals an hour per Account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Friends"
+        ]
+      }
+    },
+    "/v1/me/friend-links": {
+      "get": {
+        "operationId": "FriendsController_openLinks",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The signed-in Account's open Friend links, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenFriendLinksResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Friends"
+        ]
+      }
+    },
+    "/v1/me/friend-links/{code}": {
+      "delete": {
+        "operationId": "FriendsController_cancelLink",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The link stops working; another Account's or an unknown code changes nothing"
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
             "content": {
               "application/json": {
                 "schema": {
@@ -4762,6 +4949,70 @@
           "Friends"
         ]
       }
+    },
+    "/v1/me/friends/{friendId}": {
+      "delete": {
+        "operationId": "FriendsController_remove",
+        "parameters": [
+          {
+            "name": "friendId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The two Accounts are no longer Friends, on both lists"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED above 30 accepts, declines and removals an hour per Account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Friends"
+        ]
+      }
     }
   },
   "info": {
@@ -4790,6 +5041,7 @@
           "NOT_ROOM_MEMBER",
           "CHAT_NAME_REQUIRED",
           "FRIEND_LINK_NOT_FOUND",
+          "FRIEND_LIMIT_REACHED",
           "MESSAGE_BLOCKED",
           "REPORT_TARGET_NOT_FOUND",
           "NOT_SIGNED_IN",
@@ -7177,6 +7429,21 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/AcceptedFriendLink"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "OpenFriendLinksResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Open Friend links, newest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreatedFriendLink"
+            }
           }
         },
         "required": [

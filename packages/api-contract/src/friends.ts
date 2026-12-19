@@ -1,6 +1,6 @@
 import createClient, { type ClientOptions } from 'openapi-fetch';
 import type { components, paths } from './generated/schema.js';
-import { unwrap } from '@wgp/api-contract';
+import { expectOk, unwrap } from '@wgp/api-contract';
 
 type Schemas = components['schemas'];
 
@@ -21,6 +21,20 @@ export function createFriendsApiClient(options: ClientOptions) {
     },
     async acceptFriendLink(code: string): Promise<Friend> {
       return unwrap(await client.POST('/v1/friend-links/{code}/accept', link(code))).data.friend;
+    },
+    async declineFriendLink(code: string): Promise<void> {
+      expectOk(await client.POST('/v1/friend-links/{code}/decline', link(code)));
+    },
+    async listOpenFriendLinks(): Promise<CreatedFriendLink[]> {
+      return unwrap(await client.GET('/v1/me/friend-links')).data;
+    },
+    async cancelFriendLink(code: string): Promise<void> {
+      expectOk(await client.DELETE('/v1/me/friend-links/{code}', link(code)));
+    },
+    async removeFriend(friendId: string): Promise<void> {
+      expectOk(
+        await client.DELETE('/v1/me/friends/{friendId}', { params: { path: { friendId } } }),
+      );
     },
     async listFriends(): Promise<FriendList> {
       return unwrap(await client.GET('/v1/me/friends')).data;
