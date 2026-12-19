@@ -2,12 +2,12 @@ SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
 -- AlterEnum
-ALTER TYPE "admin_action" ADD VALUE 'dismiss-chat-reports';
-ALTER TYPE "admin_action" ADD VALUE 'chat-strike';
-ALTER TYPE "admin_action" ADD VALUE 'hide-chat-message';
-ALTER TYPE "admin_action" ADD VALUE 'remove-chat-access';
-ALTER TYPE "admin_action" ADD VALUE 'restore-chat-access';
-ALTER TYPE "admin_action" ADD VALUE 'clear-chat-name';
+ALTER TYPE "admin_action" ADD VALUE 'dismiss-chat-reports' AFTER 'second-factor-enabled';
+ALTER TYPE "admin_action" ADD VALUE 'chat-strike' AFTER 'dismiss-chat-reports';
+ALTER TYPE "admin_action" ADD VALUE 'hide-chat-message' AFTER 'chat-strike';
+ALTER TYPE "admin_action" ADD VALUE 'remove-chat-access' AFTER 'hide-chat-message';
+ALTER TYPE "admin_action" ADD VALUE 'restore-chat-access' AFTER 'remove-chat-access';
+ALTER TYPE "admin_action" ADD VALUE 'clear-chat-name' AFTER 'restore-chat-access';
 
 -- AlterTable
 ALTER TABLE "admin_actions" ADD COLUMN     "target_user_id" UUID;
