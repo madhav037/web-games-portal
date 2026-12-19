@@ -27,3 +27,13 @@ export function PanelFrame({
     </section>
   );
 }
+
+export function OpeningRoom({ marker }: { marker?: string }) {
+  return (
+    <PanelFrame title="Room chat" marker={marker}>
+      <p role="status" className="text-soft">
+        Opening the room…
+      </p>
+    </PanelFrame>
+  );
+}

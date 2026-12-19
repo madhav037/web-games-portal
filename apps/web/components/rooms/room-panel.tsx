@@ -13,7 +13,7 @@ import { Button } from '../ui/button';
 import { Field, fieldClassName } from '../ui/field';
 import { Icon } from '../ui/icon';
 import { InviteSheet } from './invite-sheet';
-import { PanelFrame } from './panel-frame';
+import { OpeningRoom, PanelFrame } from './panel-frame';
 import { roomPanelMarker } from './room-panel-marker';
 
 const roomCapacity = 8;
@@ -104,15 +104,7 @@ function RoomView({
   view: View;
   onChatName: () => void;
 }) {
-  if (view.name === 'loading') {
-    return (
-      <PanelFrame title="Room chat" marker={roomPanelMarker}>
-        <p role="status" className="text-soft">
-          Opening the room…
-        </p>
-      </PanelFrame>
-    );
-  }
+  if (view.name === 'loading') return <OpeningRoom marker={roomPanelMarker} />;
   if (view.name === 'guest') return <GuestCard code={code} />;
   if (view.name === 'chat-name') return <ChatNameForm onSaved={onChatName} />;
   if (view.name === 'notice') {
