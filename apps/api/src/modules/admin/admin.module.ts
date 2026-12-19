@@ -5,6 +5,7 @@ import { redisProvider } from '../../common/redis.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { CatalogModule } from '../catalog/catalog.module.js';
 import { ReportsModule } from '../reports/reports.module.js';
+import { ChatModeration } from '../rooms/chat-moderation.js';
 import { UsersModule } from '../users/users.module.js';
 import { AdminAccess } from './admin-access.service.js';
 import { AdminActionsService } from './admin-actions.service.js';
@@ -23,6 +24,7 @@ import { SecondFactorService } from './second-factor.service.js';
     AdminGamesService,
     AdminReportsService,
     CachePurgeQueue,
+    ChatModeration,
     SecondFactorService,
     RateLimiter,
     prismaProvider,

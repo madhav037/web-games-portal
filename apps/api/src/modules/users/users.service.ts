@@ -1,5 +1,5 @@
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
-import { PrismaClient } from '@wgp/db';
+import { Prisma, PrismaClient } from '@wgp/db';
 import { Clock } from '../../common/clock.js';
 import { RatingTotals } from '../ratings/rating-totals.js';
 import { RoomDepartures } from '../rooms/room-departures.js';
@@ -115,7 +115,25 @@ export class UsersService implements OnModuleDestroy {
       select: { gameId: true },
     });
     await this.roomDepartures.leaveAll(id);
+    const now = this.clock.now();
     await this.prisma.$transaction([
+      this.prisma.userBlock.deleteMany({ where: { OR: [{ userId: id }, { blockedUserId: id }] } }),
+      this.prisma.chatStrike.deleteMany({ where: { userId: id } }),
+      this.prisma.chatReport.updateMany({
+        where: { reportedUserId: id, status: 'open' },
+        data: { status: 'dismissed', resolvedAt: now },
+      }),
+      this.prisma.chatReport.updateMany({
+        where: { reportedUserId: id },
+        data: { evidence: Prisma.DbNull },
+      }),
+      this.prisma.$executeRaw`
+        UPDATE chat_reports SET evidence = (
+          SELECT COALESCE(jsonb_agg(line ORDER BY position), '[]'::jsonb)
+          FROM jsonb_array_elements(evidence) WITH ORDINALITY AS lines(line, position)
+          WHERE line->>'memberId' <> ${id}
+        ), updated_at = ${now}
+        WHERE evidence @> jsonb_build_array(jsonb_build_object('memberId', ${id}::text))`,
       this.prisma.chatMessage.deleteMany({ where: { userId: id } }),
       this.prisma.roomMember.deleteMany({ where: { userId: id } }),
       this.prisma.favorite.deleteMany({ where: { userId: id } }),
@@ -129,7 +147,7 @@ export class UsersService implements OnModuleDestroy {
       }),
       this.prisma.user.update({
         where: { id },
-        data: { email: null, chatName: null, role: 'player', deletedAt: this.clock.now() },
+        data: { email: null, chatName: null, role: 'player', deletedAt: now },
       }),
     ]);
     await this.ratingTotals.forget(rated.map(({ gameId }) => gameId));

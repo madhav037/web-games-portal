@@ -520,6 +520,42 @@ describe('API client', () => {
     expect(requests[1]?.url).toBe('http://api.test/v1/admin/games/golf-orbit/reports/resolve');
   });
 
+  it('sends the chat report decisions through the admin client and throws on a refusal', async () => {
+    const requests: Request[] = [];
+    const admin = createAdminApiClient({
+      baseUrl: 'http://api.test',
+      fetch: async (request) => {
+        requests.push(request);
+        return new Response(null, { status: 204 });
+      },
+    });
+
+    await admin.dismissChatReports('m1');
+    await admin.giveChatStrike('m1');
+    await admin.hideChatMessage('c1');
+    await admin.setChatAccess('m1', 'remove');
+    await admin.clearChatName('m1');
+
+    expect(requests.map(({ method, url }) => `${method} ${url}`)).toEqual([
+      'POST http://api.test/v1/admin/chat-reports/m1/dismiss',
+      'POST http://api.test/v1/admin/chat-reports/m1/strike',
+      'POST http://api.test/v1/admin/chat-messages/c1/hide',
+      'POST http://api.test/v1/admin/accounts/m1/chat-access',
+      'DELETE http://api.test/v1/admin/accounts/m1/chat-name',
+    ]);
+    expect(await requests[3]?.json()).toEqual({ action: 'remove' });
+
+    const refused = createAdminApiClient({
+      baseUrl: 'http://api.test',
+      fetch: async () =>
+        Response.json(
+          { error: { code: 'NOT_FOUND', message: 'x', requestId: 'req-1' } },
+          { status: 404 },
+        ),
+    });
+    await expect(refused.clearChatName('m1')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+
   it('marks and unmarks a Same-screen 2-player Game through the admin client', async () => {
     const requests: Request[] = [];
     const admin = createAdminApiClient({

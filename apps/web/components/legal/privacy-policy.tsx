@@ -217,6 +217,37 @@ const sections: LegalSection[] = [
           room is open. The server keeps no messages: it passes on what our main server sends, and
           forgets it.
         </p>
+        <p>
+          If you report a message or a member in a room, we keep who reported, who was reported, the
+          room, the reason you picked and a copy of up to 20 of the room&apos;s messages ending at
+          the reported one, with their chat names and times, so our team can still read them after
+          the messages themselves are deleted. Only our admins see a report. The person you report
+          is never told who reported them. The copy is kept while the report is open and for 30 days
+          after an admin decides it; the record of the report is deleted 180 days after that
+          decision. If you delete your Account, your messages are removed from every report&apos;s
+          copy, reports about you are closed and their copy is deleted, and your strikes are
+          deleted.
+        </p>
+        <p>
+          If you block someone you met in a room, we keep that you blocked them and when. From then
+          on neither of you sees the other&apos;s messages in any room. They are never told, and
+          nobody else sees your blocked list. A block is kept until you unblock them, from a
+          room&apos;s member list or your Account page, or until you delete your Account.
+        </p>
+        <p>
+          If an admin upholds a report, the reported Account gets a strike, and we keep when it was
+          given and by which admin. The messages the report was about are hidden from the room.
+          Strikes are deleted after 180 days.
+        </p>
+        <p>
+          A first strike pauses chat for 24 hours, a second within 180 days pauses it for 7 days,
+          and a third switches chat off until an admin turns it back on. For serious harm, such as
+          sexual messages or an adult contacting a younger player, an admin can switch chat off at
+          once without a strike. We keep when a pause ends, or when chat was switched off, with the
+          Account. While chat is paused or off, the Account leaves the rooms it is in and cannot
+          make, join or chat in a room; the room panel says why and until when. It can still play
+          every game. If you think it is a mistake, <TextLink href="/contact">contact us</TextLink>.
+        </p>
       </>
     ),
   },
@@ -287,7 +318,9 @@ const sections: LegalSection[] = [
           <li>Logs: 14 to 30 days. Error reports: as long as Sentry keeps them, about 30 days.</li>
           <li>
             Chat messages: 30 days. Friend rooms: closed after 30 days without a message, deleted 30
-            days after they close.
+            days after they close. Chat reports: their copy of messages until 30 days after an admin
+            decides them, the report itself 180 days after that. Blocks: until you unblock or delete
+            your Account. Strikes: 180 days.
           </li>
           <li>Your Account: until you delete it.</li>
         </ul>

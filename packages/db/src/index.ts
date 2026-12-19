@@ -34,6 +34,7 @@ export {
 } from './similar-games.js';
 export { GameStatus, Prisma, PrismaClient } from './generated/client.js';
 export type {
+  ChatReportReason,
   Feed,
   Game,
   GameOrientation,

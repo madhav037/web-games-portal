@@ -1,29 +1,16 @@
-import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
-import { base32Decode, totpCode, totpStep } from '../../api/src/modules/admin/totp';
+import { codeFor, grantAdmin, signInAsAdmin } from './admin-steps';
 import { blockGameHosts } from './block-game-hosts';
 import { comparable, signedInCookie } from './same-html';
 import { signInFromHeader, uniqueEmail, useFreshClientIp } from './sign-in-steps';
 
-const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
 const hiddenSlug = 'word-finder';
 const textSlug = 'nuts-puzzle-sort-by-color';
 const ownDescription = 'Sort the nuts onto matching bolts, one colour per bolt.';
 const sameScreenSlug = 'golf-orbit';
 const swipeSlug = 'mahjong-lines';
 const suggestedSlug = 'find-the-frog-hidden-objects';
-
-function grantAdmin(email: string) {
-  execFileSync('pnpm', ['--silent', 'admin:grant', email], {
-    cwd: repoRoot,
-    env: { ...process.env, PORT: '3001', WEB_ORIGIN: 'http://localhost:3000' },
-    stdio: 'ignore',
-  });
-}
-
-const codeFor = (key: string) => totpCode(base32Decode(key), totpStep(new Date()));
 
 async function openSetUp(page: Page, request: APIRequestContext): Promise<string> {
   const email = uniqueEmail('admin');
@@ -98,6 +85,7 @@ test('admin pages tell search engines to stay out', async ({ page }) => {
     '/admin/games',
     '/admin/games/golf-orbit',
     '/admin/reports',
+    '/admin/chat-reports',
     '/admin/second-factor',
   ]) {
     await page.goto(path);
@@ -187,16 +175,7 @@ test('a report from a Game page shows in the queue until it is marked resolved',
     .click();
   await expect(page.getByText('Reported, thanks')).toBeVisible();
 
-  const email = uniqueEmail('reports-admin');
-  await page.goto('/');
-  await signInFromHeader(page, request, email);
-  grantAdmin(email);
-  await page.goto('/admin');
-  const key = (await page.getByText(/^[A-Z2-7]{4}( [A-Z2-7]{4})+$/).textContent()) ?? '';
-  await page
-    .getByLabel('Type the six-digit code the app shows')
-    .fill(codeFor(key.replace(/ /g, '')));
-  await page.getByRole('button', { name: 'Turn on two-factor' }).click();
+  await signInAsAdmin(page, request);
 
   await expect(page).toHaveURL('/admin/reports');
   await expect(page.getByRole('heading', { name: 'Reports' })).toBeVisible();

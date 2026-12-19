@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional, ApiSchema } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
+  IsIn,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -13,7 +14,9 @@ import {
   Min,
 } from 'class-validator';
 import { PageMeta } from '../../common/api-schemas.js';
+import { type ChatReportReasonKey, chatReportReasonKeys } from '../reports/chat-report-reasons.js';
 import { cleanText } from './message-safety.js';
+import { ChatAccessDto } from '../users/chat-access.dto.js';
 
 export const chatNamePattern = /^[A-Za-z0-9_-]([A-Za-z0-9 _-]{0,18}[A-Za-z0-9_-])$/;
 
@@ -81,6 +84,9 @@ export class RoomMemberDto {
 
   @ApiProperty({ description: 'This member is the signed-in Account' })
   you!: boolean;
+
+  @ApiProperty({ description: 'The signed-in Account blocked this member' })
+  blocked!: boolean;
 }
 
 @ApiSchema({ name: 'RoomStatus' })
@@ -111,6 +117,11 @@ export class RoomStatusDto {
     description: 'Members with a chat name, earliest first; empty unless the Account is a member',
   })
   members!: RoomMemberDto[];
+
+  @ApiProperty({
+    description: "The signed-in Account's chat access; paused or removed Accounts cannot use rooms",
+  })
+  chatAccess!: ChatAccessDto;
 }
 
 @ApiSchema({ name: 'CreatedRoomResponse' })
@@ -215,4 +226,45 @@ export class RealtimeTicketDto {
 export class RealtimeTicketResponse {
   @ApiProperty()
   data!: RealtimeTicketDto;
+}
+
+@ApiSchema({ name: 'CreateChatReport' })
+export class CreateChatReportBody {
+  @ApiProperty({ format: 'uuid', description: 'The member being reported' })
+  @IsUUID('all')
+  memberId!: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      "The reported message, one of that member's in this room; leave out to report the member",
+  })
+  @IsOptional()
+  @IsUUID('all')
+  messageId?: string;
+
+  @ApiProperty({ enum: chatReportReasonKeys, enumName: 'ChatReportReasonKey' })
+  @IsIn(chatReportReasonKeys)
+  reason!: ChatReportReasonKey;
+}
+
+export class BlockParams {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID('all')
+  memberId!: string;
+}
+
+@ApiSchema({ name: 'BlockedPlayer' })
+export class BlockedPlayerDto {
+  @ApiProperty({ format: 'uuid' })
+  memberId!: string;
+
+  @ApiProperty({ type: String, nullable: true, description: 'Null after an admin reset it' })
+  chatName!: string | null;
+}
+
+@ApiSchema({ name: 'BlockedPlayerList' })
+export class BlockedPlayerList {
+  @ApiProperty({ type: [BlockedPlayerDto], description: 'Newest block first' })
+  data!: BlockedPlayerDto[];
 }

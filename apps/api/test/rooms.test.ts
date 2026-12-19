@@ -17,6 +17,7 @@ interface Member {
   chatName: string;
   owner: boolean;
   you: boolean;
+  blocked: boolean;
 }
 
 interface RoomView {
@@ -184,7 +185,7 @@ describe('Friend rooms over HTTP', () => {
       chatName: 'Mia',
     });
     expect(room.members).toEqual([
-      { memberId: expect.any(String), chatName: 'Mia', owner: true, you: true },
+      { memberId: expect.any(String), chatName: 'Mia', owner: true, you: true, blocked: false },
     ]);
   });
 
@@ -195,7 +196,7 @@ describe('Friend rooms over HTTP', () => {
     expect(await view(cookie, code)).toMatchObject({ member: true, chatName: null, members: [] });
     expect((await call('PUT', '/v1/me/chat-name', cookie, { chatName: 'Ava' })).status).toBe(204);
     expect((await view(cookie, code)).members).toEqual([
-      { memberId: expect.any(String), chatName: 'Ava', owner: true, you: true },
+      { memberId: expect.any(String), chatName: 'Ava', owner: true, you: true, blocked: false },
     ]);
   });
 
@@ -252,12 +253,12 @@ describe('Friend rooms over HTTP', () => {
     const mia = { memberId: expect.any(String), chatName: 'Mia', owner: true };
     const leo = { memberId: expect.any(String), chatName: 'Leo', owner: false };
     expect((await view(friend, code)).members).toEqual([
-      { ...mia, you: false },
-      { ...leo, you: true },
+      { ...mia, you: false, blocked: false },
+      { ...leo, you: true, blocked: false },
     ]);
     expect((await view(owner, code)).members).toEqual([
-      { ...mia, you: true },
-      { ...leo, you: false },
+      { ...mia, you: true, blocked: false },
+      { ...leo, you: false, blocked: false },
     ]);
   });
 
@@ -506,7 +507,7 @@ describe('Friend rooms over HTTP', () => {
     const sent = await published(async () => {
       message = ((await (await send(friend, code, 'hello')).json()) as { data: ChatMessage }).data;
     });
-    expect(sent).toEqual([{ v: 1, type: 'message', roomId: room.id, message }]);
+    expect(sent).toEqual([{ v: 1, type: 'message', roomId: room.id, message, hiddenFrom: [] }]);
 
     const again = await published(async () => {
       expect((await join(friend, code)).status).toBe(200);
@@ -670,8 +671,8 @@ describe('Friend rooms over HTTP', () => {
     ]);
     expect(await view(first, code)).toMatchObject({ owner: true, status: 'open' });
     expect((await view(second, code)).members).toEqual([
-      { memberId: firstId, chatName: 'Leo', owner: true, you: false },
-      { memberId: expect.any(String), chatName: 'Ava', owner: false, you: true },
+      { memberId: firstId, chatName: 'Leo', owner: true, you: false, blocked: false },
+      { memberId: expect.any(String), chatName: 'Ava', owner: false, you: true, blocked: false },
     ]);
 
     expect((await leave(first, code)).status).toBe(204);
@@ -827,7 +828,11 @@ describe('Friend rooms over HTTP', () => {
         ['POST', `/v1/rooms/${code}/ticket`, undefined],
         ['DELETE', `/v1/rooms/${code}/members/me`, undefined],
         ['DELETE', `/v1/rooms/${code}/members/${randomUUID()}`, undefined],
+        ['POST', `/v1/rooms/${code}/reports`, { memberId: randomUUID(), reason: 'spam' }],
         ['PUT', '/v1/me/chat-name', { chatName: 'Mia' }],
+        ['GET', '/v1/me/blocks', undefined],
+        ['PUT', `/v1/me/blocks/${randomUUID()}`, undefined],
+        ['DELETE', `/v1/me/blocks/${randomUUID()}`, undefined],
       ] as const) {
         const response = await call(method, path, cookie, body, baseUrl);
 

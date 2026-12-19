@@ -15,6 +15,7 @@ import { Server } from 'socket.io';
 import type { Env } from './env.js';
 import {
   departedMember,
+  hiddenFrom,
   parseGrant,
   parseRoomEvent,
   roomEventsChannel,
@@ -92,7 +93,7 @@ export async function startRealtime(
 
   io.on('connection', (socket) => {
     const { roomId, userId } = socket.data as { roomId: string; userId: string };
-    void socket.join(`room:${roomId}`);
+    void socket.join([`room:${roomId}`, `account:${userId}`]);
     sockets.inc();
     logger.log({ event: 'realtime-join', userId, roomId }, context);
     socket.on('disconnect', () => sockets.dec());
@@ -103,7 +104,11 @@ export async function startRealtime(
     if (!event) return;
     relayed.inc({ type: event.type });
     const room = `room:${event.roomId}`;
-    io.local.to(room).emit('room-event', event);
+    const { relayed: forRoom, skipped } = hiddenFrom(event);
+    io.local
+      .to(room)
+      .except(skipped.map((id) => `account:${id}`))
+      .emit('room-event', forRoom);
     const memberId = departedMember(event);
     if (!memberId) return;
     void io.local

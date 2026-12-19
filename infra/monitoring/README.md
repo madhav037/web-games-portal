@@ -9,6 +9,7 @@ What lives in this folder:
 | `alloy/config.alloy`                                | The Grafana Alloy config used by the Compose `monitoring` profile                           |
 | `dashboards/api.json`, `jobs.json`, `capacity.json` | The three Grafana dashboards, to import once                                                |
 | `alerts/portal.yaml`                                | The alert rules in Prometheus format, to import once; each has `severity: phone` or `email` |
+| `alerts/chat-reports.yaml`                          | The rule that emails when a chat report has waited 24 hours; import it like `portal.yaml`   |
 
 Never commit a DSN, token or password. Every value below is set in your shell (or the server's environment) before `docker compose up`, or as a CI/build secret.
 
@@ -74,13 +75,13 @@ The free plan covers about 5,000 errors a month [E] and drops the rest; Sentry s
 
 **Dashboards.** In Grafana: **Dashboards → New → Import**, upload `dashboards/api.json`, choose the stack's Prometheus data source (named like `grafanacloud-<stack>-prom`) when asked, and import. Repeat for `jobs.json` and `capacity.json`. They land in the default folder; a folder named `Portal` keeps them together.
 
-**Alert rules.** `alerts/portal.yaml` is plain Prometheus rule format, so either path works:
+**Alert rules.** `alerts/portal.yaml` and `alerts/chat-reports.yaml` are plain Prometheus rule format, so either path works (import each file):
 
-- **In the UI (preferred):** **Alerting → Alert rules → More → Import to Grafana-managed rules** (Grafana 12), source **YAML file**, upload `alerts/portal.yaml`, target the Prometheus data source, folder `Portal`. The rules then use Grafana's contact points and notification policies below.
+- **In the UI (preferred):** **Alerting → Alert rules → More → Import to Grafana-managed rules** (Grafana 12), source **YAML file**, upload `alerts/portal.yaml` (then `alerts/chat-reports.yaml`), target the Prometheus data source, folder `Portal`. The rules then use Grafana's contact points and notification policies below.
 - **With `mimirtool`**, if the import menu is missing: create a second, short-lived access policy with **rules: read** and **rules: write** for this stack, then run
 
   ```sh
-  docker run --rm -v "$PWD/infra/monitoring/alerts:/alerts:ro" grafana/mimirtool rules load /alerts/portal.yaml \
+  docker run --rm -v "$PWD/infra/monitoring/alerts:/alerts:ro" grafana/mimirtool rules load /alerts/portal.yaml /alerts/chat-reports.yaml \
     --address=<Prometheus URL without /api/prom/push> --id=<Prometheus username> --key=<rules token>
   ```
 
