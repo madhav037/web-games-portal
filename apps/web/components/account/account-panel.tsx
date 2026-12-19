@@ -176,6 +176,7 @@ export function AccountPanel({ friendRooms }: { friendRooms: boolean }) {
               <li>Your email address</li>
               <li>Your Favorites and Recently played</li>
               <li>Your Ratings</li>
+              {friendRooms ? <li>Your chat name, chat messages and blocks</li> : null}
               <li>Every sign-in, on every device</li>
             </ul>
             <p className="text-sm text-soft">

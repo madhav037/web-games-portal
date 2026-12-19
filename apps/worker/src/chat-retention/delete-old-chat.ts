@@ -1,6 +1,8 @@
 import type { PrismaClient } from '@wgp/db';
 
-const retentionMs = 30 * 24 * 60 * 60 * 1000;
+const dayMs = 24 * 60 * 60 * 1000;
+const retentionMs = 30 * dayMs;
+const recordMs = 180 * dayMs;
 
 export async function deleteOldChat(
   prisma: PrismaClient,
@@ -8,14 +10,40 @@ export async function deleteOldChat(
   batchSize = 5_000,
 ): Promise<void> {
   const cutoff = new Date(now.getTime() - retentionMs);
-  let deleted: number;
-  do {
-    deleted = await prisma.$executeRaw`
+  const recordCutoff = new Date(now.getTime() - recordMs);
+  const inBatches = async (step: () => Promise<number>) => {
+    while ((await step()) === batchSize);
+  };
+  await inBatches(
+    () => prisma.$executeRaw`
       DELETE FROM chat_messages
       WHERE id IN (
         SELECT id FROM chat_messages WHERE created_at < ${cutoff} ORDER BY created_at LIMIT ${batchSize}
-      )`;
-  } while (deleted === batchSize);
+      )`,
+  );
+  await inBatches(
+    () => prisma.$executeRaw`
+      UPDATE chat_reports SET evidence = NULL, updated_at = ${now}
+      WHERE id IN (
+        SELECT id FROM chat_reports
+        WHERE status <> 'open' AND resolved_at < ${cutoff} AND evidence IS NOT NULL
+        LIMIT ${batchSize}
+      )`,
+  );
+  await inBatches(
+    () => prisma.$executeRaw`
+      DELETE FROM chat_reports
+      WHERE id IN (
+        SELECT id FROM chat_reports
+        WHERE status <> 'open' AND resolved_at < ${recordCutoff}
+        LIMIT ${batchSize}
+      )`,
+  );
+  await inBatches(
+    () => prisma.$executeRaw`
+      DELETE FROM chat_strikes
+      WHERE id IN (SELECT id FROM chat_strikes WHERE created_at < ${recordCutoff} LIMIT ${batchSize})`,
+  );
   await prisma.$executeRaw`
     UPDATE rooms SET closed_at = ${now}, updated_at = ${now}
     WHERE closed_at IS NULL AND COALESCE(last_message_at, created_at) < ${cutoff}`;

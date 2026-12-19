@@ -1,6 +1,7 @@
 import type { ChatAccess, GameStatus, HiddenReason } from '@wgp/api-contract/admin';
 import { statusReason } from '../../lib/admin';
 import { Icon } from '../ui/icon';
+import { formatChatPauseEnd } from '../../lib/chat-access';
 
 const looks: Record<GameStatus, string> = {
   active: 'border-ink bg-panel text-ink',
@@ -41,14 +42,6 @@ export function FlagPill({ label, title }: { label: string; title: string }) {
   );
 }
 
-const untilFormat = new Intl.DateTimeFormat('en-US', {
-  weekday: 'short',
-  day: 'numeric',
-  month: 'short',
-  hour: '2-digit',
-  minute: '2-digit',
-});
-
 export function ChatAccessPill({ access }: { access: ChatAccess }) {
   if (access.state === 'removed') {
     return <span className={`${pillClassName} ${looks.hidden}`}>Chat removed</span>;
@@ -56,8 +49,7 @@ export function ChatAccessPill({ access }: { access: ChatAccess }) {
   if (access.state === 'paused' && access.until) {
     return (
       <span className={`${pillClassName} border-on-brand bg-sun text-on-brand`}>
-        Paused until{' '}
-        <time dateTime={access.until}>{untilFormat.format(new Date(access.until))}</time>
+        Paused until <time dateTime={access.until}>{formatChatPauseEnd(access.until)}</time>
       </span>
     );
   }

@@ -92,6 +92,24 @@ export class ChatAccessService {
     );
   }
 
+  async access(userId: string): Promise<ChatAccess> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: sanctionColumns,
+    });
+    return chatAccessOf(user, this.clock.now());
+  }
+
+  async ensureChatAllowed(userId: string): Promise<void> {
+    const { state, until } = await this.access(userId);
+    if (state === 'ok') return;
+    throw new AppError(
+      'CHAT_SUSPENDED',
+      state === 'paused' ? 'Chat is paused for this Account' : 'Chat is off for this Account',
+      until ? [{ field: 'until', message: until.toISOString() }] : undefined,
+    );
+  }
+
   async strike(db: Prisma.TransactionClient, userId: string, adminUserId: string): Promise<void> {
     const now = this.clock.now();
     await db.chatStrike.create({ data: { userId, adminUserId, createdAt: now } });

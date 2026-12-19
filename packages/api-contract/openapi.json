@@ -4104,6 +4104,16 @@
               }
             }
           },
+          "403": {
+            "description": "CHAT_SUSPENDED while chat is paused or removed for the Account; `details` holds `until` with the end of a pause",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "404": {
             "description": "GAME_NOT_FOUND for an unknown or Hidden Game",
             "content": {
@@ -4285,7 +4295,7 @@
             }
           },
           "403": {
-            "description": "REMOVED_FROM_ROOM",
+            "description": "REMOVED_FROM_ROOM, or CHAT_SUSPENDED while chat is paused or removed for the Account; `details` holds `until` with the end of a pause",
             "content": {
               "application/json": {
                 "schema": {
@@ -4659,7 +4669,7 @@
             }
           },
           "403": {
-            "description": "NOT_ROOM_MEMBER, or REMOVED_FROM_ROOM for a removed member",
+            "description": "NOT_ROOM_MEMBER, or REMOVED_FROM_ROOM for a removed member, or CHAT_SUSPENDED while chat is paused or removed for the Account; `details` holds `until` with the end of a pause",
             "content": {
               "application/json": {
                 "schema": {
@@ -4769,7 +4779,7 @@
             }
           },
           "403": {
-            "description": "NOT_ROOM_MEMBER, or REMOVED_FROM_ROOM for a removed member",
+            "description": "NOT_ROOM_MEMBER, or REMOVED_FROM_ROOM for a removed member, or CHAT_SUSPENDED while chat is paused or removed for the Account; `details` holds `until` with the end of a pause",
             "content": {
               "application/json": {
                 "schema": {
@@ -5652,6 +5662,7 @@
           "MESSAGE_BLOCKED",
           "REPORT_TARGET_NOT_FOUND",
           "BLOCK_LIMIT_REACHED",
+          "CHAT_SUSPENDED",
           "NOT_SIGNED_IN",
           "FORBIDDEN_ORIGIN",
           "AGE_REQUIRED",
@@ -7855,6 +7866,14 @@
             "items": {
               "$ref": "#/components/schemas/RoomMember"
             }
+          },
+          "chatAccess": {
+            "description": "The signed-in Account's chat access; paused or removed Accounts cannot use rooms",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChatAccess"
+              }
+            ]
           }
         },
         "required": [
@@ -7865,7 +7884,8 @@
           "owner",
           "removed",
           "chatName",
-          "members"
+          "members",
+          "chatAccess"
         ]
       },
       "RoomStatusResponse": {
