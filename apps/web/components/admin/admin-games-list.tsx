@@ -9,7 +9,7 @@ import { fieldClassName } from '../ui/field';
 import { Icon } from '../ui/icon';
 import { AdminSkeleton, ErrorLine, Retry } from './admin-states';
 import { useAdminRefusal } from './admin-shell';
-import { FlagPill, StatusPill } from './status-pill';
+import { FlagPill, StatusPill, SwipeFeedMarker } from './status-pill';
 import { gameArt } from '../../lib/thumbnails';
 
 const statusFilters: { label: string; status?: GameStatus }[] = [
@@ -189,11 +189,10 @@ export function AdminGamesList() {
                       {game.sameScreenTwoPlayer ? (
                         <FlagPill label="2P" title="Same-screen 2-player" />
                       ) : null}
-                      {game.swipeFeedApproved ? (
-                        <FlagPill label="Swipe" title="In swipe feed" />
-                      ) : game.swipeFeedSuggested && game.swipeFeedApproved === null ? (
-                        <FlagPill label="Swipe?" title="Swipe: suggested" />
-                      ) : null}
+                      <SwipeFeedMarker
+                        approved={game.swipeFeedApproved}
+                        suggested={game.swipeFeedSuggested}
+                      />
                     </span>
                   </td>
                   <td className="w-10 p-2">

@@ -69,6 +69,25 @@ export function SwipeFeedPill({
   );
 }
 
+export function SwipeFeedMarker({
+  approved,
+  suggested,
+}: {
+  approved: boolean | null;
+  suggested: boolean;
+}) {
+  if (approved !== true && !(suggested && approved === null)) return null;
+  return (
+    <span
+      title={approved ? 'In swipe feed' : 'Swipe: suggested'}
+      className="inline-flex items-center gap-1 text-xs font-extrabold whitespace-nowrap"
+    >
+      <Icon name="phone" size={16} />
+      {approved ? 'In feed' : 'Review'}
+    </span>
+  );
+}
+
 export function SwipeFeedReasons({ checks }: { checks: SwipeFeedCheck[] }) {
   return (
     <ul aria-label="Swipe feed checks" className="flex flex-wrap gap-1.5">

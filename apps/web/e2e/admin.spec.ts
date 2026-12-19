@@ -272,7 +272,7 @@ test('an admin approves a Game for the swipe feed and turns it down', async ({ p
   await page.goto('/admin/games');
   await inSwipeFeed.click();
   await expect(inSwipeFeed).toHaveAttribute('aria-pressed', 'true');
-  await expect(swipeMarker).toBeVisible();
+  await expect(swipeMarker).toHaveText('In feed');
 
   await page.goto(`/admin/games/${swipeSlug}`);
   await page.getByRole('button', { name: 'Turn down' }).click();
@@ -296,7 +296,7 @@ test('the Swipe: suggested filter lists a suggested Game with its reasons', asyn
   await page.goto('/admin/games');
   await suggested.click();
   await expect(suggested).toHaveAttribute('aria-pressed', 'true');
-  await expect(row.getByTitle('Swipe: suggested')).toBeVisible();
+  await expect(row.getByTitle('Swipe: suggested')).toHaveText('Review');
   await expect(page.getByRole('row', { name: /sudoku-online/ })).toHaveCount(0);
 
   await row.getByRole('link').click();
