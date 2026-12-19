@@ -3,8 +3,19 @@ import { Redis } from 'ioredis';
 import { Clock } from '../../common/clock.js';
 
 export const seatSeconds = 45;
+export const voiceCapacity = 4;
 
 const seatKey = (roomId: string) => `room:${roomId}:voice`;
+
+const takeScript = `
+redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', ARGV[1])
+if not redis.call('ZSCORE', KEYS[1], ARGV[3]) and redis.call('ZCARD', KEYS[1]) >= tonumber(ARGV[4]) then
+  return false
+end
+redis.call('ZADD', KEYS[1], ARGV[2], ARGV[3])
+redis.call('PEXPIRE', KEYS[1], ARGV[5])
+return redis.call('ZRANGE', KEYS[1], 0, -1)
+`;
 
 @Injectable()
 export class VoiceSeats {
@@ -13,18 +24,19 @@ export class VoiceSeats {
     private readonly clock: Clock,
   ) {}
 
-  async take(roomId: string, userId: string): Promise<string[]> {
-    const key = seatKey(roomId);
+  async take(roomId: string, userId: string): Promise<string[] | null> {
     const now = this.clock.now().getTime();
-    const results = await this.redis
-      .multi()
-      .zremrangebyscore(key, '-inf', now)
-      .zadd(key, now + seatSeconds * 1000, userId)
-      .zrange(key, 0, -1)
-      .pexpire(key, seatSeconds * 1000)
-      .exec();
-    const seated = (results?.[2]?.[1] ?? []) as string[];
-    return seated.filter((member) => member !== userId);
+    const seated = (await this.redis.eval(
+      takeScript,
+      1,
+      seatKey(roomId),
+      now,
+      now + seatSeconds * 1000,
+      userId,
+      voiceCapacity,
+      seatSeconds * 1000,
+    )) as string[] | null;
+    return seated?.filter((member) => member !== userId) ?? null;
   }
 
   async renew(roomId: string, userId: string): Promise<boolean> {

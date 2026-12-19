@@ -12,6 +12,7 @@ interface Peer {
   channel: RTCDataChannel | undefined;
   steps: Promise<void>;
   view: PeerView;
+  restartsLeft: number;
 }
 
 export interface MeshOptions {
@@ -36,7 +37,7 @@ export class VoiceMesh {
   }
 
   call(memberId: string): void {
-    const peer = this.connect(memberId);
+    const peer = this.connect(memberId, 1);
     this.useChannel(peer, peer.connection.createDataChannel('voice'));
     this.step(peer, async () => {
       await peer.connection.setLocalDescription();
@@ -53,7 +54,7 @@ export class VoiceMesh {
     }
     if (data.type !== kind || typeof data.sdp !== 'string') return;
     const description = { type: kind, sdp: data.sdp };
-    const peer = this.peers.get(from) ?? (kind === 'offer' ? this.connect(from) : undefined);
+    const peer = this.peers.get(from) ?? (kind === 'offer' ? this.connect(from, 0) : undefined);
     if (!peer) return;
     const { connection } = peer;
     this.step(peer, async () => {
@@ -84,9 +85,10 @@ export class VoiceMesh {
   close(): void {
     for (const peer of this.peers.values()) peer.connection.close();
     this.peers.clear();
+    this.changed();
   }
 
-  private connect(memberId: string): Peer {
+  private connect(memberId: string, restartsLeft: number): Peer {
     const { stream, iceServers, iceTransportPolicy, send } = this.options;
     const connection = new RTCPeerConnection({ iceServers, iceTransportPolicy });
     const peer: Peer = {
@@ -94,6 +96,7 @@ export class VoiceMesh {
       channel: undefined,
       steps: Promise.resolve(),
       view: { memberId, connected: false, micOff: false, audio: undefined },
+      restartsLeft,
     };
     this.peers.set(memberId, peer);
     for (const track of stream.getTracks()) connection.addTrack(track, stream);
@@ -102,11 +105,24 @@ export class VoiceMesh {
     };
     connection.ontrack = ({ streams, track }) =>
       this.update(peer, { audio: streams[0] ?? new MediaStream([track]) });
-    connection.onconnectionstatechange = () =>
+    connection.onconnectionstatechange = () => {
       this.update(peer, { connected: connection.connectionState === 'connected' });
+      if (connection.connectionState === 'failed') this.restart(peer);
+    };
     connection.ondatachannel = ({ channel }) => this.useChannel(peer, channel);
     this.changed();
     return peer;
+  }
+
+  private restart(peer: Peer): void {
+    if (peer.restartsLeft === 0) return;
+    peer.restartsLeft -= 1;
+    const { connection, view } = peer;
+    connection.restartIce();
+    this.step(peer, async () => {
+      await connection.setLocalDescription();
+      this.sendDescription(view.memberId, connection);
+    });
   }
 
   private useChannel(peer: Peer, channel: RTCDataChannel): void {

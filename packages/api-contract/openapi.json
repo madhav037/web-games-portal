@@ -4878,8 +4878,28 @@
               }
             }
           },
+          "409": {
+            "description": "VOICE_FULL: 4 Members are in Voice already",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "410": {
             "description": "ROOM_CLOSED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: 20 seat joins an hour",
             "content": {
               "application/json": {
                 "schema": {
@@ -5388,6 +5408,7 @@
           "CHAT_NAME_REQUIRED",
           "VOICE_OFF",
           "VOICE_SEAT_GONE",
+          "VOICE_FULL",
           "MESSAGE_BLOCKED",
           "REPORT_TARGET_NOT_FOUND",
           "BLOCK_LIMIT_REACHED",

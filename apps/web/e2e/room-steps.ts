@@ -1,4 +1,10 @@
-import { type Browser, expect, type Page, type TestInfo } from '@playwright/test';
+import {
+  type Browser,
+  expect,
+  type Page,
+  type TestInfo,
+  type WebSocketRoute,
+} from '@playwright/test';
 import { blockGameHosts } from './block-game-hosts';
 import { signInFromHeader, uniqueEmail, useFreshClientIp } from './sign-in-steps';
 
@@ -71,11 +77,31 @@ export async function joinAsFriend(
   testInfo: TestInfo,
   request: Parameters<typeof signInFromHeader>[1],
   code: string,
+  chatName = 'Leo',
 ) {
   const friend = await friendPage(browser, testInfo);
   await friend.goto('/');
   await signInFromHeader(friend, request, uniqueEmail('friend'));
   await friend.goto(`/r/${code}`);
-  await pickChatName(friend, 'Leo');
+  await pickChatName(friend, chatName);
   return friend;
+}
+
+export async function cuttableRealtime(page: Page) {
+  let open = true;
+  const sockets: WebSocketRoute[] = [];
+  await page.routeWebSocket(/:3008\//, (socket) => {
+    if (!open) return void socket.close();
+    socket.connectToServer();
+    sockets.push(socket);
+  });
+  return {
+    async cut() {
+      open = false;
+      await Promise.all(sockets.splice(0).map((socket) => socket.close()));
+    },
+    restore() {
+      open = true;
+    },
+  };
 }

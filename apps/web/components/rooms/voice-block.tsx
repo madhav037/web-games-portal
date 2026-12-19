@@ -1,14 +1,18 @@
 'use client';
 
 import type { RoomStatus } from '@wgp/api-contract/rooms';
-import { Lock, Mic, MicOff } from 'lucide-react';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { Lock, Mic, MicOff, Users } from 'lucide-react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import type { RoomLink } from '../../lib/room-link';
 import { Button } from '../ui/button';
+import { useChatSurface } from './chat-surface';
+import type { VoiceEnd } from './voice/voice-call';
 
 type VoiceModule = typeof import('./voice');
 type Call = { VoiceCall: VoiceModule['VoiceCall']; stream: MediaStream };
-type Step = 'idle' | 'asking' | 'blocked' | 'missing';
+type Step = 'idle' | 'asking' | 'blocked' | 'missing' | 'full';
+
+export const voiceCapacity = 4;
 
 const join = (names: string[]) =>
   names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
@@ -17,19 +21,28 @@ export function VoiceBlock({
   code,
   room,
   link,
+  me,
+  muted,
   onReport,
   onSuspended,
 }: {
   code: string;
   room: RoomStatus;
   link: RoomLink;
+  me: string | undefined;
+  muted: ReadonlySet<string>;
   onReport: (memberId: string, chatName: string) => void;
   onSuspended: () => void;
 }) {
   const [step, setStep] = useState<Step>('idle');
   const [call, setCall] = useState<Call>();
+  const [micOff, setMicOff] = useState(false);
   const asking = useRef(0);
+  const showVoice = useChatSurface()?.showVoice;
   const names = new Map(room.members.map((member) => [member.memberId, member.chatName]));
+  const full =
+    !call &&
+    (step === 'full' || room.voice.filter((memberId) => memberId !== me).length >= voiceCapacity);
 
   useEffect(() => {
     if (!call) return;
@@ -37,6 +50,10 @@ export function VoiceBlock({
       for (const track of call.stream.getTracks()) track.stop();
     };
   }, [call]);
+
+  useEffect(() => {
+    setStep((held) => (held === 'full' ? 'idle' : held));
+  }, [room.voice]);
 
   const start = async () => {
     const attempt = ++asking.current;
@@ -51,11 +68,41 @@ export function VoiceBlock({
     setStep('idle');
     setCall({ VoiceCall: voice.VoiceCall, stream: microphone.stream });
   };
+  const startNow = useRef(start);
+
+  useEffect(() => {
+    startNow.current = start;
+  });
+
+  useEffect(() => {
+    showVoice?.(
+      call
+        ? { state: 'in', micOff, toggleMic: () => setMicOff((off) => !off) }
+        : full
+          ? { state: 'full' }
+          : { state: 'join', join: () => void startNow.current() },
+    );
+  }, [showVoice, call, micOff, full]);
+
+  useEffect(() => () => showVoice?.(undefined), [showVoice]);
 
   const notNow = () => {
     asking.current += 1;
     setStep('idle');
   };
+
+  const suspended = useRef(onSuspended);
+
+  useEffect(() => {
+    suspended.current = onSuspended;
+  });
+
+  const end = useCallback((how: VoiceEnd) => {
+    setCall(undefined);
+    setMicOff(false);
+    setStep(how === 'full' ? 'full' : 'idle');
+    if (how === 'suspended') suspended.current();
+  }, []);
 
   if (call) {
     const { VoiceCall } = call;
@@ -65,13 +112,12 @@ export function VoiceBlock({
         stream={call.stream}
         link={link}
         names={names}
-        me={room.members.find((member) => member.you)?.memberId}
-        onLeave={() => setCall(undefined)}
+        me={me}
+        muted={muted}
+        micOff={micOff}
+        onMicOff={setMicOff}
+        onEnd={end}
         onReport={onReport}
-        onSuspended={() => {
-          setCall(undefined);
-          onSuspended();
-        }}
       />
     );
   }
@@ -88,11 +134,21 @@ export function VoiceBlock({
               : `${join(seated)} ${seated.length === 1 ? 'is' : 'are'} in Voice`}
           </span>
         </p>
-        <Button variant="ink" size="sm" disabled={step === 'asking'} onClick={() => void start()}>
-          <Mic size={18} strokeWidth={2.5} aria-hidden="true" />
-          Join voice
-        </Button>
+        {full ? null : (
+          <Button variant="ink" size="sm" disabled={step === 'asking'} onClick={() => void start()}>
+            <Mic size={18} strokeWidth={2.5} aria-hidden="true" />
+            Join voice
+          </Button>
+        )}
       </div>
+      {full ? (
+        <MicCard title="Voice is full" tone="full">
+          <p>
+            {join(seated)} are in Voice; {voiceCapacity} is the most at once. Join voice comes back
+            when someone leaves. The chat works as usual.
+          </p>
+        </MicCard>
+      ) : null}
       {step === 'asking' ? (
         <MicCard title="Allow your microphone" tone="asking">
           <p>Your browser is asking to use your microphone. Choose Allow to start talking.</p>
@@ -137,10 +193,10 @@ function MicCard({
   children,
 }: {
   title: string;
-  tone: 'asking' | 'stop';
+  tone: 'asking' | 'stop' | 'full';
   children: ReactNode;
 }) {
-  const Icon = tone === 'asking' ? Mic : MicOff;
+  const Icon = { asking: Mic, stop: MicOff, full: Users }[tone];
   return (
     <div
       role={tone === 'stop' ? 'alert' : 'status'}

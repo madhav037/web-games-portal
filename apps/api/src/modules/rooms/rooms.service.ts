@@ -36,6 +36,7 @@ const messageLimit: RateLimit = { name: 'room-message', max: 5, windowSeconds: 1
 const creationLimit: RateLimit = { name: 'room-create', max: 10, windowSeconds: 3600 };
 const joinLimit: RateLimit = { name: 'room-join', max: 30, windowSeconds: 3600 };
 const reportLimit: RateLimit = { name: 'chat-report', max: 10, windowSeconds: 3600 };
+const voiceJoinLimit: RateLimit = { name: 'voice-join', max: 20, windowSeconds: 3600 };
 const evidenceLength = 20;
 
 type RoomAction = 'create' | 'join' | 'message' | 'leave' | 'remove' | 'voice-join' | 'voice-leave';
@@ -282,6 +283,7 @@ export class RoomsService implements OnModuleDestroy {
     });
     if (removed.count === 0) throw new AppError('NOT_ROOM_MEMBER', 'Not in this room');
     this.logAction(userId, room.id, 'remove');
+    await this.departures.endVoice(room.id, memberId);
     await this.realtime.publish({ v: 1, type: 'member-removed', roomId: room.id, memberId });
   }
 
@@ -358,7 +360,10 @@ export class RoomsService implements OnModuleDestroy {
     this.voiceOnly();
     await this.chatAccess.ensureChatAllowed(userId);
     const room = await this.openMemberRoom(userId, typedCode);
-    const peers = await this.voicePeers.allowed(userId, await this.seats.take(room.id, userId));
+    await this.rateLimiter.hit(voiceJoinLimit, userId);
+    const seated = await this.seats.take(room.id, userId);
+    if (!seated) throw new AppError('VOICE_FULL', 'Voice is full');
+    const peers = await this.voicePeers.allowed(userId, seated);
     this.seatsGiven.inc();
     this.logAction(userId, room.id, 'voice-join');
     await this.realtime.publish({
@@ -381,9 +386,9 @@ export class RoomsService implements OnModuleDestroy {
   async leaveVoice(userId: string, typedCode: string): Promise<void> {
     this.voiceOnly();
     const room = await this.find(typedCode);
-    if (!(await this.seats.release(room.id, userId))) return;
-    this.logAction(userId, room.id, 'voice-leave');
-    await this.realtime.publish({ v: 1, type: 'voice-left', roomId: room.id, memberId: userId });
+    if (await this.departures.endVoice(room.id, userId)) {
+      this.logAction(userId, room.id, 'voice-leave');
+    }
   }
 
   async onModuleDestroy(): Promise<void> {

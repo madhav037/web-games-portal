@@ -21,6 +21,12 @@ export class RoomDepartures {
     return events.length > 0;
   }
 
+  async endVoice(roomId: string, userId: string): Promise<boolean> {
+    if (!(await this.seats.release(roomId, userId))) return false;
+    await this.realtime.publish({ v: 1, type: 'voice-left', roomId, memberId: userId });
+    return true;
+  }
+
   async leaveAll(userId: string): Promise<void> {
     const rooms = await this.prisma.roomMember.findMany({
       where: { userId, ...activeMember },
@@ -42,17 +48,7 @@ export class RoomDepartures {
 
   async announce(events: RoomEvent[]): Promise<void> {
     for (const event of events) {
-      if (
-        event.type === 'member-left' &&
-        (await this.seats.release(event.roomId, event.memberId))
-      ) {
-        await this.realtime.publish({
-          v: 1,
-          type: 'voice-left',
-          roomId: event.roomId,
-          memberId: event.memberId,
-        });
-      }
+      if (event.type === 'member-left') await this.endVoice(event.roomId, event.memberId);
       await this.realtime.publish(event);
     }
   }

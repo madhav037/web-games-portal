@@ -970,6 +970,116 @@ describe('Friend rooms over HTTP', () => {
       expect(JSON.stringify(lines)).not.toMatch(/Leo|Mia|192\.0\.2\./);
     });
 
+    async function roomOfFive(): Promise<{ cookies: string[]; ids: string[]; code: string }> {
+      const owner = await signInNamed('Mia');
+      const code = await makeRoom(owner);
+      const cookies = [owner];
+      for (const name of ['Leo', 'Ava', 'Ivy', 'Zed']) {
+        const cookie = await signInNamed(name);
+        expect((await join(cookie, code)).status).toBe(200);
+        cookies.push(cookie);
+      }
+      const ids = await Promise.all(cookies.map((cookie) => memberId(cookie, code)));
+      return { cookies, ids, code };
+    }
+
+    it('answers VOICE_FULL to the 5th seat, lets the 4 seated take theirs again, and an expired seat frees a place', async () => {
+      const { cookies, ids, code } = await roomOfFive();
+      const [first, , , fourth, fifth] = cookies as [string, string, string, string, string];
+      for (const cookie of cookies.slice(0, 4)) await takeSeat(cookie, code);
+
+      const full = await voice('POST', fifth, code);
+      expect(full.status).toBe(409);
+      expect(await full.json()).toMatchObject({ error: { code: 'VOICE_FULL' } });
+      expect((await takeSeat(fourth, code)).peers).toHaveLength(3);
+      expect([...(await view(fifth, code)).voice].sort()).toEqual(ids.slice(0, 4).sort());
+
+      await redis.zadd(await seatKey(code), Date.now() - 1, ids[0] ?? '');
+      expect([...(await takeSeat(fifth, code)).peers].sort()).toEqual(ids.slice(1, 4).sort());
+      const late = await voice('POST', first, code);
+      expect(late.status).toBe(409);
+      expect(await late.json()).toMatchObject({ error: { code: 'VOICE_FULL' } });
+    });
+
+    it('answers RATE_LIMITED to the 21st seat join from one Account in an hour, not counting renewals', async () => {
+      const { friend, code } = await roomWithFriend();
+      for (let attempt = 1; attempt <= 20; attempt += 1) {
+        await takeSeat(friend, code);
+        expect((await voice('PUT', friend, code)).status).toBe(204);
+      }
+
+      const twentyFirst = await voice('POST', friend, code);
+
+      expect(twentyFirst.status).toBe(429);
+      expect(await twentyFirst.json()).toMatchObject({ error: { code: 'RATE_LIMITED' } });
+      expect((await voice('PUT', friend, code)).status).toBe(204);
+    });
+
+    it('ends the seat and publishes voice-left when a seated Member leaves, is removed or closes the room as the last one out', async () => {
+      const { cookies, ids, code } = await roomOfFive();
+      const [owner, leaver, removed] = cookies as [string, string, string];
+      const [ownerId, leaverId, removedId] = ids as [string, string, string];
+      const room = await prisma.room.findUniqueOrThrow({ where: { code } });
+      for (const cookie of [owner, leaver, removed]) await takeSeat(cookie, code);
+
+      const events = await published(async () => {
+        expect((await leave(leaver, code)).status).toBe(204);
+        expect((await remove(owner, code, removedId)).status).toBe(204);
+      }, 4);
+
+      expect(events).toEqual([
+        { v: 1, type: 'voice-left', roomId: room.id, memberId: leaverId },
+        { v: 1, type: 'member-left', roomId: room.id, memberId: leaverId },
+        { v: 1, type: 'voice-left', roomId: room.id, memberId: removedId },
+        { v: 1, type: 'member-removed', roomId: room.id, memberId: removedId },
+      ]);
+      expect(await view(owner, code)).toMatchObject({ voice: [ownerId] });
+
+      const lonely = await signInNamed('Ada');
+      const alone = await makeRoom(lonely);
+      const aloneRoom = await prisma.room.findUniqueOrThrow({ where: { code: alone } });
+      const lonelyId = await memberId(lonely, alone);
+      await takeSeat(lonely, alone);
+      const closing = await published(async () => {
+        expect((await leave(lonely, alone)).status).toBe(204);
+      }, 3);
+      expect(closing).toEqual([
+        { v: 1, type: 'voice-left', roomId: aloneRoom.id, memberId: lonelyId },
+        { v: 1, type: 'member-left', roomId: aloneRoom.id, memberId: lonelyId },
+        { v: 1, type: 'room-closed', roomId: aloneRoom.id },
+      ]);
+      expect(await redis.exists(await seatKey(alone))).toBe(0);
+    });
+
+    it('ends the seats of a deleted Account in every room and publishes voice-left for each', async () => {
+      const { owner, friend, code } = await roomWithFriend();
+      const other = await signInNamed('Ava');
+      const hosted = await makeRoom(other);
+      expect((await join(friend, hosted)).status).toBe(200);
+      const friendId = await memberId(friend, code);
+      const [shared, second] = await Promise.all(
+        [code, hosted].map((roomCode) =>
+          prisma.room.findUniqueOrThrow({ where: { code: roomCode } }),
+        ),
+      );
+      await takeSeat(owner, code);
+      await takeSeat(friend, code);
+      await takeSeat(friend, hosted);
+
+      const events = await published(async () => {
+        expect((await call('DELETE', '/v1/me', friend)).status).toBe(204);
+      }, 4);
+
+      expect(events).toEqual(
+        expect.arrayContaining([
+          { v: 1, type: 'voice-left', roomId: shared?.id, memberId: friendId },
+          { v: 1, type: 'voice-left', roomId: second?.id, memberId: friendId },
+        ]),
+      );
+      expect(await view(owner, code)).toMatchObject({ voice: [await memberId(owner, code)] });
+      expect(await redis.zscore(await seatKey(hosted), friendId)).toBeNull();
+    });
+
     it('answers VOICE_OFF on every Voice route and voiceEnabled false while ROOM_VOICE is off', async () => {
       const { owner, code } = await roomWithFriend();
       let off: INestApplication | undefined;

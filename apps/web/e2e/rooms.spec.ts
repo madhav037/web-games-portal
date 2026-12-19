@@ -1,12 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import {
-  type Browser,
-  expect,
-  type Page,
-  test,
-  type TestInfo,
-  type WebSocketRoute,
-} from '@playwright/test';
+import { type Browser, expect, type Page, test, type TestInfo } from '@playwright/test';
 import { roomPanelMarker } from '../components/rooms/room-panel-marker';
 import { voiceMarker } from '../components/rooms/voice/voice-marker';
 import { reportViewMarker } from '../components/rooms/report-view-marker';
@@ -14,6 +7,7 @@ import { signInAsAdmin } from './admin-steps';
 import { blockGameHosts } from './block-game-hosts';
 import {
   chatDrawer,
+  cuttableRealtime,
   friendPage,
   joinAsFriend,
   makeRoom,
@@ -38,25 +32,6 @@ test.beforeEach(async ({ page }, testInfo) => {
   await useFreshClientIp(page, testInfo, '203.0.113');
 });
 
-async function cuttableRealtime(page: Page) {
-  let open = true;
-  const sockets: WebSocketRoute[] = [];
-  await page.routeWebSocket(/:3008\//, (socket) => {
-    if (!open) return void socket.close();
-    socket.connectToServer();
-    sockets.push(socket);
-  });
-  return {
-    async cut() {
-      open = false;
-      await Promise.all(sockets.splice(0).map((socket) => socket.close()));
-    },
-    restore() {
-      open = true;
-    },
-  };
-}
-
 test('two Accounts: one makes a room, the other joins from the link, and both see both names with the owner marked', async ({
   page,
   request,
@@ -77,7 +52,7 @@ test('two Accounts: one makes a room, the other joins from the link, and both se
 
   await showMembers(friend);
   await expect(panel(friend).getByRole('listitem')).toHaveText([
-    /^Mia\s*Owner\s*Mute\s*Mia\s*Report\s*Mia\s*Block\s*Mia$/,
+    /^Mia\s*Owner\s*Mute\s*Mia: hide messages and voice\s*Report\s*Mia\s*Block\s*Mia$/,
     /^Leo\s*You$/,
   ]);
   await expect(panel(friend)).toContainText('2 of 8 in this room');
@@ -85,7 +60,7 @@ test('two Accounts: one makes a room, the other joins from the link, and both se
   await showMembers(page);
   await expect(panel(page).getByRole('listitem')).toHaveText([
     /^Mia\s*You\s*Owner$/,
-    /^Leo\s*Mute\s*Leo\s*Report\s*Leo\s*Block\s*Leo\s*Remove$/,
+    /^Leo\s*Mute\s*Leo: hide messages and voice\s*Report\s*Leo\s*Block\s*Leo\s*Remove$/,
   ]);
 
   await friend.goto(`/r/${code}`);
