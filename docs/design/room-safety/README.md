@@ -65,24 +65,24 @@ In all three, each report shows its reason, whether it is about a message or the
 | **No fake counts or urgency.** The only numbers are real (members, open reports, strikes, the real end date) | Pass | Pass | Pass |
 | **The blocked Account learns nothing.** Nothing is shown to them; copy says "Leo isn't told" | Pass | Pass | Pass |
 
-## Provisional pick
+## Owner's pick
 
-The owner is away, so the autonomous run chose a **provisional** pick per screen so the build tickets (#184 to #187) can proceed. Each is logged as "owner: keep / change"; changing one later only changes the ticket that builds it.
+The autonomous run first chose a provisional pick per screen so the build tickets (#184 to #187) could proceed. The owner reviewed every screen on 2026-12-20: the picks below are final. The member list, chat paused and "Blocked players" changed to B (built in #218); every other pick was confirmed.
 
 | Screen | Pick | Why |
 | --- | --- | --- |
 | Message menu, report reasons, send-failed, thank-you | **B · In the panel** | It is the only variant in which the Game stays visible on phones while a Player reports: the reasons replace the chat inside the drawer, which stops at the Game's edge, the reason spec 21 picked that drawer. Reporting is the two taps story 2 asks for (Report, then a reason) with no typing. It adds no primitive: the reasons view is one more panel view beside the member list, with the panel's back button. A's Sheet covers the Game on phones; C's inline card scrolls with the chat and its ⋯ menu is clipped near the bottom of the panel. Build note: a mis-tapped reason sends at once; the evidence lets an admin judge anyway, and a repeat report of the same message is a no-op, so no confirm step is added. |
-| Member list | **A · Buttons on every row** | Report and Block are visible at once for every member, which matters most for a younger Player who is upset; it matches spec 21's member rows (Mute and Remove are already small outline buttons there), and a room holds at most 8 members. B hides Report and Block behind a ⋯; C needs a tap per member before anything shows. |
-| Chat paused and removed | **A · Card** | One card component for every room state, as spec 21 built for removed and closed. It gives the date plainly without making the sanction the biggest thing on screen (B), and it keeps the panel where the Player expects the chat (C moves the column back to Play next, which is two layouts to build). |
-| "Blocked players" | **A · Card** | Every name has a labelled "Unblock" button with a real touch target, on the account page the Player already knows. B adds a Sheet for a list that is usually short or empty; C's × chips make the action an icon only. |
+| Member list | **B · Mute plus ⋯** (owner, 2026-12-20; was A · Buttons on every row) | Mute stays on the row; Report and Block open from the row's ⋯ with one line on what Block does, so the row stays calm and Block is explained where it is chosen. It lives in the Friends tab (spec 21's owner pick). A blocked member shows the "Blocked" tag and only "Unblock". |
+| Chat paused and removed | **B · Date first** (owner, 2026-12-20; was A · Card) | The same card as every room state, leading with "Chat comes back" and the end date in display type, so the one fact the Player needs reads first. Removed has no date and keeps A's text. The same card shows in the sheet that "Play with friends" opens while chat is paused. |
+| "Blocked players" | **B · Settings row** (owner, 2026-12-20; was A · Card) | One row with the count ("None" when empty) keeps the account page short for the many Players who never block anyone; it opens the existing Sheet with the list, each name with a labelled "Unblock" button. |
 | Admin queue | **A · Table** | The same table as the Game reports queue (#112), so the admin learns one layout and the build reuses `admin-reports-queue`'s structure; one row per Account with every fact the spec lists. B shows three Accounts per screen; C needs a second tap on phones. |
 | Admin Account page | **B · Cards and side panel, desktop panel on the right** | Evidence can run to 20 messages per report and several reports; the sticky panel keeps chat access, strikes and the decision buttons in view while the admin reads, so no decision is taken without the context. On phones it is A's order (decisions first, then evidence). C's pinned bar covers about half of a phone screen when a confirm is open. |
 
 ## Notes for the build tickets
 
 1. **#184 (report tracer):** the panel gains a "report" view (B): message selection with "Report" under the message, the six reasons from `GET /v1/reports/chat-reasons` as full-width buttons, the send-failed notice with "Try again", the thank-you card. The report module exports the first-load marker string (spec 22 hard rule). The admin queue and Account page start as A's table and B's Account page without the decision buttons.
-2. **#185 (block and member Report):** A's member rows (Mute, Report, Block; Unblock with the "Blocked" tag); Report from the member list opens the same reasons view titled "Report Leo"; the account page's "Blocked players" card (A) loads only on `/account`.
+2. **#185 (block and member Report):** the member rows (built as A; #218 moved Report and Block behind B's ⋯; Unblock with the "Blocked" tag); Report from the member list opens the same reasons view titled "Report Leo"; the account page's "Blocked players" (built as A's card; #218 made it B's row and Sheet) loads only on `/account`.
 3. **#186 (admin decisions):** the Decision area of B's sticky panel with the ladder line, the two inline confirms, Hide on the evidence lines of the reported Account, and Restore once access is paused or removed.
-4. **#187 (losing chat access):** A's paused and removed cards in the panel and in the phone drawer; the dock stays as spec 21 built it.
+4. **#187 (losing chat access):** the paused and removed cards (built as A; #218 made paused B's date-first card) in the panel and in the phone drawer; the dock stays as spec 21 built it.
 
 Copy here is a draft; the reason texts live once in the API (`GET /v1/reports/chat-reasons`).

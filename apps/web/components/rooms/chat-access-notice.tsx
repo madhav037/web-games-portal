@@ -9,8 +9,11 @@ export function ChatAccessNotice({ access }: { access: ChatAccess }) {
   if (access.state === 'paused' && access.until) {
     return (
       <>
-        <p className="font-bold">
-          Until <time dateTime={access.until}>{formatChatPauseEnd(access.until)}</time>.
+        <p className="grid gap-0.5">
+          <span className="text-sm text-soft">Chat comes back</span>
+          <time dateTime={access.until} className="font-display text-display-md font-bold">
+            {formatChatPauseEnd(access.until)}
+          </time>
         </p>
         <p className="text-soft">
           An admin checked a report and found a message from you that broke the room rules.
