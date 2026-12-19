@@ -1,10 +1,9 @@
 'use client';
 
-import { ApiError } from '@wgp/api-contract';
+import { ApiError } from '@wgp/api-contract/api-error';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { inviteHash, rememberAfterSignIn } from '../../lib/after-sign-in';
-import { roomsApi } from '../../lib/rooms-api';
 import { roomPath } from '../../lib/room-path';
 import { useSignedIn } from '../../lib/use-signed-in';
 import { useSignInSheet } from '../account/use-sign-in-sheet';
@@ -39,6 +38,7 @@ export function PlayWithFriendsButton({
     setMaking(true);
     setStatus('');
     try {
+      const { roomsApi } = await import('../../lib/rooms-api');
       const { code } = await roomsApi().createRoom(slug);
       router.push(`${roomPath(code)}${inviteHash}`);
     } catch (error) {

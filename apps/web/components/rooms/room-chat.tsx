@@ -1,6 +1,6 @@
 'use client';
 
-import { ApiError } from '@wgp/api-contract';
+import { ApiError } from '@wgp/api-contract/api-error';
 import type { ChatMessage } from '@wgp/api-contract/room-chat';
 import { Clock, SendHorizontal, TriangleAlert } from 'lucide-react';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
