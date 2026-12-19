@@ -2,6 +2,7 @@ import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { PrismaClient } from '@wgp/db';
 import { randomBytes } from 'node:crypto';
 import { Clock } from '../../common/clock.js';
+import { Counter, metricNames, Registry } from '@wgp/observability';
 import { Env } from '../../common/env.js';
 import { AppError } from '../../common/errors.js';
 import { Page } from '../../common/page.js';
@@ -12,9 +13,12 @@ import { type ChatReportEvidence, ReportsService } from '../reports/reports.serv
 import { ChatAccessService } from '../users/chat-access.service.js';
 import { blockedEitherWay, notBlockedEitherWay, UserBlocks } from '../users/user-blocks.service.js';
 import { UsersService } from '../users/users.service.js';
+import { IceServersProvider } from './ice-servers.js';
 import { checkMessage, isSafeChatName } from './message-safety.js';
 import { RealtimeChannel } from './realtime-channel.js';
 import { activeMember, RoomDepartures } from './room-departures.js';
+import { VoicePeers } from './voice-peers.js';
+import { seatSeconds, VoiceSeats } from './voice-seats.js';
 import type {
   ChatMessageDto,
   CreateChatReportBody,
@@ -23,6 +27,7 @@ import type {
   RealtimeTicketDto,
   RoomDto,
   RoomStatusDto,
+  VoiceSeatDto,
 } from './room.dto.js';
 
 export const roomCapacity = 8;
@@ -31,9 +36,10 @@ const messageLimit: RateLimit = { name: 'room-message', max: 5, windowSeconds: 1
 const creationLimit: RateLimit = { name: 'room-create', max: 10, windowSeconds: 3600 };
 const joinLimit: RateLimit = { name: 'room-join', max: 30, windowSeconds: 3600 };
 const reportLimit: RateLimit = { name: 'chat-report', max: 10, windowSeconds: 3600 };
+const voiceJoinLimit: RateLimit = { name: 'voice-join', max: 20, windowSeconds: 3600 };
 const evidenceLength = 20;
 
-type RoomAction = 'create' | 'join' | 'message' | 'leave' | 'remove';
+type RoomAction = 'create' | 'join' | 'message' | 'leave' | 'remove' | 'voice-join' | 'voice-leave';
 
 const roomNotFound = () => new AppError('ROOM_NOT_FOUND', 'Room not found');
 const roomClosed = () => new AppError('ROOM_CLOSED', 'This room has closed');
@@ -41,6 +47,7 @@ const roomClosed = () => new AppError('ROOM_CLOSED', 'This room has closed');
 @Injectable()
 export class RoomsService implements OnModuleDestroy {
   private readonly logger = new Logger('Rooms');
+  private readonly seatsGiven: Counter;
 
   constructor(
     private readonly prisma: PrismaClient,
@@ -51,10 +58,20 @@ export class RoomsService implements OnModuleDestroy {
     private readonly realtime: RealtimeChannel,
     private readonly rateLimiter: RateLimiter,
     private readonly departures: RoomDepartures,
+    private readonly seats: VoiceSeats,
     private readonly reports: ReportsService,
     private readonly blocks: UserBlocks,
+    private readonly iceServers: IceServersProvider,
     private readonly chatAccess: ChatAccessService,
-  ) {}
+    private readonly voicePeers: VoicePeers,
+    registry: Registry,
+  ) {
+    this.seatsGiven = new Counter({
+      name: metricNames.voiceSeats,
+      help: 'Voice seats given, renewals not counted',
+      registers: [registry],
+    });
+  }
 
   async create(userId: string, gameSlug: string): Promise<CreatedRoomDto> {
     await this.chatAccess.ensureChatAllowed(userId);
@@ -77,7 +94,7 @@ export class RoomsService implements OnModuleDestroy {
 
   async status(userId: string, typedCode: string): Promise<RoomStatusDto> {
     const room = await this.find(typedCode);
-    const [own, active, chatName, gameSlug, chatAccess] = await Promise.all([
+    const [own, active, chatName, gameSlug, seated, chatAccess] = await Promise.all([
       this.prisma.roomMember.findUnique({
         where: { roomId_userId: { roomId: room.id, userId } },
         select: { leftAt: true, removedAt: true },
@@ -89,6 +106,7 @@ export class RoomsService implements OnModuleDestroy {
       }),
       this.users.chatName(userId),
       this.catalog.gameSlug(room.gameId),
+      this.voiceOn ? this.seats.seated(room.id) : [],
       this.chatAccess.access(userId),
     ]);
     const member = own !== null && own.leftAt === null && own.removedAt === null;
@@ -118,6 +136,8 @@ export class RoomsService implements OnModuleDestroy {
             ]
           : [];
       }),
+      voiceEnabled: this.voiceOn,
+      voice: member ? seated : [],
       chatAccess,
     };
   }
@@ -263,6 +283,7 @@ export class RoomsService implements OnModuleDestroy {
     });
     if (removed.count === 0) throw new AppError('NOT_ROOM_MEMBER', 'Not in this room');
     this.logAction(userId, room.id, 'remove');
+    await this.departures.endVoice(room.id, memberId);
     await this.realtime.publish({ v: 1, type: 'member-removed', roomId: room.id, memberId });
   }
 
@@ -335,8 +356,56 @@ export class RoomsService implements OnModuleDestroy {
     return { ticket, url: this.env.REALTIME_PUBLIC_URL };
   }
 
+  async joinVoice(userId: string, typedCode: string): Promise<VoiceSeatDto> {
+    this.voiceOnly();
+    await this.chatAccess.ensureChatAllowed(userId);
+    const room = await this.openMemberRoom(userId, typedCode);
+    await this.rateLimiter.hit(voiceJoinLimit, userId);
+    const seated = await this.seats.take(room.id, userId);
+    if (!seated) throw new AppError('VOICE_FULL', 'Voice is full');
+    const peers = await this.voicePeers.allowed(userId, seated);
+    this.seatsGiven.inc();
+    this.logAction(userId, room.id, 'voice-join');
+    await this.realtime.publish({
+      v: 1,
+      type: 'voice-joined',
+      roomId: room.id,
+      memberId: userId,
+      peers,
+    });
+    return { ...this.iceServers.iceConfig(), peers, seatSeconds };
+  }
+
+  async renewVoice(userId: string, typedCode: string): Promise<void> {
+    const room = await this.voiceRoom(userId, typedCode);
+    if (!(await this.seats.renew(room.id, userId))) {
+      throw new AppError('VOICE_SEAT_GONE', 'Your Voice seat has expired; join again');
+    }
+  }
+
+  async leaveVoice(userId: string, typedCode: string): Promise<void> {
+    this.voiceOnly();
+    const room = await this.find(typedCode);
+    if (await this.departures.endVoice(room.id, userId)) {
+      this.logAction(userId, room.id, 'voice-leave');
+    }
+  }
+
   async onModuleDestroy(): Promise<void> {
     await this.prisma.$disconnect();
+  }
+
+  private get voiceOn(): boolean {
+    return this.env.ROOM_VOICE === 'on';
+  }
+
+  private voiceOnly(): void {
+    if (!this.voiceOn) throw new AppError('VOICE_OFF', 'Voice is switched off');
+  }
+
+  private voiceRoom(userId: string, typedCode: string) {
+    this.voiceOnly();
+    return this.openMemberRoom(userId, typedCode);
   }
 
   private async find(typedCode: string) {

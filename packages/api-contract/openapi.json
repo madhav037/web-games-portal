@@ -4824,6 +4824,238 @@
         ]
       }
     },
+    "/v1/rooms/{code}/voice": {
+      "post": {
+        "operationId": "RoomsController_joinVoice",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A 45-second seat in Voice, the ICE servers and the seated Members to connect to; taking it again renews it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceSeatResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "NOT_ROOM_MEMBER, or REMOVED_FROM_ROOM for a removed member, or CHAT_SUSPENDED while chat is paused or removed for the Account; `details` holds `until` with the end of a pause",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ROOM_NOT_FOUND, or VOICE_OFF while ROOM_VOICE is off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "VOICE_FULL: 4 Members are in Voice already",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "ROOM_CLOSED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: 20 seat joins an hour",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Rooms"
+        ]
+      },
+      "put": {
+        "operationId": "RoomsController_renewVoice",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The seat lasts another 45 seconds"
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "NOT_ROOM_MEMBER, or REMOVED_FROM_ROOM for a removed member",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ROOM_NOT_FOUND, or VOICE_OFF while ROOM_VOICE is off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "VOICE_SEAT_GONE: the seat expired or was never taken; take a new one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "ROOM_CLOSED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Rooms"
+        ]
+      },
+      "delete": {
+        "operationId": "RoomsController_leaveVoice",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The signed-in Account is out of Voice; leaving again changes nothing"
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ROOM_NOT_FOUND, or VOICE_OFF while ROOM_VOICE is off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Rooms"
+        ]
+      }
+    },
     "/v1/rooms/{code}/reports": {
       "post": {
         "operationId": "RoomsController_report",
@@ -5028,7 +5260,7 @@
         ],
         "responses": {
           "204": {
-            "description": "Neither Account sees the other's messages in any room; the blocked Account is not told. Blocking again changes nothing"
+            "description": "Neither Account sees the other's messages or connects to the other in Voice in any room; the blocked Account is not told. Blocking again changes nothing"
           },
           "400": {
             "description": "VALIDATION_FAILED, also for blocking yourself",
@@ -5174,6 +5406,9 @@
           "NOT_ROOM_OWNER",
           "NOT_ROOM_MEMBER",
           "CHAT_NAME_REQUIRED",
+          "VOICE_OFF",
+          "VOICE_SEAT_GONE",
+          "VOICE_FULL",
           "MESSAGE_BLOCKED",
           "REPORT_TARGET_NOT_FOUND",
           "BLOCK_LIMIT_REACHED",
@@ -7382,6 +7617,18 @@
               "$ref": "#/components/schemas/RoomMember"
             }
           },
+          "voiceEnabled": {
+            "type": "boolean",
+            "description": "Voice is switched on (ROOM_VOICE)"
+          },
+          "voice": {
+            "description": "Members seated in Voice now; empty unless the Account is a member",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
           "chatAccess": {
             "description": "The signed-in Account's chat access; paused or removed Accounts cannot use rooms",
             "allOf": [
@@ -7400,6 +7647,8 @@
           "removed",
           "chatName",
           "members",
+          "voiceEnabled",
+          "voice",
           "chatAccess"
         ]
       },
@@ -7512,6 +7761,80 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/RealtimeTicket"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "IceServer": {
+        "type": "object",
+        "properties": {
+          "urls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "username": {
+            "type": "string"
+          },
+          "credential": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "urls"
+        ]
+      },
+      "IceTransportPolicy": {
+        "type": "string",
+        "enum": [
+          "all",
+          "relay"
+        ]
+      },
+      "VoiceSeat": {
+        "type": "object",
+        "properties": {
+          "iceServers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IceServer"
+            }
+          },
+          "iceTransportPolicy": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/IceTransportPolicy"
+              }
+            ]
+          },
+          "peers": {
+            "description": "Seated Members this one may connect to; the newcomer offers to each",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "seatSeconds": {
+            "type": "number",
+            "description": "How long the seat lasts without a renewal"
+          }
+        },
+        "required": [
+          "iceServers",
+          "iceTransportPolicy",
+          "peers",
+          "seatSeconds"
+        ]
+      },
+      "VoiceSeatResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/VoiceSeat"
           }
         },
         "required": [

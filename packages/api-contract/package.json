@@ -8,6 +8,7 @@
     "./admin": "./src/admin.ts",
     "./rooms": "./src/rooms.ts",
     "./room-chat": "./src/room-chat.ts",
+    "./room-voice": "./src/room-voice.ts",
     "./api-error": "./src/api-error.ts",
     "./play-events-path": "./src/play-events-path.ts"
   },

@@ -56,6 +56,22 @@ Rooms stay off (`FRIEND_ROOMS=off`, the default) until every item is done, in th
 9. [ ] At least one admin exists (`pnpm admin:grant <email>` on the server, with `ADMIN_TOTP_KEY` set) and has set up two-factor sign-in, so the Chat reports queue can be worked from the first report.
 10. [ ] `FRIEND_ROOMS=on` in the API and in the web app, together, by the owner (no ticket changes it; the default stays `off`), then a smoke test in two browsers: make a room, join it from the link, chat both ways, report a message from one browser and see it in `/admin/chat-reports`, then dismiss it.
 
+#### Voice (spec 23, #190)
+
+Voice has its own switch, `ROOM_VOICE=on|off` in the API only, default `off` (ADR 0031 §4); it has effect only while `FRIEND_ROOMS=on`. It stays off until every item below is done, in this order, after the ten items above:
+
+11. [ ] **Voice in rooms** (spec #190: tickets #191–#195 and #197, and the owner's design pick #219) is merged into `main`. The TURN provider ticket #196 is needed only if Cloudflare is chosen (item 15).
+12. [ ] Rooms are switched on and smoke-tested (items 1–10).
+13. [ ] The provisional decisions on #190, the build decisions in the done comments of #191–#195 and #219, and this checklist's Voice items are answered (keep or change), and ADR 0031's status is updated from the answers.
+14. [ ] ADR 0032 (TURN relay, Proposed) is decided by the owner and its status updated: Cloudflare Realtime TURN (recommended) or self-hosted coturn. No agent creates the account, key, server or paid service.
+15. [ ] The chosen TURN service is set up by the owner and its values are set in the production API's env (names only here, values never in the repository):
+    - **Cloudflare:** the provider ticket #196 is merged, then the TURN key is created in the Cloudflare dashboard and set as `VOICE_TURN_PROVIDER=cloudflare` with the key ID and API token under the names #196 adds, plus `VOICE_STUN_URLS`.
+    - **coturn:** the server is running with `static-auth-secret`, and `VOICE_TURN_PROVIDER=shared-secret`, `VOICE_TURN_URLS` and `VOICE_TURN_SHARED_SECRET` are set (already built by #194), plus `VOICE_STUN_URLS` if wanted.
+16. [ ] `VOICE_ICE_POLICY` is chosen for production: `relay` (ADR 0032's recommendation: every call through TURN, so Members never see each other's IP address) or `all` (direct when possible, the default). The API refuses to start with `relay` and no TURN provider. If `all` is kept, `/privacy` already says Members in Voice can see each other's IP address.
+17. [ ] `ROOM_VOICE=on` in the production API, by the owner (no ticket changes it; the default stays `off`), then a smoke test with two browsers on different networks (for example one on mobile data): both Join voice and hear each other, Mic off shows on the other side, Leave voice turns the browser's microphone light off, and with `relay` the call still connects.
+
+Switching Voice off again is `ROOM_VOICE=off` in the API: Join voice disappears from the Voice bar, `POST …/voice` answers `VOICE_OFF`, and seats left in Redis expire within 45 seconds. Text chat is unaffected.
+
 Switching off again is `FRIEND_ROOMS=off` in both; stored rooms, messages, chat reports, blocks and strikes stay, `chat-retention` keeps deleting them on time, and the admin Chat reports queue stays open for reports already made.
 
 ## Considered options
