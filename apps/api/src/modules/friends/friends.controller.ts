@@ -16,6 +16,7 @@ import {
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiDefaultResponse,
+  ApiForbiddenResponse,
   ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -32,6 +33,7 @@ import {
   AcceptedFriendLinkResponse,
   type CreatedFriendLinkDto,
   CreatedFriendLinkResponse,
+  DeclineFriendLinkBody,
   type FriendLinkDto,
   FriendLinkResponse,
   type FriendListDto,
@@ -45,8 +47,14 @@ import { FriendsService } from './friends.service.js';
 
 const notSignedIn = { description: 'NOT_SIGNED_IN', type: ErrorResponse };
 const chatNameRequired = { description: 'CHAT_NAME_REQUIRED', type: ErrorResponse };
+const suspended = {
+  description:
+    'CHAT_SUSPENDED while chat is paused or removed for the Account; `details` holds `until` with the end of a pause',
+  type: ErrorResponse,
+};
 const linkNotFound = {
-  description: 'FRIEND_LINK_NOT_FOUND for an unknown, used or expired link',
+  description:
+    'FRIEND_LINK_NOT_FOUND for an unknown, used or expired link, or when either Account blocked the other',
   type: ErrorResponse,
 };
 const rateLimited = (limit: string) => ({
@@ -70,6 +78,7 @@ export class FriendsController {
     type: CreatedFriendLinkResponse,
   })
   @ApiUnauthorizedResponse(notSignedIn)
+  @ApiForbiddenResponse(suspended)
   @ApiConflictResponse(chatNameRequired)
   @ApiTooManyRequestsResponse(rateLimited('20 links a day'))
   async createLink(
@@ -111,6 +120,7 @@ export class FriendsController {
     type: ErrorResponse,
   })
   @ApiUnauthorizedResponse(notSignedIn)
+  @ApiForbiddenResponse(suspended)
   @ApiNotFoundResponse(linkNotFound)
   @ApiConflictResponse({
     description: 'CHAT_NAME_REQUIRED, or FRIEND_LIMIT_REACHED when either Account has 200 Friends',
@@ -130,7 +140,8 @@ export class FriendsController {
   @HttpCode(204)
   @Header('Cache-Control', 'private, no-store')
   @ApiNoContentResponse({
-    description: 'The link is deleted; the sender is not told',
+    description:
+      'The link is deleted, and with `block` the sender is blocked; the sender is not told',
   })
   @ApiBadRequestResponse({
     description: 'VALIDATION_FAILED for your own link',
@@ -138,14 +149,16 @@ export class FriendsController {
   })
   @ApiUnauthorizedResponse(notSignedIn)
   @ApiNotFoundResponse(linkNotFound)
+  @ApiConflictResponse({ description: 'BLOCK_LIMIT_REACHED with `block`', type: ErrorResponse })
   @ApiTooManyRequestsResponse(answersLimited)
   async decline(
     @Param('code') code: string,
+    @Body() { block }: DeclineFriendLinkBody,
     @Req() request: IncomingMessage,
     @Res({ passthrough: true }) response: ServerResponse,
   ): Promise<void> {
     const { userId } = await signedInAccount(this.sessions, request, response);
-    await this.friends.decline(userId, code);
+    await this.friends.decline(userId, code, block === true);
   }
 
   @Get('me/friend-links')

@@ -25,8 +25,10 @@ export function createFriendsApiClient(options: ClientOptions) {
     async acceptFriendLink(code: string): Promise<Friend> {
       return unwrap(await client.POST('/v1/friend-links/{code}/accept', link(code))).data.friend;
     },
-    async declineFriendLink(code: string): Promise<void> {
-      expectOk(await client.POST('/v1/friend-links/{code}/decline', link(code)));
+    async declineFriendLink(code: string, block = false): Promise<void> {
+      expectOk(
+        await client.POST('/v1/friend-links/{code}/decline', { ...link(code), body: { block } }),
+      );
     },
     async listOpenFriendLinks(): Promise<CreatedFriendLink[]> {
       return unwrap(await client.GET('/v1/me/friend-links')).data;

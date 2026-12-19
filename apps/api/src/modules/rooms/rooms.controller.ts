@@ -268,11 +268,11 @@ export class RoomsController {
   @Header('Cache-Control', 'private, no-store')
   @ApiNoContentResponse({
     description:
-      'Invites a Friend for 10 minutes; answers the same and delivers nothing to a non-Friend, a removed or current Member, or the same Friend again within 10 minutes',
+      'Invites a Friend for 10 minutes; answers the same and delivers nothing to a non-Friend, a removed or current Member, a Friend without Chat access, or the same Friend again within 10 minutes',
   })
   @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
   @ApiUnauthorizedResponse(notSignedIn)
-  @ApiForbiddenResponse(notMember)
+  @ApiForbiddenResponse(notMemberOrSuspended)
   @ApiNotFoundResponse(roomNotFound)
   @ApiGoneResponse({ description: 'ROOM_CLOSED', type: ErrorResponse })
   @ApiTooManyRequestsResponse(rateLimited('30 invites an hour'))

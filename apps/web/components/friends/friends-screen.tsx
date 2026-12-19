@@ -4,6 +4,7 @@ import { ApiError } from '@wgp/api-contract/api-error';
 import type { CreatedFriendLink, Friend } from '@wgp/api-contract/friends';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { forgetSignedIn } from '../../lib/account';
+import { chatOffLine, suspendedAccess } from '../../lib/chat-access';
 import { deviceStorage } from '../../lib/device-list';
 import { friendsPath } from '../../lib/friend-path';
 import {
@@ -16,6 +17,7 @@ import {
 } from '../../lib/friend-presence';
 import { friendsApi } from '../../lib/friends-api';
 import { openRealtimeSocket } from '../../lib/realtime-socket';
+import { roomChatApi } from '../../lib/room-chat-api';
 import { useRenewedPresence } from '../../lib/use-renewed-presence';
 import { useRoomInvites } from '../../lib/use-room-invites';
 import { copyLink, shareOrCopy, type ShareState } from '../../lib/share-link';
@@ -161,8 +163,11 @@ export function FriendsScreen() {
       });
       setOpened({ name: 'link', url, shared });
     } catch (error) {
+      const suspended = suspendedAccess(error);
       if (error instanceof ApiError && error.code === 'CHAT_NAME_REQUIRED') {
         setOpened({ name: 'chat-name' });
+      } else if (suspended) {
+        setFailure(chatOffLine(suspended, 'add friends'));
       } else if (isNotSignedIn(error)) {
         toGuest();
       } else if (isRateLimited(error)) {
@@ -195,13 +200,22 @@ export function FriendsScreen() {
       if (show) await friendsApi().setPresence();
     }, "Couldn't change your activity setting, try again.");
 
+  const dropFriend = (gone: Friend) =>
+    updateList(({ friends }) => ({
+      friends: friends.filter(({ friendId }) => friendId !== gone.friendId),
+    }));
+
   const remove = (friend: Friend) =>
     act(async () => {
       await friendsApi().removeFriend(friend.friendId);
-      updateList(({ friends }) => ({
-        friends: friends.filter(({ friendId }) => friendId !== friend.friendId),
-      }));
+      dropFriend(friend);
     }, `Couldn't remove ${friend.chatName}, try again.`);
+
+  const block = (friend: Friend) =>
+    act(async () => {
+      await roomChatApi().blockMember(friend.friendId);
+      dropFriend(friend);
+    }, `Couldn't block ${friend.chatName}, try again.`);
 
   const cancel = (code: string) =>
     act(async () => {
@@ -233,6 +247,7 @@ export function FriendsScreen() {
         busy={busy}
         onAdd={() => void makeLink()}
         onRemove={(friend) => void remove(friend)}
+        onBlock={(friend) => void block(friend)}
       />
       <p role="status" className="sr-only">
         {announcement}
@@ -274,12 +289,14 @@ function FriendsBody({
   busy,
   onAdd,
   onRemove,
+  onBlock,
 }: {
   view: View;
   now: number;
   busy: boolean;
   onAdd: () => void;
   onRemove: (friend: Friend) => void;
+  onBlock: (friend: Friend) => void;
 }) {
   if (view.name === 'loading') {
     return (
@@ -329,6 +346,7 @@ function FriendsBody({
             presence={shownPresence(friend.presence, now)}
             busy={busy}
             onRemove={() => onRemove(friend)}
+            onBlock={() => onBlock(friend)}
           />
         ))}
       </ul>

@@ -46,7 +46,7 @@ export class BlocksController {
   @Header('Cache-Control', 'private, no-store')
   @ApiNoContentResponse({
     description:
-      "Neither Account sees the other's messages in any room; the blocked Account is not told. Blocking again changes nothing",
+      "Neither Account sees the other's messages in any room, a friendship between them ends as if removed, and Room invites between them are dropped; the blocked Account is not told. Blocking again changes nothing",
   })
   @ApiBadRequestResponse({
     description: 'VALIDATION_FAILED, also for blocking yourself',
@@ -54,7 +54,8 @@ export class BlocksController {
   })
   @ApiUnauthorizedResponse(notSignedIn)
   @ApiNotFoundResponse({
-    description: 'REPORT_TARGET_NOT_FOUND for an Account never in a room with you',
+    description:
+      'REPORT_TARGET_NOT_FOUND for an Account that is not a Friend and was never in a room with you',
     type: ErrorResponse,
   })
   @ApiConflictResponse({

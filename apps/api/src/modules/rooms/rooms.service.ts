@@ -338,6 +338,7 @@ export class RoomsService implements OnModuleDestroy {
   }
 
   async invite(userId: string, typedCode: string, friendId: string): Promise<void> {
+    await this.chatAccess.ensureChatAllowed(userId);
     const room = await this.openMemberRoom(userId, typedCode);
     if (await this.roomInvites.send(userId, room, friendId)) {
       this.logAction(userId, room.id, 'invite');

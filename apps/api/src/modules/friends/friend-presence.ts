@@ -6,6 +6,7 @@ import { Env } from '../../common/env.js';
 import { CatalogService } from '../catalog/catalog.service.js';
 import { RealtimeChannel } from '../rooms/realtime-channel.js';
 import { UsersService } from '../users/users.service.js';
+import { friendPair } from './friend-pair.js';
 import { type PresenceDto, type PresenceState, presenceStates } from './friend.dto.js';
 
 type Signal = Exclude<PresenceState, 'none'>;
@@ -84,8 +85,7 @@ export class FriendPresence implements OnModuleDestroy {
   }
 
   async areFriends(one: string, other: string): Promise<boolean> {
-    const [userAId, userBId] = [one, other].sort();
-    return (await this.prisma.friendship.count({ where: { userAId, userBId } })) > 0;
+    return (await this.prisma.friendship.count({ where: friendPair(one, other) })) > 0;
   }
 
   async onModuleDestroy(): Promise<void> {

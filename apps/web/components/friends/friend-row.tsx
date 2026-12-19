@@ -13,14 +13,16 @@ export function FriendRow({
   presence,
   busy,
   onRemove,
+  onBlock,
 }: {
   friend: Friend;
   presence: Presence;
   busy: boolean;
   onRemove: () => void;
+  onBlock: () => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useState<'remove' | 'block'>();
   const toggle = useRef<HTMLButtonElement>(null);
   const firstItem = useRef<HTMLButtonElement>(null);
   const { chatName } = friend;
@@ -33,6 +35,19 @@ export function FriendRow({
     setMenuOpen(false);
     toggle.current?.focus();
   };
+
+  const confirm = (action: 'remove' | 'block') => {
+    setMenuOpen(false);
+    setConfirming(action);
+  };
+
+  const cancel = () => {
+    setConfirming(undefined);
+    toggle.current?.focus();
+  };
+
+  const itemClass =
+    'flex min-h-11 items-center gap-2 rounded-sm px-3 font-bold hover:bg-skeleton focus-visible:bg-skeleton';
 
   return (
     <li className="grid gap-2">
@@ -70,28 +85,43 @@ export function FriendRow({
               ref={firstItem}
               type="button"
               role="menuitem"
-              className="flex min-h-11 items-center gap-2 rounded-sm px-3 font-bold hover:bg-skeleton focus-visible:bg-skeleton"
-              onClick={() => {
-                setMenuOpen(false);
-                setConfirming(true);
-              }}
+              className={itemClass}
+              onClick={() => confirm('remove')}
             >
               <Icon name="unfriend" size={18} />
               Remove {chatName}
             </button>
+            <button
+              type="button"
+              role="menuitem"
+              className={itemClass}
+              onClick={() => confirm('block')}
+            >
+              <Icon name="report" size={18} />
+              Block {chatName}
+            </button>
           </div>
         ) : null}
       </div>
-      {confirming ? (
+      {confirming === 'block' ? (
+        <InlineConfirm
+          label={`Block ${chatName}`}
+          confirmLabel="Block"
+          busy={busy}
+          onConfirm={onBlock}
+          onCancel={cancel}
+        >
+          Block {chatName}? You&apos;ll leave each other&apos;s friends list, and {chatName}{' '}
+          can&apos;t send you messages, friend links or room invites. {chatName} isn&apos;t told.
+        </InlineConfirm>
+      ) : null}
+      {confirming === 'remove' ? (
         <InlineConfirm
           label={`Remove ${chatName}`}
           confirmLabel="Remove"
           busy={busy}
           onConfirm={onRemove}
-          onCancel={() => {
-            setConfirming(false);
-            toggle.current?.focus();
-          }}
+          onCancel={cancel}
         >
           Remove {chatName} from your friends? You&apos;ll both leave each other&apos;s list. To be
           friends again, one of you sends a new link.
