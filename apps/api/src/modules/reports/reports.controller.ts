@@ -11,9 +11,21 @@ import {
 import type { IncomingMessage } from 'node:http';
 import { ErrorResponse } from '../../common/api-schemas.js';
 import { clientIp } from '../../common/client-ip.js';
+import { chatReportReasonList } from './chat-report-reasons.js';
 import { reportReasonList } from './report-reasons.js';
-import { CreateReportBody, type ReportReasonDto, ReportReasonListResponse } from './report.dto.js';
+import {
+  type ChatReportReasonDto,
+  ChatReportReasonListResponse,
+  CreateReportBody,
+  type ReportReasonDto,
+  ReportReasonListResponse,
+} from './report.dto.js';
 import { ReportsService } from './reports.service.js';
+
+const cacheableReasons = [
+  'Cache-Control',
+  'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400',
+] as const;
 
 @Controller('reports')
 @ApiDefaultResponse({ description: 'Error', type: ErrorResponse })
@@ -42,9 +54,19 @@ export class ReportsController {
   }
 
   @Get('reasons')
-  @Header('Cache-Control', 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400')
+  @Header(...cacheableReasons)
   @ApiOkResponse({ description: 'Every report reason', type: ReportReasonListResponse })
   listReasons(): ReportReasonDto[] {
     return reportReasonList;
+  }
+
+  @Get('chat-reasons')
+  @Header(...cacheableReasons)
+  @ApiOkResponse({
+    description: 'Every reason for reporting a message or member in a friend room',
+    type: ChatReportReasonListResponse,
+  })
+  listChatReasons(): ChatReportReasonDto[] {
+    return chatReportReasonList;
   }
 }

@@ -38,7 +38,12 @@ import { CatalogService } from '../catalog/catalog.service.js';
 import { AdminAccess } from './admin-access.service.js';
 import { AdminGamesService } from './admin-games.service.js';
 import {
+  type AdminAccountChatReportsDto,
+  AdminAccountChatReportsResponse,
+  AdminChatReportQueue,
+  AdminMemberParams,
   AdminReportQueue,
+  type AdminReportedAccountDto,
   type AdminReportedGameDto,
   ListAdminReportsQuery,
   type ResolvedReportsDto,
@@ -255,6 +260,38 @@ export class AdminController {
   ): Promise<Page<AdminReportedGameDto>> {
     await this.access.admit(request, response, 'panel');
     return this.reports.queue(query);
+  }
+
+  @Get('chat-reports')
+  @Header(...personal)
+  @ApiOkResponse({
+    description: 'Accounts with open chat reports, the newest open report first',
+    type: AdminChatReportQueue,
+  })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
+  async listChatReports(
+    @Query() query: ListAdminReportsQuery,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<Page<AdminReportedAccountDto>> {
+    await this.access.admit(request, response, 'panel');
+    return this.reports.chatQueue(query);
+  }
+
+  @Get('chat-reports/:memberId')
+  @Header(...personal)
+  @ApiOkResponse({
+    description: "An Account's open chat reports with their evidence, newest first",
+    type: AdminAccountChatReportsResponse,
+  })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
+  async chatReportsAbout(
+    @Param() { memberId }: AdminMemberParams,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<AdminAccountChatReportsDto> {
+    await this.access.admit(request, response, 'panel');
+    return this.reports.chatReportsAbout(memberId);
   }
 
   @Post('games/:slug/reports/resolve')

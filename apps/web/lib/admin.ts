@@ -1,6 +1,7 @@
 import { ApiError } from '@wgp/api-contract/api-error';
 import {
   type AdminApiClient,
+  type ChatReportReasonKey,
   createAdminApiClient,
   type GameStatus,
   type HiddenReason,
@@ -49,6 +50,17 @@ const reportReasonLabels: Record<ReportReasonKey, string> = {
 };
 
 export const reportReasonLabel = (reason: ReportReasonKey): string => reportReasonLabels[reason];
+
+const chatReasonLabels: Record<ChatReportReasonKey, string> = {
+  bullying: 'Bullying',
+  sexual: 'Sexual',
+  'personal-info': 'Personal info',
+  spam: 'Spam',
+  'under-13': 'Under 13',
+  other: 'Other',
+};
+
+export const chatReasonLabel = (reason: ChatReportReasonKey): string => chatReasonLabels[reason];
 
 const timeSteps: [Intl.RelativeTimeFormatUnit, number][] = [
   ['minute', 60],
