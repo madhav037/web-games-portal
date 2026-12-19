@@ -805,6 +805,57 @@ test.describe('a finite session', () => {
   });
 });
 
+test.describe('the links to the feed', () => {
+  const homeBand = (page: Page) =>
+    page.getByRole('main').getByRole('link', { name: /^Swipe through games/ });
+  const headerLink = (page: Page, isMobile: boolean) =>
+    page
+      .getByRole('banner')
+      .getByRole('link', { name: isMobile ? 'Swipe through games' : 'Swipe', exact: true });
+
+  test('the home band opens the feed', async ({ page }) => {
+    await page.route(gameHosts, (route) => route.abort());
+    await page.goto('/');
+
+    await expect(homeBand(page)).toHaveAttribute('href', '/swipe');
+    await homeBand(page).click();
+
+    await expect(page).toHaveURL('/swipe');
+    await expect(page.getByRole('article').first()).toBeVisible();
+  });
+
+  test('the site menu opens the feed', async ({ page, isMobile }) => {
+    await page.route(gameHosts, (route) => route.abort());
+    await page.goto('/browse');
+
+    await expect(headerLink(page, isMobile)).toHaveAttribute('href', '/swipe');
+    await headerLink(page, isMobile).click();
+
+    await expect(page).toHaveURL('/swipe');
+    await expect(page.getByRole('article').first()).toBeVisible();
+  });
+
+  for (const path of ['/', '/game/golf-orbit']) {
+    test(`${path} never requests the feed or its code, not even on hover`, async ({
+      page,
+      isMobile,
+    }) => {
+      await page.route(gameHosts, (route) => route.abort());
+      const requested: string[] = [];
+      page.on('request', (request) => requested.push(new URL(request.url()).pathname));
+      await page.goto(path, { waitUntil: 'networkidle' });
+      if (path === '/') {
+        await homeBand(page).hover();
+        if (!isMobile) await headerLink(page, isMobile).hover();
+        await page.waitForLoadState('networkidle');
+      }
+
+      expect(requested.length).toBeGreaterThan(0);
+      expect(requested.filter((url) => /swipe/.test(url))).toEqual([]);
+    });
+  }
+});
+
 async function firstLoadScripts(page: Page, path: string): Promise<string[]> {
   const bodies: Promise<string>[] = [];
   const collect = (response: {

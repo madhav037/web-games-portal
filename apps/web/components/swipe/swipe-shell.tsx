@@ -1,12 +1,13 @@
 import type { ReactNode, Ref } from 'react';
 import { tabs } from '../layout/tab-bar';
 import { TabLink } from '../layout/tab-link';
+import { swipePath } from '../../lib/swipe-path';
 import { Icon } from '../ui/icon';
 import { swipeFeedMarker } from './swipe-feed-marker';
 
 const menu = [
   ...tabs.slice(0, 2),
-  { href: '/swipe', label: 'Swipe', icon: 'phone' as const },
+  { href: swipePath, label: 'Swipe', icon: 'phone' as const },
   ...tabs.slice(2),
 ];
 
