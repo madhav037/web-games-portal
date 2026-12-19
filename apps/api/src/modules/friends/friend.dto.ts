@@ -1,5 +1,8 @@
-import { ApiProperty, ApiSchema } from '@nestjs/swagger';
-import { IsUUID } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional, ApiSchema } from '@nestjs/swagger';
+import { IsBoolean, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+
+export const presenceStates = ['in-room', 'playing', 'online', 'none'] as const;
+export type PresenceState = (typeof presenceStates)[number];
 
 @ApiSchema({ name: 'CreatedFriendLink' })
 export class CreatedFriendLinkDto {
@@ -30,8 +33,20 @@ export class FriendLinkDto {
 
 @ApiSchema({ name: 'Presence' })
 export class PresenceDto {
-  @ApiProperty({ enum: ['none'], enumName: 'PresenceState' })
-  state!: 'none';
+  @ApiProperty({ enum: presenceStates, enumName: 'PresenceState' })
+  state!: PresenceState;
+
+  @ApiPropertyOptional({ description: 'The Game, for in-room and playing' })
+  gameSlug?: string;
+
+  @ApiPropertyOptional()
+  gameTitle?: string;
+
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description: 'When this state ends unless it is renewed; absent for none',
+  })
+  until?: string;
 }
 
 @ApiSchema({ name: 'Friend' })
@@ -57,7 +72,11 @@ export class FriendListDto {
   @ApiProperty({ description: 'The signed-in Account shares its Presence' })
   showPresence!: boolean;
 
-  @ApiProperty({ type: [FriendDto], description: 'Friends with a chat name, sorted by it' })
+  @ApiProperty({
+    type: [FriendDto],
+    description:
+      'Friends with a chat name, in a room, playing, online, then the rest, each by chat name',
+  })
   friends!: FriendDto[];
 }
 
@@ -95,4 +114,22 @@ export class FriendParams {
   @ApiProperty({ format: 'uuid' })
   @IsUUID('all')
   friendId!: string;
+}
+
+@ApiSchema({ name: 'SetPresence' })
+export class SetPresenceBody {
+  @ApiPropertyOptional({
+    description: 'The open room the signed-in Account is a Member of; without it, online',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(32)
+  roomCode?: string;
+}
+
+@ApiSchema({ name: 'ShowPresence' })
+export class ShowPresenceBody {
+  @ApiProperty({ description: 'Show my activity to Friends' })
+  @IsBoolean()
+  show!: boolean;
 }

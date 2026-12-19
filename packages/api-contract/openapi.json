@@ -5620,6 +5620,155 @@
           "Friends"
         ]
       }
+    },
+    "/v1/me/presence": {
+      "put": {
+        "operationId": "FriendsController_setPresence",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPresence"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Renews Presence: in-room with the Game for a Member of that open room, else online; sets nothing while show_presence is off"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Friends"
+        ]
+      }
+    },
+    "/v1/me/show-presence": {
+      "put": {
+        "operationId": "FriendsController_setShowPresence",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShowPresence"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Off clears my Presence for every Friend at once"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Friends"
+        ]
+      }
+    },
+    "/v1/me/realtime-ticket": {
+      "post": {
+        "operationId": "FriendsController_ticket",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "A ticket for a realtime socket that is in no room",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RealtimeTicketResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Friends"
+        ]
+      }
     }
   },
   "info": {
@@ -8130,6 +8279,9 @@
       "PresenceState": {
         "type": "string",
         "enum": [
+          "in-room",
+          "playing",
+          "online",
           "none"
         ]
       },
@@ -8142,6 +8294,18 @@
                 "$ref": "#/components/schemas/PresenceState"
               }
             ]
+          },
+          "gameSlug": {
+            "type": "string",
+            "description": "The Game, for in-room and playing"
+          },
+          "gameTitle": {
+            "type": "string"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When this state ends unless it is renewed; absent for none"
           }
         },
         "required": [
@@ -8213,7 +8377,7 @@
             "description": "The signed-in Account shares its Presence"
           },
           "friends": {
-            "description": "Friends with a chat name, sorted by it",
+            "description": "Friends with a chat name, in a room, playing, online, then the rest, each by chat name",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Friend"
@@ -8234,6 +8398,27 @@
         },
         "required": [
           "data"
+        ]
+      },
+      "SetPresence": {
+        "type": "object",
+        "properties": {
+          "roomCode": {
+            "type": "string",
+            "description": "The open room the signed-in Account is a Member of; without it, online"
+          }
+        }
+      },
+      "ShowPresence": {
+        "type": "object",
+        "properties": {
+          "show": {
+            "type": "boolean",
+            "description": "Show my activity to Friends"
+          }
+        },
+        "required": [
+          "show"
         ]
       }
     }

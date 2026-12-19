@@ -43,6 +43,18 @@ export class UsersService implements OnModuleDestroy {
     return new Map(users.flatMap(({ id, chatName }) => (chatName ? [[id, chatName]] : [])));
   }
 
+  async showsPresence(id: string): Promise<boolean> {
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      select: { showPresence: true },
+    });
+    return user?.showPresence ?? false;
+  }
+
+  async setShowPresence(id: string, showPresence: boolean): Promise<void> {
+    await this.prisma.user.update({ where: { id }, data: { showPresence } });
+  }
+
   async setChatName(id: string, chatName: string): Promise<void> {
     await this.prisma.user.update({ where: { id }, data: { chatName } });
   }

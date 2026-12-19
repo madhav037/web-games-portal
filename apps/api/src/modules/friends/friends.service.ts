@@ -6,6 +6,9 @@ import { Env } from '../../common/env.js';
 import { AppError } from '../../common/errors.js';
 import { type RateLimit, RateLimiter } from '../../common/rate-limiter.js';
 import { insertWithFreshCode, normaliseShortCode } from '../../common/short-code.js';
+import { RealtimeChannel } from '../rooms/realtime-channel.js';
+import type { RealtimeTicketDto } from '../rooms/room.dto.js';
+import { RoomsService } from '../rooms/rooms.service.js';
 import { UsersService } from '../users/users.service.js';
 import type {
   AcceptedFriendLinkDto,
@@ -13,7 +16,9 @@ import type {
   FriendDto,
   FriendLinkDto,
   FriendListDto,
+  PresenceDto,
 } from './friend.dto.js';
+import { FriendPresence, presenceRank } from './friend-presence.js';
 
 const linkLifetimeMs = 7 * 24 * 60 * 60 * 1000;
 const friendLimit = 200;
@@ -21,7 +26,8 @@ const linkLimit: RateLimit = { name: 'friend-link', max: 20, windowSeconds: 24 *
 const readLimit: RateLimit = { name: 'friend-link-read', max: 60, windowSeconds: 3600 };
 const answerLimit: RateLimit = { name: 'friend-answer', max: 30, windowSeconds: 3600 };
 
-type FriendAction = 'link-created' | 'link-cancelled' | 'accepted' | 'declined' | 'removed';
+type FriendAction =
+  'link-created' | 'link-cancelled' | 'accepted' | 'declined' | 'removed' | 'show-presence';
 
 const linkNotFound = () => new AppError('FRIEND_LINK_NOT_FOUND', 'This link no longer works');
 const ownLink = () => new AppError('VALIDATION_FAILED', 'This is your own Friend link');
@@ -30,11 +36,11 @@ const chatNameRequired = () => new AppError('CHAT_NAME_REQUIRED', 'Pick a chat n
 const pair = (one: string, other: string) =>
   one < other ? { userAId: one, userBId: other } : { userAId: other, userBId: one };
 
-const friend = (friendId: string, chatName: string): FriendDto => ({
-  friendId,
-  chatName,
-  presence: { state: 'none' },
-});
+const friend = (
+  friendId: string,
+  chatName: string,
+  presence: PresenceDto = { state: 'none' },
+): FriendDto => ({ friendId, chatName, presence });
 
 @Injectable()
 export class FriendsService implements OnModuleDestroy {
@@ -47,6 +53,9 @@ export class FriendsService implements OnModuleDestroy {
     private readonly env: Env,
     private readonly clock: Clock,
     private readonly rateLimiter: RateLimiter,
+    private readonly presence: FriendPresence,
+    private readonly rooms: RoomsService,
+    private readonly realtime: RealtimeChannel,
     registry: Registry,
   ) {
     this.actions = new Counter({
@@ -123,6 +132,24 @@ export class FriendsService implements OnModuleDestroy {
       });
     });
     this.record(userId, 'accepted');
+    const [accepter, presences] = await Promise.all([
+      this.users.chatName(userId),
+      this.presence.of([userId, link.userId]),
+    ]);
+    await this.realtime.publishToUsers({
+      v: 1,
+      type: 'friend-added',
+      to: [userId],
+      friend: friend(link.userId, fromChatName, presences.get(link.userId)),
+    });
+    if (accepter) {
+      await this.realtime.publishToUsers({
+        v: 1,
+        type: 'friend-added',
+        to: [link.userId],
+        friend: friend(userId, accepter, presences.get(userId)),
+      });
+    }
     return { friend: sender };
   }
 
@@ -138,22 +165,55 @@ export class FriendsService implements OnModuleDestroy {
   async remove(userId: string, friendId: string): Promise<void> {
     await this.rateLimiter.hit(answerLimit, userId);
     const { count } = await this.prisma.friendship.deleteMany({ where: pair(userId, friendId) });
-    if (count > 0) this.record(userId, 'removed');
+    if (count === 0) return;
+    this.record(userId, 'removed');
+    for (const [to, gone] of [
+      [userId, friendId],
+      [friendId, userId],
+    ]) {
+      await this.realtime.publishToUsers({
+        v: 1,
+        type: 'friend-removed',
+        to: [to],
+        friendId: gone,
+      });
+    }
   }
 
   async list(userId: string): Promise<FriendListDto> {
-    const rows = await this.prisma.friendship.findMany({
-      where: { OR: [{ userAId: userId }, { userBId: userId }] },
-      select: { userAId: true, userBId: true },
-    });
-    const ids = rows.map((row) => (row.userAId === userId ? row.userBId : row.userAId));
-    const names = await this.users.chatNames(ids);
+    const ids = await this.presence.friendIds(userId);
+    const [names, presences, showPresence] = await Promise.all([
+      this.users.chatNames(ids),
+      this.presence.of(ids),
+      this.users.showsPresence(userId),
+    ]);
     return {
-      showPresence: true,
+      showPresence,
       friends: [...names]
-        .map(([friendId, chatName]) => friend(friendId, chatName))
-        .sort((a, b) => a.chatName.localeCompare(b.chatName, 'en', { sensitivity: 'base' })),
+        .map(([friendId, chatName]) => friend(friendId, chatName, presences.get(friendId)))
+        .sort(
+          (a, b) =>
+            presenceRank(a.presence) - presenceRank(b.presence) ||
+            a.chatName.localeCompare(b.chatName, 'en', { sensitivity: 'base' }),
+        ),
     };
+  }
+
+  async setPresence(userId: string, roomCode?: string): Promise<void> {
+    if (roomCode === undefined) return this.presence.signal(userId, 'online');
+    const gameId = await this.rooms.memberGameId(userId, roomCode);
+    if (gameId) await this.presence.signal(userId, 'in-room', gameId);
+  }
+
+  async setShowPresence(userId: string, show: boolean): Promise<void> {
+    await this.users.setShowPresence(userId, show);
+    if (!show) await this.presence.hide(userId);
+    this.record(userId, 'show-presence');
+  }
+
+  async ticket(userId: string): Promise<RealtimeTicketDto> {
+    const ticket = await this.realtime.issueTicket({ userId });
+    return { ticket, url: this.env.REALTIME_PUBLIC_URL };
   }
 
   async onModuleDestroy(): Promise<void> {

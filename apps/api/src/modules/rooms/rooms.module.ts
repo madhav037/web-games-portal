@@ -14,5 +14,6 @@ import { RoomsService } from './rooms.service.js';
   imports: [AuthModule, CatalogModule, ReportsModule, UsersModule],
   controllers: [RoomsController, BlocksController],
   providers: [RoomsService, RateLimiter, prismaProvider, redisProvider],
+  exports: [RoomsService],
 })
 export class RoomsModule {}

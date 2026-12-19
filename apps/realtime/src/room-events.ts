@@ -1,4 +1,5 @@
 export const roomEventsChannel = 'rooms:v1';
+export const userEventsChannel = 'users:v1';
 
 const ticketPattern = /^[A-Za-z0-9_-]{43}$/;
 
@@ -9,8 +10,14 @@ export interface RoomEvent {
 }
 
 export interface TicketGrant {
-  roomId: string;
+  roomId?: string;
   userId: string;
+}
+
+export interface UserEvent {
+  v: 1;
+  type: string;
+  to: string[];
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -31,8 +38,19 @@ export function ticketKey(ticket: unknown): string | null {
 
 export function parseGrant(raw: string | null): TicketGrant | null {
   const value = parse(raw);
-  return isRecord(value) && typeof value.roomId === 'string' && typeof value.userId === 'string'
-    ? { roomId: value.roomId, userId: value.userId }
+  if (!isRecord(value) || typeof value.userId !== 'string') return null;
+  if (value.roomId === undefined) return { userId: value.userId };
+  return typeof value.roomId === 'string' ? { roomId: value.roomId, userId: value.userId } : null;
+}
+
+export function parseUserEvent(raw: string): UserEvent | null {
+  const value = parse(raw);
+  return isRecord(value) &&
+    value.v === 1 &&
+    typeof value.type === 'string' &&
+    Array.isArray(value.to) &&
+    value.to.every((id) => typeof id === 'string')
+    ? (value as unknown as UserEvent)
     : null;
 }
 

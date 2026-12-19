@@ -320,6 +320,7 @@ model User {
   chatName         String?            @map("chat_name")
   chatPausedUntil  DateTime?          @map("chat_paused_until") @db.Timestamptz
   chatRemovedAt    DateTime?          @map("chat_removed_at") @db.Timestamptz
+  showPresence     Boolean            @default(true) @map("show_presence")
   identities       AuthIdentity[]
   sessions         Session[]
   favorites        Favorite[]

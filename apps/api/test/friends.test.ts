@@ -1,6 +1,10 @@
 import type { INestApplication } from '@nestjs/common';
 import { applyMigrations, createPrismaClient, type PrismaClient } from '@wgp/db';
 import { captureLogs, freePort } from '@wgp/observability/testing';
+import { syncFeed } from '@wgp/worker/feed-sync';
+import { PLAYGAMA, playgamaAdapter } from '@wgp/worker/playgama-source';
+import playgamaSample from '@wgp/worker/playgama-sample' with { type: 'json' };
+import { Redis } from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type FakeResend, startFakeResend } from '../../../infra/ci/fake-resend.mjs';
 import { createApp } from '../src/app.js';
@@ -20,11 +24,20 @@ interface FriendLinkView {
   expiresAt: string;
 }
 
+interface Presence {
+  state: string;
+  gameSlug?: string;
+  gameTitle?: string;
+  until?: string;
+}
+
 interface Friend {
   friendId: string;
   chatName: string;
-  presence: { state: string };
+  presence: Presence;
 }
+
+type UserEvent = Record<string, unknown> & { type: string; to: string[] };
 
 const codePattern = /^[a-hjkmnp-z2-9]{8}$/;
 const weekMs = 7 * 24 * 60 * 60 * 1000;
@@ -36,6 +49,7 @@ const resendEnv = {
 describe('Friends over HTTP', () => {
   let api: StartedApi;
   let prisma: PrismaClient;
+  let redis: Redis;
   let resend: FakeResend;
   let metricsUrl: string;
   let nextIp = 1;
@@ -122,6 +136,59 @@ describe('Friends over HTTP', () => {
     return ((await response.json()) as { data: { showPresence: boolean; friends: Friend[] } }).data;
   }
 
+  const setPresence = (cookie: string | undefined, body: unknown = {}) =>
+    call('PUT', '/v1/me/presence', cookie, body);
+
+  const played = (cookie: string, slug: string) =>
+    call('PUT', `/v1/library/history/${slug}`, cookie);
+
+  const showPresence = (cookie: string | undefined, show: boolean) =>
+    call('PUT', '/v1/me/show-presence', cookie, { show });
+
+  async function makeRoom(cookie: string, gameSlug: string): Promise<string> {
+    const response = await call('POST', '/v1/rooms', cookie, { gameSlug });
+    expect(response.status).toBe(201);
+    return ((await response.json()) as { data: { code: string } }).data.code;
+  }
+
+  const gameTitle = async (slug: string) =>
+    (await prisma.game.findUniqueOrThrow({ where: { slug }, select: { title: true } })).title;
+
+  async function presenceOf(cookie: string, friendId: string): Promise<Presence | undefined> {
+    return (await friends(cookie)).friends.find((one) => one.friendId === friendId)?.presence;
+  }
+
+  function expectSet(response: Response) {
+    expect(response.status).toBe(204);
+  }
+
+  async function published(during: () => Promise<void>, count: number): Promise<UserEvent[]> {
+    const subscriber = new Redis(api.redis.getConnectionUrl());
+    const events: UserEvent[] = [];
+    try {
+      subscriber.on('message', (_channel: string, raw: string) => {
+        events.push(JSON.parse(raw) as UserEvent);
+      });
+      await subscriber.subscribe('users:v1');
+      await during();
+      await expect.poll(() => events.length).toBeGreaterThanOrEqual(count);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      return events;
+    } finally {
+      subscriber.disconnect();
+    }
+  }
+
+  async function pairOfFriends(first: string, second: string) {
+    const one = await signInNamed(first);
+    const other = await signInNamed(second);
+    const friendOfOne = await befriend(one, other);
+    return { one, other, oneId: friendOfOne.friendId, otherId: await newestIdNamed(second) };
+  }
+
+  const secondsLeft = (until: string | undefined) =>
+    (new Date(until ?? 0).getTime() - Date.now()) / 1000;
+
   async function expectError(response: Response, status: number, code: string) {
     expect(response.status).toBe(status);
     expect(await response.json()).toMatchObject({ error: { code } });
@@ -142,9 +209,16 @@ describe('Friends over HTTP', () => {
     const databaseUrl = api.postgres.getConnectionUri();
     applyMigrations(databaseUrl);
     prisma = createPrismaClient(databaseUrl);
+    redis = new Redis(api.redis.getConnectionUrl());
+    await syncFeed(
+      prisma,
+      PLAYGAMA,
+      playgamaAdapter(async () => playgamaSample),
+    );
   });
 
   afterAll(async () => {
+    redis?.disconnect();
     await prisma?.$disconnect();
     await api?.stop();
     await resend?.stop();
@@ -426,6 +500,264 @@ describe('Friends over HTTP', () => {
     expect(await prisma.friendLink.count({ where: { code } })).toBe(0);
   });
 
+  it('sets online and in-room with the Game for 60 s and playing for 10 minutes, and the newest signal wins', async () => {
+    const { one: mia, other: leo, otherId: leoId } = await pairOfFriends('Mia', 'Leo');
+    expect(await presenceOf(mia, leoId)).toEqual({ state: 'none' });
+
+    expectSet(await setPresence(leo));
+    const online = await presenceOf(mia, leoId);
+    expect(online).toEqual({ state: 'online', until: expect.any(String) });
+    expect(secondsLeft(online?.until)).toBeGreaterThan(55);
+    expect(secondsLeft(online?.until)).toBeLessThanOrEqual(60);
+    expect(await redis.ttl(`presence:${leoId}`)).toBeGreaterThan(55);
+
+    const code = await makeRoom(leo, 'golf-orbit');
+    expectSet(await setPresence(leo, { roomCode: code.toUpperCase() }));
+    const inRoom = await presenceOf(mia, leoId);
+    expect(inRoom).toEqual({
+      state: 'in-room',
+      gameSlug: 'golf-orbit',
+      gameTitle: await gameTitle('golf-orbit'),
+      until: expect.any(String),
+    });
+    expect(secondsLeft(inRoom?.until)).toBeLessThanOrEqual(60);
+    const listed = JSON.stringify(await friends(mia));
+    expect(listed).not.toContain(code);
+    expect(listed).not.toContain('roomId');
+
+    expect((await played(leo, 'master-chess')).status).toBe(204);
+    const playing = await presenceOf(mia, leoId);
+    expect(playing).toEqual({
+      state: 'playing',
+      gameSlug: 'master-chess',
+      gameTitle: await gameTitle('master-chess'),
+      until: expect.any(String),
+    });
+    expect(secondsLeft(playing?.until)).toBeGreaterThan(590);
+    expect(await redis.ttl(`presence:${leoId}`)).toBeGreaterThan(590);
+
+    expectSet(await setPresence(leo));
+    expect((await presenceOf(mia, leoId))?.state).toBe('online');
+  });
+
+  it('sets nothing for a room the Account is not a Member of, a closed or unknown room, or a Hidden Game', async () => {
+    const { one: mia, other: leo, otherId: leoId } = await pairOfFriends('Mia', 'Leo');
+    const ada = await signInNamed('Ada');
+    const adasRoom = await makeRoom(ada, 'tile-valley');
+    const hiddenRoom = await makeRoom(leo, 'word-finder');
+    await prisma.game.update({
+      where: { slug: 'word-finder' },
+      data: { status: 'hidden', hiddenReason: 'manual' },
+    });
+
+    expectSet(await setPresence(leo, { roomCode: adasRoom }));
+    expectSet(await setPresence(leo, { roomCode: 'zzzzzzzz' }));
+    expectSet(await setPresence(leo, { roomCode: hiddenRoom }));
+    expect((await played(leo, 'word-finder')).status).toBe(404);
+
+    expect(await presenceOf(mia, leoId)).toEqual({ state: 'none' });
+    expect(await redis.exists(`presence:${leoId}`)).toBe(0);
+    await expectError(await setPresence(leo, { roomCode: 42 }), 400, 'VALIDATION_FAILED');
+  });
+
+  it('sets nothing while show_presence is off, clears it at once when turned off, and reports the real value', async () => {
+    const { one: mia, other: leo, otherId: leoId } = await pairOfFriends('Mia', 'Leo');
+    expect((await friends(leo)).showPresence).toBe(true);
+    expectSet(await setPresence(leo));
+
+    expect((await showPresence(leo, false)).status).toBe(204);
+    expect(await presenceOf(mia, leoId)).toEqual({ state: 'none' });
+    expect((await friends(leo)).showPresence).toBe(false);
+
+    const code = await makeRoom(leo, 'golf-orbit');
+    expectSet(await setPresence(leo));
+    expectSet(await setPresence(leo, { roomCode: code }));
+    expect((await played(leo, 'golf-orbit')).status).toBe(204);
+    expect(await presenceOf(mia, leoId)).toEqual({ state: 'none' });
+    expect(await redis.exists(`presence:${leoId}`)).toBe(0);
+
+    expect((await showPresence(leo, true)).status).toBe(204);
+    expect((await friends(leo)).showPresence).toBe(true);
+    expectSet(await setPresence(leo));
+    expect((await presenceOf(mia, leoId))?.state).toBe('online');
+    await expectError(
+      await call('PUT', '/v1/me/show-presence', leo, { show: 'no' }),
+      400,
+      'VALIDATION_FAILED',
+    );
+  });
+
+  it('sorts Friends in a room, playing, online, then nothing, each by chat name', async () => {
+    const me = await signInNamed('Me');
+    const [zed, yan, xia, wes, vic] = await Promise.all(
+      ['Zed', 'yan', 'Xia', 'wes', 'Vic'].map((name) => signInNamed(name)),
+    );
+    for (const other of [zed, yan, xia, wes, vic]) await befriend(me, other);
+    expectSet(await setPresence(zed, { roomCode: await makeRoom(zed, 'golf-orbit') }));
+    expect((await played(yan, 'golf-orbit')).status).toBe(204);
+    expect((await played(xia, 'master-chess')).status).toBe(204);
+    expectSet(await setPresence(wes));
+
+    expect((await friends(me)).friends.map(({ chatName }) => chatName)).toEqual([
+      'Zed',
+      'Xia',
+      'yan',
+      'wes',
+      'Vic',
+    ]);
+  });
+
+  it('publishes presence-changed on users:v1 to the Friends only, and only when the state or Game changes', async () => {
+    const leo = await signInNamed('Leo');
+    const mia = await signInNamed('Mia');
+    const ada = await signInNamed('Ada');
+    await signInNamed('Stranger');
+    await befriend(leo, mia);
+    await befriend(ada, leo);
+    const [leoId, miaId, adaId] = await Promise.all(['Leo', 'Mia', 'Ada'].map(newestIdNamed));
+    const code = await makeRoom(leo, 'golf-orbit');
+
+    const events = await published(async () => {
+      expectSet(await setPresence(leo));
+      expectSet(await setPresence(leo));
+      expectSet(await setPresence(leo, { roomCode: code }));
+      expectSet(await setPresence(leo, { roomCode: code }));
+      expect((await played(leo, 'golf-orbit')).status).toBe(204);
+      expect((await played(leo, 'golf-orbit')).status).toBe(204);
+      expect((await played(leo, 'master-chess')).status).toBe(204);
+      expect((await showPresence(leo, false)).status).toBe(204);
+    }, 5);
+
+    expect(events.map(({ to, ...event }) => ({ to: [...to].sort(), ...event }))).toEqual(
+      [
+        { state: 'online' },
+        { state: 'in-room', gameSlug: 'golf-orbit' },
+        { state: 'playing', gameSlug: 'golf-orbit' },
+        { state: 'playing', gameSlug: 'master-chess' },
+        { state: 'none' },
+      ].map((presence) => ({
+        v: 1,
+        type: 'presence-changed',
+        to: [miaId, adaId].sort(),
+        friendId: leoId,
+        presence:
+          presence.state === 'none'
+            ? presence
+            : {
+                ...presence,
+                ...(presence.gameSlug ? { gameTitle: expect.any(String) } : {}),
+                until: expect.any(String),
+              },
+      })),
+    );
+    expect(JSON.stringify(events)).not.toContain(code);
+  });
+
+  it('publishes nothing for an Account without Friends', async () => {
+    const loner = await signInNamed('Loner');
+    const { one: mia } = await pairOfFriends('Mia', 'Leo');
+
+    const events = await published(async () => {
+      expectSet(await setPresence(loner));
+      expectSet(await setPresence(mia));
+    }, 1);
+
+    expect(events.map(({ friendId }) => friendId)).toEqual([await newestIdNamed('Mia')]);
+  });
+
+  it('publishes friend-added to both Accounts on accept and friend-removed to both on removal', async () => {
+    const mia = await signInNamed('Mia');
+    const leo = await signInNamed('Leo');
+    const [miaId, leoId] = await Promise.all(['Mia', 'Leo'].map(newestIdNamed));
+    expectSet(await setPresence(mia));
+    const { code } = await makeLink(mia);
+
+    const added = await published(async () => {
+      expect((await accept(leo, code)).status).toBe(200);
+    }, 2);
+    expect(added).toEqual(
+      expect.arrayContaining([
+        {
+          v: 1,
+          type: 'friend-added',
+          to: [leoId],
+          friend: {
+            friendId: miaId,
+            chatName: 'Mia',
+            presence: { state: 'online', until: expect.any(String) },
+          },
+        },
+        {
+          v: 1,
+          type: 'friend-added',
+          to: [miaId],
+          friend: { friendId: leoId, chatName: 'Leo', presence: { state: 'none' } },
+        },
+      ]),
+    );
+    expect(added).toHaveLength(2);
+
+    const removed = await published(async () => {
+      expect((await removeFriend(leo, miaId)).status).toBe(204);
+      expect((await removeFriend(leo, miaId)).status).toBe(204);
+    }, 2);
+    expect(removed).toEqual(
+      expect.arrayContaining([
+        { v: 1, type: 'friend-removed', to: [leoId], friendId: miaId },
+        { v: 1, type: 'friend-removed', to: [miaId], friendId: leoId },
+      ]),
+    );
+    expect(removed).toHaveLength(2);
+  });
+
+  it('stores a realtime ticket without a room for 60 s, used once by realtime', async () => {
+    const mia = await signInNamed('Mia');
+    const miaId = await newestIdNamed('Mia');
+
+    const response = await call('POST', '/v1/me/realtime-ticket', mia);
+
+    expect(response.status).toBe(201);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    const { ticket, url } = ((await response.json()) as { data: { ticket: string; url: string } })
+      .data;
+    expect(ticket).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(url).toBe('http://localhost:3008');
+    expect(JSON.parse((await redis.get(`rooms:ticket:${ticket}`)) ?? 'null')).toEqual({
+      userId: miaId,
+    });
+    const ttl = await redis.ttl(`rooms:ticket:${ticket}`);
+    expect(ttl).toBeGreaterThan(55);
+    expect(ttl).toBeLessThanOrEqual(60);
+  });
+
+  it('logs the show-presence action with the Account ID only, and never Presence, a Game or a Friend', async () => {
+    const { one: mia, other: leo, oneId: miaId } = await pairOfFriends('Mia', 'Leo');
+    const code = await makeRoom(leo, 'golf-orbit');
+
+    const lines = await captureLogs(async () => {
+      expectSet(await setPresence(leo, { roomCode: code }));
+      expect((await played(leo, 'master-chess')).status).toBe(204);
+      await friends(mia);
+      expect((await showPresence(leo, false)).status).toBe(204);
+      expect((await call('POST', '/v1/me/realtime-ticket', mia)).status).toBe(201);
+    });
+
+    const actions = lines.filter((line) => line.event === 'friend-action');
+    expect(actions.map(({ action }) => action)).toEqual(['show-presence']);
+    expect(JSON.stringify(lines.filter((line) => line.userId !== miaId))).not.toContain(miaId);
+    const everything = JSON.stringify(lines);
+    for (const secret of [
+      code,
+      'golf-orbit',
+      'master-chess',
+      'in-room',
+      'playing',
+      await gameTitle('golf-orbit'),
+    ]) {
+      expect(everything).not.toContain(secret);
+    }
+  });
+
   it('answers NOT_SIGNED_IN to a Guest on every friends route', async () => {
     const { code } = await makeLink(await signInNamed('Mia'));
 
@@ -438,6 +770,9 @@ describe('Friends over HTTP', () => {
       await cancel(undefined, code),
       await call('GET', '/v1/me/friends'),
       await removeFriend(undefined, '0190e1f4-0000-7000-8000-000000000000'),
+      await setPresence(undefined),
+      await showPresence(undefined, false),
+      await call('POST', '/v1/me/realtime-ticket'),
     ]) {
       await expectError(response, 401, 'NOT_SIGNED_IN');
     }
@@ -521,9 +856,22 @@ describe('Friends over HTTP', () => {
         ['DELETE', `/v1/me/friend-links/${code}`],
         ['GET', '/v1/me/friends'],
         ['DELETE', '/v1/me/friends/0190e1f4-0000-7000-8000-000000000000'],
+        ['PUT', '/v1/me/presence'],
+        ['PUT', '/v1/me/show-presence'],
+        ['POST', '/v1/me/realtime-ticket'],
       ] as const) {
         await expectError(await call(method, path, cookie, undefined, baseUrl), 404, 'NOT_FOUND');
       }
+      const leoId = await newestIdNamed('Leo');
+      const played = await call(
+        'PUT',
+        '/v1/library/history/golf-orbit',
+        cookie,
+        undefined,
+        baseUrl,
+      );
+      expect(played.status).toBe(204);
+      expect(await redis.exists(`presence:${leoId}`)).toBe(0);
     } finally {
       await off?.close();
     }
