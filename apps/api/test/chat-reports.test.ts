@@ -1,8 +1,9 @@
 import { applyMigrations, createPrismaClient, type PrismaClient } from '@wgp/db';
-import { captureLogs } from '@wgp/observability/testing';
+import { captureLogs, freePort } from '@wgp/observability/testing';
 import { syncFeed } from '@wgp/worker/feed-sync';
 import { PLAYGAMA, playgamaAdapter } from '@wgp/worker/playgama-source';
 import playgamaSample from '@wgp/worker/playgama-sample' with { type: 'json' };
+import { Redis } from 'ioredis';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type FakeResend, startFakeResend } from '../../../infra/ci/fake-resend.mjs';
@@ -22,6 +23,12 @@ interface Evidence {
   body: string;
   sentAt: string;
   reported: boolean;
+  hidden: boolean;
+}
+
+interface ChatAccess {
+  state: 'ok' | 'paused' | 'removed';
+  until: string | null;
 }
 
 interface ReportedAccount {
@@ -29,6 +36,8 @@ interface ReportedAccount {
   chatName: string | null;
   openReports: { reason: string; count: number }[];
   newestAt: string;
+  strikes: number;
+  chatAccess: ChatAccess;
 }
 
 interface ChatReport {
@@ -44,6 +53,9 @@ interface AccountReports {
   memberId: string;
   chatName: string | null;
   reports: ChatReport[];
+  chatAccess: ChatAccess;
+  strikes: { createdAt: string }[];
+  nextStrike: 'pause-24h' | 'pause-7d' | 'remove';
 }
 
 interface Account {
@@ -53,6 +65,8 @@ interface Account {
 
 const stepMs = 30_000;
 const minute = 60_000;
+const hour = 60 * minute;
+const day = 24 * hour;
 
 describe('Chat reports over HTTP', () => {
   let api: StartedApi;
@@ -61,6 +75,7 @@ describe('Chat reports over HTTP', () => {
   const clock = new TestClock();
   let nextIp = 1;
   let nextEmail = 1;
+  let metricsUrl: string;
 
   function call(method: string, path: string, cookie?: string, body?: unknown) {
     return fetch(`${api.baseUrl}${path}`, {
@@ -146,8 +161,11 @@ describe('Chat reports over HTTP', () => {
 
   beforeAll(async () => {
     resend = await startFakeResend();
+    const metricsPort = await freePort();
+    metricsUrl = `http://127.0.0.1:${metricsPort}/metrics`;
     api = await startApi([], {
       env: {
+        METRICS_PORT: String(metricsPort),
         FRIEND_ROOMS: 'on',
         RESEND_BASE_URL: resend.url,
         RESEND_API_KEY: 're_test_fake',
@@ -224,6 +242,7 @@ describe('Chat reports over HTTP', () => {
         body: 'message 22',
         sentAt: expect.any(String),
         reported: true,
+        hidden: false,
       },
     ]);
     expect(stored.evidence[0]).toMatchObject({
@@ -442,12 +461,16 @@ describe('Chat reports over HTTP', () => {
             { reason: 'spam', count: 1 },
           ],
           newestAt: expect.any(String),
+          strikes: 0,
+          chatAccess: { state: 'ok', until: null },
         },
         {
           memberId: ada.memberId,
           chatName: 'Ada',
           openReports: [{ reason: 'sexual', count: 1 }],
           newestAt: expect.any(String),
+          strikes: 0,
+          chatAccess: { state: 'ok', until: null },
         },
       ]);
       expect(Date.now() - Date.parse(data[0]?.newestAt ?? '')).toBeGreaterThanOrEqual(5 * minute);
@@ -525,6 +548,416 @@ describe('Chat reports over HTTP', () => {
       const invalid = await call('GET', '/v1/admin/chat-reports/not-a-uuid', admin);
       expect(invalid.status).toBe(400);
       expect(await errorCode(invalid)).toBe('VALIDATION_FAILED');
+    });
+  });
+
+  describe('admin decisions on chat reports', () => {
+    let admin: string;
+    let adminUserId: string;
+
+    beforeAll(async () => {
+      admin = await enrolledAdmin();
+      ({ id: adminUserId } = await prisma.user.findFirstOrThrow({
+        where: { role: 'admin', secondFactor: { enabledAt: { not: null } } },
+        orderBy: { createdAt: 'desc' },
+      }));
+    });
+
+    async function decide(method: string, path: string, body?: unknown): Promise<void> {
+      const response = await call(method, path, admin, body);
+      expect(response.status, await response.clone().text()).toBe(204);
+      expect(response.headers.get('cache-control')).toBe('private, no-store');
+    }
+
+    const actionsOn = (account: Account) =>
+      prisma.adminAction.findMany({
+        where: { targetUserId: account.memberId },
+        orderBy: { id: 'asc' },
+        select: { action: true, userId: true },
+      });
+
+    async function published(
+      during: () => Promise<void>,
+      count = 1,
+    ): Promise<Record<string, unknown>[]> {
+      const subscriber = new Redis(api.redis.getConnectionUrl());
+      const events: Record<string, unknown>[] = [];
+      try {
+        subscriber.on('message', (_channel: string, raw: string) => {
+          events.push(JSON.parse(raw) as Record<string, unknown>);
+        });
+        await subscriber.subscribe('rooms:v1');
+        await during();
+        await expect.poll(() => events.length).toBeGreaterThanOrEqual(count);
+        return events;
+      } finally {
+        subscriber.disconnect();
+      }
+    }
+
+    async function reportedMessage(
+      reporter: Account,
+      about: Account,
+      code: string,
+      body = 'mean',
+    ): Promise<string> {
+      const messageId = await say(about, code, body);
+      const response = await report(reporter, code, {
+        memberId: about.memberId,
+        messageId,
+        reason: 'bullying',
+      });
+      expect(response.status).toBe(202);
+      return messageId;
+    }
+
+    const historyOf = async (account: Account, code: string) => {
+      const response = await call('GET', `/v1/rooms/${code}/messages`, account.cookie);
+      expect(response.status).toBe(200);
+      return ((await response.json()) as Envelope<{ id: string }[]>).data.map(({ id }) => id);
+    };
+
+    it('dismisses every open report of that Account and only those, once', async () => {
+      const { code, members } = await roomOf('Mia', 'Leo', 'Ada');
+      const [mia, leo, ada] = members as [Account, Account, Account];
+      const fromLeo = await reportedMessage(mia, leo, code);
+      await reportedMessage(ada, leo, code);
+      expect((await report(mia, code, { memberId: leo.memberId, reason: 'other' })).status).toBe(
+        202,
+      );
+      await reportedMessage(mia, ada, code);
+
+      await decide('POST', `/v1/admin/chat-reports/${leo.memberId}/dismiss`);
+
+      const aboutLeo = await prisma.chatReport.findMany({
+        where: { reportedUserId: leo.memberId },
+      });
+      expect(aboutLeo).toHaveLength(3);
+      for (const row of aboutLeo) {
+        expect(row.status).toBe('dismissed');
+        expect(row.resolvedAt).toBeInstanceOf(Date);
+      }
+      expect(
+        await prisma.chatReport.count({ where: { reportedUserId: ada.memberId, status: 'open' } }),
+      ).toBe(1);
+      expect(
+        (await prisma.chatMessage.findUniqueOrThrow({ where: { id: fromLeo } })).hiddenAt,
+      ).toBeNull();
+      expect(await prisma.chatStrike.count({ where: { userId: leo.memberId } })).toBe(0);
+      expect(await actionsOn(leo)).toEqual([{ action: 'dismissChatReports', userId: adminUserId }]);
+
+      await decide('POST', `/v1/admin/chat-reports/${leo.memberId}/dismiss`);
+      expect(await actionsOn(leo)).toHaveLength(1);
+      expect((await reportsAbout(admin, leo)).reports).toEqual([]);
+    });
+
+    it('gives a strike that upholds the open reports, hides the reported messages for everyone and pauses chat for 24 hours', async () => {
+      const { code, members } = await roomOf('Mia', 'Leo', 'Ada');
+      const [mia, leo, ada] = members as [Account, Account, Account];
+      const reported = await reportedMessage(mia, leo, code, 'reported one');
+      const alsoReported = await reportedMessage(ada, leo, code, 'reported two');
+      const unreported = await say(leo, code, 'fine');
+      expect((await report(mia, code, { memberId: leo.memberId, reason: 'other' })).status).toBe(
+        202,
+      );
+      await reportedMessage(mia, ada, code);
+      const room = await prisma.room.findUniqueOrThrow({ where: { code } });
+      expect((await reportsAbout(admin, leo)).nextStrike).toBe('pause-24h');
+
+      const events = await published(
+        () => decide('POST', `/v1/admin/chat-reports/${leo.memberId}/strike`),
+        2,
+      );
+
+      expect(
+        events
+          .filter(({ type }) => type === 'message-hidden')
+          .sort((a, b) => String(a.messageId).localeCompare(String(b.messageId))),
+      ).toEqual(
+        [reported, alsoReported].sort().map((messageId) => ({
+          v: 1,
+          type: 'message-hidden',
+          roomId: room.id,
+          messageId,
+        })),
+      );
+      const rows = await prisma.chatReport.findMany({ where: { reportedUserId: leo.memberId } });
+      expect(rows.map(({ status }) => status)).toEqual(['upheld', 'upheld', 'upheld']);
+      expect(
+        await prisma.chatReport.count({ where: { reportedUserId: ada.memberId, status: 'open' } }),
+      ).toBe(1);
+      const hidden = await prisma.chatMessage.findMany({
+        where: { roomId: room.id, hiddenAt: { not: null } },
+        select: { id: true },
+      });
+      expect(hidden.map(({ id }) => id).sort()).toEqual([reported, alsoReported].sort());
+      for (const viewer of [mia, leo, ada]) {
+        const history = await historyOf(viewer, code);
+        expect(history).toContain(unreported);
+        expect(history).not.toContain(reported);
+        expect(history).not.toContain(alsoReported);
+      }
+      const user = await prisma.user.findUniqueOrThrow({ where: { id: leo.memberId } });
+      expect(user.chatPausedUntil?.toISOString()).toBe(
+        new Date(clock.now().getTime() + day).toISOString(),
+      );
+      expect(user.chatRemovedAt).toBeNull();
+      const account = await reportsAbout(admin, leo);
+      expect(account.chatAccess).toEqual({
+        state: 'paused',
+        until: new Date(clock.now().getTime() + day).toISOString(),
+      });
+      expect(account.strikes).toEqual([{ createdAt: clock.now().toISOString() }]);
+      expect(account.nextStrike).toBe('pause-7d');
+      expect(await prisma.chatStrike.findMany({ where: { userId: leo.memberId } })).toEqual([
+        expect.objectContaining({ adminUserId: adminUserId }),
+      ]);
+      expect(await actionsOn(leo)).toEqual([{ action: 'chatStrike', userId: adminUserId }]);
+
+      await decide('POST', `/v1/admin/chat-reports/${leo.memberId}/strike`);
+      expect(await prisma.chatStrike.count({ where: { userId: leo.memberId } })).toBe(1);
+      expect(await actionsOn(leo)).toHaveLength(1);
+    });
+
+    it('climbs the ladder: 24 hours, then 7 days, then removed, and a strike older than 180 days does not count', async () => {
+      const { code, members } = await roomOf('Mia', 'Leo');
+      const [mia, leo] = members as [Account, Account];
+      await prisma.chatStrike.create({
+        data: {
+          userId: leo.memberId,
+          adminUserId: adminUserId,
+          createdAt: new Date(clock.now().getTime() - 181 * day),
+        },
+      });
+      const strike = async () => {
+        await reportedMessage(mia, leo, code);
+        await decide('POST', `/v1/admin/chat-reports/${leo.memberId}/strike`);
+        return prisma.user.findUniqueOrThrow({ where: { id: leo.memberId } });
+      };
+      const at = (offset: number) => new Date(clock.now().getTime() + offset);
+
+      const first = await strike();
+      expect(first.chatPausedUntil).toEqual(at(day));
+      expect(first.chatRemovedAt).toBeNull();
+
+      await prisma.chatStrike.updateMany({
+        where: { userId: leo.memberId, createdAt: clock.now() },
+        data: { createdAt: new Date(clock.now().getTime() - 10 * day) },
+      });
+      const second = await strike();
+      expect(second.chatPausedUntil).toEqual(at(7 * day));
+      expect(second.chatRemovedAt).toBeNull();
+      expect((await reportsAbout(admin, leo)).nextStrike).toBe('remove');
+
+      await prisma.chatStrike.updateMany({
+        where: { userId: leo.memberId, createdAt: clock.now() },
+        data: { createdAt: new Date(clock.now().getTime() - 2 * day) },
+      });
+      const third = await strike();
+      expect(third.chatRemovedAt).toEqual(at(0));
+      const account = await reportsAbout(admin, leo);
+      expect(account.chatAccess).toEqual({ state: 'removed', until: null });
+      expect(account.strikes).toHaveLength(3);
+
+      await reportedMessage(mia, leo, code);
+      const [row] = (
+        await adminRead<{ data: ReportedAccount[] }>(admin, '/v1/admin/chat-reports')
+      ).data.filter(({ memberId }) => memberId === leo.memberId);
+      expect(row).toMatchObject({ strikes: 3, chatAccess: { state: 'removed', until: null } });
+      expect((await actionsOn(leo)).map(({ action }) => action)).toEqual([
+        'chatStrike',
+        'chatStrike',
+        'chatStrike',
+      ]);
+    });
+
+    it('removes chat access now without a strike and restores it keeping the strikes, each once', async () => {
+      const { code, members } = await roomOf('Mia', 'Leo');
+      const [mia, leo] = members as [Account, Account];
+      await reportedMessage(mia, leo, code);
+      const access = `/v1/admin/accounts/${leo.memberId}/chat-access`;
+
+      await decide('POST', access, { action: 'remove' });
+      await decide('POST', access, { action: 'remove' });
+
+      const removed = await prisma.user.findUniqueOrThrow({ where: { id: leo.memberId } });
+      expect(removed.chatRemovedAt).toEqual(clock.now());
+      expect(await prisma.chatStrike.count({ where: { userId: leo.memberId } })).toBe(0);
+      expect(
+        await prisma.chatReport.count({ where: { reportedUserId: leo.memberId, status: 'open' } }),
+      ).toBe(1);
+      expect((await reportsAbout(admin, leo)).chatAccess).toEqual({
+        state: 'removed',
+        until: null,
+      });
+
+      await decide('POST', `/v1/admin/chat-reports/${leo.memberId}/strike`);
+      await decide('POST', access, { action: 'restore' });
+      await decide('POST', access, { action: 'restore' });
+
+      const restored = await prisma.user.findUniqueOrThrow({ where: { id: leo.memberId } });
+      expect(restored.chatRemovedAt).toBeNull();
+      expect(restored.chatPausedUntil).toBeNull();
+      expect(await prisma.chatStrike.count({ where: { userId: leo.memberId } })).toBe(1);
+      expect((await reportsAbout(admin, leo)).chatAccess).toEqual({ state: 'ok', until: null });
+      expect((await actionsOn(leo)).map(({ action }) => action)).toEqual([
+        'removeChatAccess',
+        'chatStrike',
+        'restoreChatAccess',
+      ]);
+
+      const invalid = await call('POST', access, admin, { action: 'ban' });
+      expect(invalid.status).toBe(400);
+      expect(await errorCode(invalid)).toBe('VALIDATION_FAILED');
+      const unknown = await call('POST', `/v1/admin/accounts/${randomUUID()}/chat-access`, admin, {
+        action: 'remove',
+      });
+      expect(unknown.status).toBe(404);
+      expect(await errorCode(unknown)).toBe('NOT_FOUND');
+    });
+
+    it('clears a chat name once', async () => {
+      const leo = await signIn('Rudename');
+      const path = `/v1/admin/accounts/${leo.memberId}/chat-name`;
+
+      await decide('DELETE', path);
+      await decide('DELETE', path);
+
+      expect(
+        (await prisma.user.findUniqueOrThrow({ where: { id: leo.memberId } })).chatName,
+      ).toBeNull();
+      expect(await actionsOn(leo)).toEqual([{ action: 'clearChatName', userId: adminUserId }]);
+      const unknown = await call('DELETE', `/v1/admin/accounts/${randomUUID()}/chat-name`, admin);
+      expect(unknown.status).toBe(404);
+      expect(await errorCode(unknown)).toBe('NOT_FOUND');
+    });
+
+    it('hides one message for everyone, live, keeps it marked in the evidence, and only once', async () => {
+      const { code, members } = await roomOf('Mia', 'Leo');
+      const [mia, leo] = members as [Account, Account];
+      const reported = await reportedMessage(mia, leo, code, 'nasty');
+      const room = await prisma.room.findUniqueOrThrow({ where: { code } });
+
+      const events = await published(() =>
+        decide('POST', `/v1/admin/chat-messages/${reported}/hide`),
+      );
+
+      expect(events).toEqual([
+        { v: 1, type: 'message-hidden', roomId: room.id, messageId: reported },
+      ]);
+      expect(await historyOf(mia, code)).not.toContain(reported);
+      const [open] = (await reportsAbout(admin, leo)).reports;
+      expect(open?.evidence.find(({ messageId }) => messageId === reported)).toMatchObject({
+        body: 'nasty',
+        reported: true,
+        hidden: true,
+      });
+      expect(open?.evidence.filter(({ hidden }) => hidden)).toHaveLength(1);
+      expect(await actionsOn(leo)).toEqual([{ action: 'hideChatMessage', userId: adminUserId }]);
+
+      await decide('POST', `/v1/admin/chat-messages/${reported}/hide`);
+      expect(await actionsOn(leo)).toHaveLength(1);
+
+      const later = await say(leo, code, 'after');
+      await call('POST', `/v1/admin/chat-messages/${later}/hide`, admin);
+      const second = await report(mia, code, {
+        memberId: leo.memberId,
+        messageId: later,
+        reason: 'spam',
+      });
+      expect(second.status).toBe(202);
+      const snapshot = (await reportsAbout(admin, leo)).reports.find(
+        ({ messageId }) => messageId === later,
+      );
+      expect(snapshot?.evidence.at(-1)).toMatchObject({ messageId: later, hidden: true });
+
+      const unknown = await call('POST', `/v1/admin/chat-messages/${randomUUID()}/hide`, admin);
+      expect(unknown.status).toBe(404);
+      expect(await errorCode(unknown)).toBe('NOT_FOUND');
+      const invalid = await call('POST', '/v1/admin/chat-messages/not-a-uuid/hide', admin);
+      expect(invalid.status).toBe(400);
+      expect(await errorCode(invalid)).toBe('VALIDATION_FAILED');
+    });
+
+    it('answers non-admins with the guard and changes nothing', async () => {
+      const { code, members } = await roomOf('Mia', 'Leo');
+      const [mia, leo] = members as [Account, Account];
+      const message = await reportedMessage(mia, leo, code);
+      const decisions: [string, string, unknown?][] = [
+        ['POST', `/v1/admin/chat-reports/${leo.memberId}/dismiss`],
+        ['POST', `/v1/admin/chat-reports/${leo.memberId}/strike`],
+        ['POST', `/v1/admin/chat-messages/${message}/hide`],
+        ['POST', `/v1/admin/accounts/${leo.memberId}/chat-access`, { action: 'remove' }],
+        ['DELETE', `/v1/admin/accounts/${leo.memberId}/chat-name`],
+      ];
+      const player = (await signIn()).cookie;
+      const email = `unverified${nextEmail++}@example.com`;
+      const unverified = await signInByEmail(call, resend, email);
+      await prisma.user.update({ where: { email }, data: { role: 'admin' } });
+
+      for (const [method, path, body] of decisions) {
+        const guest = await call(method, path, undefined, body);
+        expect(guest.status).toBe(401);
+        expect(await errorCode(guest)).toBe('NOT_SIGNED_IN');
+        const asPlayer = await call(method, path, player, body);
+        expect(asPlayer.status).toBe(404);
+        expect(await errorCode(asPlayer)).toBe('NOT_FOUND');
+        const notEnrolled = await call(method, path, unverified, body);
+        expect(notEnrolled.status).toBe(403);
+        expect(await errorCode(notEnrolled)).toBe('SECOND_FACTOR_SETUP_REQUIRED');
+        const elsewhere = await fetch(`${api.baseUrl}${path}`, {
+          method,
+          headers: {
+            origin: 'https://elsewhere.example',
+            cookie: admin,
+            ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+          },
+          body: body === undefined ? undefined : JSON.stringify(body),
+        });
+        expect(elsewhere.status).toBe(403);
+        expect(await errorCode(elsewhere)).toBe('FORBIDDEN_ORIGIN');
+      }
+
+      expect(await actionsOn(leo)).toEqual([]);
+      const user = await prisma.user.findUniqueOrThrow({ where: { id: leo.memberId } });
+      expect(user).toMatchObject({ chatName: 'Leo', chatRemovedAt: null, chatPausedUntil: null });
+      expect(
+        await prisma.chatReport.count({ where: { reportedUserId: leo.memberId, status: 'open' } }),
+      ).toBe(1);
+    });
+  });
+
+  describe('the oldest open chat report metric', () => {
+    const oldestOpen = async () => {
+      const body = await (await fetch(metricsUrl)).text();
+      const line = body
+        .split('\n')
+        .find((text) => text.startsWith('wgp_chat_reports_oldest_open_seconds '));
+      return Number(line?.split(' ')[1]);
+    };
+
+    it('reads 0 with no open report and grows with the oldest one', async () => {
+      await prisma.chatReport.updateMany({
+        where: { status: 'open' },
+        data: { status: 'dismissed' },
+      });
+      expect(await oldestOpen()).toBe(0);
+
+      const { code, members } = await roomOf('Mia', 'Leo');
+      const [mia, leo] = members as [Account, Account];
+      const older = await say(leo, code, 'one');
+      const newer = await say(leo, code, 'two');
+      for (const messageId of [older, newer]) {
+        await report(mia, code, { memberId: leo.memberId, messageId, reason: 'spam' });
+      }
+      await prisma.chatReport.updateMany({
+        where: { messageId: older },
+        data: { createdAt: new Date(Date.now() - 2 * hour) },
+      });
+
+      const seconds = await oldestOpen();
+      expect(seconds).toBeGreaterThanOrEqual(2 * 3600);
+      expect(seconds).toBeLessThan(2 * 3600 + 60);
     });
   });
 });

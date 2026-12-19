@@ -1,5 +1,6 @@
 import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { type ChatReportReason, Prisma, PrismaClient } from '@wgp/db';
+import { Clock } from '../../common/clock.js';
 import { Page } from '../../common/page.js';
 import { RateLimiter } from '../../common/rate-limiter.js';
 import { CatalogService } from '../catalog/catalog.service.js';
@@ -34,6 +35,7 @@ export interface ChatReportEvidence {
   body: string;
   sentAt: string;
   reported: boolean;
+  hidden: boolean;
 }
 
 export interface OpenChatReport {
@@ -92,6 +94,7 @@ export class ReportsService implements OnModuleDestroy {
     private readonly prisma: PrismaClient,
     private readonly catalog: CatalogService,
     private readonly rateLimiter: RateLimiter,
+    private readonly clock: Clock,
   ) {}
 
   async create({ gameSlug, reason }: CreateReportBody, clientIp: string): Promise<void> {
@@ -153,8 +156,33 @@ export class ReportsService implements OnModuleDestroy {
       ...report,
       reason: chatReportReasonKeyOf[reason],
       roomCode: room?.code ?? null,
-      evidence: Array.isArray(evidence) ? (evidence as unknown as ChatReportEvidence[]) : [],
+      evidence: Array.isArray(evidence)
+        ? (evidence as unknown as ChatReportEvidence[]).map((line) => ({
+            ...line,
+            hidden: line.hidden === true,
+          }))
+        : [],
     }));
+  }
+
+  async resolveOpenChatReports(
+    db: Prisma.TransactionClient,
+    reportedUserId: string,
+    status: 'dismissed' | 'upheld',
+  ): Promise<{ messageId: string | null }[]> {
+    return db.chatReport.updateManyAndReturn({
+      where: { reportedUserId, status: 'open' },
+      data: { status, resolvedAt: this.clock.now() },
+      select: { messageId: true },
+    });
+  }
+
+  async oldestOpenChatReportSeconds(): Promise<number> {
+    const [row] = await this.prisma.$queryRaw<{ seconds: number }[]>`
+      SELECT COALESCE(GREATEST(extract(epoch FROM now() - min(created_at)), 0), 0)::float8
+        AS seconds
+      FROM chat_reports WHERE status = 'open'`;
+    return row?.seconds ?? 0;
   }
 
   async createChatReport(db: Prisma.TransactionClient, report: NewChatReport): Promise<boolean> {

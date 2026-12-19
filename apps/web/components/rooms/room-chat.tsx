@@ -85,6 +85,9 @@ export function RoomChat({
       onDisconnect: () => setReconnecting(connectedOnce),
       onEvent: (event) => {
         if (event.type === 'message') return take([event.message]);
+        if (event.type === 'message-hidden') {
+          return setMessages((held) => held.filter((message) => message.id !== event.messageId));
+        }
         const { me: self, onMembersChanged: refresh, onDeparted: depart } = handlers.current;
         if (
           (event.type === 'member-left' || event.type === 'member-removed') &&

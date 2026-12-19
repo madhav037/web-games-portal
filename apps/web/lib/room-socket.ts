@@ -9,6 +9,7 @@ export type RoomEvent =
       memberId: string;
     }
   | { v: 1; type: 'owner-changed'; roomId: string; ownerId: string }
+  | { v: 1; type: 'message-hidden'; roomId: string; messageId: string }
   | { v: 1; type: 'room-closed'; roomId: string };
 
 export interface RoomSocketHandlers {

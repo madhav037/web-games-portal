@@ -785,3 +785,79 @@ test('a member reports another from the member list, blocks them from the thank-
   await expect(evidence).toContainText('spam spam spam');
   await admin.context().close();
 });
+
+test('an admin hides a message and gives a strike: the messages leave the open room live, and the queue empties for that Account', async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  const rude = `Mean${Date.now().toString(36)}`;
+  const code = await makeRoom(page, request);
+  await pickChatName(page, 'Mia');
+  const friend = await friendPage(browser, testInfo);
+  await friend.goto('/');
+  await signInFromHeader(friend, request, uniqueEmail('friend'));
+  await friend.goto(`/r/${code}`);
+  await pickChatName(friend, rude);
+  await say(friend, 'first nasty line');
+  await say(friend, 'second nasty line');
+
+  await messages(page).getByRole('button', { name: 'second nasty line' }).click();
+  await messages(page)
+    .getByRole('button', { name: `Report ${rude}'s message` })
+    .click();
+  const report = page.getByRole('region', { name: `Report ${rude}’s message` });
+  await report.getByRole('button', { name: 'Mean or bullying' }).click();
+  await expect(report.getByRole('status')).toHaveText('Thanks for telling us');
+  await report.getByRole('button', { name: 'Back to chat' }).last().click();
+  await expect(messages(page)).toContainText('first nasty line');
+
+  const admin = await friendPage(browser, testInfo);
+  await signInAsAdmin(admin, request);
+  await admin.goto('/admin/chat-reports');
+  const row = admin.getByRole('row').filter({ hasText: rude });
+  await expect(row).toContainText('Chat on');
+  await row.getByRole('link', { name: rude }).click();
+  await expect(admin.getByRole('heading', { level: 1 })).toHaveText(rude);
+  const decisions = admin.getByRole('complementary', { name: 'Chat access and decisions' });
+  await expect(decisions).toContainText(
+    `A strike now is ${rude}’s 1st in 180 days: chat paused for 24 hours.`,
+  );
+
+  const evidence = admin.getByRole('list', { name: 'Evidence, oldest first' });
+  await evidence
+    .getByRole('listitem')
+    .filter({ hasText: 'first nasty line' })
+    .getByRole('button', { name: 'Hide this message for everyone' })
+    .click();
+  await expect(decisions.getByRole('status')).toHaveText(
+    'Message hidden for everyone in the room.',
+  );
+  await expect(
+    evidence.getByRole('listitem').filter({ hasText: 'first nasty line' }),
+  ).toContainText('Hidden for everyone');
+  for (const viewer of [page, friend]) {
+    await expect(messages(viewer)).not.toContainText('first nasty line');
+    await expect(messages(viewer)).toContainText('second nasty line');
+  }
+
+  await decisions.getByRole('button', { name: 'Give a strike' }).click();
+  const confirm = decisions.getByRole('group', { name: 'Confirm strike' });
+  await expect(confirm).toContainText(
+    `Give ${rude} a 1st strike: chat paused for 24 hours, 1 reported message is hidden for everyone, and the report is closed as upheld.`,
+  );
+  await confirm.getByRole('button', { name: 'Give the strike' }).click();
+  await expect(decisions.getByRole('status')).toHaveText('Strike given.');
+  await expect(decisions).toContainText('Paused until');
+  await expect(decisions).toContainText('1 strike in 180 days');
+  await expect(admin.getByText('No open reports', { exact: true })).toBeVisible();
+  for (const viewer of [page, friend]) {
+    await expect(messages(viewer)).not.toContainText('second nasty line');
+  }
+
+  await admin.goto('/admin/chat-reports');
+  await expect(admin.getByRole('heading', { level: 1 })).toHaveText('Chat reports');
+  await expect(admin.getByRole('row').filter({ hasText: rude })).toHaveCount(0);
+  await friend.context().close();
+  await admin.context().close();
+});
