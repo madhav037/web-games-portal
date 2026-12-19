@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spec 21 friend-room variants</title><link rel="stylesheet" href="rooms.css">
+<style>
+main{max-width:1500px;margin:0 auto;padding:24px 16px}
+h2{font-size:var(--text-display-lg);margin:24px 0 8px} h3{font-size:var(--text-display-sm);margin:20px 0 8px} h3 a{font:800 .875rem var(--font-sans);color:var(--color-cobalt)}
+.pick{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px}
+.pick a{padding:10px 14px;border-radius:999px;border:var(--line) solid var(--color-ink);color:var(--color-ink);text-decoration:none;font:800 .875rem/1 var(--font-sans)}
+.pick a[aria-current='true']{background:var(--color-bar);color:var(--color-white);border-color:var(--color-bar)}
+.pair{display:flex;gap:24px;align-items:flex-start;overflow-x:auto}
+iframe{border:var(--line) solid var(--color-ink);border-radius:var(--radius-md);background:var(--color-ground)}
+.phone{width:390px;height:780px;flex:none}
+.desk{width:768px;height:520px;flex:none;overflow:hidden}
+.desk iframe{width:1440px;height:975px;transform:scale(.5333);transform-origin:0 0}
+</style></head><body><main>
+<h1 class="display" style="font-size:var(--text-display-xl)">Friend rooms: design variants</h1>
+<p class="soft" style="margin-top:8px">Ticket #173, spec 21 (#172). Pick a screen or state; every variant shows at 390 px (phone) and 1440 px (desktop, scaled down). Open a variant on its own to resize it and step through every state from the bar at its top. See README.md for the provisional pick.</p>
+<nav class="pick" aria-label="Screens and states" id="pick"></nav>
+<div id="out"></div>
+</main>
+<script>
+const win = globalThis;
+const states = [['button','Play with friends button'],['invite','Invite after making a room'],['chat','Room with chat'],['drawer','Phone drawer open'],['members','Member list (owner)'],['name','Chat-name prompt'],['guest','Guest panel'],['full','Room full'],['removed','Removed'],['closed','Room closed'],['refused','Message refused'],['slow','Slow down'],['reconnecting','Reconnecting'],['fullscreen','Fullscreen bubble']];
+const variants = [['a','A · Side panel'],['b','B · Tabs and dock'],['c','C · Room strip']];
+const show = () => {
+  const key = states.some(([k]) => k === win.location.hash.slice(1)) ? win.location.hash.slice(1) : 'chat';
+  win.document.getElementById('pick').innerHTML = states.map(([k, l]) => `<a href="#${k}"${k === key ? ' aria-current="true"' : ''}>${l}</a>`).join('');
+  win.document.getElementById('out').innerHTML = `<h2>${states.find(([k]) => k === key)[1]}</h2>` + variants.map(([v, l]) => `<article><h3>${l} <a href="room-${v}.html#${key}">open</a></h3><div class="pair"><iframe title="${l}, phone" src="room-${v}.html#${key}" class="phone"></iframe><div class="desk"><iframe title="${l}, desktop" src="room-${v}.html#${key}"></iframe></div></div></article>`).join('');
+};
+show();
+win.addEventListener('hashchange', show);
+</script></body></html>
