@@ -48,6 +48,7 @@ export type SimilarGamesQuery = NonNullable<
 >;
 
 export type RankedGame = Schemas['RankedGame'];
+export type SwipeGame = Schemas['SwipeGame'];
 export type RankingQuery = NonNullable<paths['/v1/popular-games']['get']['parameters']['query']>;
 
 function isErrorResponse(value: unknown): value is Schemas['ErrorResponse'] {
@@ -138,6 +139,9 @@ export function createApiClient(options: ClientOptions) {
     },
     async listPopularGames(query: RankingQuery = {}): Promise<Schemas['RankedGameList']> {
       return unwrap(await client.GET('/v1/popular-games', { params: { query } }));
+    },
+    async listSwipeFeed(): Promise<Schemas['SwipeGameList']> {
+      return unwrap(await client.GET('/v1/swipe-feed'));
     },
     async listTrendingGames(query: RankingQuery = {}): Promise<Schemas['RankedGameList']> {
       return unwrap(await client.GET('/v1/trending-games', { params: { query } }));

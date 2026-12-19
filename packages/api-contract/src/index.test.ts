@@ -218,6 +218,23 @@ describe('API client', () => {
     expect(requests[0]?.url).toBe(`http://api.test/v1/${path}?limit=24`);
   });
 
+  it('lists the Swipe feed', async () => {
+    const swipeGame = {
+      ...game,
+      howToPlay: 'Tap to jump.',
+      orientation: 'portrait',
+      likedPercent: 90,
+    };
+    const { client, requests } = respondWith(
+      200,
+      JSON.stringify({ data: [swipeGame], meta: { nextCursor: null } }),
+      { 'content-type': 'application/json' },
+    );
+
+    expect((await client.listSwipeFeed()).data).toEqual([swipeGame]);
+    expect(requests[0]?.url).toBe('http://api.test/v1/swipe-feed');
+  });
+
   it('gets one Game by slug and returns it unwrapped', async () => {
     const { client, requests } = respondWith(200, JSON.stringify({ data: game }), {
       'content-type': 'application/json',
@@ -519,6 +536,25 @@ describe('API client', () => {
     expect(requests.map(({ method, url }) => `${method} ${url}`)).toEqual([
       'POST http://api.test/v1/admin/games/golf-orbit/same-screen',
       'DELETE http://api.test/v1/admin/games/golf-orbit/same-screen',
+    ]);
+  });
+
+  it('approves and turns down a Swipe-feed Game through the admin client', async () => {
+    const requests: Request[] = [];
+    const admin = createAdminApiClient({
+      baseUrl: 'http://api.test',
+      fetch: async (request) => {
+        requests.push(request);
+        return Response.json({ data: { slug: 'golf-orbit' } });
+      },
+    });
+
+    await admin.approveSwipeFeed('golf-orbit');
+    await admin.turnDownSwipeFeed('golf-orbit');
+
+    expect(requests.map(({ method, url }) => `${method} ${url}`)).toEqual([
+      'POST http://api.test/v1/admin/games/golf-orbit/swipe-feed',
+      'DELETE http://api.test/v1/admin/games/golf-orbit/swipe-feed',
     ]);
   });
 

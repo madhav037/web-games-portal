@@ -3,6 +3,7 @@ import { type Prisma, PrismaClient } from '@wgp/db';
 import { Env } from '../../common/env.js';
 import type { AdminGameDetailDto, GameTextBody } from '../catalog/admin-game.dto.js';
 import { CatalogService, type GameChange } from '../catalog/catalog.service.js';
+import { SwipeFeedService } from '../catalog/swipe-feed.service.js';
 import { AdminActionsService, type AdminActionRecord } from './admin-actions.service.js';
 import { CachePurgeQueue } from './cache-purge-queue.js';
 
@@ -15,6 +16,7 @@ export class AdminGamesService {
     private readonly catalog: CatalogService,
     private readonly actions: AdminActionsService,
     private readonly cachePurge: CachePurgeQueue,
+    private readonly swipeFeed: SwipeFeedService,
     private readonly env: Env,
   ) {}
 
@@ -55,6 +57,17 @@ export class AdminGamesService {
       sameScreen ? 'markSameScreen' : 'unmarkSameScreen',
       (db, game) => this.catalog.setSameScreenTwoPlayer(db, game, sameScreen),
     );
+  }
+
+  async setSwipeFeed(userId: string, slug: string, approved: boolean): Promise<AdminGameDetailDto> {
+    const game = await this.change(
+      userId,
+      slug,
+      approved ? 'approveSwipeFeed' : 'removeSwipeFeed',
+      (db, game) => this.catalog.setSwipeFeedApproved(db, game, approved),
+    );
+    await this.swipeFeed.forget();
+    return game;
   }
 
   private async change(

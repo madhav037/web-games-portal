@@ -40,3 +40,28 @@ export function FlagPill({ label, title }: { label: string; title: string }) {
     </span>
   );
 }
+
+export function SwipeFeedPill({
+  approved,
+  suggested,
+}: {
+  approved: boolean | null;
+  suggested: boolean;
+}) {
+  if (approved === true) {
+    return (
+      <span className={`${pillClassName} ${looks.active}`}>
+        <Icon name="check" size={16} className="text-safe" />
+        In swipe feed
+      </span>
+    );
+  }
+  if (approved === false) {
+    return <span className={`${pillClassName} ${looks.hidden}`}>Turned down</span>;
+  }
+  return (
+    <span className={`${pillClassName} border-ink bg-sun text-on-brand`}>
+      {suggested ? 'Suggested, not reviewed' : 'Not suggested, not reviewed'}
+    </span>
+  );
+}
