@@ -5,7 +5,7 @@ import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { defaultChallengeLine } from '../../lib/browser-api';
 import { Button } from '../ui/button';
 import { StatusBubble } from '../ui/status-bubble';
-import type { ShareState } from './share-game';
+import type { ShareState } from '../../lib/share-link';
 
 const statusText: Record<ShareState, string> = {
   idle: '',

@@ -105,6 +105,10 @@ const sections: LegalSection[] = [
             if you use friend rooms: your chat name, the rooms you are in and the messages you send
             there, as the Friend rooms section explains.
           </li>
+          <li>
+            if you add friends: who your Friends are and the Friend links you made, as the Friends
+            section explains.
+          </li>
         </ul>
         <p>
           When you sign in, the Recently played games and Guest Ratings on your device are added to
@@ -221,6 +225,30 @@ const sections: LegalSection[] = [
     ),
   },
   {
+    id: 'friends',
+    title: 'Friends and Friend links',
+    body: (
+      <>
+        <p>
+          You add a Friend by sending them a Friend link from your Friends page. Nobody can find you
+          by searching, and there are no suggestions. A Friend link works once and stops after 7
+          days. Anyone who opens it while signed in sees your chat name, so send it only to someone
+          you know.
+        </p>
+        <p>
+          For each Friend link we keep its code, who made it, when it was made and when it stops
+          working. A link is deleted when it is used, and an expired link is deleted the next night.
+          For Friends we keep which two Accounts are Friends and since when. Friends see each
+          other&apos;s chat name, never an email.
+        </p>
+        <p>
+          When you delete your Account, your Friends and your Friend links are deleted at once, and
+          you leave your Friends&apos; lists.
+        </p>
+      </>
+    ),
+  },
+  {
     id: 'reports',
     title: 'Reports',
     body: (
@@ -289,14 +317,16 @@ const sections: LegalSection[] = [
             Chat messages: 30 days. Friend rooms: closed after 30 days without a message, deleted 30
             days after they close.
           </li>
+          <li>Friend links: until used, or deleted the night after they stop working.</li>
+          <li>Friends: until either of you deletes your Account.</li>
           <li>Your Account: until you delete it.</li>
         </ul>
         <p>
           You can delete your Account yourself on the{' '}
           <TextLink href="/account">Account page</TextLink>. That removes your email address,
-          sign-in methods, Favorites, Recently played, Ratings and friend-room chat at once, ends
-          every session and unties your Challenge links from you. An empty record with no email
-          stays behind so the deletion is final.
+          sign-in methods, Favorites, Recently played, Ratings, friend-room chat, Friends and Friend
+          links at once, ends every session and unties your Challenge links from you. An empty
+          record with no email stays behind so the deletion is final.
         </p>
       </>
     ),

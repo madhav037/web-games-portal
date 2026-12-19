@@ -6,6 +6,7 @@ import { useEffect, useId, useState } from 'react';
 import { avatarLetter, forgetSignedIn, rememberSignedIn } from '../../lib/account';
 import { browserApi } from '../../lib/browser-api';
 import { deviceStorage } from '../../lib/device-list';
+import { friendsPath } from '../../lib/friend-path';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Icon } from '../ui/icon';
@@ -19,7 +20,7 @@ type State =
   | { name: 'deleted' }
   | { name: 'failed'; message: string };
 
-export function AccountPanel() {
+export function AccountPanel({ friends }: { friends: boolean }) {
   const router = useRouter();
   const [state, setState] = useState<State>({ name: 'loading' });
   const [failure, setFailure] = useState<string>();
@@ -114,6 +115,18 @@ export function AccountPanel() {
           <p className="font-extrabold break-all">{state.email}</p>
         </div>
       </Card>
+      {friends ? (
+        <Card>
+          <h2 className="text-display-sm">Friends</h2>
+          <p className="text-soft">People you added with a friend link.</p>
+          <div>
+            <Button variant="outline" href={friendsPath}>
+              <Icon name="friends" size={20} />
+              Open Friends
+            </Button>
+          </div>
+        </Card>
+      ) : null}
       <Card>
         <h2 className="text-display-sm">Sign out</h2>
         <p className="text-soft">
@@ -134,7 +147,7 @@ export function AccountPanel() {
       <Card>
         <h2 className="text-display-sm">Delete account</h2>
         <p className="text-soft">
-          Erases your email, Favorites, Recently played and Ratings at once.
+          Erases your email, Favorites, Recently played, Ratings and Friends at once.
         </p>
         <div>
           <Button variant="outline" onClick={() => setConfirming(true)}>

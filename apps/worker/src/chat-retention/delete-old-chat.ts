@@ -20,4 +20,5 @@ export async function deleteOldChat(
     UPDATE rooms SET closed_at = ${now}, updated_at = ${now}
     WHERE closed_at IS NULL AND COALESCE(last_message_at, created_at) < ${cutoff}`;
   await prisma.$executeRaw`DELETE FROM rooms WHERE closed_at < ${cutoff}`;
+  await prisma.$executeRaw`DELETE FROM friend_links WHERE expires_at <= ${now}`;
 }

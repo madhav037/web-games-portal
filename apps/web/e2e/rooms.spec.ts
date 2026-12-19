@@ -7,6 +7,7 @@ import {
   type TestInfo,
   type WebSocketRoute,
 } from '@playwright/test';
+import { friendsMarker } from '../components/friends/friends-marker';
 import { roomPanelMarker } from '../components/rooms/room-panel-marker';
 import { blockGameHosts } from './block-game-hosts';
 import {
@@ -434,7 +435,7 @@ async function firstLoadScripts(page: Page, path: string): Promise<string[]> {
 }
 
 for (const path of ['/', '/game/golf-orbit']) {
-  test(`${path} loads no room chat code and opens no WebSocket`, async ({ page }) => {
+  test(`${path} loads no room chat or friends code and opens no WebSocket`, async ({ page }) => {
     const sockets: string[] = [];
     page.on('websocket', (socket) => sockets.push(socket.url()));
 
@@ -443,6 +444,7 @@ for (const path of ['/', '/game/golf-orbit']) {
     expect(scripts.length).toBeGreaterThan(0);
     for (const script of scripts) {
       expect(script).not.toContain(roomPanelMarker);
+      expect(script).not.toContain(friendsMarker);
       expect(script).not.toContain('engine.io');
     }
     expect(sockets).toEqual([]);
