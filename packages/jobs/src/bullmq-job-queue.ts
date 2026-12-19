@@ -1,4 +1,4 @@
-import { type JobsOptions, Queue, Worker } from 'bullmq';
+import { ErrorCode, type JobsOptions, Queue, Worker } from 'bullmq';
 import {
   type DeadLetter,
   type JobHooks,
@@ -42,11 +42,20 @@ export class BullMqJobQueue implements JobQueue {
     cron: string,
     key: string,
   ): Promise<void> {
-    await this.queue(name).upsertJobScheduler(
-      key,
-      { pattern: cron, tz: 'UTC' },
-      { name, data: payload, opts: jobOptions },
-    );
+    const upsert = () =>
+      this.queue(name).upsertJobScheduler(
+        key,
+        { pattern: cron, tz: 'UTC' },
+        { name, data: payload, opts: jobOptions },
+      );
+    try {
+      await upsert();
+    } catch (error) {
+      if (!isSlotAlreadyRunning(error)) {
+        throw error;
+      }
+      await upsert();
+    }
   }
 
   async unschedule(name: JobName, key: string): Promise<void> {
@@ -113,4 +122,10 @@ export class BullMqJobQueue implements JobQueue {
     }
     return queue;
   }
+}
+
+function isSlotAlreadyRunning(error: unknown): boolean {
+  return (
+    error instanceof Error && 'code' in error && error.code === ErrorCode.SchedulerJobIdCollision
+  );
 }
