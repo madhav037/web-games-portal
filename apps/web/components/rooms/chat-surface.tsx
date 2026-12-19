@@ -10,6 +10,7 @@ import {
   use,
   useCallback,
   useEffect,
+  useEffectEvent,
   useId,
   useRef,
   useState,
@@ -195,6 +196,20 @@ export function ChatSurface({ children }: { children: ReactNode }) {
     opener.current?.focus();
   };
 
+  const closeOnEscape = useEffectEvent((event: KeyboardEvent) => {
+    const target = event.target instanceof Node ? event.target : null;
+    if (event.key !== 'Escape') return;
+    if (target !== document.body && !drawer.current?.contains(target)) return;
+    event.stopPropagation();
+    closeChat();
+  });
+
+  useEffect(() => {
+    if (!open || placement === 'column') return;
+    document.addEventListener('keydown', closeOnEscape, true);
+    return () => document.removeEventListener('keydown', closeOnEscape, true);
+  }, [open, placement]);
+
   const toggle = {
     'aria-expanded': open,
     'aria-controls': drawerId,
@@ -282,11 +297,6 @@ export function ChatSurface({ children }: { children: ReactNode }) {
         aria-label={placement === 'column' ? undefined : 'Room chat'}
         hidden={!open}
         style={placement === 'drawer' ? underStage : undefined}
-        onKeyDown={(event) => {
-          if (event.key !== 'Escape' || placement === 'column') return;
-          event.stopPropagation();
-          closeChat();
-        }}
         className={
           placement === 'drawer'
             ? 'fixed inset-x-0 bottom-0 z-40 motion-safe:animate-sheet-up'
