@@ -13,6 +13,7 @@ import { useSignedIn } from '../../lib/use-signed-in';
 import { useSignInSheet } from '../account/use-sign-in-sheet';
 import { Button } from '../ui/button';
 import { Field, fieldClassName } from '../ui/field';
+import { ChatSurface } from './chat-surface';
 import { InviteSheet } from './invite-sheet';
 import { OpeningRoom, PanelFrame } from './panel-frame';
 import { RoomChat } from './room-chat';
@@ -99,12 +100,14 @@ export function RoomPanel({ code }: { code: string }) {
 
   return (
     <>
-      <RoomView
-        code={code}
-        view={view}
-        onChatName={() => void enter()}
-        onMembersChanged={() => void refreshMembers()}
-      />
+      <ChatSurface>
+        <RoomView
+          code={code}
+          view={view}
+          onChatName={() => void enter()}
+          onMembersChanged={() => void refreshMembers()}
+        />
+      </ChatSurface>
       <InviteSheet code={code} />
     </>
   );

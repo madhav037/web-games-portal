@@ -10,7 +10,7 @@ import {
   useState,
 } from 'react';
 
-type Fullscreen = 'off' | 'native' | 'viewport';
+type Fullscreen = 'off' | 'native' | 'page' | 'viewport';
 
 type GameSession = {
   stage: React.RefObject<HTMLDivElement | null>;
@@ -19,6 +19,8 @@ type GameSession = {
   enterFullscreen: () => void;
   exitFullscreen: () => void;
   onFullscreenExit: React.RefObject<(() => void) | null>;
+  fullscreenTools: HTMLElement | null;
+  setFullscreenTools: (element: HTMLElement | null) => void;
 };
 
 const GameSessionContext = createContext<GameSession | null>(null);
@@ -31,14 +33,17 @@ export function useGameSession(): GameSession {
 
 export function GameSessionProvider({
   landscape,
+  wholePageFullscreen = false,
   children,
 }: {
   landscape: boolean;
+  wholePageFullscreen?: boolean;
   children: ReactNode;
 }) {
   const stage = useRef<HTMLDivElement>(null);
   const onFullscreenExit = useRef<(() => void) | null>(null);
   const [fullscreen, setFullscreen] = useState<Fullscreen>('off');
+  const [fullscreenTools, setFullscreenTools] = useState<HTMLElement | null>(null);
 
   const leave = useCallback(() => {
     setFullscreen('off');
@@ -46,7 +51,7 @@ export function GameSessionProvider({
   }, []);
 
   const enterFullscreen = useCallback(() => {
-    const element = stage.current;
+    const element = wholePageFullscreen ? document.documentElement : stage.current;
     if (!element) return;
     if (!document.fullscreenEnabled || !element.requestFullscreen) {
       setFullscreen('viewport');
@@ -55,11 +60,11 @@ export function GameSessionProvider({
     element
       .requestFullscreen({ navigationUI: 'hide' })
       .then(() => {
-        setFullscreen('native');
+        setFullscreen(wholePageFullscreen ? 'page' : 'native');
         if (landscape) lockLandscape();
       })
       .catch(() => setFullscreen('viewport'));
-  }, [landscape]);
+  }, [landscape, wholePageFullscreen]);
 
   const exitFullscreen = useCallback(() => {
     if (document.fullscreenElement) {
@@ -78,11 +83,11 @@ export function GameSessionProvider({
   }, [leave]);
 
   useEffect(() => {
-    if (fullscreen !== 'viewport') return;
+    if (fullscreen !== 'viewport' && fullscreen !== 'page') return;
     const exitOnEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') leave();
     };
-    document.addEventListener('keydown', exitOnEscape);
+    if (fullscreen === 'viewport') document.addEventListener('keydown', exitOnEscape);
     document.documentElement.style.overflow = 'hidden';
     return () => {
       document.removeEventListener('keydown', exitOnEscape);
@@ -92,7 +97,16 @@ export function GameSessionProvider({
 
   return (
     <GameSessionContext
-      value={{ stage, landscape, fullscreen, enterFullscreen, exitFullscreen, onFullscreenExit }}
+      value={{
+        stage,
+        landscape,
+        fullscreen,
+        enterFullscreen,
+        exitFullscreen,
+        onFullscreenExit,
+        fullscreenTools,
+        setFullscreenTools,
+      }}
     >
       {children}
     </GameSessionContext>

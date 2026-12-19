@@ -21,3 +21,22 @@ export async function messagesSince(
   } while (before);
   return found;
 }
+
+export function arrivedFromOthers(
+  messages: ChatMessage[],
+  after: string | undefined,
+  me: string | undefined,
+): ChatMessage[] {
+  return messages.filter(
+    (message) => (after === undefined || message.id > after) && message.memberId !== me,
+  );
+}
+
+export function announcementFor(burst: ChatMessage[]): string {
+  const [first] = burst;
+  if (burst.length === 1 && first) return `${first.chatName}: ${first.body}`;
+  const senders = [...new Set(burst.map((message) => message.chatName))];
+  const last = senders.pop();
+  const names = senders.length > 0 ? `${senders.join(', ')} and ${last}` : last;
+  return `${burst.length} new messages from ${names}`;
+}
