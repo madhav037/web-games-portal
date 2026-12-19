@@ -69,6 +69,11 @@ test('the privacy policy says what friend-room chat stores, who sees it and for 
   await expect(rooms.getByText(/for 30\s+days after an admin decides it/)).toBeVisible();
   await expect(rooms.getByText(/neither of you sees the other's messages/)).toBeVisible();
   await expect(rooms.getByText(/A block is kept until you unblock them/)).toBeVisible();
+  await expect(rooms.getByText(/the record of the report is deleted 180 days after/)).toBeVisible();
+  await expect(
+    rooms.getByText(/reports about you are closed and their copy is deleted/),
+  ).toBeVisible();
+  await expect(rooms.getByText(/Strikes are deleted after 180\s+days/)).toBeVisible();
   await expect(
     page.getByText('Blocks: until you unblock or delete', { exact: false }),
   ).toBeVisible();

@@ -1113,7 +1113,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
-        ErrorCode: "VALIDATION_FAILED" | "NOT_FOUND" | "GAME_NOT_FOUND" | "TAG_NOT_FOUND" | "CHALLENGE_NOT_FOUND" | "ROOM_NOT_FOUND" | "ROOM_FULL" | "ROOM_CLOSED" | "REMOVED_FROM_ROOM" | "NOT_ROOM_OWNER" | "NOT_ROOM_MEMBER" | "CHAT_NAME_REQUIRED" | "VOICE_OFF" | "VOICE_SEAT_GONE" | "MESSAGE_BLOCKED" | "REPORT_TARGET_NOT_FOUND" | "BLOCK_LIMIT_REACHED" | "NOT_SIGNED_IN" | "FORBIDDEN_ORIGIN" | "AGE_REQUIRED" | "LINK_EXPIRED" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE" | "EMAIL_NOT_SENT" | "SECOND_FACTOR_SETUP_REQUIRED" | "SECOND_FACTOR_REQUIRED" | "SECOND_FACTOR_INVALID" | "ADMIN_NOT_CONFIGURED" | "GAME_STATUS_LOCKED";
+        ErrorCode: "VALIDATION_FAILED" | "NOT_FOUND" | "GAME_NOT_FOUND" | "TAG_NOT_FOUND" | "CHALLENGE_NOT_FOUND" | "ROOM_NOT_FOUND" | "ROOM_FULL" | "ROOM_CLOSED" | "REMOVED_FROM_ROOM" | "NOT_ROOM_OWNER" | "NOT_ROOM_MEMBER" | "CHAT_NAME_REQUIRED" | "VOICE_OFF" | "VOICE_SEAT_GONE" | "MESSAGE_BLOCKED" | "REPORT_TARGET_NOT_FOUND" | "BLOCK_LIMIT_REACHED" | "CHAT_SUSPENDED" | "NOT_SIGNED_IN" | "FORBIDDEN_ORIGIN" | "AGE_REQUIRED" | "LINK_EXPIRED" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE" | "EMAIL_NOT_SENT" | "SECOND_FACTOR_SETUP_REQUIRED" | "SECOND_FACTOR_REQUIRED" | "SECOND_FACTOR_INVALID" | "ADMIN_NOT_CONFIGURED" | "GAME_STATUS_LOCKED";
         ErrorDetail: {
             field: string;
             message: string;
@@ -1791,6 +1791,8 @@ export interface components {
             voiceEnabled: boolean;
             /** @description Members seated in Voice now; empty unless the Account is a member */
             voice: string[];
+            /** @description The signed-in Account's chat access; paused or removed Accounts cannot use rooms */
+            chatAccess: components["schemas"]["ChatAccess"];
         };
         RoomStatusResponse: {
             data: components["schemas"]["RoomStatus"];
@@ -5324,6 +5326,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description CHAT_SUSPENDED while chat is paused or removed for the Account; `details` holds `until` with the end of a pause */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description GAME_NOT_FOUND for an unknown or Hidden Game */
             404: {
                 headers: {
@@ -5471,7 +5482,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description REMOVED_FROM_ROOM */
+            /** @description REMOVED_FROM_ROOM, or CHAT_SUSPENDED while chat is paused or removed for the Account; `details` holds `until` with the end of a pause */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5764,7 +5775,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description NOT_ROOM_MEMBER, or REMOVED_FROM_ROOM for a removed member */
+            /** @description NOT_ROOM_MEMBER, or REMOVED_FROM_ROOM for a removed member, or CHAT_SUSPENDED while chat is paused or removed for the Account; `details` holds `until` with the end of a pause */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5858,7 +5869,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description NOT_ROOM_MEMBER, or REMOVED_FROM_ROOM for a removed member */
+            /** @description NOT_ROOM_MEMBER, or REMOVED_FROM_ROOM for a removed member, or CHAT_SUSPENDED while chat is paused or removed for the Account; `details` holds `until` with the end of a pause */
             403: {
                 headers: {
                     [name: string]: unknown;

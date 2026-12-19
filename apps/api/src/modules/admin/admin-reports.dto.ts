@@ -5,9 +5,9 @@ import { PageMeta } from '../../common/api-schemas.js';
 import { AdminGameDto } from '../catalog/admin-game.dto.js';
 import { type ChatReportReasonKey, chatReportReasonKeys } from '../reports/chat-report-reasons.js';
 import { type ReportReasonKey, reportReasonKeys } from '../reports/report-reasons.js';
-import type { ChatAccessState, NextStrike } from '../users/chat-access.service.js';
+import { ChatAccessDto } from '../users/chat-access.dto.js';
+import type { NextStrike } from '../users/chat-access.service.js';
 
-const chatAccessStates: ChatAccessState[] = ['ok', 'paused', 'removed'];
 const nextStrikes: NextStrike[] = ['pause-24h', 'pause-7d', 'remove'];
 const chatAccessActions = ['remove', 'restore'] as const;
 export type ChatAccessAction = (typeof chatAccessActions)[number];
@@ -92,20 +92,6 @@ export class OpenChatReportCountDto {
 
   @ApiProperty({ type: 'integer', minimum: 1 })
   count!: number;
-}
-
-@ApiSchema({ name: 'ChatAccess' })
-export class ChatAccessDto {
-  @ApiProperty({ enum: chatAccessStates, enumName: 'ChatAccessState' })
-  state!: ChatAccessState;
-
-  @ApiProperty({
-    type: String,
-    format: 'date-time',
-    nullable: true,
-    description: 'When a pause ends; null unless paused',
-  })
-  until!: Date | null;
 }
 
 @ApiSchema({ name: 'ChatStrike' })

@@ -1,11 +1,12 @@
 'use client';
 
 import { ApiError } from '@wgp/api-contract/api-error';
-import type { RoomMember, RoomStatus } from '@wgp/api-contract/rooms';
+import type { ChatAccess, RoomMember, RoomStatus } from '@wgp/api-contract/rooms';
 import { ArrowLeft, Ban, Crown, LogOut, Users } from 'lucide-react';
 import { type FormEvent, useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { forgetSignedIn } from '../../lib/account';
 import { rememberAfterSignIn } from '../../lib/after-sign-in';
+import { suspendedAccess } from '../../lib/chat-access';
 import { roomChatApi } from '../../lib/room-chat-api';
 import { roomLink } from '../../lib/room-link';
 import { mutedIn, roomMutes, toggleMute } from '../../lib/room-mutes';
@@ -17,6 +18,7 @@ import { useSignedIn } from '../../lib/use-signed-in';
 import { useSignInSheet } from '../account/use-sign-in-sheet';
 import { Button } from '../ui/button';
 import { Field, fieldClassName } from '../ui/field';
+import { ChatAccessNotice, chatAccessTitle } from './chat-access-notice';
 import { ChatSurface } from './chat-surface';
 import { InviteSheet } from './invite-sheet';
 import { OpeningRoom, PanelFrame } from './panel-frame';
@@ -35,6 +37,7 @@ type View =
   | { name: 'guest' }
   | { name: 'chat-name' }
   | { name: 'room'; room: RoomStatus }
+  | { name: 'suspended'; access: ChatAccess }
   | { name: 'notice'; notice: Notice };
 
 const notices = {
@@ -77,6 +80,7 @@ const noticeFor = (error: unknown): Notice =>
     : unreachable;
 
 function settledView(room: RoomStatus): View | null {
+  if (room.chatAccess.state !== 'ok') return { name: 'suspended', access: room.chatAccess };
   if (room.removed) return { name: 'notice', notice: notices.REMOVED_FROM_ROOM };
   if (room.status === 'closed') return { name: 'notice', notice: notices.ROOM_CLOSED };
   if (room.member && room.chatName) return { name: 'room', room };
@@ -102,7 +106,10 @@ export function RoomPanel({ code, gameSlug }: { code: string; gameSlug: string }
           forgetSignedIn(deviceStorage());
           return setView({ name: 'guest' });
         }
-        setView({ name: 'notice', notice: noticeFor(error) });
+        const access = suspendedAccess(error);
+        setView(
+          access ? { name: 'suspended', access } : { name: 'notice', notice: noticeFor(error) },
+        );
       }
     },
     [code],
@@ -125,8 +132,20 @@ export function RoomPanel({ code, gameSlug }: { code: string; gameSlug: string }
   }, [code]);
 
   const depart = useCallback(
-    (how: Departure) => setView({ name: 'notice', notice: departures[how] }),
-    [],
+    async (how: Departure) => {
+      const access = await roomsApi()
+        .getRoomStatus(code)
+        .then(
+          ({ chatAccess }) => chatAccess,
+          () => undefined,
+        );
+      setView(
+        access && access.state !== 'ok'
+          ? { name: 'suspended', access }
+          : { name: 'notice', notice: departures[how] },
+      );
+    },
+    [code],
   );
 
   return (
@@ -138,7 +157,7 @@ export function RoomPanel({ code, gameSlug }: { code: string; gameSlug: string }
           view={view}
           onEnter={() => void enter()}
           onMembersChanged={() => void refreshMembers()}
-          onDeparted={depart}
+          onDeparted={(how) => void depart(how)}
         />
       </ChatSurface>
       <InviteSheet code={code} />
@@ -164,6 +183,13 @@ function RoomView({
   if (view.name === 'loading') return <OpeningRoom marker={roomPanelMarker} />;
   if (view.name === 'guest') return <GuestCard code={code} />;
   if (view.name === 'chat-name') return <ChatNameForm onSaved={onEnter} />;
+  if (view.name === 'suspended') {
+    return (
+      <PanelFrame title={chatAccessTitle(view.access)} marker={roomPanelMarker}>
+        <ChatAccessNotice access={view.access} />
+      </PanelFrame>
+    );
+  }
   if (view.name === 'notice') {
     const { title, line, next } = view.notice;
     return (
