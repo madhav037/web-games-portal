@@ -1,6 +1,6 @@
 'use client';
 
-import { ApiError } from '@wgp/api-contract';
+import { ApiError } from '@wgp/api-contract/api-error';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useState } from 'react';
 import { avatarLetter, forgetSignedIn, rememberSignedIn } from '../../lib/account';
@@ -29,7 +29,7 @@ export function AccountPanel() {
   useEffect(() => {
     const controller = new AbortController();
     browserApi(controller.signal)
-      .getMe()
+      .then((api) => api.getMe())
       .then(({ email }) => {
         rememberSignedIn(deviceStorage(), email);
         setState({ name: 'signed-in', email });
@@ -56,11 +56,12 @@ export function AccountPanel() {
     }
   };
   const goHome = () => router.replace('/');
-  const signOut = () => leave(() => browserApi().signOut(), goHome);
-  const signOutEverywhere = () => leave(() => browserApi().signOutEverywhere(), goHome);
+  const signOut = () => leave(() => browserApi().then((api) => api.signOut()), goHome);
+  const signOutEverywhere = () =>
+    leave(() => browserApi().then((api) => api.signOutEverywhere()), goHome);
   const deleteAccount = () =>
     leave(
-      () => browserApi().deleteAccount(),
+      () => browserApi().then((api) => api.deleteAccount()),
       () => setState({ name: 'deleted' }),
     );
 

@@ -3,7 +3,7 @@ import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import { categoryLooks } from '../../lib/category-looks';
 import { gameArt } from '../../lib/thumbnails';
-import { Icon } from '../ui/icon';
+import { CategoryIcon } from '../ui/category-icon';
 
 export function CategoryBlocks({ categories }: { categories: CategorySummary[] }) {
   return (
@@ -19,7 +19,7 @@ export function CategoryBlocks({ categories }: { categories: CategorySummary[] }
                 style={{ '--cat': look.colour, '--tilt': `${look.tilt}deg` } as CSSProperties}
                 className="relative flex min-h-23 flex-col justify-between gap-2 rounded-lg bg-(--cat) p-3 text-on-brand motion-lift motion-press motion-press-tile md:min-h-28 md:p-4"
               >
-                <Icon name={look.icon} size={24} />
+                <CategoryIcon name={look.icon} size={24} />
                 <span className="relative z-1 max-w-[62%] font-display text-lg leading-[1.05] font-bold md:text-display-sm">
                   {name}
                 </span>

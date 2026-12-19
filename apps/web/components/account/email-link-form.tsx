@@ -1,6 +1,6 @@
 'use client';
 
-import { ApiError } from '@wgp/api-contract';
+import { ApiError } from '@wgp/api-contract/api-error';
 import { type FormEvent, useId, useState } from 'react';
 import { readAgeAnswer } from '../../lib/account';
 import { browserApi } from '../../lib/browser-api';
@@ -37,7 +37,9 @@ export function EmailLinkForm({
     setSending(true);
     setFailure(undefined);
     try {
-      await browserApi().requestEmailLink({
+      await (
+        await browserApi()
+      ).requestEmailLink({
         email,
         ageConfirmed: readAgeAnswer(deviceStorage()) === 'adult' || undefined,
       });

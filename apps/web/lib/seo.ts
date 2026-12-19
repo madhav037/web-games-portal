@@ -2,6 +2,7 @@ import type { Game, GamesLikePage, Tag } from '@wgp/api-contract';
 import type { Metadata, MetadataRoute } from 'next';
 import { readSiteIndexing, readSiteUrl } from './env';
 import { legalDraft, legalPages } from './legal';
+import { gamePath } from './game-path';
 import { siteName, siteTagline } from './site';
 
 export const socialCard = {
@@ -29,14 +30,14 @@ const aiSearchCrawlers = [
 
 const indexingSwitch = () => readSiteIndexing(process.env.SITE_INDEXING);
 
-const adminPath = '/admin';
+const hiddenPaths = ['/admin', '/surprise'];
 
 export function robotsRules(indexing = indexingSwitch(), siteUrl?: string): MetadataRoute.Robots {
   if (!indexing) return { rules: [{ userAgent: '*', disallow: '/' }] };
   return {
     rules: [
-      { userAgent: '*', allow: '/', disallow: adminPath },
-      { userAgent: aiSearchCrawlers, allow: '/', disallow: adminPath },
+      { userAgent: '*', allow: '/', disallow: hiddenPaths },
+      { userAgent: aiSearchCrawlers, allow: '/', disallow: hiddenPaths },
     ],
     sitemap: absoluteUrl('/sitemap.xml', siteUrl),
   };
@@ -83,8 +84,6 @@ export function pageMetadata(
     twitter: { card: 'summary_large_image', title, description, images },
   };
 }
-
-export const gamePath = (slug: string) => `/game/${slug}`;
 
 export const gamesLikePath = (slug: string) => `/games-like/${slug}`;
 

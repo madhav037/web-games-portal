@@ -1,4 +1,5 @@
-import { type PlayEvent, type PlayEventBatch, playEventsPath } from '@wgp/api-contract';
+import type { PlayEvent, PlayEventBatch } from '@wgp/api-contract';
+import { playEventsPath } from '@wgp/api-contract/play-events-path';
 
 export function sendPlayEvents(events: PlayEvent[]): void {
   const body = JSON.stringify({ events } satisfies PlayEventBatch);

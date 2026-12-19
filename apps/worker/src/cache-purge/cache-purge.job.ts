@@ -39,15 +39,28 @@ export class CachePurgeJob implements OnApplicationBootstrap {
       );
       return;
     }
+    const leftGameSlugs = await this.leftGameSlugs(gameSlugs);
     const response = await fetch(new URL(revalidateRoute, webUrl), {
       method: 'POST',
-      headers: { authorization: `Bearer ${secret}` },
+      headers: { authorization: `Bearer ${secret}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ leftGameSlugs }),
       signal: AbortSignal.timeout(callTimeoutMs),
     });
     if (!response.ok) {
       throw new Error(`web answered HTTP ${response.status} to POST ${revalidateRoute}`);
     }
-    this.logger.log(`Marked web's cached catalog stale after ${gameSlugs.length} Games changed`);
+    this.logger.log(
+      `Marked web's cached catalog stale after ${gameSlugs.length} Games changed and expired ${leftGameSlugs.length} that left the Catalog`,
+    );
+  }
+
+  private async leftGameSlugs(gameSlugs: string[]): Promise<string[]> {
+    const active = await this.prisma.game.findMany({
+      where: { slug: { in: gameSlugs }, status: 'active' },
+      select: { slug: true },
+    });
+    const activeSlugs = new Set(active.map(({ slug }) => slug));
+    return gameSlugs.filter((slug) => !activeSlugs.has(slug));
   }
 
   private async pingIndexNow(gameSlugs: string[]): Promise<void> {

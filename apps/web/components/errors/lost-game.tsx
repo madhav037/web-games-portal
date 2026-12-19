@@ -2,12 +2,13 @@ import type { Game } from '@wgp/api-contract';
 import Link from 'next/link';
 import type { LostPath } from '../../lib/game-path';
 import { GameTopBar } from '../game/game-top-bar';
-import { KeepPlayingSlot } from '../home/keep-playing';
+import { LazyKeepPlayingSlot } from '../home/lazy-keep-playing-slot';
 import { Button } from '../ui/button';
 import { GameGrid } from '../ui/game-grid';
 import { gameArt } from '../../lib/thumbnails';
 import { Icon } from '../ui/icon';
-import { Rail, RailTile } from '../ui/rail';
+import { Rail } from '../ui/rail';
+import { RailTile } from '../ui/rail-tile';
 import { SectionHeading } from '../ui/section-heading';
 import { StagePanel } from './stage-panel';
 import { SurpriseMe } from './surprise-me';
@@ -20,13 +21,11 @@ export function LostGame({
   lost,
   matches,
   picks,
-  surprise,
   gameBar,
 }: {
   lost: LostPath;
   matches: Game[];
   picks: Game[];
-  surprise: Game | undefined;
   gameBar: boolean;
 }) {
   const [closest, ...alsoClose] = matches;
@@ -51,7 +50,7 @@ export function LostGame({
                 Play it now
               </Button>
             ) : null}
-            <SurpriseMe game={surprise} size="lg" variant={closest ? 'outline' : 'sun'} />
+            <SurpriseMe size="lg" variant={closest ? 'outline' : 'sun'} />
           </>
         }
         aside={
@@ -101,7 +100,7 @@ export function LostGame({
             </div>
           </section>
         ) : (
-          <KeepPlayingSlot />
+          <LazyKeepPlayingSlot />
         )}
       </div>
     </main>

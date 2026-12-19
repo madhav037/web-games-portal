@@ -4,10 +4,9 @@ import type { CSSProperties, ReactNode } from 'react';
 import { lookOf } from '../../lib/category-looks';
 import { type GameArtFields, gameArt } from '../../lib/thumbnails';
 import { LinkPending } from './link-pending';
+import { tileArtClassName } from './skeleton';
 
 export type TileGame = Pick<Game, 'slug' | 'title'> & GameArtFields;
-
-export const tileArtClassName = 'aspect-square w-full rounded-md bg-skeleton';
 
 type TileLook = 'grid' | 'next' | 'quick' | 'square' | 'mosaic';
 

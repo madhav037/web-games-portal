@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pageViewParams } from './ga4';
+import { pageViewParams } from './ga4-tag';
 
 describe('pageViewParams', () => {
   it('sends the origin and path with the title, never a query or hash', () => {

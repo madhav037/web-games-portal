@@ -5,7 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./admin": "./src/admin.ts"
+    "./admin": "./src/admin.ts",
+    "./api-error": "./src/api-error.ts",
+    "./play-events-path": "./src/play-events-path.ts"
   },
   "scripts": {
     "generate": "openapi-typescript openapi.json -o src/generated/schema.ts",

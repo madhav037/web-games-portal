@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { blockGameHosts } from './block-game-hosts';
+import { holdFirstAnswer } from './held-answer';
 import {
   signInByEmailLink,
   signInFromHeader,
@@ -63,6 +64,25 @@ test('signed in, the heart saves a Game to the Library and removes it again', as
   await expect(heart(page)).toHaveAttribute('aria-pressed', 'false');
   await page.goto('/library');
   await expect(page.getByText('No Favorites yet')).toBeVisible();
+});
+
+test('signed in, a heart press made before the saved Favorites arrive is kept', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/');
+  await signInFromHeader(page, request, uniqueEmail('early-saver'));
+  const library = await holdFirstAnswer(page, '**/v1/library');
+
+  await page.goto('/game/master-chess');
+  await library.asked;
+  await heart(page).click();
+  await expect(heart(page)).toHaveAttribute('aria-pressed', 'true');
+  await library.answer();
+
+  await expect(heart(page)).toHaveAttribute('aria-pressed', 'true');
+  await page.reload();
+  await expect(heart(page)).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('a failed save leaves the heart as it was and says so', async ({ page, request }) => {

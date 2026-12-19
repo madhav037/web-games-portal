@@ -53,6 +53,7 @@ export function reportRequestError(
 ): void {
   Sentry.withScope((scope) => {
     scope.setTag('route', context.routePath);
+    scope.setFingerprint(['{{ default }}', context.routePath]);
     Sentry.captureRequestError(error, request, context);
   });
 }
