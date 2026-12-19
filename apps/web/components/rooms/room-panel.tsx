@@ -167,6 +167,7 @@ function RoomView({
           <span>
             <PlayWithFriendsButton
               slug={gameSlug}
+              icon={<Users size={20} strokeWidth={2.5} aria-hidden="true" />}
               label="Start a new room"
               variant={view.notice === notices.ROOM_CLOSED ? 'ink' : 'outline'}
             />

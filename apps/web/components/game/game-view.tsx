@@ -94,7 +94,12 @@ export function GameView({
                 game={game}
                 friendsAction={
                   friendsAction ??
-                  (friendRoomsOn() ? <PlayWithFriendsButton slug={game.slug} /> : null)
+                  (friendRoomsOn() ? (
+                    <PlayWithFriendsButton
+                      slug={game.slug}
+                      icon={<Icon name="friends" size={20} />}
+                    />
+                  ) : null)
                 }
               />
               <ConsentBanner placement="inPage" />
