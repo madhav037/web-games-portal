@@ -15,7 +15,8 @@ import { unstable_cache } from 'next/cache';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { readCatalogRevalidateSeconds } from './env';
-import { apiClient, catalogTag, loadOptional, uncachedApiClient } from './api';
+import { createRoomsApiClient, type Room } from '@wgp/api-contract/rooms';
+import { apiClient, cachedClientOptions, catalogTag, loadOptional, uncachedApiClient } from './api';
 
 function orNotFound<T>(read: Promise<T>, missing: ErrorCode): Promise<T> {
   return read.catch((error: unknown) => {
@@ -77,6 +78,10 @@ export async function getGameOrNotFound(slug: string): Promise<GameDetail> {
 
 export const getChallengeOrNotFound = cache((code: string): Promise<Challenge> =>
   orNotFound(apiClient().getChallenge(code), 'CHALLENGE_NOT_FOUND'),
+);
+
+export const getRoomOrNotFound = cache((code: string): Promise<Room> =>
+  orNotFound(createRoomsApiClient(cachedClientOptions()).getRoom(code), 'ROOM_NOT_FOUND'),
 );
 
 export const listChallengeLinesOrNone = cache((): Promise<ChallengeLine[]> =>

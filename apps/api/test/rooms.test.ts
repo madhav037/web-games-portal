@@ -1,0 +1,336 @@
+import type { INestApplication } from '@nestjs/common';
+import { applyMigrations, createPrismaClient, type PrismaClient } from '@wgp/db';
+import { syncFeed } from '@wgp/worker/feed-sync';
+import { PLAYGAMA, playgamaAdapter } from '@wgp/worker/playgama-source';
+import playgamaSample from '@wgp/worker/playgama-sample' with { type: 'json' };
+import { captureLogs } from '@wgp/observability/testing';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { type FakeResend, startFakeResend } from '../../../infra/ci/fake-resend.mjs';
+import { createApp } from '../src/app.js';
+import { signInByEmail } from './sign-in.js';
+import { type StartedApi, startApi, testEnv, webOrigin } from './start-api.js';
+
+interface Member {
+  memberId: string;
+  chatName: string;
+  owner: boolean;
+  you: boolean;
+}
+
+interface RoomView {
+  code: string;
+  gameSlug: string;
+  status: 'open' | 'closed';
+  member: boolean;
+  owner: boolean;
+  removed: boolean;
+  chatName: string | null;
+  members: Member[];
+}
+
+const codePattern = /^[a-hjkmnp-z2-9]{8}$/;
+
+describe('Friend rooms over HTTP', () => {
+  let api: StartedApi;
+  let prisma: PrismaClient;
+  let resend: FakeResend;
+  let nextIp = 1;
+  let nextEmail = 1;
+
+  const freshIp = () => `192.0.2.${nextIp++}`;
+
+  function call(method: string, path: string, cookie?: string, body?: unknown, baseUrl?: string) {
+    return fetch(`${baseUrl ?? api.baseUrl}${path}`, {
+      method,
+      headers: {
+        'x-forwarded-for': freshIp(),
+        origin: webOrigin,
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+        ...(cookie ? { cookie } : {}),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  }
+
+  const signIn = () => signInByEmail(call, resend, `friend${nextEmail++}@example.com`);
+
+  async function signInNamed(chatName: string): Promise<string> {
+    const cookie = await signIn();
+    expect((await call('PUT', '/v1/me/chat-name', cookie, { chatName })).status).toBe(204);
+    return cookie;
+  }
+
+  async function makeRoom(cookie: string, gameSlug = 'golf-orbit'): Promise<string> {
+    const response = await call('POST', '/v1/rooms', cookie, { gameSlug });
+    expect(response.status).toBe(201);
+    return ((await response.json()) as { data: { code: string } }).data.code;
+  }
+
+  async function view(cookie: string, code: string): Promise<RoomView> {
+    const response = await call('GET', `/v1/rooms/${code}/me`, cookie);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    return ((await response.json()) as { data: RoomView }).data;
+  }
+
+  const join = (cookie: string | undefined, code: string) =>
+    call('POST', `/v1/rooms/${code}/members`, cookie);
+
+  beforeAll(async () => {
+    resend = await startFakeResend();
+    api = await startApi([], {
+      env: {
+        FRIEND_ROOMS: 'on',
+        RESEND_BASE_URL: resend.url,
+        RESEND_API_KEY: 're_test_fake',
+        RESEND_FROM: 'playnest <sign-in@example.com>',
+      },
+    });
+    const databaseUrl = api.postgres.getConnectionUri();
+    applyMigrations(databaseUrl);
+    prisma = createPrismaClient(databaseUrl);
+    await syncFeed(
+      prisma,
+      PLAYGAMA,
+      playgamaAdapter(async () => playgamaSample),
+    );
+    await prisma.game.update({
+      where: { slug: 'sudoku-online' },
+      data: { status: 'hidden', hiddenReason: 'manual' },
+    });
+  });
+
+  afterAll(async () => {
+    await prisma?.$disconnect();
+    await api?.stop();
+    await resend?.stop();
+  });
+
+  it('makes a room for an active Game with the creator as owner and first member', async () => {
+    const cookie = await signInNamed('Mia');
+
+    const response = await call('POST', '/v1/rooms', cookie, { gameSlug: 'golf-orbit' });
+
+    expect(response.status).toBe(201);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    const { data } = (await response.json()) as { data: { code: string; url: string } };
+    expect(data.code).toMatch(codePattern);
+    expect(data.url).toBe(`${webOrigin}/r/${data.code}`);
+    const room = await view(cookie, data.code);
+    expect(room).toMatchObject({
+      code: data.code,
+      gameSlug: 'golf-orbit',
+      status: 'open',
+      member: true,
+      owner: true,
+      removed: false,
+      chatName: 'Mia',
+    });
+    expect(room.members).toEqual([
+      { memberId: expect.any(String), chatName: 'Mia', owner: true, you: true },
+    ]);
+  });
+
+  it('makes a room before the owner has a chat name, listing them once they pick one', async () => {
+    const cookie = await signIn();
+    const code = await makeRoom(cookie);
+
+    expect(await view(cookie, code)).toMatchObject({ member: true, chatName: null, members: [] });
+    expect((await call('PUT', '/v1/me/chat-name', cookie, { chatName: 'Ava' })).status).toBe(204);
+    expect((await view(cookie, code)).members).toEqual([
+      { memberId: expect.any(String), chatName: 'Ava', owner: true, you: true },
+    ]);
+  });
+
+  it('answers NOT_SIGNED_IN to a Guest making a room', async () => {
+    const response = await call('POST', '/v1/rooms', undefined, { gameSlug: 'golf-orbit' });
+
+    expect(response.status).toBe(401);
+    expect(await response.json()).toMatchObject({ error: { code: 'NOT_SIGNED_IN' } });
+  });
+
+  it('answers GAME_NOT_FOUND for a Hidden or unknown Game', async () => {
+    const cookie = await signIn();
+    for (const gameSlug of ['sudoku-online', 'no-such-game']) {
+      const response = await call('POST', '/v1/rooms', cookie, { gameSlug });
+
+      expect(response.status).toBe(404);
+      expect(await response.json()).toMatchObject({ error: { code: 'GAME_NOT_FOUND' } });
+    }
+  });
+
+  it('reads a room publicly in any letter case, and answers ROOM_NOT_FOUND to an unknown code', async () => {
+    const code = await makeRoom(await signIn());
+
+    for (const asTyped of [code, code.toUpperCase()]) {
+      const response = await call('GET', `/v1/rooms/${asTyped}`);
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toMatch(/^public/);
+      expect(await response.json()).toEqual({ data: { code, gameSlug: 'golf-orbit' } });
+    }
+    for (const unknown of ['abcdefgh', 'short', 'o0l1io0l']) {
+      const response = await call('GET', `/v1/rooms/${unknown}`);
+
+      expect(response.status).toBe(404);
+      expect(await response.json()).toMatchObject({ error: { code: 'ROOM_NOT_FOUND' } });
+    }
+  });
+
+  it('lets a named friend join once, and joining again changes nothing', async () => {
+    const owner = await signInNamed('Mia');
+    const code = await makeRoom(owner);
+    const friend = await signInNamed('Leo');
+
+    expect(await view(friend, code)).toMatchObject({ member: false, owner: false, members: [] });
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const joined = await join(friend, code.toUpperCase());
+      expect(joined.status).toBe(200);
+      expect(((await joined.json()) as { data: RoomView }).data).toMatchObject({
+        member: true,
+        owner: false,
+      });
+    }
+
+    const mia = { memberId: expect.any(String), chatName: 'Mia', owner: true };
+    const leo = { memberId: expect.any(String), chatName: 'Leo', owner: false };
+    expect((await view(friend, code)).members).toEqual([
+      { ...mia, you: false },
+      { ...leo, you: true },
+    ]);
+    expect((await view(owner, code)).members).toEqual([
+      { ...mia, you: true },
+      { ...leo, you: false },
+    ]);
+  });
+
+  it('answers CHAT_NAME_REQUIRED to a friend without a chat name', async () => {
+    const code = await makeRoom(await signIn());
+
+    const response = await join(await signIn(), code);
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ error: { code: 'CHAT_NAME_REQUIRED' } });
+  });
+
+  it('answers ROOM_FULL to the 9th member and lets the 8 already in rejoin', async () => {
+    const owner = await signInNamed('Owner');
+    const code = await makeRoom(owner);
+    const friends: string[] = [];
+    for (let friend = 1; friend <= 7; friend += 1) {
+      friends.push(await signInNamed(`Friend ${friend}`));
+      expect((await join(friends.at(-1), code)).status).toBe(200);
+    }
+
+    const ninth = await join(await signInNamed('Ninth'), code);
+
+    expect(ninth.status).toBe(409);
+    expect(await ninth.json()).toMatchObject({ error: { code: 'ROOM_FULL' } });
+    expect((await join(friends[0], code)).status).toBe(200);
+    expect((await view(owner, code)).members).toHaveLength(8);
+  });
+
+  it('answers NOT_SIGNED_IN to a Guest reading or joining a room, and ROOM_NOT_FOUND to an unknown room', async () => {
+    const code = await makeRoom(await signIn());
+
+    for (const response of [
+      await call('GET', `/v1/rooms/${code}/me`),
+      await join(undefined, code),
+    ]) {
+      expect(response.status).toBe(401);
+      expect(await response.json()).toMatchObject({ error: { code: 'NOT_SIGNED_IN' } });
+    }
+    const named = await signInNamed('Sam');
+    for (const response of [
+      await call('GET', '/v1/rooms/abcdefgh/me', named),
+      await join(named, 'abcdefgh'),
+    ]) {
+      expect(response.status).toBe(404);
+      expect(await response.json()).toMatchObject({ error: { code: 'ROOM_NOT_FOUND' } });
+    }
+  });
+
+  it('keeps a chat name of 2 to 20 letters, digits, spaces, - or _, trimmed', async () => {
+    const cookie = await signIn();
+    const code = await makeRoom(cookie);
+
+    expect(
+      (await call('PUT', '/v1/me/chat-name', cookie, { chatName: '  Leo_the-2nd ' })).status,
+    ).toBe(204);
+    expect((await view(cookie, code)).chatName).toBe('Leo_the-2nd');
+    for (const chatName of ['L', 'x'.repeat(21), 'leo@example.com', 'Léo', '<b>', 42, '']) {
+      const response = await call('PUT', '/v1/me/chat-name', cookie, { chatName });
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ error: { code: 'VALIDATION_FAILED' } });
+    }
+    expect((await view(cookie, code)).chatName).toBe('Leo_the-2nd');
+  });
+
+  it('answers NOT_SIGNED_IN to a Guest setting a chat name', async () => {
+    const response = await call('PUT', '/v1/me/chat-name', undefined, { chatName: 'Guest' });
+
+    expect(response.status).toBe(401);
+  });
+
+  it('logs each room action with the request ID, Account ID, room ID and action only', async () => {
+    const owner = await signInNamed('Secretname');
+    const friend = await signInNamed('Othername');
+    let code = '';
+
+    const lines = await captureLogs(async () => {
+      code = await makeRoom(owner);
+      expect((await join(friend, code)).status).toBe(200);
+    });
+
+    const room = await prisma.room.findUniqueOrThrow({ where: { code } });
+    const actions = lines.filter((line) => line.event === 'room-action');
+    expect(actions.map((line) => line.action)).toEqual(['create', 'join']);
+    for (const line of actions) {
+      const { level, pid, timestamp, context, requestId, ...fields } = line;
+      expect({ level, context, requestId }).toEqual({
+        level: 'log',
+        context: 'Rooms',
+        requestId: expect.any(String),
+      });
+      expect([pid, timestamp]).not.toContain(undefined);
+      expect(Object.keys(fields).sort()).toEqual(['action', 'event', 'roomId', 'userId']);
+      expect(fields).toMatchObject({ roomId: room.id, userId: expect.any(String) });
+    }
+    const logged = JSON.stringify(lines);
+    for (const secret of ['Secretname', 'Othername', '@example.com']) {
+      expect(logged).not.toContain(secret);
+    }
+  });
+
+  it('answers 404 NOT_FOUND on every room route while FRIEND_ROOMS is off', async () => {
+    const code = await makeRoom(await signIn());
+    const cookie = await signIn();
+    let off: INestApplication | undefined;
+    try {
+      off = await createApp(
+        testEnv(api.postgres.getConnectionUri(), api.redis.getConnectionUrl(), {
+          RESEND_BASE_URL: resend.url,
+          RESEND_API_KEY: 're_test_fake',
+          RESEND_FROM: 'playnest <sign-in@example.com>',
+        }),
+      );
+      await off.listen(0);
+      const baseUrl = await off.getUrl();
+      for (const [method, path, body] of [
+        ['POST', '/v1/rooms', { gameSlug: 'golf-orbit' }],
+        ['GET', `/v1/rooms/${code}`, undefined],
+        ['GET', `/v1/rooms/${code}/me`, undefined],
+        ['POST', `/v1/rooms/${code}/members`, undefined],
+        ['PUT', '/v1/me/chat-name', { chatName: 'Mia' }],
+      ] as const) {
+        const response = await call(method, path, cookie, body, baseUrl);
+
+        expect(response.status).toBe(404);
+        expect(await response.json()).toMatchObject({ error: { code: 'NOT_FOUND' } });
+      }
+    } finally {
+      await off?.close();
+    }
+  });
+});

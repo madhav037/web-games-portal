@@ -6,11 +6,18 @@ import { apiBaseUrl } from './site';
 
 test.beforeEach(blockGameHosts);
 
-test('robots.txt lets every crawler in and names the AI search crawlers', async ({ request }) => {
+test('robots.txt lets every crawler in but admin and rooms, and names the AI search crawlers', async ({
+  request,
+}) => {
   const robots = await (await request.get('/robots.txt')).text();
 
   expect(robots).toMatch(/User-Agent: \*\s+Allow: \//);
-  expect(robots.match(/^Disallow: .*$/gm)).toEqual(['Disallow: /admin', 'Disallow: /admin']);
+  expect(robots.match(/^Disallow: .*$/gm)).toEqual([
+    'Disallow: /admin',
+    'Disallow: /r/',
+    'Disallow: /admin',
+    'Disallow: /r/',
+  ]);
   for (const crawler of [
     'OAI-SearchBot',
     'ChatGPT-User',

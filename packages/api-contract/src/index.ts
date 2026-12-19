@@ -93,7 +93,7 @@ export function unwrap<T>({
   return data;
 }
 
-function expectOk({ error, response }: { error?: unknown; response: Response }): void {
+export function expectOk({ error, response }: { error?: unknown; response: Response }): void {
   if (!response.ok) throw toApiError(error, response);
 }
 

@@ -64,7 +64,7 @@ node infra/ci/fake-gamepix.mjs "$gamepix_catalog" 3006 >"$logs/gamepix.log" 2>&1
 node infra/ci/fake-s3.mjs 3007 >"$logs/s3.log" 2>&1 &
 fake_google=http://127.0.0.1:3004
 admin_totp_key=$(node -p "require('node:crypto').randomBytes(32).toString('base64')")
-PORT=3001 WEB_ORIGIN=http://localhost:3000 RESEND_BASE_URL=http://127.0.0.1:3003 RESEND_API_KEY=ci-fake-resend-key RESEND_FROM='Playnest <sign-in@example.com>' \
+PORT=3001 FRIEND_ROOMS=on WEB_ORIGIN=http://localhost:3000 RESEND_BASE_URL=http://127.0.0.1:3003 RESEND_API_KEY=ci-fake-resend-key RESEND_FROM='Playnest <sign-in@example.com>' \
   GOOGLE_CLIENT_ID=ci-fake-google-client GOOGLE_CLIENT_SECRET=ci-fake-google-secret \
   GOOGLE_AUTHORIZATION_URL=$fake_google/o/oauth2/v2/auth GOOGLE_TOKEN_URL=$fake_google/token GOOGLE_USERINFO_URL=$fake_google/v1/userinfo \
   ADMIN_TOTP_KEY=$admin_totp_key THUMBNAIL_PUBLIC_URL=$fake_s3/$thumbnail_bucket node apps/api/dist/main.js >"$logs/api.log" 2>&1 &

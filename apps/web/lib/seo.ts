@@ -30,13 +30,14 @@ const aiSearchCrawlers = [
 const indexingSwitch = () => readSiteIndexing(process.env.SITE_INDEXING);
 
 const adminPath = '/admin';
+const roomsPrefix = '/r/';
 
 export function robotsRules(indexing = indexingSwitch(), siteUrl?: string): MetadataRoute.Robots {
   if (!indexing) return { rules: [{ userAgent: '*', disallow: '/' }] };
   return {
     rules: [
-      { userAgent: '*', allow: '/', disallow: adminPath },
-      { userAgent: aiSearchCrawlers, allow: '/', disallow: adminPath },
+      { userAgent: '*', allow: '/', disallow: [adminPath, roomsPrefix] },
+      { userAgent: aiSearchCrawlers, allow: '/', disallow: [adminPath, roomsPrefix] },
     ],
     sitemap: absoluteUrl('/sitemap.xml', siteUrl),
   };
@@ -85,6 +86,8 @@ export function pageMetadata(
 }
 
 export const gamePath = (slug: string) => `/game/${slug}`;
+
+export const roomPath = (code: string) => `${roomsPrefix}${code}`;
 
 export const gamesLikePath = (slug: string) => `/games-like/${slug}`;
 

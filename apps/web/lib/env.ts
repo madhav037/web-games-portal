@@ -17,11 +17,17 @@ export function readSiteUrl(value: string | undefined): string {
   return readHttpUrl('SITE_URL', 'http://localhost:3000', value);
 }
 
-export function readSiteIndexing(value: string | undefined): boolean {
+function readSwitch(name: string, value: string | undefined): boolean {
   if (value === undefined || value === '' || value === 'off') return false;
   if (value === 'on') return true;
-  throw new Error(`SITE_INDEXING must be on or off, got: ${JSON.stringify(value)}`);
+  throw new Error(`${name} must be on or off, got: ${JSON.stringify(value)}`);
 }
+
+export const readSiteIndexing = (value: string | undefined) => readSwitch('SITE_INDEXING', value);
+
+export const readFriendRooms = (value: string | undefined) => readSwitch('FRIEND_ROOMS', value);
+
+export const friendRoomsOn = () => readFriendRooms(process.env.FRIEND_ROOMS);
 
 const plainEmail = /^[^\s@:]+@[^\s@.]+(\.[^\s@.]+)+$/;
 

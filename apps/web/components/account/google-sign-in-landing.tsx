@@ -4,6 +4,7 @@ import { ApiError } from '@wgp/api-contract';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { browserApi } from '../../lib/browser-api';
+import { pathAfterSignIn } from '../../lib/after-sign-in';
 import { finishSignIn } from '../../lib/finish-sign-in';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
@@ -27,7 +28,8 @@ export function GoogleSignInLanding() {
     if (error) return setFailure(failures[error] ?? refused);
     const controller = new AbortController();
     finishSignIn(browserApi(controller.signal))
-      .then(() => router.replace('/'))
+      .then(() => pathAfterSignIn())
+      .then((path) => router.replace(path))
       .catch((error: unknown) => {
         if (!controller.signal.aborted)
           setFailure(error instanceof ApiError ? refused : unreachable);
