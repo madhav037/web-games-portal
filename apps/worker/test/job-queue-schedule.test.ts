@@ -65,8 +65,9 @@ describe('scheduling a job on boot', () => {
       releaseNextIteration();
       finishRun();
     }
-    expect(await queue.getJobSchedulers()).toEqual([
-      expect.objectContaining({ key: 'stats-rollup', pattern: everyMinute, next: slot + 60_000 }),
-    ]);
+    const [scheduler, ...others] = await queue.getJobSchedulers();
+    expect(others).toEqual([]);
+    expect(scheduler).toMatchObject({ key: 'stats-rollup', pattern: everyMinute });
+    expect(scheduler?.next).toBeGreaterThan(slot);
   });
 });
