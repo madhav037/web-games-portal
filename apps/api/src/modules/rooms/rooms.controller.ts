@@ -275,7 +275,7 @@ export class RoomsController {
     type: VoiceSeatResponse,
   })
   @ApiUnauthorizedResponse(notSignedIn)
-  @ApiForbiddenResponse(notMember)
+  @ApiForbiddenResponse(notMemberOrSuspended)
   @ApiNotFoundResponse(voiceOff)
   @ApiGoneResponse({ description: 'ROOM_CLOSED', type: ErrorResponse })
   async joinVoice(

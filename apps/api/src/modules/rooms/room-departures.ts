@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { type Prisma, PrismaClient } from '@wgp/db';
 import { Clock } from '../../common/clock.js';
 import { type RoomEvent, RealtimeChannel } from './realtime-channel.js';
+import { VoiceSeats } from './voice-seats.js';
 
 export const activeMember = { leftAt: null, removedAt: null };
 
@@ -11,6 +12,7 @@ export class RoomDepartures {
     private readonly prisma: PrismaClient,
     private readonly clock: Clock,
     private readonly realtime: RealtimeChannel,
+    private readonly seats: VoiceSeats,
   ) {}
 
   async leave(roomId: string, userId: string): Promise<boolean> {
@@ -39,7 +41,20 @@ export class RoomDepartures {
   }
 
   async announce(events: RoomEvent[]): Promise<void> {
-    for (const event of events) await this.realtime.publish(event);
+    for (const event of events) {
+      if (
+        event.type === 'member-left' &&
+        (await this.seats.release(event.roomId, event.memberId))
+      ) {
+        await this.realtime.publish({
+          v: 1,
+          type: 'voice-left',
+          roomId: event.roomId,
+          memberId: event.memberId,
+        });
+      }
+      await this.realtime.publish(event);
+    }
   }
 
   private async depart(
