@@ -1,9 +1,11 @@
-import type { Friend, Presence } from '@wgp/api-contract/friends';
+import type { Friend, Presence, RoomInvite } from '@wgp/api-contract/friends';
 
 export type UserEvent =
   | { v: 1; type: 'presence-changed'; friendId: string; presence: Presence }
   | { v: 1; type: 'friend-added'; friend: Friend }
   | { v: 1; type: 'friend-removed'; friendId: string }
+  | { v: 1; type: 'room-invite'; invite: RoomInvite }
+  | { v: 1; type: 'room-invite-gone'; roomCode: string }
   | { v: 1; type: string };
 
 const none: Presence = { state: 'none' };

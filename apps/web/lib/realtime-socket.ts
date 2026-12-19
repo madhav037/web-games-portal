@@ -1,7 +1,10 @@
+import type { UserEvent } from './friend-presence';
+
 export interface RealtimeHandlers<Event> {
   onConnect(): void;
   onDisconnect(): void;
   onEvent(event: Event): void;
+  onUserEvent?(event: UserEvent): void;
 }
 
 interface Ticket {
@@ -39,6 +42,8 @@ export async function openRealtimeSocket<Event>(
     if (!socket.active) retry = setTimeout(() => socket.connect(), retryMs);
   });
   socket.on(eventName, handlers.onEvent);
+  if (handlers.onUserEvent && eventName !== 'user-event')
+    socket.on('user-event', handlers.onUserEvent);
   return () => {
     clearTimeout(retry);
     socket.disconnect();

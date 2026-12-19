@@ -10,6 +10,7 @@ export type Friend = Schemas['Friend'];
 export type FriendList = Schemas['FriendList'];
 export type Presence = Schemas['Presence'];
 export type RealtimeTicket = Schemas['RealtimeTicket'];
+export type RoomInvite = Schemas['RoomInvite'];
 
 export function createFriendsApiClient(options: ClientOptions) {
   const client = createClient<paths>(options);
@@ -49,6 +50,17 @@ export function createFriendsApiClient(options: ClientOptions) {
     },
     async getRealtimeTicket(): Promise<RealtimeTicket> {
       return unwrap(await client.POST('/v1/me/realtime-ticket')).data;
+    },
+    async inviteFriend(code: string, friendId: string): Promise<void> {
+      expectOk(
+        await client.POST('/v1/rooms/{code}/invites', { ...link(code), body: { friendId } }),
+      );
+    },
+    async listRoomInvites(): Promise<RoomInvite[]> {
+      return unwrap(await client.GET('/v1/me/room-invites')).data;
+    },
+    async dismissRoomInvite(code: string): Promise<void> {
+      expectOk(await client.DELETE('/v1/me/room-invites/{code}', link(code)));
     },
   };
 }

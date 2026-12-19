@@ -420,3 +420,59 @@ test('a Friend added or removed on another device appears or leaves /friends wit
   await friend.getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'No friends here yet' })).toBeVisible();
 });
+
+test('two Accounts: B invites A from the room invite sheet, A sees it on /friends without reloading, and Join puts A in the room', async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  const [mia, leo] = [uniqueName('Mia'), uniqueName('Leo')];
+  await signedIn(page, request, 'room-invite-a');
+  const friend = await newPlayer(browser, testInfo);
+  await signedIn(friend, request, 'room-invite-b');
+  await befriended(page, friend, mia, leo);
+  await page.goto('/friends');
+  await expectOnlyFriend(page, leo);
+
+  await friend.goto('/game/golf-orbit');
+  await friend.getByRole('button', { name: 'Play with friends' }).click();
+  const sheet = friend.getByRole('dialog', { name: 'Your room is ready' });
+  await expect(sheet.getByRole('tab', { name: 'Send the link' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await sheet.getByRole('tab', { name: 'Your friends' }).click();
+  const friendsTab = sheet.getByRole('tabpanel', { name: 'Your friends' });
+  const miaRow = friendsTab.getByRole('listitem').filter({ hasText: mia });
+  await miaRow.getByRole('button', { name: `Invite ${mia}` }).click();
+  await expect(miaRow.getByText('Invited')).toBeVisible();
+  await expect(friendsTab.getByText(leo, { exact: true })).toHaveCount(0);
+  expect((await new AxeBuilder({ page: friend }).include('dialog').analyze()).violations).toEqual(
+    [],
+  );
+  const code = /\/r\/([a-hjkmnp-z2-9]{8})/.exec(friend.url())?.[1] ?? '';
+
+  const invites = page.getByRole('list', { name: 'Room invites' });
+  const card = invites.getByRole('listitem').filter({
+    hasText: `${leo} invited you to play Golf Orbit`,
+  });
+  await expect(card).toBeVisible({ timeout: 15_000 });
+  await expect(
+    page.getByRole('status').filter({ hasText: `${leo} invited you to play Golf Orbit` }),
+  ).toBeAttached();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  await card.getByRole('link', { name: /^Join/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/r/${code}$`));
+  if ((page.viewportSize()?.width ?? 0) < 1024) {
+    await page.getByRole('button', { name: /^(Room chat|Chat)$/ }).click();
+  }
+  await expect(page.getByRole('region', { name: /2 of 8 in this room/ })).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(page.getByRole('list', { name: 'Room invites' })).toHaveCount(0);
+  await page.goto('/friends');
+  await expectOnlyFriend(page, leo);
+  await expect(page.getByRole('list', { name: 'Room invites' })).toHaveCount(0);
+});
