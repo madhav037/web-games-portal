@@ -280,10 +280,9 @@ test('when the owner deletes their Account, the friend sees them leave and becom
 
   await page.goto('/account');
   await page.getByRole('button', { name: 'Delete account…' }).click();
-  await page
-    .getByRole('alertdialog', { name: 'Delete your account?' })
-    .getByRole('button', { name: 'Delete my account' })
-    .click();
+  const confirm = page.getByRole('alertdialog', { name: 'Delete your account?' });
+  await expect(confirm.getByText('Your chat name, chat messages and blocks')).toBeVisible();
+  await confirm.getByRole('button', { name: 'Delete my account' }).click();
   await expect(page.getByRole('heading', { name: 'Your account is deleted' })).toBeVisible();
 
   await expect(panel(friend).getByRole('listitem')).toHaveText([/^Leo\s*You\s*Owner$/]);

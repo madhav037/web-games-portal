@@ -225,7 +225,8 @@ const sections: LegalSection[] = [
           is never told who reported them. The copy is kept while the report is open and for 30 days
           after an admin decides it; the record of the report is deleted 180 days after that
           decision. If you delete your Account, your messages are removed from every report&apos;s
-          copy and reports about you are closed.
+          copy, reports about you are closed and their copy is deleted, and your strikes are
+          deleted.
         </p>
         <p>
           If you block someone you met in a room, we keep that you blocked them and when. From then

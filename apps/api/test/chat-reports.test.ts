@@ -927,6 +927,105 @@ describe('Chat reports over HTTP', () => {
     });
   });
 
+  describe('deleting an Account', () => {
+    it('removes its blocks both ways, its evidence lines and its strikes, closes reports about it, keeps the reports it made and logs none of it', async () => {
+      const { code, members } = await roomOf('Mia', 'Leo', 'Ada');
+      const [mia, leo, ada] = members as [Account, Account, Account];
+      await say(mia, code, 'hi all');
+      const leoLine = await say(leo, code, 'leo was here');
+      const adaLine = await say(ada, code, 'ada says hi');
+      expect(
+        (await report(mia, code, { memberId: leo.memberId, messageId: leoLine, reason: 'spam' }))
+          .status,
+      ).toBe(202);
+      expect((await report(ada, code, { memberId: mia.memberId, reason: 'bullying' })).status).toBe(
+        202,
+      );
+      expect(
+        (await report(leo, code, { memberId: ada.memberId, messageId: adaLine, reason: 'other' }))
+          .status,
+      ).toBe(202);
+      const upheld = await prisma.chatReport.create({
+        data: {
+          reportedUserId: leo.memberId,
+          reporterUserId: ada.memberId,
+          reason: 'spam',
+          status: 'upheld',
+          resolvedAt: new Date(clock.now().getTime() - day),
+          evidence: [],
+        },
+      });
+      for (const [account, blocked] of [
+        [leo, mia],
+        [ada, leo],
+        [mia, ada],
+      ] as const) {
+        expect(
+          (await call('PUT', `/v1/me/blocks/${blocked.memberId}`, account.cookie)).status,
+        ).toBe(204);
+      }
+      await prisma.chatStrike.create({
+        data: { userId: leo.memberId, adminUserId: ada.memberId },
+      });
+      await prisma.chatStrike.create({
+        data: { userId: mia.memberId, adminUserId: ada.memberId },
+      });
+
+      const lines = await captureLogs(async () => {
+        expect((await call('DELETE', '/v1/me', leo.cookie)).status).toBe(204);
+      });
+
+      const logged = JSON.stringify(lines);
+      for (const secret of [
+        'Mia',
+        'Ada',
+        'leo was here',
+        'ada says hi',
+        mia.memberId,
+        ada.memberId,
+      ]) {
+        expect(logged).not.toContain(secret);
+      }
+
+      const involvingLeo = { OR: [{ userId: leo.memberId }, { blockedUserId: leo.memberId }] };
+      expect(await prisma.userBlock.count({ where: involvingLeo })).toBe(0);
+      expect(
+        await prisma.userBlock.count({
+          where: { userId: mia.memberId, blockedUserId: ada.memberId },
+        }),
+      ).toBe(1);
+      expect(await prisma.chatStrike.count({ where: { userId: leo.memberId } })).toBe(0);
+      expect(await prisma.chatStrike.count({ where: { userId: mia.memberId } })).toBe(1);
+      const about = await prisma.chatReport.findMany({
+        where: { reportedUserId: leo.memberId },
+        orderBy: { createdAt: 'asc' },
+      });
+      expect(about).toHaveLength(2);
+      for (const row of about) expect(row.evidence).toBeNull();
+      expect(about.find(({ id }) => id === upheld.id)?.status).toBe('upheld');
+      const closed = about.find(({ id }) => id !== upheld.id);
+      expect(closed?.status).toBe('dismissed');
+      expect(closed?.resolvedAt).toEqual(clock.now());
+      const aboutMia = await prisma.chatReport.findFirstOrThrow({
+        where: { reportedUserId: mia.memberId, reporterUserId: ada.memberId },
+      });
+      expect(aboutMia.status).toBe('open');
+      expect((aboutMia.evidence as unknown as Evidence[]).map(({ body }) => body)).toEqual([
+        'hi all',
+        'ada says hi',
+      ]);
+      const madeByLeo = await prisma.chatReport.findFirstOrThrow({
+        where: { reporterUserId: leo.memberId },
+      });
+      expect(madeByLeo.status).toBe('open');
+      expect(madeByLeo.reportedUserId).toBe(ada.memberId);
+      expect((madeByLeo.evidence as unknown as Evidence[]).map(({ body }) => body)).toEqual([
+        'hi all',
+        'ada says hi',
+      ]);
+    });
+  });
+
   describe('the oldest open chat report metric', () => {
     const oldestOpen = async () => {
       const body = await (await fetch(metricsUrl)).text();

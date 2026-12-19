@@ -296,8 +296,8 @@
         <li>
           <code>chat_reports</code> links to <code>users</code> twice (reporter and reported) and
           checks they differ. <code>evidence</code> is a copy of up to 20 messages, kept while the
-          report is open and 30 days after it is resolved; resolved reports are deleted after 180
-          days. Game reports stay in <code>reports</code>, which stores nobody (ADR 0018).
+          report is open and 30 days after it is resolved; a resolved report is deleted 180 days
+          after it is resolved, both by the nightly <code>chat-retention</code> job in batches. Game reports stay in <code>reports</code>, which stores nobody (ADR 0018).
         </li>
         <li>
           <code>user_blocks</code> links to <code>users</code> twice (who blocked, who is blocked),
@@ -310,7 +310,8 @@
         </li>
         <li>
           Deleting an Account deletes its blocks both ways and its Strikes, removes its messages from
-          every report's evidence, and dismisses the reports about it.
+          every report's evidence, dismisses the open reports about it and clears the evidence of
+          every report about it. Reports it made stay, pointing at its tombstone row.
         </li>
         <li>
           Logs carry the <code>requestId</code>, Account IDs, room ID, action and report reason only:

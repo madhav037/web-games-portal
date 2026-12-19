@@ -183,6 +183,108 @@ describe('the chat-retention job', () => {
     expect((await snapshot()).messages).toEqual([`${room} message 5`]);
   });
 
+  describe('chat reports and strikes', () => {
+    const evidence = [{ messageId: 'm1', memberId: 'u1', chatName: 'mia', body: 'hi' }];
+
+    beforeEach(async () => {
+      await prisma.chatReport.deleteMany();
+      await prisma.chatStrike.deleteMany();
+    });
+
+    async function makeReport(report: {
+      createdAt: Date;
+      status?: 'open' | 'dismissed' | 'upheld';
+      resolvedAt?: Date;
+    }): Promise<string> {
+      const [reporter, reported] = userIds as [string, string];
+      const { id } = await prisma.chatReport.create({
+        data: {
+          reporterUserId: reporter,
+          reportedUserId: reported,
+          reason: 'spam',
+          status: report.status ?? 'open',
+          resolvedAt: report.resolvedAt ?? null,
+          createdAt: report.createdAt,
+          evidence,
+        },
+      });
+      return id;
+    }
+
+    async function makeStrike(createdAt: Date): Promise<string> {
+      const [admin, user] = userIds as [string, string];
+      return (
+        await prisma.chatStrike.create({ data: { userId: user, adminUserId: admin, createdAt } })
+      ).id;
+    }
+
+    const reportsAndStrikes = async () => ({
+      reports: Object.fromEntries(
+        (await prisma.chatReport.findMany({ select: { id: true, evidence: true } })).map(
+          ({ id, evidence: kept }) => [id, kept],
+        ),
+      ),
+      strikes: (await prisma.chatStrike.findMany({ select: { id: true } }))
+        .map(({ id }) => id)
+        .sort(),
+    });
+
+    it('clears evidence 30 days after resolution, deletes reports 180 days after resolution and strikes older than 180 days, keeps open reports, and a second run changes nothing', async () => {
+      const openOld = await makeReport({ createdAt: daysAgo(400) });
+      const resolvedLongAgo = await makeReport({
+        createdAt: daysAgo(40),
+        status: 'dismissed',
+        resolvedAt: daysAgo(30, 60_000),
+      });
+      const resolvedRecently = await makeReport({
+        createdAt: daysAgo(40),
+        status: 'upheld',
+        resolvedAt: daysAgo(30, -60_000),
+      });
+      await makeReport({
+        createdAt: daysAgo(300),
+        status: 'upheld',
+        resolvedAt: daysAgo(180, 60_000),
+      });
+      const resolvedNearlyOld = await makeReport({
+        createdAt: daysAgo(300),
+        status: 'dismissed',
+        resolvedAt: daysAgo(180, -60_000),
+      });
+      await makeStrike(daysAgo(180, 60_000));
+      const recentStrike = await makeStrike(daysAgo(180, -60_000));
+
+      await deleteOldChat(prisma, now);
+      const afterFirst = await reportsAndStrikes();
+      await deleteOldChat(prisma, now);
+
+      expect(afterFirst).toEqual({
+        reports: {
+          [openOld]: evidence,
+          [resolvedLongAgo]: null,
+          [resolvedRecently]: evidence,
+          [resolvedNearlyOld]: null,
+        },
+        strikes: [recentStrike],
+      });
+      expect(await reportsAndStrikes()).toEqual(afterFirst);
+    });
+
+    it('works through reports and strikes in batches until none is left', async () => {
+      for (let n = 0; n < 5; n += 1) {
+        await makeReport({ createdAt: daysAgo(40), status: 'dismissed', resolvedAt: daysAgo(31) });
+        await makeReport({ createdAt: daysAgo(200), status: 'upheld', resolvedAt: daysAgo(190) });
+        await makeStrike(daysAgo(200));
+      }
+
+      await deleteOldChat(prisma, now, 2);
+
+      const left = await reportsAndStrikes();
+      expect(Object.values(left.reports)).toEqual([null, null, null, null, null]);
+      expect(left.strikes).toEqual([]);
+    });
+  });
+
   it('runs from the queue against the current time', async () => {
     const old = await makeRoom({
       createdAt: daysAgo(400),
