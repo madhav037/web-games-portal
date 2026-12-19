@@ -68,6 +68,22 @@ _Avoid_: Similar game (the looser Play next and "More games like this" rows, whi
 The page at `/games-like/<slug>` listing a Game's Close matches, each with what it shares, built only from Catalog data. It is indexed, linked from the Game page and listed in the sitemap only when the Game has at least 8 Close matches; with fewer it still answers but stays out of search.
 _Avoid_: Alternatives page, similar-games page, recommendations page
 
+**Swipe feed**:
+The phone-first screen where a Player moves up through a short, finite list of Swipe-feed Games one at a time and can play each in place after one tap. Only the Game on screen ever runs; the next one shows its Thumbnail copy, and the list ends with an end card.
+_Avoid_: Shorts, reels, For You, endless feed, the name of any feed app
+
+**Swipe-feed Game**:
+A Game an Admin approved as playable with taps only on a phone held upright, so its controls cannot clash with swiping. Only an Admin's approval puts a Game in; a Game the Feed later marks landscape-only or not for phones drops out by itself.
+_Avoid_: Tap game, hyper-casual, swipe game
+
+**Swipe suggestion**:
+The Feed sync's guess, from orientation, phone support, Tags and how-to-play text, that a Game might be a Swipe-feed Game. It is a review queue for Admins and is never shown to Players.
+_Avoid_: Candidate flag, auto-approval
+
+**Swipe strip**:
+The band of our own page beside or below a running Game's frame where a swipe always moves the Swipe feed, with a Next button that also works from the keyboard and a screen reader. It exists because a Game's frame keeps every touch that starts on it.
+_Avoid_: Gutter, handle, drag bar
+
 ### Keeping the Catalog healthy
 
 **Broken**:
