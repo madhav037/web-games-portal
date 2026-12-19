@@ -1,6 +1,6 @@
 # Chat reports get their own table, blocks hide messages both ways, and chat access is lost through an admin's strike ladder
 
-Status: provisional (spec #182, "Report and block in rooms", planned 2026-12-19 without a grilling). The owner has not yet answered the provisional decisions listed on #182, so this stays provisional until the owner keeps or changes them.
+Status: provisional, pending the owner (spec #182, "Report and block in rooms", planned 2026-12-19 without a grilling). Built as described here on branch `182-room-safety` (tickets #183–#189), behind `FRIEND_ROOMS`, which is off. The owner has not yet answered the provisional decisions listed on #182 or the build decisions in the done comments of #183–#188, so this stays provisional until the owner keeps or changes them.
 
 Technical design §13.2 lists the controls friend rooms need before release: "Mute, block, report (message or user), leave; room owner can remove people" and "Reports go to an admin queue with the reported messages; repeat offenders lose chat access". Spec 21 (#172, ADR 0029) built rooms, chat, Mute and Remove and keeps rooms behind `FRIEND_ROOMS`, off by default, until report and block exist. The docs do not say where chat reports are stored, what a block does, how the evidence survives the 30-day message deletion, or what "repeat offender" means. Those choices decide what personal data we keep and for how long, and what `realtime` must know, so they are recorded here.
 

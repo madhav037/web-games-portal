@@ -227,7 +227,7 @@ An Account the owner has given the admin role from the server, which may open th
 _Avoid_: Moderator, editor, staff, superuser
 
 **Action log**:
-The record of every change an Admin made: which Admin, what they did, to which Game, and when. It holds no text, email or before-and-after copy.
+The record of every change an Admin made: which Admin, what they did, to which Game or Account, and when. It holds no text, email or before-and-after copy.
 _Avoid_: Audit trail, history (that is a Player's Recently played)
 
 **Quality gate**:

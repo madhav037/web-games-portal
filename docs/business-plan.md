@@ -217,7 +217,7 @@ When friends play together through a shared link, they can talk in the room:
 | Text chat | Month 4. Room members only. |
 | Voice | Month 5. Opt-in microphone, mute and leave buttons, up to 4 people per voice room at first. |
 | Who can use it | **Signed-in users aged 13+** (age confirmed at sign-up). Guests can play but not chat. |
-| Safety controls | Invite-only rooms (no public rooms, no strangers), profanity filter, no links or images in chat, report and block, room owner can remove people, rate limits, chat history kept briefly (30 days) for handling reports. **Voice is never recorded.** |
+| Safety controls | Invite-only rooms (no public rooms, no strangers), profanity filter, no links or images in chat, report and block, room owner can remove people, rate limits, chat history kept briefly (30 days) for handling reports. **Voice is never recorded.** **Built** for text chat, behind a switch that stays off: spec 21 (#172) built the rooms, filters, mute, leave, the owner's remove, rate limits and the 30-day deletion; "Report and block in rooms" (#182) built reporting a message or a member, an account-wide block, an admin queue of chat reports with their messages, and a strike ladder (24-hour pause, then 7 days, then chat removed until an admin restores it) plus remove-now for severe cases, with an email alert when a report waits 24 hours. Rooms reach Players only when the owner switches them on, after the checklist in ADR 0029. |
 | Why phase 2 | Needs a real-time system and moderation tools; launching the core product first is safer. |
 
 **Note:** Poki bans chat *inside games*. Our chat is outside the game on our own page, private between invited friends, which keeps it in our control.

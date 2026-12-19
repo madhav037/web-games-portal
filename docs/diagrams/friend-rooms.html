@@ -10,7 +10,7 @@
     <main>
       <h1>Friend rooms: making a room, joining it and one chat message</h1>
       <p class="meta">
-        UML sequence and ER diagrams · updated 2026-12-19 (as built, #174–#179) · source: spec #172 (spec 21), ADR 0029,
+        UML sequence and ER diagrams · updated 2026-12-19 (as built, #174–#179; blocks and hidden messages from #185–#186) · source: spec #172 (spec 21), ADR 0029,
         <code>docs/technical-design.md</code> §10, §12, §13 and T17, <code>docs/business-plan.md</code> §5.3
       </p>
 
@@ -121,7 +121,7 @@
           </g>
           <g data-step="14">
             <path class="flow" d="M980 750 H262" stroke="#1d1d1f" fill="none" marker-end="url(#open-fr)" />
-            <text class="label" x="620" y="742" text-anchor="middle">emit room-event to room:&lt;roomId&gt; (io.local)</text>
+            <text class="label" x="620" y="742" text-anchor="middle">emit room-event to room:&lt;roomId&gt; (io.local, except hiddenFrom)</text>
             <path class="flow" d="M980 770 H82" stroke="#1d1d1f" fill="none" marker-end="url(#open-fr)" />
           </g>
         </svg>
@@ -167,13 +167,13 @@
             <b>The API checks and stores it.</b> First the limit: 5 messages per 10 seconds per Account, refused ones included, then 429 <code>RATE_LIMITED</code> (“Slow down”). Then the text: control characters removed, 1–500 characters; links, images, email addresses and phone numbers refused with 422 <code>MESSAGE_BLOCKED</code> and the reason (<code>link</code>, <code>contact</code>, <code>image</code>) in <code>details</code>; swear words masked with same-length asterisks by <code>obscenity</code>. A passing message is inserted into <code>chat_messages</code>, <code>rooms.last_message_at</code> moves, and the sender gets 201 with the stored message.
           </li>
           <li>
-            <b>After the commit the API publishes</b> plain versioned JSON (<code>{ v: 1, type, roomId, … }</code>) on the Redis channel <code>rooms:v1</code>. A failed publish is logged and the message stays stored; the clients' catch-up finds it. The same channel carries <code>member-left</code>, <code>member-removed</code>, <code>owner-changed</code> and <code>room-closed</code>.
+            <b>After the commit the API publishes</b> plain versioned JSON (<code>{ v: 1, type, roomId, … }</code>) on the Redis channel <code>rooms:v1</code>. A failed publish is logged and the message stays stored; the clients' catch-up finds it. The same channel carries <code>member-left</code>, <code>member-removed</code>, <code>owner-changed</code> and <code>room-closed</code>, and since report and block (spec #182) <code>message-hidden</code>, when an admin hides a message. A <code>message</code> event also carries <code>hiddenFrom</code>: the Account IDs in the room with a block either way with the sender (ADR 0030 §3).
           </li>
           <li>
             <b>Every <code>realtime</code> instance receives the event</b> from the channel. The Redis adapter (T17) is installed so several instances, and month 5's voice signalling, work across servers.
           </li>
           <li>
-            <b><code>realtime</code> emits it to its own sockets in that room</b>, as one <code>room-event</code>, so both browsers show the message within a second; a muted Member's messages are hidden in that browser only. A browser that was disconnected shows “Reconnecting…”, gets a fresh ticket, and fetches what it missed from <code>GET /v1/rooms/:code/messages?after=&lt;newest id&gt;</code>. After relaying <code>member-left</code> or <code>member-removed</code>, <code>realtime</code> disconnects that Account's sockets in that room, so a removed Member's panel switches at once and Account deletion drops every tab.
+            <b><code>realtime</code> emits it to its own sockets in that room</b>, as one <code>room-event</code>, so both browsers show the message within a second. It skips the sockets of the Accounts in <code>hiddenFrom</code> (each socket also joins <code>account:&lt;userId&gt;</code>) and drops <code>hiddenFrom</code> from what it sends, so no browser learns who blocked whom; <code>message-hidden</code> is relayed like any event and the panel removes that message; a muted Member's messages are hidden in that browser only. A browser that was disconnected shows “Reconnecting…”, gets a fresh ticket, and fetches what it missed from <code>GET /v1/rooms/:code/messages?after=&lt;newest id&gt;</code>. After relaying <code>member-left</code> or <code>member-removed</code>, <code>realtime</code> disconnects that Account's sockets in that room, so a removed Member's panel switches at once and Account deletion drops every tab.
           </li>
         </ol>
       </figure>
@@ -266,8 +266,9 @@
         <figcaption>
           Crow's-foot notation: two bars mean exactly one, a bar and a three-pronged foot mean one or
           many, a circle with a foot means zero or many. All four changes are add-only migrations in
-          spec 21 (ADR 0006); the planned <code>hidden</code> column on messages and the
-          <code>user_blocks</code> table arrive with the report-and-block spec.
+          spec 21 (ADR 0006). Report and block (spec #182) adds <code>chat_messages.hidden_at</code>,
+          <code>user_blocks</code> and the chat report tables, drawn in
+          <code>room-reports-and-blocks.html</code>.
         </figcaption>
       </figure>
       <ul>

@@ -10,7 +10,7 @@
     <main>
       <h1>Report and block in rooms: a report, a block, and an admin's Strike</h1>
       <p class="meta">
-        UML sequence, state machine and ER diagrams · updated 2026-12-19 · source: spec #182, ADR 0030,
+        UML sequence, state machine and ER diagrams · updated 2026-12-19 (as built, #184–#188) · source: spec #182, ADR 0030,
         ADR 0029, <code>docs/technical-design.md</code> §13.2, <code>docs/business-plan.md</code> §5.3
       </p>
 
@@ -105,11 +105,11 @@
 </g>
 <g data-step="13">
 <path class="flow" d="M800 700 H978" stroke="#1d1d1f" fill="none" marker-end="url(#open-rb)" />
-<text class="label" x="890" y="692" text-anchor="middle">rooms:v1</text>
+<text class="label" x="890" y="692" text-anchor="middle">rooms:v1 events</text>
 </g>
 <g data-step="14">
 <path class="flow" d="M980 750 H82" stroke="#1d1d1f" fill="none" marker-end="url(#open-rb)" />
-<text class="label" x="530" y="742" text-anchor="middle">remove message; drop struck sockets</text>
+<text class="label" x="530" y="742" text-anchor="middle">relay both; drop struck sockets; panels update</text>
 </g>
 </svg>
         <figcaption>
@@ -120,20 +120,20 @@
           small. Time runs top to bottom.
         </figcaption>
         <ol class="steps">
-<li><b>A Member reports a message.</b> In a Friend room the Player opens the menu on someone else's message, taps <b>Report</b> and picks one of six reasons (mean or bullying, sexual or creepy, asking for personal details or to meet, spam, seems under 13, something else). The browser posts <code>{ memberId, messageId, reason }</code> through <code>web</code>'s <code>/v1</code> forwarding. The sheet and menu load only on <code>/r/</code>. Anyone who ever joined the room may report, so a removed Member still can; 10 reports per Account per hour.</li>
-<li><b>The API copies the evidence and stores the report.</b> The <code>rooms</code> module checks the reporter joined the room and the message is that Member's; in the same transaction it copies up to 20 room messages ending at the reported one, with Chat names and times, and the <code>reports</code> module inserts the <code>chat_reports</code> row. A repeat report is a no-op. The log line carries the reporter's Account ID, room ID and reason only (ADR 0030 §1, §2).</li>
+<li><b>A Member reports a message.</b> In a Friend room the Player taps someone else's message, which shows <b>Report</b> and <b>Cancel</b>; Report turns the panel into the reasons (mean or bullying, sexual or creepy, asking for personal details or to meet, spam, seems under 13, something else, read from <code>GET /v1/reports/chat-reasons</code>), and one tap sends. The browser posts <code>{ memberId, messageId, reason }</code> through <code>web</code>'s <code>/v1</code> forwarding. <b>Report</b> beside a Member in the member list sends the same without a <code>messageId</code>. The report view loads only on <code>/r/</code>, inside the room panel's dynamic import. Anyone who ever joined the room may report, so a removed Member still can; 10 reports per Account per hour, then <code>RATE_LIMITED</code>.</li>
+<li><b>The API copies the evidence and stores the report.</b> The <code>rooms</code> module checks the reporter ever joined the room (else <code>NOT_ROOM_MEMBER</code>), that it is not a self-report (<code>VALIDATION_FAILED</code>) and that the Member and message belong to the room (else <code>REPORT_TARGET_NOT_FOUND</code>, 404); in the same transaction it copies up to 20 room messages ending at the reported one (or at the newest, for a Member report), with Chat names and times, and the <code>reports</code> module inserts the <code>chat_reports</code> row. A repeat report is a no-op (<code>ON CONFLICT DO NOTHING</code> on the partial unique indexes). The log line carries the reporter's Account ID, room ID and reason only (ADR 0030 §1, §2).</li>
 <li><b>202, and a thank-you that offers Block.</b> The reported Member is never told who reported them.</li>
-<li><b>The reporter blocks the Member.</b> <code>PUT /v1/me/blocks/:memberId</code>, idempotent. Only an Account that has shared a room with the reporter can be blocked, so the endpoint cannot probe Account IDs.</li>
-<li><b>The API stores the block</b> in <code>user_blocks</code>. From now on <code>GET /v1/rooms/:code/messages</code> leaves out messages either way between the two Accounts. The blocked Account's view of the room does not change.</li>
+<li><b>The reporter blocks the Member.</b> <code>PUT /v1/me/blocks/:memberId</code>, idempotent, 204; also from the member list. Only an Account that has shared a room with the reporter can be blocked (else <code>REPORT_TARGET_NOT_FOUND</code>), so the endpoint cannot probe Account IDs; 30 blocks per hour and 500 in all (<code>BLOCK_LIMIT_REACHED</code>). Unblock is <code>DELETE</code> on the same path, from the member list or the account page's Blocked players card.</li>
+<li><b>The API stores the block</b> in <code>user_blocks</code>. From now on <code>GET /v1/rooms/:code/messages</code> leaves out messages either way between the two Accounts. The blocker's <code>GET /v1/rooms/:code/me</code> marks that Member <code>blocked: true</code>; the blocked Account's view of the room does not change.</li>
 <li><b>The blocked Member writes again.</b> The API checks and stores the message as in spec 21, then publishes it on <code>rooms:v1</code> with <code>hiddenFrom</code>: the Account IDs in that room with a block either way with the sender (ADR 0030 §3).</li>
 <li><b><code>realtime</code> emits to the room and skips the <code>hiddenFrom</code> sockets.</b> It keeps no block list and decides nothing, and it drops <code>hiddenFrom</code> from what it sends, so no browser learns who blocked whom; the third Member still sees both Players.</li>
 <li><b>An admin opens the Chat reports queue.</b> The tab lists reported Accounts, newest open report first, with a count per reason, Strikes in the last 180 days and Chat access. Opening one asks for its reports, behind the admin guard (ADR 0022).</li>
 <li><b>The API returns each report with its evidence</b>, the reported message highlighted among the messages before it. The <code>admin</code> module reads chat reports only through <code>ReportsService</code> (ADR 0006).</li>
-<li><b>The admin gives a Strike.</b> The other choices are Dismiss (no consequence), Hide one message, Remove chat access now (severe cases), Restore, and Reset the Chat name. Each writes one <code>admin_actions</code> row with <code>target_user_id</code>.</li>
+<li><b>The admin gives a Strike</b>, after an inline confirm that says what happens next, worded from the API's <code>nextStrike</code>. The other choices are Dismiss (no consequence), Hide on one evidence line (<code>POST /v1/admin/chat-messages/:messageId/hide</code>), Remove chat access now (severe cases), Restore, and Reset the Chat name. Each answers 204 and writes one <code>admin_actions</code> row with <code>target_user_id</code>; repeating one that changes nothing writes nothing.</li>
 <li><b>One transaction does the whole decision.</b> Open reports become <code>upheld</code>, the reported messages get <code>hidden_at</code>, a <code>chat_strikes</code> row is added and the ladder applied (first Strike in 180 days: 24-hour pause, second: 7 days, third: removed). The Account leaves every open room, with owner hand-over and last-out closing as in spec 21.</li>
 <li><b>After the commit the API publishes</b> <code>message-hidden</code> for each hidden message and <code>member-left</code> for each room the Account left.</li>
 <li><b>Every <code>realtime</code> instance receives the events</b> on <code>rooms:v1</code>.</li>
-<li><b><code>realtime</code> removes the message from the room's screens and drops the struck Account's sockets</b> through spec 21's removed-member path. The struck Player's panel shows “Chat is paused until …” with a Contact us link, and the Game keeps playing. An alert emails if a chat report waits 24 hours.</li>
+<li><b><code>realtime</code> relays both events to the room and drops the struck Account's sockets</b> through spec 21's <code>member-left</code> path; it needed no new code. Every open panel removes the hidden message. The struck Player's panel, on its own <code>member-left</code>, re-reads <code>/me</code> and shows “Chat is paused” with the end time and a Contact us link, and the Game keeps playing. The API exports the age of the oldest open chat report as <code>wgp_chat_reports_oldest_open_seconds</code>, and the <code>ChatReportWaiting</code> rule emails at 24 hours.</li>
         </ol>
       </figure>
 
@@ -193,13 +193,13 @@
         </figcaption>
         <ol class="steps">
 <li><b>Every Account starts with normal Chat access.</b> It may create, join and chat in Friend rooms.</li>
-<li><b>First Strike in 180 days: chat paused for 24 hours.</b> The API sets <code>chat_paused_until</code>; create, join, send and ticket answer <code>CHAT_SUSPENDED</code> with the end time, and the Account leaves its open rooms.</li>
+<li><b>First Strike in 180 days: chat paused for 24 hours.</b> The API sets <code>chat_paused_until</code>; create, join, send and ticket answer <code>CHAT_SUSPENDED</code> (403, checked before membership and rate limits) with the end time in <code>details</code> (<code>[{ field: "until", message: &lt;ISO&gt; }]</code>), and the Account leaves its open rooms, handing on any it owns. "Play with friends" on a Game page shows the same explanation in a sheet.</li>
 <li><b>The pause ends by itself</b> when <code>chat_paused_until</code> passes; nothing runs, the API just compares times.</li>
 <li><b>Second Strike in 180 days: chat paused for 7 days.</b> A second Strike given during a 24-hour pause replaces it with the 7-day one.</li>
 <li><b>The 7-day pause ends by itself</b> in the same way. Strikes older than 180 days no longer count and are deleted by <code>chat-retention</code>.</li>
-<li><b>Third Strike in 180 days: Chat access removed.</b> The API sets <code>chat_removed_at</code>; <code>CHAT_SUSPENDED</code> then carries no end time.</li>
+<li><b>Third Strike in 180 days: Chat access removed.</b> The API sets <code>chat_removed_at</code>; <code>CHAT_SUSPENDED</code> then carries no end time. A Strike given while chat is already removed is still recorded, and removal wins.</li>
 <li><b>Remove now, for severe cases</b> (sexual content, an adult contacting a younger Player): an admin removes Chat access from any state without a Strike or the ladder.</li>
-<li><b>Only an admin restores it.</b> Restore clears both columns and keeps the Strikes, so the next Strike still counts them. Losing Chat access never stops the Account playing Games, and Reports alone never move an Account between states (ADR 0030 §4).</li>
+<li><b>Only an admin restores it.</b> Restore clears both columns and keeps the Strikes, so the next Strike still counts them; it does not put the Account back in the rooms it left. Restoring an Account whose pause already ended changes nothing. Losing Chat access never stops the Account playing Games, and Reports alone never move an Account between states (ADR 0030 §4).</li>
         </ol>
       </figure>
 
