@@ -259,6 +259,7 @@ test('the owner removes the friend, whose panel shows the removed state at once 
   await expect(messages(page)).not.toContainText('let me back in');
 
   await friend.reload();
+  await openChatOnPhones(friend);
   await expect(removedCard(friend)).toBeVisible();
   await expect(removedCard(friend).getByRole('button', { name: 'Start a new room' })).toBeVisible();
   await friend.context().close();
@@ -286,6 +287,7 @@ test("mute hides a member's messages for me after a reload, and unmute shows the
   await expect(messages(friend)).toContainText('hello from Leo');
 
   await page.reload();
+  await openChatOnPhones(page);
   await expect(messages(page)).toContainText('Mia still talks');
   await expect(messages(page)).not.toContainText('hello from Leo');
   expect(await page.evaluate(() => localStorage.getItem('room-mutes'))).toContain('"memberId"');
@@ -309,6 +311,7 @@ test('the last one out closes the room, and its link still plays the Game and of
   await expect(page.getByRole('region', { name: 'You left this room' })).toBeVisible();
 
   await page.goto(`/r/${code}`);
+  await openChatOnPhones(page);
   const closed = page.getByRole('region', { name: 'This room has closed' });
   await expect(closed).toContainText('the game still plays here');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Golf Orbit');
@@ -377,7 +380,9 @@ test('a Guest on a room link plays the Game and sees the sign-in panel', async (
   const guest = page.getByRole('region', { name: 'Sign in to chat with your friends' });
   await expect(guest).toContainText('The game works without an account');
   await guest.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(
+    page.getByRole('dialog').and(page.locator('[aria-labelledby="sign-in-title"]')),
+  ).toBeVisible();
 });
 
 test('an unknown room code shows the Game not-found page with a 404 status', async ({ page }) => {
@@ -489,6 +494,28 @@ test.describe('at 390 px', () => {
     await chatDrawer(page).getByRole('button', { name: 'Close room chat' }).click();
     await expect(openChatButton(page)).toHaveAccessibleDescription('');
     await expect(openChatButton(page)).toContainText('Tap to open');
+    await friend.context().close();
+  });
+
+  test('messages from a muted member neither count on the dock nor get announced', async ({
+    page,
+    request,
+    browser,
+  }, testInfo) => {
+    const code = await makeRoom(page, request);
+    await pickChatName(page, 'Mia');
+    const friend = await joinAsFriend(browser, testInfo, request, code);
+    await showMembers(page);
+    await panel(page).getByRole('button', { name: 'Mute Leo' }).click();
+    await expect(panel(page).getByRole('button', { name: 'Muted Leo' })).toBeVisible();
+    await chatDrawer(page).getByRole('button', { name: 'Close room chat' }).click();
+
+    await say(friend, 'you cannot hear me');
+    await expect(messages(friend)).toContainText('you cannot hear me');
+    await page.waitForTimeout(3000);
+    await expect(openChatButton(page)).toHaveAccessibleDescription('');
+    await expect(openChatButton(page)).toContainText('Tap to open');
+    await expect(page.locator('[aria-live="polite"]')).not.toContainText('you cannot hear me');
     await friend.context().close();
   });
 
