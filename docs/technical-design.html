@@ -913,6 +913,16 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
     <div class="panel"><h3>Load test (pre-launch)</h3><p class="small">k6: API 200 req/s, events 500/s sustained, cached pages 2,000 req/s</p></div>
     <div class="panel"><h3>Lighthouse CI</h3><p class="small">Performance budget and Core Web Vitals on every pull request; the job first runs the first-load JavaScript check (fails above 150,000 bytes on home; the Game page is printed only, until the owner decides)</p></div>
   </div>
+  <div class="panel">
+    <h3>Checking a flaky end-to-end test</h3>
+    <p class="small">Run the stack as CI does (<code>infra/ci/start-stack.sh</code>, then <code>pnpm e2e</code> once so the database holds what earlier tests wrote) and keep traces with <code>--trace retain-on-failure</code>. A test counts as fixed or not flaky only after all three:</p>
+    <ol class="small">
+      <li><b>Idle:</b> <code>playwright test &lt;spec&gt;:&lt;line&gt; --project=&lt;project&gt; --repeat-each=50</code> (spread over <code>desktop</code> and <code>phone</code> when the test runs on both).</li>
+      <li><b>Under load:</b> 150 more runs with <code>--workers=4</code> while three <code>node -e 'for(;;){}'</code> CPU burners run, or alongside <code>pnpm test</code>.</li>
+      <li><b>In CI order:</b> one whole <code>pnpm e2e</code> run on the filled database.</li>
+    </ol>
+    <p class="small">Read the trace of every failure and fix the cause in app or test code: wait for something the user would see, never a fixed sleep, a retry, a skip or a longer timeout. Then repeat the same counts. For a timing race, add a test that forces the losing order (hold an answer with <code>page.route</code> until after the click, as <code>e2e/held-answer.ts</code> does). Causes found so far: a read sent when the page hydrates landing after the Player's press and overwriting it (Favorites heart and Rating buttons, #167); comparing a cached page with a fresh API answer while background jobs reorder the list (Games-like pages, #164); every run reusing the same few client addresses from <code>useFreshClientIp</code>, so repeated runs within an hour hit the per-IP sign-in limit (#167) [V].</p>
+  </div>
 </section>
 
 <section id="open">

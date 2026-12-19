@@ -828,6 +828,14 @@ Income = MAU × sessions per user (3–6 a month) × $0.6–3 per 1,000 sessions
 | Load test | k6, before launch | API 200 req/s and events 500/s sustained; cached pages at 2,000 req/s via Cloudflare |
 | Lighthouse CI | On pull requests | Performance budget and Core Web Vitals; the job first runs the first-load JavaScript check (fails above 150,000 bytes on home; the Game page is printed only, until the owner decides) |
 
+**Checking a flaky end-to-end test.** Run the stack as CI does (`infra/ci/start-stack.sh`, then `pnpm e2e` once so the database holds what earlier tests wrote), and keep traces with `--trace retain-on-failure`. A test counts as fixed or not flaky only after all three of:
+
+1. **Idle:** `pnpm --filter @wgp/web exec playwright test <spec>:<line> --project=<project> --repeat-each=50` (spread over both `desktop` and `phone` when the test runs on both).
+2. **Under load:** 150 more runs with `--workers=4` while three CPU burners run (`node -e 'for(;;){}'`, three times), or alongside `pnpm test`.
+3. **In CI order:** one whole `pnpm e2e` run on the filled database.
+
+Read the trace of every failure and fix the cause in app or test code: wait for something the user would see, never a fixed sleep, a retry, a skip or a longer timeout. Then repeat the same counts. When the cause is a timing race, add a test that forces the losing order instead of waiting for it to happen by chance (for example, hold an answer with `page.route` until after the click, as `e2e/held-answer.ts` does). Causes found so far: a read sent when the page hydrates landing after the Player's press and overwriting it (Favorites heart and Rating buttons, #167); comparing a cached page with a fresh API answer while background jobs reorder the list (Games-like pages, #164); every run reusing the same few client addresses from `useFreshClientIp`, so repeated runs within an hour hit the per-IP sign-in limit (#167) [V].
+
 ---
 
 ## 23. Open technical decisions

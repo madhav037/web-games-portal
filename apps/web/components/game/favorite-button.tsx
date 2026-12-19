@@ -6,33 +6,21 @@ import { forgetSignedIn } from '../../lib/account';
 import { browserApi } from '../../lib/browser-api';
 import { deviceStorage } from '../../lib/device-list';
 import { rememberPendingFavorite } from '../../lib/favorites';
+import { type AccountRead, useAccountAnswer } from '../../lib/use-account-answer';
 import { useSignedIn } from '../../lib/use-signed-in';
 import { useSignInSheet } from '../account/use-sign-in-sheet';
 import { Button } from '../ui/button';
 import { notSaved, StatusBubble } from '../ui/status-bubble';
 
+const readSaved: AccountRead<boolean> = async (slug, signal) =>
+  (await (await browserApi(signal)).getLibrary()).favorites.some((game) => game.slug === slug);
+
 export function FavoriteButton({ slug, icon }: { slug: string; icon: ReactNode }) {
   const signedIn = useSignedIn();
-  const [saved, setSaved] = useState<{ slug: string; on: boolean }>();
+  const [saved, setSaved] = useAccountAnswer(signedIn, slug, readSaved);
   const [failed, setFailed] = useState(false);
   const signIn = useSignInSheet();
-  const on = signedIn && saved?.slug === slug && saved.on;
-
-  useEffect(() => {
-    if (!signedIn) return;
-    const controller = new AbortController();
-    browserApi(controller.signal)
-      .then((api) => api.getLibrary())
-      .then(({ favorites }) =>
-        setSaved((pressed) =>
-          pressed?.slug === slug
-            ? pressed
-            : { slug, on: favorites.some((game) => game.slug === slug) },
-        ),
-      )
-      .catch(() => undefined);
-    return () => controller.abort();
-  }, [signedIn, slug]);
+  const on = signedIn && saved === true;
 
   useEffect(() => {
     if (!failed) return;
@@ -48,13 +36,13 @@ export function FavoriteButton({ slug, icon }: { slug: string; icon: ReactNode }
   const toggle = async () => {
     if (!signedIn) return askToSignIn();
     setFailed(false);
-    setSaved({ slug, on: !on });
+    setSaved(!on);
     try {
       const api = await browserApi();
       if (on) await api.removeFavorite(slug);
       else await api.addFavorite(slug);
     } catch (error) {
-      setSaved({ slug, on });
+      setSaved(on);
       if (error instanceof ApiError && error.code === 'NOT_SIGNED_IN') {
         forgetSignedIn(deviceStorage());
         return askToSignIn();

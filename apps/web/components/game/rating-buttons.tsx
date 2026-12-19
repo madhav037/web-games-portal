@@ -13,6 +13,7 @@ import {
   markGuestLineShown,
   setGuestRating,
 } from '../../lib/guest-ratings';
+import { type AccountRead, useAccountAnswer } from '../../lib/use-account-answer';
 import { useDeviceList } from '../../lib/use-device-list';
 import { useSignedIn } from '../../lib/use-signed-in';
 import { useSignInSheet } from '../account/use-sign-in-sheet';
@@ -26,33 +27,21 @@ interface Props {
   dislikeIcon: ReactNode;
 }
 
+const readOwn: AccountRead<RatingValue | null> = async (slug, signal) =>
+  (await (await browserApi(signal)).getOwnRatings([slug]))[0]?.value ?? null;
+
 export function RatingButtons({ slug, likedPercent, likeIcon, dislikeIcon }: Props) {
   const choices = [
     { value: 1, label: 'Like', icon: likeIcon },
     { value: -1, label: 'Dislike', icon: dislikeIcon },
   ] as const;
   const signedIn = useSignedIn();
-  const [own, setOwn] = useState<{ slug: string; value: RatingValue | null }>();
+  const [own, setOwn] = useAccountAnswer(signedIn, slug, readOwn);
   const [failed, setFailed] = useState(false);
   const [guestLine, setGuestLine] = useState(false);
   const signIn = useSignInSheet();
   const onDevice = useDeviceList(guestRatings);
-  const accountValue = own?.slug === slug ? own.value : null;
-  const current = signedIn ? accountValue : guestRatingOf(onDevice ?? [], slug);
-
-  useEffect(() => {
-    if (!signedIn) return;
-    const controller = new AbortController();
-    browserApi(controller.signal)
-      .then((api) => api.getOwnRatings([slug]))
-      .then((ratings) =>
-        setOwn((pressed) =>
-          pressed?.slug === slug ? pressed : { slug, value: ratings[0]?.value ?? null },
-        ),
-      )
-      .catch(() => undefined);
-    return () => controller.abort();
-  }, [signedIn, slug]);
+  const current = signedIn ? (own ?? null) : guestRatingOf(onDevice ?? [], slug);
 
   useEffect(() => {
     if (!failed) return;
@@ -72,13 +61,13 @@ export function RatingButtons({ slug, likedPercent, likeIcon, dislikeIcon }: Pro
     const next = current === value ? null : value;
     if (!signedIn) return rateAsGuest(next);
     setFailed(false);
-    setOwn({ slug, value: next });
+    setOwn(next);
     try {
       const api = await browserApi();
       if (next === null) await api.unrateGame(slug);
       else await api.rateGame(slug, next);
     } catch (error) {
-      setOwn({ slug, value: current });
+      setOwn(current);
       if (error instanceof ApiError && error.code === 'NOT_SIGNED_IN') {
         forgetSignedIn(deviceStorage());
         return signIn.open();
