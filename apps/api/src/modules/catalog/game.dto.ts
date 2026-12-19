@@ -350,9 +350,17 @@ export class RankedGamesQuery {
 
 @ApiSchema({ name: 'SwipeGame' })
 export class SwipeGameDto extends IntersectionType(
-  GameDto,
+  SimilarGameDto,
   PickType(GameDetailDto, ['howToPlay', 'orientation', 'likedPercent'] as const),
-) {}
+) {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'The Feed’s own muted gameplay clip shown as the card’s picture, or null to show the Thumbnail copy',
+  })
+  previewVideoUrl!: string | null;
+}
 
 @ApiSchema({ name: 'SwipeGameList' })
 export class SwipeGameList {

@@ -76,7 +76,7 @@ const swipeFeedFilters = {
 
 export type GameChange = { gameId: string; changed: boolean };
 
-const categoriesBySize = {
+export const categoriesBySize = {
   select: { category: { select: { slug: true, name: true, _count: { select: { games: true } } } } },
 } as const;
 
@@ -145,7 +145,7 @@ const similarGameFields = {
 
 type SimilarGameRow = Prisma.GameGetPayload<{ select: typeof similarGameFields }>;
 
-function mostSpecificFirst(links: SizedCategory[]): CategoryDto[] {
+export function mostSpecificFirst(links: SizedCategory[]): CategoryDto[] {
   return links
     .map(({ category }) => category)
     .sort((a, b) => a._count.games - b._count.games || a.name.localeCompare(b.name))

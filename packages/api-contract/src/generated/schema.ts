@@ -1291,10 +1291,14 @@ export interface components {
             updatedAt: string;
             /** @description Hand-picked for the home page */
             featured: boolean;
+            /** @description The Game’s most specific Category */
+            category: components["schemas"]["Category"] | null;
             howToPlay: string | null;
             orientation: components["schemas"]["GameOrientation"] | null;
             /** @description The whole-number share of Likes among Ratings; null below 20 Ratings */
             likedPercent: number | null;
+            /** @description The Feed’s own muted gameplay clip shown as the card’s picture, or null to show the Thumbnail copy */
+            previewVideoUrl: string | null;
         };
         SwipeGameList: {
             data: components["schemas"]["SwipeGame"][];

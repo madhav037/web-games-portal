@@ -15,6 +15,8 @@ interface SwipeGame {
   howToPlay: string | null;
   orientation: string | null;
   likedPercent: number | null;
+  previewVideoUrl: string | null;
+  category: { slug: string; name: string } | null;
 }
 
 interface SwipeList {
@@ -116,7 +118,12 @@ describe('GET /v1/swipe-feed', () => {
     await approve(['swipe-game-1', 'swipe-game-2', 'swipe-game-3', 'swipe-game-4']);
     await prisma.game.update({
       where: { slug: 'swipe-game-4' },
-      data: { orientation: 'both', howToPlayOverride: 'Tap anywhere.' },
+      data: {
+        orientation: 'both',
+        howToPlayOverride: 'Tap anywhere.',
+        previewVideoUrl: 'https://videos.example.test/swipe-game-4.mp4',
+        categories: { create: [{ category: { connect: { slug: 'puzzle' } } }] },
+      },
     });
     await minutes({
       'swipe-game-1': [
@@ -142,7 +149,10 @@ describe('GET /v1/swipe-feed', () => {
       howToPlay: 'Tap anywhere.',
       orientation: 'both',
       likedPercent: null,
+      previewVideoUrl: 'https://videos.example.test/swipe-game-4.mp4',
+      category: { slug: 'puzzle', name: 'Puzzle' },
     });
+    expect(list.data[0]).toMatchObject({ previewVideoUrl: null, category: null });
   });
 
   it('answers at most 20 Games', async () => {

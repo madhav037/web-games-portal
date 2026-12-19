@@ -3,7 +3,7 @@ import { type Prisma, PrismaClient } from '@wgp/db';
 import { Redis } from 'ioredis';
 import { Page } from '../../common/page.js';
 import { RatingTotals } from '../ratings/rating-totals.js';
-import { gameFields } from './catalog.service.js';
+import { categoriesBySize, gameFields, mostSpecificFirst } from './catalog.service.js';
 import { GameImages } from './game-images.js';
 import type { SwipeGameDto } from './game.dto.js';
 import { popular, rankingCacheSeconds } from './rankings.js';
@@ -68,6 +68,8 @@ export class SwipeFeedService implements OnModuleDestroy {
         howToPlay: true,
         howToPlayOverride: true,
         orientation: true,
+        previewVideoUrl: true,
+        categories: categoriesBySize,
       },
     });
     const byId = new Map(rows.map((row) => [row.id, row]));
@@ -76,12 +78,24 @@ export class SwipeFeedService implements OnModuleDestroy {
       return row ? [row] : [];
     });
     return Promise.all(
-      games.map(async ({ id, howToPlay, howToPlayOverride, orientation, ...game }) => ({
-        ...this.gameImages.of(game),
-        howToPlay: howToPlayOverride ?? howToPlay,
-        orientation,
-        likedPercent: await this.ratingTotals.likedPercent(id),
-      })),
+      games.map(
+        async ({
+          id,
+          howToPlay,
+          howToPlayOverride,
+          orientation,
+          previewVideoUrl,
+          categories,
+          ...game
+        }) => ({
+          ...this.gameImages.of(game),
+          category: mostSpecificFirst(categories)[0] ?? null,
+          howToPlay: howToPlayOverride ?? howToPlay,
+          orientation,
+          previewVideoUrl,
+          likedPercent: await this.ratingTotals.likedPercent(id),
+        }),
+      ),
     );
   }
 

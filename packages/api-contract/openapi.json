@@ -5878,6 +5878,16 @@
             "type": "boolean",
             "description": "Hand-picked for the home page"
           },
+          "category": {
+            "nullable": true,
+            "description": "The Game’s most specific Category",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Category"
+              }
+            ]
+          },
           "howToPlay": {
             "type": "string",
             "nullable": true
@@ -5896,6 +5906,11 @@
             "minimum": 0,
             "maximum": 100,
             "description": "The whole-number share of Likes among Ratings; null below 20 Ratings"
+          },
+          "previewVideoUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "The Feed’s own muted gameplay clip shown as the card’s picture, or null to show the Thumbnail copy"
           }
         },
         "required": [
@@ -5908,9 +5923,11 @@
           "publishedAt",
           "updatedAt",
           "featured",
+          "category",
           "howToPlay",
           "orientation",
-          "likedPercent"
+          "likedPercent",
+          "previewVideoUrl"
         ]
       },
       "SwipeGameList": {
