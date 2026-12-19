@@ -12,6 +12,7 @@ import {
   markGuestLineShown,
   setGuestRating,
 } from '../../lib/guest-ratings';
+import { type AccountRead, useAccountAnswer } from '../../lib/use-account-answer';
 import { useDeviceList } from '../../lib/use-device-list';
 import { useSignedIn } from '../../lib/use-signed-in';
 import { useSignInSheet } from '../account/use-sign-in-sheet';
@@ -29,25 +30,17 @@ interface Props {
   likedPercent: number | null;
 }
 
+const readOwn: AccountRead<RatingValue | null> = async (slug, signal) =>
+  (await browserApi(signal).getOwnRatings([slug]))[0]?.value ?? null;
+
 export function RatingButtons({ slug, likedPercent }: Props) {
   const signedIn = useSignedIn();
-  const [own, setOwn] = useState<{ slug: string; value: RatingValue | null }>();
+  const [own, setOwn] = useAccountAnswer(signedIn, slug, readOwn);
   const [failed, setFailed] = useState(false);
   const [guestLine, setGuestLine] = useState(false);
   const signIn = useSignInSheet();
   const onDevice = useDeviceList(guestRatings);
-  const accountValue = own?.slug === slug ? own.value : null;
-  const current = signedIn ? accountValue : guestRatingOf(onDevice ?? [], slug);
-
-  useEffect(() => {
-    if (!signedIn) return;
-    const controller = new AbortController();
-    browserApi(controller.signal)
-      .getOwnRatings([slug])
-      .then((ratings) => setOwn({ slug, value: ratings[0]?.value ?? null }))
-      .catch(() => undefined);
-    return () => controller.abort();
-  }, [signedIn, slug]);
+  const current = signedIn ? (own ?? null) : guestRatingOf(onDevice ?? [], slug);
 
   useEffect(() => {
     if (!failed) return;
@@ -67,12 +60,12 @@ export function RatingButtons({ slug, likedPercent }: Props) {
     const next = current === value ? null : value;
     if (!signedIn) return rateAsGuest(next);
     setFailed(false);
-    setOwn({ slug, value: next });
+    setOwn(next);
     try {
       if (next === null) await browserApi().unrateGame(slug);
       else await browserApi().rateGame(slug, next);
     } catch (error) {
-      setOwn({ slug, value: current });
+      setOwn(current);
       if (error instanceof ApiError && error.code === 'NOT_SIGNED_IN') {
         forgetSignedIn(deviceStorage());
         return signIn.open();
