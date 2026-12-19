@@ -6,6 +6,7 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import type { RoomLink } from '../../lib/room-link';
 import { Button } from '../ui/button';
 import { useChatSurface } from './chat-surface';
+import type { VoiceEnd } from './voice/voice-call';
 
 type VoiceModule = typeof import('./voice');
 type Call = { VoiceCall: VoiceModule['VoiceCall']; stream: MediaStream };
@@ -22,12 +23,16 @@ export function VoiceBlock({
   link,
   me,
   muted,
+  onReport,
+  onSuspended,
 }: {
   code: string;
   room: RoomStatus;
   link: RoomLink;
   me: string | undefined;
   muted: ReadonlySet<string>;
+  onReport: (memberId: string, chatName: string) => void;
+  onSuspended: () => void;
 }) {
   const [step, setStep] = useState<Step>('idle');
   const [call, setCall] = useState<Call>();
@@ -86,10 +91,17 @@ export function VoiceBlock({
     setStep('idle');
   };
 
-  const end = useCallback((how: 'left' | 'full') => {
+  const suspended = useRef(onSuspended);
+
+  useEffect(() => {
+    suspended.current = onSuspended;
+  });
+
+  const end = useCallback((how: VoiceEnd) => {
     setCall(undefined);
     setMicOff(false);
     setStep(how === 'full' ? 'full' : 'idle');
+    if (how === 'suspended') suspended.current();
   }, []);
 
   if (call) {
@@ -100,10 +112,12 @@ export function VoiceBlock({
         stream={call.stream}
         link={link}
         names={names}
+        me={me}
         muted={muted}
         micOff={micOff}
         onMicOff={setMicOff}
         onEnd={end}
+        onReport={onReport}
       />
     );
   }

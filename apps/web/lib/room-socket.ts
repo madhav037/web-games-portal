@@ -8,7 +8,13 @@ export type RoomEvent =
       roomId: string;
       memberId: string;
     }
-  | { v: 1; type: 'voice-joined'; roomId: string; memberId: string; peers: string[] }
+  | {
+      v: 1;
+      type: 'voice-joined' | 'voice-peers-changed';
+      roomId: string;
+      memberId: string;
+      peers: string[];
+    }
   | { v: 1; type: 'voice-left'; roomId: string; memberId: string }
   | { v: 1; type: 'owner-changed'; roomId: string; ownerId: string }
   | { v: 1; type: 'message-hidden'; roomId: string; messageId: string }

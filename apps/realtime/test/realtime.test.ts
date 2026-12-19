@@ -318,6 +318,57 @@ describe('realtime over a real socket', () => {
       expect(leoGot).toEqual([]);
     });
 
+    it('drops signals between a pair once voice-peers-changed leaves them out, keeps a third peer, and tells only the two Members', async () => {
+      const { roomId, mia, leo, ava, miaTab, leoTab, avaTab, miaGot, leoGot, avaGot } =
+        await voiceRoom();
+      const [miaSeen, leoSeen, avaSeen] = [received(miaTab), received(leoTab), received(avaTab)];
+      await publish({ v: 1, type: 'voice-joined', roomId, memberId: ava, peers: [mia, leo] });
+      await expect
+        .poll(() => [miaSeen, leoSeen, avaSeen].map((seen) => seen.length))
+        .toEqual([1, 1, 1]);
+      for (const seen of [miaSeen, leoSeen, avaSeen]) seen.splice(0);
+
+      await publish({ v: 1, type: 'voice-peers-changed', roomId, memberId: mia, peers: [ava] });
+      await publish({ v: 1, type: 'voice-peers-changed', roomId, memberId: leo, peers: [ava] });
+      await expect.poll(() => miaSeen.length + leoSeen.length).toBe(2);
+      leoTab.emit('voice-signal', signal(mia));
+      miaTab.emit('voice-signal', signal(leo));
+      avaTab.emit('voice-signal', signal(mia));
+      avaTab.emit('voice-signal', signal(leo));
+      miaTab.emit('voice-signal', signal(ava));
+
+      await expect.poll(() => miaGot).toEqual([expect.objectContaining({ from: ava })]);
+      await expect.poll(() => leoGot).toEqual([expect.objectContaining({ from: ava })]);
+      await expect.poll(() => avaGot).toEqual([expect.objectContaining({ from: mia })]);
+      expect(miaSeen).toEqual([
+        { v: 1, type: 'voice-peers-changed', roomId, memberId: mia, peers: [ava] },
+      ]);
+      expect(leoSeen).toEqual([
+        { v: 1, type: 'voice-peers-changed', roomId, memberId: leo, peers: [ava] },
+      ]);
+      await settle();
+      expect(avaSeen).toEqual([]);
+
+      await publish({
+        v: 1,
+        type: 'voice-peers-changed',
+        roomId,
+        memberId: leo,
+        peers: [mia, ava],
+      });
+      await publish({
+        v: 1,
+        type: 'voice-peers-changed',
+        roomId,
+        memberId: mia,
+        peers: [leo, ava],
+      });
+      await expect.poll(() => miaSeen.length).toBe(2);
+      leoTab.emit('voice-signal', signal(mia));
+      await expect.poll(() => miaGot).toHaveLength(2);
+      expect(miaGot[1]).toMatchObject({ from: leo });
+    });
+
     it('never logs a signal', async () => {
       const { mia, leoTab, miaGot } = await voiceRoom();
 

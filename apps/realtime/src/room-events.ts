@@ -78,20 +78,25 @@ export function parseVoiceSignal(value: unknown): VoiceSignal | null {
 }
 
 export type PeerChange =
-  { kind: 'joined'; memberId: string; peers: string[] } | { kind: 'left'; memberId: string };
+  | { kind: 'joined' | 'changed'; memberId: string; peers: string[] }
+  | { kind: 'left'; memberId: string };
+
+const peerListKinds = { 'voice-joined': 'joined', 'voice-peers-changed': 'changed' } as const;
 
 export function voicePeerChange(event: RoomEvent): PeerChange | null {
   const { memberId, peers } = event as RoomEvent & { memberId?: unknown; peers?: unknown };
   if (typeof memberId !== 'string') return null;
   if (event.type === 'voice-left') return { kind: 'left', memberId };
-  if (
-    event.type === 'voice-joined' &&
-    Array.isArray(peers) &&
-    peers.every((peer) => typeof peer === 'string')
-  ) {
-    return { kind: 'joined', memberId, peers };
+  const kind = peerListKinds[event.type as keyof typeof peerListKinds];
+  if (kind && Array.isArray(peers) && peers.every((peer) => typeof peer === 'string')) {
+    return { kind, memberId, peers };
   }
   return null;
+}
+
+export function privateTo(event: RoomEvent): string | null {
+  const { memberId } = event as RoomEvent & { memberId?: unknown };
+  return event.type === 'voice-peers-changed' && typeof memberId === 'string' ? memberId : null;
 }
 
 export function hiddenFrom(event: RoomEvent): { relayed: RoomEvent; skipped: string[] } {

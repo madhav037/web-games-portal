@@ -275,7 +275,7 @@ export class RoomsController {
     type: VoiceSeatResponse,
   })
   @ApiUnauthorizedResponse(notSignedIn)
-  @ApiForbiddenResponse(notMember)
+  @ApiForbiddenResponse(notMemberOrSuspended)
   @ApiNotFoundResponse(voiceOff)
   @ApiConflictResponse({
     description: 'VOICE_FULL: 4 Members are in Voice already',

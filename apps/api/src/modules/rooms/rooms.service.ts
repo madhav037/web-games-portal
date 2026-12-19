@@ -17,6 +17,7 @@ import { IceServersProvider } from './ice-servers.js';
 import { checkMessage, isSafeChatName } from './message-safety.js';
 import { RealtimeChannel } from './realtime-channel.js';
 import { activeMember, RoomDepartures } from './room-departures.js';
+import { VoicePeers } from './voice-peers.js';
 import { seatSeconds, VoiceSeats } from './voice-seats.js';
 import type {
   ChatMessageDto,
@@ -62,6 +63,7 @@ export class RoomsService implements OnModuleDestroy {
     private readonly blocks: UserBlocks,
     private readonly iceServers: IceServersProvider,
     private readonly chatAccess: ChatAccessService,
+    private readonly voicePeers: VoicePeers,
     registry: Registry,
   ) {
     this.seatsGiven = new Counter({
@@ -355,10 +357,13 @@ export class RoomsService implements OnModuleDestroy {
   }
 
   async joinVoice(userId: string, typedCode: string): Promise<VoiceSeatDto> {
-    const room = await this.voiceRoom(userId, typedCode);
+    this.voiceOnly();
+    await this.chatAccess.ensureChatAllowed(userId);
+    const room = await this.openMemberRoom(userId, typedCode);
     await this.rateLimiter.hit(voiceJoinLimit, userId);
-    const peers = await this.seats.take(room.id, userId);
-    if (!peers) throw new AppError('VOICE_FULL', 'Voice is full');
+    const seated = await this.seats.take(room.id, userId);
+    if (!seated) throw new AppError('VOICE_FULL', 'Voice is full');
+    const peers = await this.voicePeers.allowed(userId, seated);
     this.seatsGiven.inc();
     this.logAction(userId, room.id, 'voice-join');
     await this.realtime.publish({

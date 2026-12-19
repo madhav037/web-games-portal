@@ -12,12 +12,14 @@ import {
   joinAsFriend,
   makeRoom,
   memberMenu,
+  messages,
   openChatButton,
   openChatOnPhones,
   panel,
   pickChatName,
   roomTab,
   roomUrlWithInvite,
+  say,
   showMembers,
 } from './room-steps';
 import {
@@ -31,14 +33,6 @@ test.beforeEach(async ({ page }, testInfo) => {
   await blockGameHosts({ page });
   await useFreshClientIp(page, testInfo, '203.0.113');
 });
-
-const messages = (page: Page) => panel(page).getByRole('log', { name: 'Messages' });
-
-async function say(page: Page, text: string) {
-  await panel(page).getByLabel('Message your friends').fill(text);
-  await panel(page).getByRole('button', { name: 'Send' }).click();
-  await expect(panel(page).getByLabel('Message your friends')).toHaveValue('');
-}
 
 test('two Accounts: one makes a room, the other joins from the link, and both see both names with the owner marked', async ({
   page,

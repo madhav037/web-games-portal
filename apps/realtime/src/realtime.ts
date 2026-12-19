@@ -21,6 +21,7 @@ import {
   parseGrant,
   parseRoomEvent,
   parseVoiceSignal,
+  privateTo,
   roomEventsChannel,
   ticketKey,
 } from './room-events.js';
@@ -54,11 +55,11 @@ function withinSignalLimit(grant: SocketGrant, now: number): boolean {
 
 function updatePeers(grant: SocketGrant, change: PeerChange): void {
   if (change.memberId === grant.userId) {
-    grant.voicePeers = new Set(change.kind === 'joined' ? change.peers : []);
-  } else if (change.kind === 'left') {
-    grant.voicePeers.delete(change.memberId);
-  } else if (change.peers.includes(grant.userId)) {
+    grant.voicePeers = new Set(change.kind === 'left' ? [] : change.peers);
+  } else if (change.kind !== 'left' && change.peers.includes(grant.userId)) {
     grant.voicePeers.add(change.memberId);
+  } else if (change.kind !== 'joined') {
+    grant.voicePeers.delete(change.memberId);
   }
 }
 
@@ -156,6 +157,11 @@ export async function startRealtime(
         const grant = socket.data as SocketGrant;
         if (grant.roomId === event.roomId) updatePeers(grant, peerChange);
       }
+    }
+    const recipient = privateTo(event);
+    if (recipient) {
+      io.local.to(memberRoom(event.roomId, recipient)).emit('room-event', event);
+      return;
     }
     const { relayed: forRoom, skipped } = hiddenFrom(event);
     io.local

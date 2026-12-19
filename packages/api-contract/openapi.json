@@ -4859,7 +4859,7 @@
             }
           },
           "403": {
-            "description": "NOT_ROOM_MEMBER, or REMOVED_FROM_ROOM for a removed member",
+            "description": "NOT_ROOM_MEMBER, or REMOVED_FROM_ROOM for a removed member, or CHAT_SUSPENDED while chat is paused or removed for the Account; `details` holds `until` with the end of a pause",
             "content": {
               "application/json": {
                 "schema": {
@@ -5260,7 +5260,7 @@
         ],
         "responses": {
           "204": {
-            "description": "Neither Account sees the other's messages in any room; the blocked Account is not told. Blocking again changes nothing"
+            "description": "Neither Account sees the other's messages or connects to the other in Voice in any room; the blocked Account is not told. Blocking again changes nothing"
           },
           "400": {
             "description": "VALIDATION_FAILED, also for blocking yourself",

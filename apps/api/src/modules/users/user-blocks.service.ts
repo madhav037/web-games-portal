@@ -48,7 +48,20 @@ export class UserBlocks {
     return new Set(rows.map((row) => row.blockedUserId));
   }
 
-  async block(userId: string, memberId: string): Promise<void> {
+  async blockedEitherWayAmong(userId: string, memberIds: string[]): Promise<Set<string>> {
+    const rows = await this.prisma.userBlock.findMany({
+      where: {
+        OR: [
+          { userId, blockedUserId: { in: memberIds } },
+          { blockedUserId: userId, userId: { in: memberIds } },
+        ],
+      },
+      select: { userId: true, blockedUserId: true },
+    });
+    return new Set(rows.map((row) => (row.userId === userId ? row.blockedUserId : row.userId)));
+  }
+
+  async block(userId: string, memberId: string): Promise<boolean> {
     if (memberId === userId) {
       throw new AppError('VALIDATION_FAILED', 'You cannot block yourself', [
         { field: 'memberId', message: 'memberId must not be you' },
@@ -73,12 +86,14 @@ export class UserBlocks {
       return true;
     });
     if (blocked) this.logger.log({ event: 'room-action', userId, action: 'block' });
+    return blocked;
   }
 
-  async unblock(userId: string, memberId: string): Promise<void> {
+  async unblock(userId: string, memberId: string): Promise<boolean> {
     const { count } = await this.prisma.userBlock.deleteMany({
       where: { userId, blockedUserId: memberId },
     });
     if (count > 0) this.logger.log({ event: 'room-action', userId, action: 'unblock' });
+    return count > 0;
   }
 }

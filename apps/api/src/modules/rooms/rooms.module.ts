@@ -12,12 +12,14 @@ import { BlocksController } from './blocks.controller.js';
 import { IceServersProvider } from './ice-servers.js';
 import { RoomsController } from './rooms.controller.js';
 import { RoomsService } from './rooms.service.js';
+import { VoicePeers } from './voice-peers.js';
 
 @Module({
   imports: [AuthModule, CatalogModule, ReportsModule, UsersModule],
   controllers: [RoomsController, BlocksController],
   providers: [
     RoomsService,
+    VoicePeers,
     RateLimiter,
     prismaProvider,
     redisProvider,

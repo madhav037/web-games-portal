@@ -6010,7 +6010,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description NOT_ROOM_MEMBER, or REMOVED_FROM_ROOM for a removed member */
+            /** @description NOT_ROOM_MEMBER, or REMOVED_FROM_ROOM for a removed member, or CHAT_SUSPENDED while chat is paused or removed for the Account; `details` holds `until` with the end of a pause */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6289,7 +6289,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Neither Account sees the other's messages in any room; the blocked Account is not told. Blocking again changes nothing */
+            /** @description Neither Account sees the other's messages or connects to the other in Voice in any room; the blocked Account is not told. Blocking again changes nothing */
             204: {
                 headers: {
                     [name: string]: unknown;

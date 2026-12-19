@@ -70,6 +70,12 @@ export class VoiceMesh {
     if (this.peers.delete(memberId)) this.changed();
   }
 
+  keepOnly(memberIds: string[]): void {
+    for (const memberId of [...this.peers.keys()]) {
+      if (!memberIds.includes(memberId)) this.drop(memberId);
+    }
+  }
+
   setMicOff(off: boolean): void {
     this.micOff = off;
     for (const track of this.options.stream.getAudioTracks()) track.enabled = !off;
