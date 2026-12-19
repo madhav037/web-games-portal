@@ -8,6 +8,7 @@ export type Room = Schemas['Room'];
 export type CreatedRoom = Schemas['CreatedRoom'];
 export type RoomStatus = Schemas['RoomStatus'];
 export type RoomMember = Schemas['RoomMember'];
+export type ChatAccess = Schemas['ChatAccess'];
 
 export function createRoomsApiClient(options: ClientOptions) {
   const client = createClient<paths>(options);

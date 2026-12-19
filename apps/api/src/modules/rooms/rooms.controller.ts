@@ -13,6 +13,7 @@ import {
   Res,
 } from '@nestjs/common';
 import {
+  ApiAcceptedResponse,
   ApiBadRequestResponse,
   ApiConflictResponse,
   ApiCreatedResponse,
@@ -34,6 +35,7 @@ import { signedInAccount } from '../auth/signed-in.js';
 import {
   type ChatMessageDto,
   ChatMessagePage,
+  CreateChatReportBody,
   ChatMessageResponse,
   CreateRoomBody,
   type CreatedRoomDto,
@@ -61,6 +63,13 @@ const notMember = {
   description: 'NOT_ROOM_MEMBER, or REMOVED_FROM_ROOM for a removed member',
   type: ErrorResponse,
 };
+const suspendedText =
+  'CHAT_SUSPENDED while chat is paused or removed for the Account; `details` holds `until` with the end of a pause';
+const suspended = { description: suspendedText, type: ErrorResponse };
+const notMemberOrSuspended = {
+  description: `${notMember.description}, or ${suspendedText}`,
+  type: ErrorResponse,
+};
 
 @Controller()
 @ApiDefaultResponse({ description: 'Error', type: ErrorResponse })
@@ -82,6 +91,7 @@ export class RoomsController {
     description: 'GAME_NOT_FOUND for an unknown or Hidden Game',
     type: ErrorResponse,
   })
+  @ApiForbiddenResponse(suspended)
   @ApiTooManyRequestsResponse(rateLimited('10 rooms an hour'))
   async create(
     @Body() body: CreateRoomBody,
@@ -127,7 +137,10 @@ export class RoomsController {
   @ApiUnauthorizedResponse(notSignedIn)
   @ApiNotFoundResponse(roomNotFound)
   @ApiConflictResponse({ description: 'CHAT_NAME_REQUIRED or ROOM_FULL', type: ErrorResponse })
-  @ApiForbiddenResponse({ description: 'REMOVED_FROM_ROOM', type: ErrorResponse })
+  @ApiForbiddenResponse({
+    description: `REMOVED_FROM_ROOM, or ${suspendedText}`,
+    type: ErrorResponse,
+  })
   @ApiGoneResponse({ description: 'ROOM_CLOSED', type: ErrorResponse })
   @ApiTooManyRequestsResponse(rateLimited('30 joins an hour'))
   async join(
@@ -208,7 +221,7 @@ export class RoomsController {
   })
   @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
   @ApiUnauthorizedResponse(notSignedIn)
-  @ApiForbiddenResponse(notMember)
+  @ApiForbiddenResponse(notMemberOrSuspended)
   @ApiNotFoundResponse(roomNotFound)
   @ApiConflictResponse({ description: 'CHAT_NAME_REQUIRED', type: ErrorResponse })
   @ApiGoneResponse({ description: 'ROOM_CLOSED', type: ErrorResponse })
@@ -235,7 +248,7 @@ export class RoomsController {
     type: RealtimeTicketResponse,
   })
   @ApiUnauthorizedResponse(notSignedIn)
-  @ApiForbiddenResponse(notMember)
+  @ApiForbiddenResponse(notMemberOrSuspended)
   @ApiNotFoundResponse(roomNotFound)
   @ApiGoneResponse({ description: 'ROOM_CLOSED', type: ErrorResponse })
   async ticket(
@@ -245,6 +258,38 @@ export class RoomsController {
   ): Promise<RealtimeTicketDto> {
     const { userId } = await signedInAccount(this.sessions, request, response);
     return this.rooms.ticket(userId, code);
+  }
+
+  @Post('rooms/:code/reports')
+  @HttpCode(202)
+  @Header('Cache-Control', 'private, no-store')
+  @ApiAcceptedResponse({
+    description:
+      'The report is stored with a copy of the messages before it; a repeat of an open report changes nothing',
+  })
+  @ApiBadRequestResponse({
+    description: 'VALIDATION_FAILED, also for reporting yourself',
+    type: ErrorResponse,
+  })
+  @ApiUnauthorizedResponse(notSignedIn)
+  @ApiForbiddenResponse({
+    description: 'NOT_ROOM_MEMBER for an Account that never joined the room',
+    type: ErrorResponse,
+  })
+  @ApiNotFoundResponse({
+    description:
+      'ROOM_NOT_FOUND, or REPORT_TARGET_NOT_FOUND for a member or message not of this room',
+    type: ErrorResponse,
+  })
+  @ApiTooManyRequestsResponse(rateLimited('10 reports an hour'))
+  async report(
+    @Param('code') code: string,
+    @Body() body: CreateChatReportBody,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<void> {
+    const { userId } = await signedInAccount(this.sessions, request, response);
+    await this.rooms.report(userId, code, body);
   }
 
   @Put('me/chat-name')

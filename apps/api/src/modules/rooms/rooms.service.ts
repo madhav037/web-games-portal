@@ -8,12 +8,16 @@ import { Page } from '../../common/page.js';
 import { type RateLimit, RateLimiter } from '../../common/rate-limiter.js';
 import { insertWithFreshCode, normaliseShortCode } from '../../common/short-code.js';
 import { CatalogService } from '../catalog/catalog.service.js';
+import { type ChatReportEvidence, ReportsService } from '../reports/reports.service.js';
+import { ChatAccessService } from '../users/chat-access.service.js';
+import { blockedEitherWay, notBlockedEitherWay, UserBlocks } from '../users/user-blocks.service.js';
 import { UsersService } from '../users/users.service.js';
 import { checkMessage, isSafeChatName } from './message-safety.js';
 import { RealtimeChannel } from './realtime-channel.js';
 import { activeMember, RoomDepartures } from './room-departures.js';
 import type {
   ChatMessageDto,
+  CreateChatReportBody,
   CreatedRoomDto,
   ListChatMessagesQuery,
   RealtimeTicketDto,
@@ -26,6 +30,8 @@ export const roomCapacity = 8;
 const messageLimit: RateLimit = { name: 'room-message', max: 5, windowSeconds: 10 };
 const creationLimit: RateLimit = { name: 'room-create', max: 10, windowSeconds: 3600 };
 const joinLimit: RateLimit = { name: 'room-join', max: 30, windowSeconds: 3600 };
+const reportLimit: RateLimit = { name: 'chat-report', max: 10, windowSeconds: 3600 };
+const evidenceLength = 20;
 
 type RoomAction = 'create' | 'join' | 'message' | 'leave' | 'remove';
 
@@ -45,9 +51,13 @@ export class RoomsService implements OnModuleDestroy {
     private readonly realtime: RealtimeChannel,
     private readonly rateLimiter: RateLimiter,
     private readonly departures: RoomDepartures,
+    private readonly reports: ReportsService,
+    private readonly blocks: UserBlocks,
+    private readonly chatAccess: ChatAccessService,
   ) {}
 
   async create(userId: string, gameSlug: string): Promise<CreatedRoomDto> {
+    await this.chatAccess.ensureChatAllowed(userId);
     await this.rateLimiter.hit(creationLimit, userId);
     const gameId = await this.catalog.activeGameId(gameSlug);
     const room = await insertWithFreshCode((code) =>
@@ -67,7 +77,7 @@ export class RoomsService implements OnModuleDestroy {
 
   async status(userId: string, typedCode: string): Promise<RoomStatusDto> {
     const room = await this.find(typedCode);
-    const [own, active, chatName, gameSlug] = await Promise.all([
+    const [own, active, chatName, gameSlug, chatAccess] = await Promise.all([
       this.prisma.roomMember.findUnique({
         where: { roomId_userId: { roomId: room.id, userId } },
         select: { leftAt: true, removedAt: true },
@@ -79,9 +89,13 @@ export class RoomsService implements OnModuleDestroy {
       }),
       this.users.chatName(userId),
       this.catalog.gameSlug(room.gameId),
+      this.chatAccess.access(userId),
     ]);
     const member = own !== null && own.leftAt === null && own.removedAt === null;
-    const names = member ? await this.users.chatNames(active.map((row) => row.userId)) : new Map();
+    const ids = active.map((row) => row.userId);
+    const [names, blocked] = member
+      ? await Promise.all([this.users.chatNames(ids), this.blocks.blockedAmong(userId, ids)])
+      : [new Map<string, string>(), new Set<string>()];
     return {
       code: room.code,
       gameSlug,
@@ -99,15 +113,18 @@ export class RoomsService implements OnModuleDestroy {
                 chatName: name,
                 owner: memberId === room.ownerUserId,
                 you: memberId === userId,
+                blocked: blocked.has(memberId),
               },
             ]
           : [];
       }),
+      chatAccess,
     };
   }
 
   async join(userId: string, typedCode: string): Promise<RoomStatusDto> {
     const room = await this.find(typedCode);
+    await this.chatAccess.ensureChatAllowed(userId);
     await this.rateLimiter.hit(joinLimit, userId);
     const joined = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM rooms WHERE id = ${room.id}::uuid FOR UPDATE`;
@@ -145,6 +162,7 @@ export class RoomsService implements OnModuleDestroy {
   }
 
   async send(userId: string, typedCode: string, text: string): Promise<ChatMessageDto> {
+    await this.chatAccess.ensureChatAllowed(userId);
     const room = await this.openMemberRoom(userId, typedCode);
     const chatName = await this.users.chatName(userId);
     if (!chatName) throw new AppError('CHAT_NAME_REQUIRED', 'Pick a chat name first');
@@ -169,7 +187,17 @@ export class RoomsService implements OnModuleDestroy {
     ]);
     const message = { id: stored.id, memberId: userId, chatName, body, sentAt: stored.createdAt };
     this.logAction(userId, room.id, 'message');
-    await this.realtime.publish({ v: 1, type: 'message', roomId: room.id, message });
+    const hiddenFrom = await this.prisma.roomMember.findMany({
+      where: { roomId: room.id, ...activeMember, user: blockedEitherWay(userId) },
+      select: { userId: true },
+    });
+    await this.realtime.publish({
+      v: 1,
+      type: 'message',
+      roomId: room.id,
+      message,
+      hiddenFrom: hiddenFrom.map((member) => member.userId),
+    });
     return message;
   }
 
@@ -180,7 +208,12 @@ export class RoomsService implements OnModuleDestroy {
   ): Promise<Page<ChatMessageDto>> {
     const room = await this.memberRoom(userId, typedCode);
     const rows = await this.prisma.chatMessage.findMany({
-      where: { roomId: room.id, id: { lt: before, gt: after } },
+      where: {
+        roomId: room.id,
+        id: { lt: before, gt: after },
+        hiddenAt: null,
+        user: notBlockedEitherWay(userId),
+      },
       orderBy: { id: 'desc' },
       take: limit + 1,
       select: { id: true, userId: true, body: true, createdAt: true },
@@ -233,7 +266,69 @@ export class RoomsService implements OnModuleDestroy {
     await this.realtime.publish({ v: 1, type: 'member-removed', roomId: room.id, memberId });
   }
 
+  async report(
+    userId: string,
+    typedCode: string,
+    { memberId, messageId, reason }: CreateChatReportBody,
+  ): Promise<void> {
+    const room = await this.find(typedCode);
+    const everJoined = await this.prisma.roomMember.findUnique({
+      where: { roomId_userId: { roomId: room.id, userId } },
+      select: { roomId: true },
+    });
+    if (!everJoined) throw new AppError('NOT_ROOM_MEMBER', 'Join the room first');
+    if (memberId === userId) {
+      throw new AppError('VALIDATION_FAILED', 'You cannot report yourself', [
+        { field: 'memberId', message: 'memberId must not be you' },
+      ]);
+    }
+    await this.rateLimiter.hit(reportLimit, userId);
+    const created = await this.prisma.$transaction(async (tx) => {
+      const [target, message] = await Promise.all([
+        tx.roomMember.findUnique({
+          where: { roomId_userId: { roomId: room.id, userId: memberId } },
+          select: { roomId: true },
+        }),
+        messageId === undefined
+          ? null
+          : tx.chatMessage.findFirst({
+              where: { id: messageId, roomId: room.id, userId: memberId },
+              select: { id: true },
+            }),
+      ]);
+      if (!target || (messageId !== undefined && !message)) {
+        throw new AppError('REPORT_TARGET_NOT_FOUND', 'Nothing to report there');
+      }
+      const lines = await tx.chatMessage.findMany({
+        where: { roomId: room.id, id: { lte: messageId } },
+        orderBy: { id: 'desc' },
+        take: evidenceLength,
+        select: { id: true, userId: true, body: true, createdAt: true, hiddenAt: true },
+      });
+      const names = await this.users.chatNames([...new Set(lines.map((line) => line.userId))]);
+      const evidence: ChatReportEvidence[] = lines.reverse().map((line) => ({
+        messageId: line.id,
+        memberId: line.userId,
+        chatName: names.get(line.userId) ?? '',
+        body: line.body,
+        sentAt: line.createdAt.toISOString(),
+        reported: line.id === messageId,
+        hidden: line.hiddenAt !== null,
+      }));
+      return this.reports.createChatReport(tx, {
+        roomId: room.id,
+        messageId: messageId ?? null,
+        reportedUserId: memberId,
+        reporterUserId: userId,
+        reason,
+        evidence,
+      });
+    });
+    if (created) this.logger.log({ event: 'chat-report', userId, roomId: room.id, reason });
+  }
+
   async ticket(userId: string, typedCode: string): Promise<RealtimeTicketDto> {
+    await this.chatAccess.ensureChatAllowed(userId);
     const room = await this.openMemberRoom(userId, typedCode);
     const ticket = randomBytes(32).toString('base64url');
     await this.realtime.storeTicket(ticket, { roomId: room.id, userId });

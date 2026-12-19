@@ -176,7 +176,23 @@ _Avoid_: Username, nickname, display name, handle
 
 **Mute**:
 Hiding one Member's messages for yourself only, kept in your browser. The Member is not told and nothing changes for anyone else.
-_Avoid_: Block (that stops contact and arrives with reporting), ignore, silence
+_Avoid_: Block (that hides messages both ways, in every room), ignore, silence
+
+**Block**:
+Stopping messages between your Account and another Account in every Friend room, both ways: neither sees the other's messages from then on. The blocked Account is not told, and either can still join a room. Undone from the member list or the account page.
+_Avoid_: Mute (that hides one Member for you, in one room, in this browser), ban, ignore
+
+**Chat report**:
+A Member telling us about a message or another Member in a Friend room, by picking one of a few fixed reasons. Unlike a Report about a Game it records who reported whom and keeps a copy of the room's messages around it as evidence, and it goes to the admin panel's Chat reports queue. A Chat report never sanctions anyone by itself.
+_Avoid_: Flag, complaint, Report (that one is about a Game)
+
+**Strike**:
+An Admin's decision that a Chat report was right. It hides the reported messages for everyone and moves the Account one rung down the ladder: chat paused for 24 hours, then for 7 days, then Chat access removed, counting Strikes in the last 180 days.
+_Avoid_: Warning, point, ban
+
+**Chat access**:
+Whether an Account may create, join and chat in Friend rooms: normal, paused until a set time, or removed until an Admin restores it. Losing it never stops the Account playing Games.
+_Avoid_: Chat ban, mute, suspension (in UI copy say "chat is paused")
 
 ### Trust and legal
 
@@ -195,11 +211,11 @@ _Avoid_: Support email, contact form, inbox
 ### Running the site
 
 **Admin**:
-An Account the owner has given the admin role from the server, which may open the admin panel after a second check with an authenticator app. An Admin can hide and show Games, feature them, mark Same-screen 2-player Games, replace a Game's description and how-to-play text with our own, and resolve Reports; every change is recorded in the action log.
+An Account the owner has given the admin role from the server, which may open the admin panel after a second check with an authenticator app. An Admin can hide and show Games, feature them, mark Same-screen 2-player Games, replace a Game's description and how-to-play text with our own, resolve Reports, and decide Chat reports (dismiss, give a Strike, hide a message, remove or restore Chat access, reset a Chat name); every change is recorded in the action log.
 _Avoid_: Moderator, editor, staff, superuser
 
 **Action log**:
-The record of every change an Admin made: which Admin, what they did, to which Game, and when. It holds no text, email or before-and-after copy.
+The record of every change an Admin made: which Admin, what they did, to which Game or Account, and when. It holds no text, email or before-and-after copy.
 _Avoid_: Audit trail, history (that is a Player's Recently played)
 
 **Quality gate**:

@@ -52,3 +52,12 @@ export function departedMember(event: RoomEvent): string | null {
   const { memberId } = event as RoomEvent & { memberId?: unknown };
   return departures.has(event.type) && typeof memberId === 'string' ? memberId : null;
 }
+
+export function hiddenFrom(event: RoomEvent): { relayed: RoomEvent; skipped: string[] } {
+  const { hiddenFrom: listed, ...relayed } = event as RoomEvent & { hiddenFrom?: unknown };
+  const skipped =
+    event.type === 'message' && Array.isArray(listed)
+      ? listed.filter((id): id is string => typeof id === 'string')
+      : [];
+  return { relayed, skipped };
+}

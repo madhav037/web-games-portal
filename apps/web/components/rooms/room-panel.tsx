@@ -1,11 +1,20 @@
 'use client';
 
 import { ApiError } from '@wgp/api-contract/api-error';
-import type { RoomStatus } from '@wgp/api-contract/rooms';
-import { Crown, LogOut, Users } from 'lucide-react';
-import { type FormEvent, useCallback, useEffect, useId, useState } from 'react';
+import type { ChatAccess, RoomMember, RoomStatus } from '@wgp/api-contract/rooms';
+import { ArrowLeft, Ban, Crown, Ellipsis, Flag, LogOut, MessageCircle, Users } from 'lucide-react';
+import {
+  type FormEvent,
+  type KeyboardEvent,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+} from 'react';
 import { forgetSignedIn } from '../../lib/account';
 import { rememberAfterSignIn } from '../../lib/after-sign-in';
+import { suspendedAccess } from '../../lib/chat-access';
 import { roomChatApi } from '../../lib/room-chat-api';
 import { mutedIn, roomMutes, toggleMute } from '../../lib/room-mutes';
 import { roomsApi } from '../../lib/rooms-api';
@@ -16,10 +25,12 @@ import { useSignedIn } from '../../lib/use-signed-in';
 import { useSignInSheet } from '../account/use-sign-in-sheet';
 import { Button } from '../ui/button';
 import { Field, fieldClassName } from '../ui/field';
+import { ChatAccessNotice, chatAccessTitle } from './chat-access-notice';
 import { ChatSurface } from './chat-surface';
 import { InviteSheet } from './invite-sheet';
 import { OpeningRoom, PanelFrame } from './panel-frame';
 import { PlayWithFriendsButton } from './play-with-friends-button';
+import { ReportView, type ReportTarget } from './report-view';
 import { type Departure, RoomChat } from './room-chat';
 import { roomPanelMarker } from './room-panel-marker';
 
@@ -32,6 +43,7 @@ type View =
   | { name: 'guest' }
   | { name: 'chat-name' }
   | { name: 'room'; room: RoomStatus }
+  | { name: 'suspended'; access: ChatAccess }
   | { name: 'notice'; notice: Notice };
 
 const notices = {
@@ -74,6 +86,7 @@ const noticeFor = (error: unknown): Notice =>
     : unreachable;
 
 function settledView(room: RoomStatus): View | null {
+  if (room.chatAccess.state !== 'ok') return { name: 'suspended', access: room.chatAccess };
   if (room.removed) return { name: 'notice', notice: notices.REMOVED_FROM_ROOM };
   if (room.status === 'closed') return { name: 'notice', notice: notices.ROOM_CLOSED };
   if (room.member && room.chatName) return { name: 'room', room };
@@ -99,7 +112,10 @@ export function RoomPanel({ code, gameSlug }: { code: string; gameSlug: string }
           forgetSignedIn(deviceStorage());
           return setView({ name: 'guest' });
         }
-        setView({ name: 'notice', notice: noticeFor(error) });
+        const access = suspendedAccess(error);
+        setView(
+          access ? { name: 'suspended', access } : { name: 'notice', notice: noticeFor(error) },
+        );
       }
     },
     [code],
@@ -122,8 +138,20 @@ export function RoomPanel({ code, gameSlug }: { code: string; gameSlug: string }
   }, [code]);
 
   const depart = useCallback(
-    (how: Departure) => setView({ name: 'notice', notice: departures[how] }),
-    [],
+    async (how: Departure) => {
+      const access = await roomsApi()
+        .getRoomStatus(code)
+        .then(
+          ({ chatAccess }) => chatAccess,
+          () => undefined,
+        );
+      setView(
+        access && access.state !== 'ok'
+          ? { name: 'suspended', access }
+          : { name: 'notice', notice: departures[how] },
+      );
+    },
+    [code],
   );
 
   return (
@@ -135,7 +163,7 @@ export function RoomPanel({ code, gameSlug }: { code: string; gameSlug: string }
           view={view}
           onEnter={() => void enter()}
           onMembersChanged={() => void refreshMembers()}
-          onDeparted={depart}
+          onDeparted={(how) => void depart(how)}
         />
       </ChatSurface>
       <InviteSheet code={code} />
@@ -161,6 +189,13 @@ function RoomView({
   if (view.name === 'loading') return <OpeningRoom marker={roomPanelMarker} />;
   if (view.name === 'guest') return <GuestCard code={code} />;
   if (view.name === 'chat-name') return <ChatNameForm onSaved={onEnter} />;
+  if (view.name === 'suspended') {
+    return (
+      <PanelFrame title={chatAccessTitle(view.access)} marker={roomPanelMarker}>
+        <ChatAccessNotice access={view.access} />
+      </PanelFrame>
+    );
+  }
   if (view.name === 'notice') {
     const { title, line, next } = view.notice;
     return (
@@ -287,46 +322,154 @@ function Room({
   onMembersChanged: () => void;
   onDeparted: (how: Departure) => void;
 }) {
-  const [showMembers, setShowMembers] = useState(false);
+  const [tab, setTab] = useState<RoomTab>('chat');
+  const [reporting, setReporting] = useState<ReportTarget>();
   const muted = mutedIn(useDeviceList(roomMutes) ?? [], code);
-  const membersId = useId();
+  const blocked = useMemo(
+    () => new Set(room.members.filter((member) => member.blocked).map((member) => member.memberId)),
+    [room.members],
+  );
+  const hidden = useMemo(() => new Set([...muted, ...blocked]), [muted, blocked]);
+  const tabsId = useId();
+
+  const setBlock = async (memberId: string, block: boolean) => {
+    try {
+      const api = roomChatApi();
+      await (block ? api.blockMember(memberId) : api.unblockMember(memberId));
+      onMembersChanged();
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   return (
     <PanelFrame
-      title="Room chat"
-      subtitle={`${room.members.length} of ${roomCapacity} in this room`}
+      title={
+        reporting
+          ? `Report ${reporting.chatName}${reporting.message ? '’s message' : ''}`
+          : 'Room chat'
+      }
+      subtitle={reporting ? undefined : `${room.members.length} of ${roomCapacity} in this room`}
       marker={roomPanelMarker}
       action={
-        <Button
-          variant="icon"
-          tone="outline"
-          aria-label="Members"
-          aria-expanded={showMembers}
-          aria-controls={membersId}
-          onClick={() => setShowMembers((shown) => !shown)}
-        >
-          <Users size={20} strokeWidth={2.5} aria-hidden="true" />
-        </Button>
+        reporting ? (
+          <Button
+            variant="icon"
+            tone="outline"
+            aria-label="Back to chat"
+            onClick={() => setReporting(undefined)}
+          >
+            <ArrowLeft size={20} strokeWidth={2.5} aria-hidden="true" />
+          </Button>
+        ) : null
       }
     >
-      <div id={membersId} hidden={!showMembers} className="grid gap-3.5">
+      {reporting ? (
+        <ReportView
+          key={reporting.message?.id ?? reporting.memberId}
+          code={code}
+          target={reporting}
+          blocked={blocked.has(reporting.memberId)}
+          onBlock={() => setBlock(reporting.memberId, true)}
+          onDone={() => setReporting(undefined)}
+        />
+      ) : (
+        <RoomTabs id={tabsId} tab={tab} count={room.members.length} onPick={setTab} />
+      )}
+      <div
+        id={`${tabsId}-friends`}
+        role="tabpanel"
+        aria-labelledby={`${tabsId}-friends-tab`}
+        hidden={tab !== 'friends' || reporting !== undefined}
+        className="grid gap-3.5"
+      >
         <MemberList
           code={code}
           room={room}
           muted={muted}
           onMembersChanged={onMembersChanged}
+          onBlock={setBlock}
+          onReport={(member) => {
+            setTab('chat');
+            setReporting(member);
+          }}
           onLeft={() => onDeparted('member-left')}
         />
       </div>
-      <div hidden={showMembers} className="grid gap-3.5">
+      <div
+        id={`${tabsId}-chat`}
+        role="tabpanel"
+        aria-labelledby={`${tabsId}-chat-tab`}
+        hidden={tab !== 'chat' || reporting !== undefined}
+        className="grid gap-3.5"
+      >
         <RoomChat
           code={code}
           me={room.members.find((member) => member.you)?.memberId}
-          muted={muted}
+          muted={hidden}
           onMembersChanged={onMembersChanged}
           onDeparted={onDeparted}
+          onReport={(message) =>
+            setReporting({ memberId: message.memberId, chatName: message.chatName, message })
+          }
         />
       </div>
     </PanelFrame>
+  );
+}
+
+type RoomTab = 'chat' | 'friends';
+
+function RoomTabs({
+  id,
+  tab,
+  count,
+  onPick,
+}: {
+  id: string;
+  tab: RoomTab;
+  count: number;
+  onPick: (tab: RoomTab) => void;
+}) {
+  const tabs = [
+    { name: 'chat', label: 'Chat', icon: MessageCircle },
+    { name: 'friends', label: 'Friends', icon: Users },
+  ] as const;
+
+  const step = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const next = tab === 'chat' ? 'friends' : 'chat';
+    onPick(next);
+    document.getElementById(`${id}-${next}-tab`)?.focus();
+  };
+
+  return (
+    <div
+      role="tablist"
+      aria-label="Room"
+      onKeyDown={step}
+      className="flex gap-1 border-b-line border-skeleton pb-1.5"
+    >
+      {tabs.map(({ name, label, icon: TabIcon }) => (
+        <button
+          key={name}
+          id={`${id}-${name}-tab`}
+          type="button"
+          role="tab"
+          aria-selected={tab === name}
+          aria-controls={`${id}-${name}`}
+          tabIndex={tab === name ? 0 : -1}
+          onClick={() => onPick(name)}
+          className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full font-display text-base font-bold whitespace-nowrap aria-selected:bg-bar aria-selected:text-white"
+        >
+          <TabIcon size={18} strokeWidth={2.5} aria-hidden="true" />
+          {label}
+          {name === 'friends' ? <span>{count}</span> : null}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -335,15 +478,21 @@ function MemberList({
   room,
   muted,
   onMembersChanged,
+  onBlock,
+  onReport,
   onLeft,
 }: {
   code: string;
   room: RoomStatus;
   muted: ReadonlySet<string>;
   onMembersChanged: () => void;
+  onBlock: (memberId: string, block: boolean) => Promise<boolean>;
+  onReport: (member: RoomMember) => void;
   onLeft: () => void;
 }) {
   const [confirming, setConfirming] = useState<string>();
+  const [opened, setOpened] = useState<string>();
+  const moreId = useId();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
 
@@ -373,6 +522,16 @@ function MemberList({
     }
   };
 
+  const block = (member: RoomMember, blocking: boolean) =>
+    act(
+      async () => {
+        if (!(await onBlock(member.memberId, blocking))) throw new Error('not saved');
+      },
+      `Couldn't ${blocking ? 'block' : 'unblock'} ${member.chatName}, try again.`,
+    );
+
+  const blockedNames = room.members.filter((member) => member.blocked).map((m) => m.chatName);
+
   const leave = async () => {
     if (await act(() => roomChatApi().leaveRoom(code), "Couldn't leave the room, try again.")) {
       onLeft();
@@ -382,7 +541,8 @@ function MemberList({
   return (
     <>
       <p className="text-sm text-soft">
-        Mute hides someone&apos;s messages for you only. Only the room owner can remove someone.
+        Mute hides someone here, on this device. Block hides their messages from you and yours from
+        them, in every room. Nobody is told. Only the room owner can remove someone.
       </p>
       {failure ? (
         <p role="alert" className="text-sm font-bold">
@@ -406,17 +566,47 @@ function MemberList({
                     Owner
                   </span>
                 ) : null}
+                {member.blocked ? (
+                  <span className="inline-flex items-center gap-1 rounded-sm bg-skeleton px-1.5 font-sans text-xs font-extrabold text-soft">
+                    <Ban size={14} strokeWidth={2.5} aria-hidden="true" />
+                    Blocked
+                  </span>
+                ) : null}
               </span>
-              {member.you ? null : (
+              {member.you ? null : member.blocked ? (
                 <Button
                   variant="outline"
                   size="sm"
-                  aria-pressed={muted.has(member.memberId)}
-                  onClick={() => toggleMute(deviceStorage(), code, member.memberId)}
+                  disabled={busy}
+                  onClick={() => void block(member, false)}
                 >
-                  {muted.has(member.memberId) ? 'Muted' : 'Mute'}
-                  <span className="sr-only"> {member.chatName}</span>
+                  Unblock<span className="sr-only"> {member.chatName}</span>
                 </Button>
+              ) : (
+                <>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    aria-pressed={muted.has(member.memberId)}
+                    onClick={() => toggleMute(deviceStorage(), code, member.memberId)}
+                  >
+                    {muted.has(member.memberId) ? 'Muted' : 'Mute'}
+                    <span className="sr-only"> {member.chatName}</span>
+                  </Button>
+                  <Button
+                    variant="icon"
+                    aria-label={`More for ${member.chatName}`}
+                    aria-expanded={opened === member.memberId}
+                    aria-controls={`${moreId}-${member.memberId}`}
+                    onClick={() =>
+                      setOpened((shown) =>
+                        shown === member.memberId ? undefined : member.memberId,
+                      )
+                    }
+                  >
+                    <Ellipsis size={20} strokeWidth={2.5} aria-hidden="true" />
+                  </Button>
+                </>
               )}
               {room.owner && !member.you ? (
                 <Button
@@ -428,6 +618,30 @@ function MemberList({
                 </Button>
               ) : null}
             </span>
+            {opened === member.memberId && !member.you && !member.blocked ? (
+              <div
+                id={`${moreId}-${member.memberId}`}
+                className="grid justify-items-start gap-2 rounded-md bg-ground p-3"
+              >
+                <Button variant="outline" size="sm" onClick={() => onReport(member)}>
+                  <Flag size={18} strokeWidth={2.5} aria-hidden="true" />
+                  Report {member.chatName}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => void block(member, true)}
+                >
+                  <Ban size={18} strokeWidth={2.5} aria-hidden="true" />
+                  Block {member.chatName}
+                </Button>
+                <p className="text-sm text-soft">
+                  Block hides {member.chatName}&rsquo;s messages from you and yours from{' '}
+                  {member.chatName}, in every room. {member.chatName} isn&rsquo;t told.
+                </p>
+              </div>
+            ) : null}
             {confirming === member.memberId ? (
               <div
                 role="group"
@@ -456,6 +670,11 @@ function MemberList({
           </li>
         ))}
       </ul>
+      {blockedNames.map((name) => (
+        <p key={name} className="text-sm text-soft">
+          {name}&apos;s messages are hidden because you blocked {name}.
+        </p>
+      ))}
       <span>
         <Button variant="text" disabled={busy} onClick={() => void leave()}>
           <LogOut size={18} strokeWidth={2.5} aria-hidden="true" />

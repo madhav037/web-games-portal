@@ -1,6 +1,7 @@
-import type { GameStatus, HiddenReason } from '@wgp/api-contract/admin';
+import type { ChatAccess, GameStatus, HiddenReason } from '@wgp/api-contract/admin';
 import { statusReason } from '../../lib/admin';
 import { Icon } from '../ui/icon';
+import { formatChatPauseEnd } from '../../lib/chat-access';
 
 const looks: Record<GameStatus, string> = {
   active: 'border-ink bg-panel text-ink',
@@ -37,6 +38,25 @@ export function FlagPill({ label, title }: { label: string; title: string }) {
     <span title={title} className={`${pillClassName} border-ink bg-sun text-on-brand`}>
       <span aria-hidden="true">{label}</span>
       <span className="sr-only">{title}</span>
+    </span>
+  );
+}
+
+export function ChatAccessPill({ access }: { access: ChatAccess }) {
+  if (access.state === 'removed') {
+    return <span className={`${pillClassName} ${looks.hidden}`}>Chat removed</span>;
+  }
+  if (access.state === 'paused' && access.until) {
+    return (
+      <span className={`${pillClassName} border-on-brand bg-sun text-on-brand`}>
+        Paused until <time dateTime={access.until}>{formatChatPauseEnd(access.until)}</time>
+      </span>
+    );
+  }
+  return (
+    <span className={`${pillClassName} ${looks.active}`}>
+      <Icon name="check" size={16} className="text-safe" />
+      Chat on
     </span>
   );
 }

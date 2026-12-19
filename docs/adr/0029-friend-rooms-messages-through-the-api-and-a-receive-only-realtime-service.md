@@ -45,15 +45,18 @@ The chat panel, the Socket.IO client and (later) voice load through dynamic impo
 
 Rooms stay off (`FRIEND_ROOMS=off`, the default) until every item is done, in this order:
 
-1. [ ] **Report and block in rooms** (spec #182) is merged into `main`. Technical design §13.2 makes report, block and the moderation queue required before release, and spec 21 does not build them.
+1. [ ] **Report and block in rooms** (spec #182) is merged into `main`. Technical design §13.2 makes report, block and the moderation queue required before release; spec 21 does not build them, and #182 does (tickets #183–#189).
 2. [ ] The provisional decisions on #172, and the build decisions in the done comments of #174–#179, are answered (keep or change), and this ADR's status is updated from the answers.
-3. [ ] `obscenity` is kept (§5), or replaced and its replacement recorded here.
-4. [ ] The production path for `realtime` is routed: the `realtime` container runs in production and the Cloudflare Tunnel routes its path (hosting spec #158 and its build follow-up), with WebSockets allowed.
-5. [ ] On the production `realtime`: `WEB_ORIGIN` is the site's origin (`https://<our domain>`), and `REDIS_URL` points at the same Redis as the API. Alloy scrapes its `METRICS_PORT` (`infra/monitoring/alloy/config.alloy` does not list `realtime` yet).
-6. [ ] On the production API: `REALTIME_PUBLIC_URL` is the routed address from step 4 (it may carry a path, such as `https://<our domain>/realtime`; the default `http://localhost:3008` only works locally).
-7. [ ] `FRIEND_ROOMS=on` in the API and in the web app, together, then a smoke test in two browsers: make a room, join it from the link, chat both ways.
+3. [ ] The provisional decisions on #182, the design pick on #183 and the build decisions in the done comments of #184–#188 are answered (keep or change), and ADR 0030's status is updated from the answers.
+4. [ ] `obscenity` is kept (§5), or replaced and its replacement recorded here.
+5. [ ] The production path for `realtime` is routed: the `realtime` container runs in production and the Cloudflare Tunnel routes its path (hosting spec #158 and its build follow-up), with WebSockets allowed.
+6. [ ] On the production `realtime`: `WEB_ORIGIN` is the site's origin (`https://<our domain>`), and `REDIS_URL` points at the same Redis as the API. Alloy scrapes its `METRICS_PORT` (`infra/monitoring/alloy/config.alloy` does not list `realtime` yet).
+7. [ ] On the production API: `REALTIME_PUBLIC_URL` is the routed address from step 5 (it may carry a path, such as `https://<our domain>/realtime`; the default `http://localhost:3008` only works locally).
+8. [ ] The 24-hour chat report alert is imported in Grafana: `infra/monitoring/alerts/chat-reports.yaml` (`ChatReportWaiting`, `infra/monitoring/README.md` §5), with the API's `METRICS_PORT` scraped so `wgp_chat_reports_oldest_open_seconds` arrives, and its email reaches someone who can act within the day.
+9. [ ] At least one admin exists (`pnpm admin:grant <email>` on the server, with `ADMIN_TOTP_KEY` set) and has set up two-factor sign-in, so the Chat reports queue can be worked from the first report.
+10. [ ] `FRIEND_ROOMS=on` in the API and in the web app, together, by the owner (no ticket changes it; the default stays `off`), then a smoke test in two browsers: make a room, join it from the link, chat both ways, report a message from one browser and see it in `/admin/chat-reports`, then dismiss it.
 
-Switching off again is `FRIEND_ROOMS=off` in both; stored rooms and messages stay and `chat-retention` keeps deleting them on time.
+Switching off again is `FRIEND_ROOMS=off` in both; stored rooms, messages, chat reports, blocks and strikes stay, `chat-retention` keeps deleting them on time, and the admin Chat reports queue stays open for reports already made.
 
 ## Considered options
 

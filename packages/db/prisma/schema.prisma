@@ -80,10 +80,10 @@ enum ReportStatus {
 }
 
 model Feed {
-  id        String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  name      String        @unique
-  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  id              String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name            String           @unique
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
   games           Game[]
   syncRuns        FeedSyncRun[]
   healthCheckRuns HealthCheckRun[]
@@ -92,45 +92,45 @@ model Feed {
 }
 
 model Game {
-  id                  String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  feedId              String           @map("feed_id") @db.Uuid
-  feed                Feed             @relation(fields: [feedId], references: [id], onDelete: Restrict)
-  feedGameId          String           @map("feed_game_id")
-  slug                String           @unique
-  title               String
-  description         String?
-  howToPlay           String?          @map("how_to_play")
-  descriptionOverride String?          @map("description_override")
-  howToPlayOverride   String?          @map("how_to_play_override")
-  orientation         GameOrientation?
-  playsOnPhone        Boolean          @default(false) @map("plays_on_phone")
-  playsOnPc           Boolean          @default(false) @map("plays_on_pc")
-  hasInGamePurchases  Boolean          @default(false) @map("has_in_game_purchases")
-  featured            Boolean          @default(false)
-  sameScreenTwoPlayer Boolean          @default(false) @map("same_screen_two_player")
-  sameScreenTwoPlayerOverride Boolean? @map("same_screen_two_player_override")
-  embedUrl            String           @map("embed_url")
-  thumbnailUrl        String           @map("thumbnail_url")
-  squareThumbnailUrl  String?          @map("square_thumbnail_url")
-  thumbnailKey        String?          @map("thumbnail_key")
-  squareThumbnailKey  String?          @map("square_thumbnail_key")
-  status              GameStatus       @default(active)
-  hiddenReason        HiddenReason?    @map("hidden_reason")
-  publishedAt         DateTime         @map("published_at") @db.Timestamptz
-  createdAt           DateTime         @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt           DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
-  categories          GameCategory[]
-  tags                GameTag[]
-  challenges          Challenge[]
-  rooms               Room[]
-  favorites           Favorite[]
-  playHistory         PlayHistory[]
-  ratings             Rating[]
-  adminActions        AdminAction[]
-  playEvents          PlayEvent[]
-  statsDaily          GameStatsDaily[]
-  healthCheck         GameHealthCheck?
-  reports             Report[]
+  id                          String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  feedId                      String           @map("feed_id") @db.Uuid
+  feed                        Feed             @relation(fields: [feedId], references: [id], onDelete: Restrict)
+  feedGameId                  String           @map("feed_game_id")
+  slug                        String           @unique
+  title                       String
+  description                 String?
+  howToPlay                   String?          @map("how_to_play")
+  descriptionOverride         String?          @map("description_override")
+  howToPlayOverride           String?          @map("how_to_play_override")
+  orientation                 GameOrientation?
+  playsOnPhone                Boolean          @default(false) @map("plays_on_phone")
+  playsOnPc                   Boolean          @default(false) @map("plays_on_pc")
+  hasInGamePurchases          Boolean          @default(false) @map("has_in_game_purchases")
+  featured                    Boolean          @default(false)
+  sameScreenTwoPlayer         Boolean          @default(false) @map("same_screen_two_player")
+  sameScreenTwoPlayerOverride Boolean?         @map("same_screen_two_player_override")
+  embedUrl                    String           @map("embed_url")
+  thumbnailUrl                String           @map("thumbnail_url")
+  squareThumbnailUrl          String?          @map("square_thumbnail_url")
+  thumbnailKey                String?          @map("thumbnail_key")
+  squareThumbnailKey          String?          @map("square_thumbnail_key")
+  status                      GameStatus       @default(active)
+  hiddenReason                HiddenReason?    @map("hidden_reason")
+  publishedAt                 DateTime         @map("published_at") @db.Timestamptz
+  createdAt                   DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                   DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  categories                  GameCategory[]
+  tags                        GameTag[]
+  challenges                  Challenge[]
+  rooms                       Room[]
+  favorites                   Favorite[]
+  playHistory                 PlayHistory[]
+  ratings                     Rating[]
+  adminActions                AdminAction[]
+  playEvents                  PlayEvent[]
+  statsDaily                  GameStatsDaily[]
+  healthCheck                 GameHealthCheck?
+  reports                     Report[]
 
   @@unique([feedId, feedGameId])
   @@index([status, publishedAt])
@@ -200,18 +200,19 @@ model Challenge {
 }
 
 model Room {
-  id            String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  code          String       @unique
-  gameId        String       @map("game_id") @db.Uuid
-  game          Game         @relation(fields: [gameId], references: [id], onDelete: Restrict)
-  ownerUserId   String       @map("owner_user_id") @db.Uuid
-  owner         User         @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
-  lastMessageAt DateTime?    @map("last_message_at") @db.Timestamptz
-  closedAt      DateTime?    @map("closed_at") @db.Timestamptz
-  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+  id            String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  code          String        @unique
+  gameId        String        @map("game_id") @db.Uuid
+  game          Game          @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  ownerUserId   String        @map("owner_user_id") @db.Uuid
+  owner         User          @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
+  lastMessageAt DateTime?     @map("last_message_at") @db.Timestamptz
+  closedAt      DateTime?     @map("closed_at") @db.Timestamptz
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz
   members       RoomMember[]
   messages      ChatMessage[]
+  chatReports   ChatReport[]
 
   @@index([gameId])
   @@index([ownerUserId])
@@ -235,13 +236,14 @@ model RoomMember {
 }
 
 model ChatMessage {
-  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  roomId    String   @map("room_id") @db.Uuid
-  room      Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
-  userId    String   @map("user_id") @db.Uuid
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id        String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  roomId    String    @map("room_id") @db.Uuid
+  room      Room      @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  userId    String    @map("user_id") @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   body      String
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  hiddenAt  DateTime? @map("hidden_at") @db.Timestamptz
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
 
   @@index([roomId, id])
   @@index([userId])
@@ -284,14 +286,16 @@ enum AuthProvider {
 }
 
 model User {
-  id               String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  email            String?        @unique
-  adultConfirmedAt DateTime       @map("adult_confirmed_at") @db.Timestamptz
-  role             UserRole       @default(player)
-  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz
-  deletedAt        DateTime?      @map("deleted_at") @db.Timestamptz
-  chatName         String?        @map("chat_name")
+  id               String             @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  email            String?            @unique
+  adultConfirmedAt DateTime           @map("adult_confirmed_at") @db.Timestamptz
+  role             UserRole           @default(player)
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime           @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt        DateTime?          @map("deleted_at") @db.Timestamptz
+  chatName         String?            @map("chat_name")
+  chatPausedUntil  DateTime?          @map("chat_paused_until") @db.Timestamptz
+  chatRemovedAt    DateTime?          @map("chat_removed_at") @db.Timestamptz
   identities       AuthIdentity[]
   sessions         Session[]
   favorites        Favorite[]
@@ -300,9 +304,16 @@ model User {
   challenges       Challenge[]
   secondFactor     AdminSecondFactor?
   adminActions     AdminAction[]
+  adminActionsOn   AdminAction[]      @relation("AdminActionTarget")
+  chatStrikes      ChatStrike[]       @relation("ChatStrikeUser")
+  chatStrikesGiven ChatStrike[]       @relation("ChatStrikeAdmin")
   ownedRooms       Room[]
   roomMemberships  RoomMember[]
   chatMessages     ChatMessage[]
+  chatReportsMade  ChatReport[]       @relation("ChatReportReporter")
+  chatReportsAbout ChatReport[]       @relation("ChatReportReported")
+  blocks           UserBlock[]        @relation("UserBlockBlocker")
+  blockedBy        UserBlock[]        @relation("UserBlockBlocked")
 
   @@map("users")
 }
@@ -321,11 +332,11 @@ model AuthIdentity {
 }
 
 model Session {
-  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  userId     String   @map("user_id") @db.Uuid
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  tokenHash  String   @unique @map("token_hash")
-  expiresAt  DateTime @map("expires_at") @db.Timestamptz
+  id             String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash      String    @unique @map("token_hash")
+  expiresAt      DateTime  @map("expires_at") @db.Timestamptz
   lastSeenAt     DateTime  @map("last_seen_at") @db.Timestamptz
   secondFactorAt DateTime? @map("second_factor_at") @db.Timestamptz
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
@@ -387,6 +398,12 @@ enum AdminActionKind {
   clearText           @map("clear-text")
   resolveReports      @map("resolve-reports")
   secondFactorEnabled @map("second-factor-enabled")
+  dismissChatReports  @map("dismiss-chat-reports")
+  chatStrike          @map("chat-strike")
+  hideChatMessage     @map("hide-chat-message")
+  removeChatAccess    @map("remove-chat-access")
+  restoreChatAccess   @map("restore-chat-access")
+  clearChatName       @map("clear-chat-name")
 
   @@map("admin_action")
 }
@@ -404,18 +421,34 @@ model AdminSecondFactor {
 }
 
 model AdminAction {
-  id        String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  userId    String          @map("user_id") @db.Uuid
-  user      User            @relation(fields: [userId], references: [id], onDelete: Restrict)
-  action    AdminActionKind
-  gameId    String?         @map("game_id") @db.Uuid
-  game      Game?           @relation(fields: [gameId], references: [id], onDelete: Restrict)
-  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  id           String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId       String          @map("user_id") @db.Uuid
+  user         User            @relation(fields: [userId], references: [id], onDelete: Restrict)
+  action       AdminActionKind
+  gameId       String?         @map("game_id") @db.Uuid
+  game         Game?           @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  targetUserId String?         @map("target_user_id") @db.Uuid
+  targetUser   User?           @relation("AdminActionTarget", fields: [targetUserId], references: [id], onDelete: Restrict)
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz
 
   @@index([createdAt])
   @@index([userId])
   @@index([gameId])
+  @@index([targetUserId])
   @@map("admin_actions")
+}
+
+model ChatStrike {
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  user        User     @relation("ChatStrikeUser", fields: [userId], references: [id], onDelete: Restrict)
+  adminUserId String   @map("admin_user_id") @db.Uuid
+  admin       User     @relation("ChatStrikeAdmin", fields: [adminUserId], references: [id], onDelete: Restrict)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([userId, createdAt])
+  @@index([adminUserId])
+  @@map("chat_strikes")
 }
 
 model PlayEvent {
@@ -479,6 +512,58 @@ model GameHealthCheck {
   updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
   @@map("game_health_checks")
+}
+
+enum ChatReportReason {
+  bullying
+  sexual
+  personalInfo @map("personal-info")
+  spam
+  under13      @map("under-13")
+  other
+
+  @@map("chat_report_reason")
+}
+
+enum ChatReportStatus {
+  open
+  dismissed
+  upheld
+
+  @@map("chat_report_status")
+}
+
+model ChatReport {
+  id             String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  roomId         String?          @map("room_id") @db.Uuid
+  room           Room?            @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  messageId      String?          @map("message_id") @db.Uuid
+  reportedUserId String           @map("reported_user_id") @db.Uuid
+  reported       User             @relation("ChatReportReported", fields: [reportedUserId], references: [id], onDelete: Restrict)
+  reporterUserId String           @map("reporter_user_id") @db.Uuid
+  reporter       User             @relation("ChatReportReporter", fields: [reporterUserId], references: [id], onDelete: Restrict)
+  reason         ChatReportReason
+  status         ChatReportStatus @default(open)
+  evidence       Json?
+  resolvedAt     DateTime?        @map("resolved_at") @db.Timestamptz
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([reportedUserId, status, createdAt])
+  @@index([roomId])
+  @@map("chat_reports")
+}
+
+model UserBlock {
+  userId        String   @map("user_id") @db.Uuid
+  user          User     @relation("UserBlockBlocker", fields: [userId], references: [id], onDelete: Cascade)
+  blockedUserId String   @map("blocked_user_id") @db.Uuid
+  blockedUser   User     @relation("UserBlockBlocked", fields: [blockedUserId], references: [id], onDelete: Cascade)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@id([userId, blockedUserId])
+  @@index([blockedUserId])
+  @@map("user_blocks")
 }
 
 model Report {

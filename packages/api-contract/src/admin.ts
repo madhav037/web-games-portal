@@ -1,6 +1,6 @@
 import createClient, { type ClientOptions } from 'openapi-fetch';
 import type { components, paths } from './generated/schema.js';
-import { unwrap } from '@wgp/api-contract';
+import { expectOk, unwrap } from '@wgp/api-contract';
 
 type Schemas = components['schemas'];
 
@@ -20,6 +20,14 @@ export type ReportReasonKey = Schemas['ReportReasonKey'];
 export type ListAdminReportsQuery = NonNullable<
   paths['/v1/admin/reports']['get']['parameters']['query']
 >;
+export type AdminReportedAccount = Schemas['AdminReportedAccount'];
+export type AdminAccountChatReports = Schemas['AdminAccountChatReports'];
+export type AdminChatReport = Schemas['AdminChatReport'];
+export type ChatReportEvidence = Schemas['ChatReportEvidence'];
+export type ChatReportReasonKey = Schemas['ChatReportReasonKey'];
+export type ChatAccess = Schemas['ChatAccess'];
+export type ChatAccessAction = Schemas['ChatAccessAction'];
+export type NextChatStrike = Schemas['NextChatStrike'];
 
 export function createAdminApiClient(options: ClientOptions) {
   const client = createClient<paths>(options);
@@ -67,6 +75,52 @@ export function createAdminApiClient(options: ClientOptions) {
       query: ListAdminReportsQuery = {},
     ): Promise<Schemas['AdminReportQueue']> {
       return unwrap(await client.GET('/v1/admin/reports', { params: { query } }));
+    },
+    async listAdminChatReports(
+      query: ListAdminReportsQuery = {},
+    ): Promise<Schemas['AdminChatReportQueue']> {
+      return unwrap(await client.GET('/v1/admin/chat-reports', { params: { query } }));
+    },
+    async getAdminChatReports(memberId: string): Promise<AdminAccountChatReports> {
+      return unwrap(
+        await client.GET('/v1/admin/chat-reports/{memberId}', { params: { path: { memberId } } }),
+      ).data;
+    },
+    async dismissChatReports(memberId: string): Promise<void> {
+      expectOk(
+        await client.POST('/v1/admin/chat-reports/{memberId}/dismiss', {
+          params: { path: { memberId } },
+        }),
+      );
+    },
+    async giveChatStrike(memberId: string): Promise<void> {
+      expectOk(
+        await client.POST('/v1/admin/chat-reports/{memberId}/strike', {
+          params: { path: { memberId } },
+        }),
+      );
+    },
+    async hideChatMessage(messageId: string): Promise<void> {
+      expectOk(
+        await client.POST('/v1/admin/chat-messages/{messageId}/hide', {
+          params: { path: { messageId } },
+        }),
+      );
+    },
+    async setChatAccess(memberId: string, action: ChatAccessAction): Promise<void> {
+      expectOk(
+        await client.POST('/v1/admin/accounts/{memberId}/chat-access', {
+          params: { path: { memberId } },
+          body: { action },
+        }),
+      );
+    },
+    async clearChatName(memberId: string): Promise<void> {
+      expectOk(
+        await client.DELETE('/v1/admin/accounts/{memberId}/chat-name', {
+          params: { path: { memberId } },
+        }),
+      );
     },
     async resolveReports(slug: string): Promise<Schemas['ResolvedReports']> {
       return unwrap(

@@ -80,6 +80,9 @@ export function AdminShell({
             <Button variant="text" href="/admin/reports">
               Reports
             </Button>
+            <Button variant="text" href="/admin/chat-reports">
+              Chat reports
+            </Button>
             <Button variant="text" href="/admin/games">
               Games
             </Button>
