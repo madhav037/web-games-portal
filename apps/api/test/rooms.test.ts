@@ -827,6 +827,7 @@ describe('Friend rooms over HTTP', () => {
         ['POST', `/v1/rooms/${code}/ticket`, undefined],
         ['DELETE', `/v1/rooms/${code}/members/me`, undefined],
         ['DELETE', `/v1/rooms/${code}/members/${randomUUID()}`, undefined],
+        ['POST', `/v1/rooms/${code}/reports`, { memberId: randomUUID(), reason: 'spam' }],
         ['PUT', '/v1/me/chat-name', { chatName: 'Mia' }],
       ] as const) {
         const response = await call(method, path, cookie, body, baseUrl);

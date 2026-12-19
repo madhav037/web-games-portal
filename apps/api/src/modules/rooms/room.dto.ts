@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional, ApiSchema } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
+  IsIn,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -13,6 +14,7 @@ import {
   Min,
 } from 'class-validator';
 import { PageMeta } from '../../common/api-schemas.js';
+import { type ChatReportReasonKey, chatReportReasonKeys } from '../reports/chat-report-reasons.js';
 import { cleanText } from './message-safety.js';
 
 export const chatNamePattern = /^[A-Za-z0-9_-]([A-Za-z0-9 _-]{0,18}[A-Za-z0-9_-])$/;
@@ -215,4 +217,24 @@ export class RealtimeTicketDto {
 export class RealtimeTicketResponse {
   @ApiProperty()
   data!: RealtimeTicketDto;
+}
+
+@ApiSchema({ name: 'CreateChatReport' })
+export class CreateChatReportBody {
+  @ApiProperty({ format: 'uuid', description: 'The member being reported' })
+  @IsUUID('all')
+  memberId!: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      "The reported message, one of that member's in this room; leave out to report the member",
+  })
+  @IsOptional()
+  @IsUUID('all')
+  messageId?: string;
+
+  @ApiProperty({ enum: chatReportReasonKeys, enumName: 'ChatReportReasonKey' })
+  @IsIn(chatReportReasonKeys)
+  reason!: ChatReportReasonKey;
 }

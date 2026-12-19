@@ -340,6 +340,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reports/chat-reasons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReportsController_listChatReasons"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/email-link": {
         parameters: {
             query?: never;
@@ -724,6 +740,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/chat-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminController_listChatReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/chat-reports/{memberId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminController_chatReportsAbout"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/games/{slug}/reports/resolve": {
         parameters: {
             query?: never;
@@ -900,6 +948,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/rooms/{code}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RoomsController_report"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/chat-name": {
         parameters: {
             query?: never;
@@ -921,7 +985,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
-        ErrorCode: "VALIDATION_FAILED" | "NOT_FOUND" | "GAME_NOT_FOUND" | "TAG_NOT_FOUND" | "CHALLENGE_NOT_FOUND" | "ROOM_NOT_FOUND" | "ROOM_FULL" | "ROOM_CLOSED" | "REMOVED_FROM_ROOM" | "NOT_ROOM_OWNER" | "NOT_ROOM_MEMBER" | "CHAT_NAME_REQUIRED" | "MESSAGE_BLOCKED" | "NOT_SIGNED_IN" | "FORBIDDEN_ORIGIN" | "AGE_REQUIRED" | "LINK_EXPIRED" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE" | "EMAIL_NOT_SENT" | "SECOND_FACTOR_SETUP_REQUIRED" | "SECOND_FACTOR_REQUIRED" | "SECOND_FACTOR_INVALID" | "ADMIN_NOT_CONFIGURED" | "GAME_STATUS_LOCKED";
+        ErrorCode: "VALIDATION_FAILED" | "NOT_FOUND" | "GAME_NOT_FOUND" | "TAG_NOT_FOUND" | "CHALLENGE_NOT_FOUND" | "ROOM_NOT_FOUND" | "ROOM_FULL" | "ROOM_CLOSED" | "REMOVED_FROM_ROOM" | "NOT_ROOM_OWNER" | "NOT_ROOM_MEMBER" | "CHAT_NAME_REQUIRED" | "MESSAGE_BLOCKED" | "REPORT_TARGET_NOT_FOUND" | "NOT_SIGNED_IN" | "FORBIDDEN_ORIGIN" | "AGE_REQUIRED" | "LINK_EXPIRED" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE" | "EMAIL_NOT_SENT" | "SECOND_FACTOR_SETUP_REQUIRED" | "SECOND_FACTOR_REQUIRED" | "SECOND_FACTOR_INVALID" | "ADMIN_NOT_CONFIGURED" | "GAME_STATUS_LOCKED";
         ErrorDetail: {
             field: string;
             message: string;
@@ -1274,6 +1338,16 @@ export interface components {
         ReportReasonListResponse: {
             data: components["schemas"]["ReportReason"][];
         };
+        /** @enum {string} */
+        ChatReportReasonKey: "bullying" | "sexual" | "personal-info" | "spam" | "under-13" | "other";
+        ChatReportReason: {
+            key: components["schemas"]["ChatReportReasonKey"];
+            /** @description The text shown for this reason */
+            text: string;
+        };
+        ChatReportReasonListResponse: {
+            data: components["schemas"]["ChatReportReason"][];
+        };
         RequestEmailLink: {
             /** Format: email */
             email: string;
@@ -1429,6 +1503,67 @@ export interface components {
             data: components["schemas"]["AdminReportedGame"][];
             meta: components["schemas"]["PageMeta"];
         };
+        OpenChatReportCount: {
+            reason: components["schemas"]["ChatReportReasonKey"];
+            count: number;
+        };
+        AdminReportedAccount: {
+            /** Format: uuid */
+            memberId: string;
+            /** @description The current chat name */
+            chatName: string | null;
+            /** @description Open reports per reason, in the order the report view lists them */
+            openReports: components["schemas"]["OpenChatReportCount"][];
+            /**
+             * Format: date-time
+             * @description When the newest open report arrived
+             */
+            newestAt: string;
+        };
+        AdminChatReportQueue: {
+            data: components["schemas"]["AdminReportedAccount"][];
+            meta: components["schemas"]["PageMeta"];
+        };
+        ChatReportEvidence: {
+            /** Format: uuid */
+            messageId: string;
+            /** Format: uuid */
+            memberId: string;
+            /** @description The chat name when the report was made */
+            chatName: string;
+            body: string;
+            /** Format: date-time */
+            sentAt: string;
+            /** @description This is the reported message */
+            reported: boolean;
+        };
+        AdminChatReport: {
+            /** Format: uuid */
+            id: string;
+            reason: components["schemas"]["ChatReportReasonKey"];
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Null once the room is deleted */
+            roomCode: string | null;
+            /**
+             * Format: uuid
+             * @description Null for a report about the member rather than one message
+             */
+            messageId: string | null;
+            /** @description Up to 20 messages of the room, oldest first, ending at the reported one */
+            evidence: components["schemas"]["ChatReportEvidence"][];
+        };
+        AdminAccountChatReports: {
+            /** Format: uuid */
+            memberId: string;
+            /** @description The current chat name */
+            chatName: string | null;
+            /** @description Open reports, newest first */
+            reports: components["schemas"]["AdminChatReport"][];
+        };
+        AdminAccountChatReportsResponse: {
+            data: components["schemas"]["AdminAccountChatReports"];
+        };
         ResolvedReports: {
             /** @description How many open reports this call resolved */
             resolved: number;
@@ -1528,6 +1663,19 @@ export interface components {
         };
         RealtimeTicketResponse: {
             data: components["schemas"]["RealtimeTicket"];
+        };
+        CreateChatReport: {
+            /**
+             * Format: uuid
+             * @description The member being reported
+             */
+            memberId: string;
+            /**
+             * Format: uuid
+             * @description The reported message, one of that member's in this room; leave out to report the member
+             */
+            messageId?: string;
+            reason: components["schemas"]["ChatReportReasonKey"];
         };
         SetChatName: {
             /** @description 2 to 20 letters, digits, spaces, - or _, trimmed */
@@ -2419,6 +2567,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReportReasonListResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ReportsController_listChatReasons: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every reason for reporting a message or member in a friend room */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatReportReasonListResponse"];
                 };
             };
             /** @description Error */
@@ -4102,6 +4279,160 @@ export interface operations {
             };
         };
     };
+    AdminController_listChatReports: {
+        parameters: {
+            query?: {
+                /** @description `meta.nextCursor` from the previous page */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accounts with open chat reports, the newest open report first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminChatReportQueue"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_SIGNED_IN */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SECOND_FACTOR_SETUP_REQUIRED, SECOND_FACTOR_REQUIRED, or FORBIDDEN_ORIGIN for a write from another site */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND for an Account that is not an admin */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ADMIN_NOT_CONFIGURED when the server has no ADMIN_TOTP_KEY */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AdminController_chatReportsAbout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description An Account's open chat reports with their evidence, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAccountChatReportsResponse"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_SIGNED_IN */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SECOND_FACTOR_SETUP_REQUIRED, SECOND_FACTOR_REQUIRED, or FORBIDDEN_ORIGIN for a write from another site */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND for an Account that is not an admin */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ADMIN_NOT_CONFIGURED when the server has no ADMIN_TOTP_KEY */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     AdminController_resolveReports: {
         parameters: {
             query?: never;
@@ -4977,6 +5308,84 @@ export interface operations {
             };
             /** @description ROOM_CLOSED */
             410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    RoomsController_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateChatReport"];
+            };
+        };
+        responses: {
+            /** @description The report is stored with a copy of the messages before it; a repeat of an open report changes nothing */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VALIDATION_FAILED, also for reporting yourself */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_SIGNED_IN */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_ROOM_MEMBER for an Account that never joined the room */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ROOM_NOT_FOUND, or REPORT_TARGET_NOT_FOUND for a member or message not of this room */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED: 10 reports an hour */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
