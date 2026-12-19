@@ -19,7 +19,7 @@ export function PlayWithFriendsButton({
   slug,
   icon,
   label = 'Play with friends',
-  variant = 'outline',
+  variant = 'ink',
 }: {
   slug: string;
   icon: ReactNode;
