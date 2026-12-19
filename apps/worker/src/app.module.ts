@@ -7,12 +7,13 @@ import {
 } from '@nestjs/common';
 import { createPrismaClient, PrismaClient } from '@wgp/db';
 import { BullMqJobQueue, type JobQueue } from '@wgp/jobs';
+import { Redis } from 'ioredis';
 import { captureError, MetricsEndpoint, runWithRequestId } from '@wgp/observability';
 import { CachePurgeJob } from './cache-purge/cache-purge.job.js';
 import { ChatRetentionJob } from './chat-retention/chat-retention.job.js';
 import { Env } from './common/env.js';
 import { WorkerMetrics } from './common/metrics.js';
-import { FEEDS, JOB_QUEUE } from './common/tokens.js';
+import { FEEDS, JOB_QUEUE, REDIS } from './common/tokens.js';
 import type { CatalogSource } from './feed-sync/feed-adapter.js';
 import { FeedSyncJob } from './feed-sync/feed-sync.job.js';
 import { configuredFeeds } from './feed-sync/feeds.js';
@@ -28,6 +29,7 @@ export class AppModule implements OnApplicationShutdown {
   constructor(
     @Inject(JOB_QUEUE) private readonly jobQueue: JobQueue,
     @Inject(PrismaClient) private readonly prisma: PrismaClient,
+    @Inject(REDIS) private readonly redis: Redis,
   ) {}
 
   static forEnv(env: Env, downloads?: Partial<Record<string, CatalogSource>>): DynamicModule {
@@ -57,6 +59,7 @@ export class AppModule implements OnApplicationShutdown {
           },
         },
         { provide: PrismaClient, useFactory: () => createPrismaClient(env.DATABASE_URL) },
+        { provide: REDIS, useFactory: () => new Redis(env.REDIS_URL) },
         { provide: FEEDS, useValue: configuredFeeds(env, downloads) },
         FeedSyncJob,
         CachePurgeJob,
@@ -74,5 +77,6 @@ export class AppModule implements OnApplicationShutdown {
   async onApplicationShutdown(): Promise<void> {
     await this.jobQueue.close();
     await this.prisma.$disconnect();
+    this.redis.disconnect();
   }
 }

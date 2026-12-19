@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { GameView, similarCount } from '../../../components/game/game-view';
 import { InviteFriendsButton } from '../../../components/rooms/invite-friends-button';
 import { RoomPanelSlot } from '../../../components/rooms/room-panel-slot';
+import { voiceBarSlot } from '../../../components/rooms/voice-parts';
 import { friendRoomsOn } from '../../../lib/env';
 import { getGameOrNotFound, getRoomOrNotFound, listSimilarGamesOrNone } from '../../../lib/games';
 import { gamePath } from '../../../lib/game-path';
@@ -40,6 +41,7 @@ export default async function RoomPage({ params }: Params) {
       similar={similar}
       friendsAction={<InviteFriendsButton />}
       side={<RoomPanelSlot code={room.code} gameSlug={game.slug} />}
+      underStage={<div id={voiceBarSlot} />}
     />
   );
 }

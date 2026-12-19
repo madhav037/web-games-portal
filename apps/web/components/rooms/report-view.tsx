@@ -26,6 +26,7 @@ export interface ReportTarget {
   memberId: string;
   chatName: string;
   message?: ChatMessage;
+  inVoice?: boolean;
 }
 
 export function ReportView({
@@ -189,9 +190,10 @@ export function ReportView({
         </ul>
       )}
       <p className="text-sm text-soft">
-        {chatName} isn&apos;t told who reported. We keep a copy of{' '}
-        {message ? 'this message and the ones just before it' : 'the latest messages in this room'}{' '}
-        for our team.
+        {chatName} isn&apos;t told who reported.{' '}
+        {target.inVoice
+          ? 'Voice is never recorded, so our team looks at your reason and the latest messages in this room.'
+          : `We keep a copy of ${message ? 'this message and the ones just before it' : 'the latest messages in this room'} for our team.`}
       </p>
     </div>
   );

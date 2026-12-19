@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { SentryEnv } from '@wgp/observability';
 import { Expose, plainToInstance, Transform, Type } from 'class-transformer';
 import {
+  ArrayNotEmpty,
   IsIn,
   IsInt,
   IsOptional,
@@ -11,8 +12,17 @@ import {
   Max,
   Min,
   ValidateIf,
+  ValidateBy,
   validateSync,
 } from 'class-validator';
+
+const commaList = ({ value }: { value: unknown }) =>
+  typeof value === 'string'
+    ? value
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean)
+    : value;
 
 export class Env extends SentryEnv {
   @Expose()
@@ -46,6 +56,51 @@ export class Env extends SentryEnv {
   @Expose()
   @IsIn(['on', 'off'], { message: 'SWIPE_FEED must be on or off' })
   SWIPE_FEED: 'on' | 'off' = 'off';
+
+  @Expose()
+  @IsIn(['on', 'off'], { message: 'ROOM_VOICE must be on or off' })
+  ROOM_VOICE: 'on' | 'off' = 'off';
+
+  @Expose()
+  @Transform(commaList)
+  @Matches(/^stuns?:[^\s?]+$/, {
+    each: true,
+    message: 'VOICE_STUN_URLS must be stun: or stuns: URLs',
+  })
+  VOICE_STUN_URLS: string[] = [];
+
+  @Expose()
+  @IsIn(['none', 'shared-secret'], { message: 'VOICE_TURN_PROVIDER must be none or shared-secret' })
+  VOICE_TURN_PROVIDER: 'none' | 'shared-secret' = 'none';
+
+  @Expose()
+  @Transform(commaList)
+  @ValidateIf((env: Env) => env.VOICE_TURN_PROVIDER === 'shared-secret')
+  @ArrayNotEmpty({ message: 'VOICE_TURN_URLS is required with VOICE_TURN_PROVIDER=shared-secret' })
+  @Matches(/^turns?:[^\s]+$/, {
+    each: true,
+    message: 'VOICE_TURN_URLS must be turn: or turns: URLs',
+  })
+  VOICE_TURN_URLS: string[] = [];
+
+  @Expose()
+  @ValidateIf((env: Env) => env.VOICE_TURN_PROVIDER === 'shared-secret')
+  @IsString({
+    message: 'VOICE_TURN_SHARED_SECRET is required with VOICE_TURN_PROVIDER=shared-secret',
+  })
+  VOICE_TURN_SHARED_SECRET?: string;
+
+  @Expose()
+  @IsIn(['all', 'relay'], { message: 'VOICE_ICE_POLICY must be all or relay' })
+  @ValidateBy({
+    name: 'relayNeedsTurn',
+    validator: {
+      validate: (value: unknown, args) =>
+        value !== 'relay' || (args?.object as Env).VOICE_TURN_PROVIDER !== 'none',
+      defaultMessage: () => 'VOICE_ICE_POLICY=relay needs a VOICE_TURN_PROVIDER other than none',
+    },
+  })
+  VOICE_ICE_POLICY: 'all' | 'relay' = 'all';
 
   @Expose()
   @IsUrl({ protocols: ['http', 'https'], require_protocol: true, require_tld: false })

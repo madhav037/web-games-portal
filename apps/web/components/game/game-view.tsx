@@ -37,12 +37,14 @@ export function GameView({
   banner,
   friendsAction,
   side,
+  underStage,
 }: {
   game: GameDetail;
   similar: SimilarGame[];
   banner?: ReactNode;
   friendsAction?: ReactNode;
   side?: ReactNode;
+  underStage?: ReactNode;
 }) {
   preconnect(new URL(game.embedUrl).origin);
   const picks = similar.slice(0, pickCount);
@@ -82,6 +84,7 @@ export function GameView({
                 sidewaysIcon={<Icon name="phone" size={22} className="shrink-0 rotate-90" />}
                 exitFullscreenIcon={<Icon name="exitFullscreen" size={20} />}
               />
+              {underStage}
             </div>
             {side ? (
               <div className="lg:col-start-2 lg:row-span-3 lg:row-start-1">{side}</div>

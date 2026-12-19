@@ -159,7 +159,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
 
 <header class="top">
   <div class="wrap">
-    <div class="eyebrow">Business plan · Updated 11 Dec 2026 · Working name: TBD</div>
+    <div class="eyebrow">Business plan · Updated 19 Dec 2026 · Working name: TBD</div>
     <h1>Web Games Portal: Business Plan</h1>
     <p class="lede">A free, instant-play browser games site in the style of Poki, with our own name, UI and brand. How the market works, what we build, how we make money, and the month-by-month plan to 1 million users.</p>
     <div class="legend">
@@ -394,13 +394,13 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
     <div class="grid2">
       <div class="tbl"><table><thead><tr><th>Item</th><th>Detail</th></tr></thead><tbody>
         <tr><td>Text chat</td><td>Month 4 · up to 8 people</td></tr>
-        <tr><td>Voice</td><td>Month 5 · up to 4 people · never recorded</td></tr>
+        <tr><td>Voice</td><td>Month 5 · up to 4 people · never recorded. <b>Built</b> (spec 23) behind <code>ROOM_VOICE</code>, off: Join voice asks for the mic only on the tap; a dark Voice bar under the Game with a tile per person (ring when talking), Mic off and Leave voice; fullscreen has separate Mic off and Chat pills. On after rooms are on and the owner picks a TURN service (ADR 0032: Cloudflare, ~$0–5 / month at 1M MAU <span class="chip est">Estimate</span>)</td></tr>
         <tr><td>Who</td><td>Signed-in users aged 13+; guests can play but not chat</td></tr>
       </tbody></table></div>
       <div class="panel" style="background:var(--warn-soft);border-color:transparent">
         <h4>Safety controls</h4>
         <p class="small">Invite-only (no strangers, no public rooms) · word filter · no links, images or contact details · mute, block, report · owner can remove people · rate limits · chat kept 30 days for reports only.</p>
-        <p class="small"><b>Built</b> for text chat (spec 21 and #182), switched off until the owner works through the checklist in ADR 0029: report a message or a member, account-wide block, an admin queue of chat reports with their messages, a strike ladder (24-hour pause → 7 days → chat removed until an admin restores it) plus remove-now, and an email alert when a report waits 24 hours.</p>
+        <p class="small"><b>Built</b> for text chat (spec 21 and #182), switched off until the owner works through the checklist in ADR 0029: report a message or a member, account-wide block, an admin queue of chat reports with their messages, a strike ladder (24-hour pause → 7 days → chat removed until an admin restores it) plus remove-now, and an email alert when a report waits 24 hours. <b>Built</b> for Voice (spec 23): blocked pairs never hear each other, Mute silences voice too, paused or removed chat also stops Voice, report from a Voice tile.</p>
       </div>
     </div>
     <p class="small muted">Poki bans chat <i>inside games</i>. Ours sits outside the game, on our own page, private between invited friends.</p>

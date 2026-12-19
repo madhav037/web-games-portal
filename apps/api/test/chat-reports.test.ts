@@ -167,6 +167,7 @@ describe('Chat reports over HTTP', () => {
       env: {
         METRICS_PORT: String(metricsPort),
         FRIEND_ROOMS: 'on',
+        ROOM_VOICE: 'on',
         RESEND_BASE_URL: resend.url,
         RESEND_API_KEY: 're_test_fake',
         RESEND_FROM: 'playnest <sign-in@example.com>',
@@ -944,6 +945,44 @@ describe('Chat reports over HTTP', () => {
         expect(await suspension(await act())).toEqual({ code: 'CHAT_SUSPENDED', until: null });
       }
       expect(await chatAccessIn(leo, code)).toEqual({ state: 'removed', until: null });
+    });
+
+    it('answers CHAT_SUSPENDED on joining Voice while paused, with the end of the pause, and without one once removed', async () => {
+      const { code, members } = await roomOf('Mia', 'Leo');
+      const [mia, leo] = members as [Account, Account];
+      const joinVoice = () => call('POST', `/v1/rooms/${code}/voice`, leo.cookie);
+      await reportedMessage(mia, leo, code);
+      await decide('POST', `/v1/admin/chat-reports/${leo.memberId}/strike`);
+      const until = new Date(clock.now().getTime() + day).toISOString();
+
+      expect(await suspension(await joinVoice())).toEqual({ code: 'CHAT_SUSPENDED', until });
+
+      await decide('POST', `/v1/admin/accounts/${leo.memberId}/chat-access`, { action: 'remove' });
+      expect(await suspension(await joinVoice())).toEqual({ code: 'CHAT_SUSPENDED', until: null });
+    });
+
+    it('takes a sanctioned Account out of Voice at once: voice-left before member-left, and the seat is gone', async () => {
+      const { code, members } = await roomOf('Mia', 'Leo', 'Ada');
+      const [mia, leo, ada] = members as [Account, Account, Account];
+      const room = await prisma.room.findUniqueOrThrow({ where: { code } });
+      for (const account of [mia, leo]) {
+        expect((await call('POST', `/v1/rooms/${code}/voice`, account.cookie)).status).toBe(200);
+      }
+      await reportedMessage(mia, leo, code);
+
+      const events = await published(
+        () => decide('POST', `/v1/admin/chat-reports/${leo.memberId}/strike`),
+        3,
+      );
+
+      expect(events.filter(({ type }) => type !== 'message-hidden')).toEqual([
+        { v: 1, type: 'voice-left', roomId: room.id, memberId: leo.memberId },
+        { v: 1, type: 'member-left', roomId: room.id, memberId: leo.memberId },
+      ]);
+      const seen = await call('GET', `/v1/rooms/${code}/me`, ada.cookie);
+      expect(((await seen.json()) as Envelope<{ voice: string[] }>).data.voice).toEqual([
+        mia.memberId,
+      ]);
     });
 
     it('takes a sanctioned Account out of every open room: hands ownership on, closes a room it was last in, and tells each room', async () => {
