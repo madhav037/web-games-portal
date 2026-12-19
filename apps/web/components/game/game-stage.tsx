@@ -3,6 +3,7 @@
 import type { GameDetail, SimilarGame } from '@wgp/api-contract';
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
 import type { CategoryLook } from '../../lib/category-looks';
+import { gameFrameAllow, gameFrameSandbox } from '../../lib/game-frame';
 import { Button } from '../ui/button';
 import { useGameSession } from './game-session';
 import { usePlayEvents } from './use-play-events';
@@ -17,12 +18,6 @@ const stageShapes = {
   landscape: 'max-md:aspect-[16/10.5]',
   tall: 'max-md:h-[min(76svh,170vw)]',
 };
-
-function firstSentence(text: string | null): string | null {
-  if (!text) return null;
-  const sentence = /^.*?[.!?](\s|$)/.exec(text)?.[0] ?? text;
-  return sentence.trim();
-}
 
 function SidewaysHint({
   icon,
@@ -46,12 +41,14 @@ export function GameStage({
   game,
   look,
   picks,
+  hint,
   sidewaysIcon,
   exitFullscreenIcon,
 }: {
   game: GameDetail;
   look: CategoryLook;
   picks: SimilarGame[];
+  hint: string | null;
   sidewaysIcon: ReactNode;
   exitFullscreenIcon: ReactNode;
 }) {
@@ -108,7 +105,6 @@ export function GameStage({
   }, [game.slug, loadedAt, picks.length, onFullscreenExit]);
 
   const loading = loadedAt === undefined;
-  const hint = firstSentence(game.howToPlay) ?? firstSentence(game.description);
 
   return (
     <>
@@ -127,8 +123,8 @@ export function GameStage({
             if (event.currentTarget.getAttribute('src')) setLoadedAt(Date.now());
           }}
           title={`Play ${game.title}`}
-          sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
-          allow="fullscreen; autoplay; gamepad"
+          sandbox={gameFrameSandbox}
+          allow={gameFrameAllow}
           data-focused={focused || undefined}
           className="absolute inset-0 size-full border-0 bg-stage scheme-light focus:focus-ring data-focused:focus-ring"
         />
