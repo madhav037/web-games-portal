@@ -101,11 +101,11 @@ export default async function HomePage() {
         <div className="mt-10 md:mt-12">
           <NewThisWeek games={newThisWeek} now={now.getTime()} />
         </div>
+        <TrendingAndPopular trending={trending} popular={popular} now={now.getTime()} />
         <div className="mt-12 flex flex-wrap gap-10 md:mt-14">
           <TwoPlayerPanel games={duo} />
           <MosaicSection id="our-picks" title="Our picks" games={ourPicks} now={now.getTime()} />
         </div>
-        <TrendingAndPopular trending={trending} popular={popular} />
         <div className="mt-12 md:mt-14">
           <MosaicSection
             id="brain-teasers"
