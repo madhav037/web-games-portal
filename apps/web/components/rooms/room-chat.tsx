@@ -1,10 +1,10 @@
 'use client';
 
-import type { ChatMessage } from '@wgp/api-contract/rooms';
+import type { ChatMessage } from '@wgp/api-contract/room-chat';
 import { SendHorizontal } from 'lucide-react';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { mergeMessages, messagesSince } from '../../lib/chat-messages';
-import { roomsApi } from '../../lib/rooms-api';
+import { roomChatApi } from '../../lib/room-chat-api';
 import { openRoomSocket } from '../../lib/room-socket';
 import { Button } from '../ui/button';
 import { fieldClassName } from '../ui/field';
@@ -34,7 +34,7 @@ export function RoomChat({
   }, [messages]);
 
   useEffect(() => {
-    const api = roomsApi();
+    const api = roomChatApi();
     let close: (() => void) | undefined;
     let closed = false;
     let connectedOnce = false;
@@ -123,7 +123,7 @@ function Composer({ code, onSent }: { code: string; onSent: (message: ChatMessag
     setSending(true);
     setFailure(undefined);
     try {
-      onSent(await roomsApi().sendMessage(code, draft.trim()));
+      onSent(await roomChatApi().sendMessage(code, draft.trim()));
       setDraft('');
     } catch {
       setFailure("Couldn't send that. Try again.");

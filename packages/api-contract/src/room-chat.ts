@@ -1,0 +1,37 @@
+import createClient, { type ClientOptions } from 'openapi-fetch';
+import type { components, paths } from './generated/schema.js';
+import { unwrap } from '@wgp/api-contract';
+
+type Schemas = components['schemas'];
+
+export type ChatMessage = Schemas['ChatMessage'];
+export type ChatMessagePage = Schemas['ChatMessagePage'];
+export type RealtimeTicket = Schemas['RealtimeTicket'];
+export type ListChatMessagesQuery = NonNullable<
+  paths['/v1/rooms/{code}/messages']['get']['parameters']['query']
+>;
+
+export function createRoomChatApiClient(options: ClientOptions) {
+  const client = createClient<paths>(options);
+  return {
+    async listMessages(code: string, query: ListChatMessagesQuery = {}): Promise<ChatMessagePage> {
+      return unwrap(
+        await client.GET('/v1/rooms/{code}/messages', { params: { path: { code }, query } }),
+      );
+    },
+    async sendMessage(code: string, body: string): Promise<ChatMessage> {
+      return unwrap(
+        await client.POST('/v1/rooms/{code}/messages', {
+          params: { path: { code } },
+          body: { body },
+        }),
+      ).data;
+    },
+    async getRealtimeTicket(code: string): Promise<RealtimeTicket> {
+      return unwrap(await client.POST('/v1/rooms/{code}/ticket', { params: { path: { code } } }))
+        .data;
+    },
+  };
+}
+
+export type RoomChatApiClient = ReturnType<typeof createRoomChatApiClient>;

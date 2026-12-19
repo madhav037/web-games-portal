@@ -1,4 +1,4 @@
-import type { ChatMessage, RoomsApiClient } from '@wgp/api-contract/rooms';
+import type { ChatMessage, RoomChatApiClient } from '@wgp/api-contract/room-chat';
 import { describe, expect, it, vi } from 'vitest';
 import { mergeMessages, messagesSince } from './chat-messages';
 
@@ -23,7 +23,7 @@ describe('merging chat messages', () => {
 
 describe('catching up on messages', () => {
   function fakeApi(pages: Record<string, { data: ChatMessage[]; nextCursor: string | null }>) {
-    const listMessages = vi.fn<RoomsApiClient['listMessages']>(async (_code, query = {}) => {
+    const listMessages = vi.fn<RoomChatApiClient['listMessages']>(async (_code, query = {}) => {
       const page = pages[query.before ?? ''] ?? { data: [], nextCursor: null };
       return { data: page.data, meta: { nextCursor: page.nextCursor } };
     });

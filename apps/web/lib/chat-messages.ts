@@ -1,4 +1,4 @@
-import type { ChatMessage, RoomsApiClient } from '@wgp/api-contract/rooms';
+import type { ChatMessage, RoomChatApiClient } from '@wgp/api-contract/room-chat';
 
 export function mergeMessages(held: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {
   const byId = new Map(held.map((message) => [message.id, message]));
@@ -7,7 +7,7 @@ export function mergeMessages(held: ChatMessage[], incoming: ChatMessage[]): Cha
 }
 
 export async function messagesSince(
-  api: Pick<RoomsApiClient, 'listMessages'>,
+  api: Pick<RoomChatApiClient, 'listMessages'>,
   code: string,
   after: string | undefined,
 ): Promise<ChatMessage[]> {

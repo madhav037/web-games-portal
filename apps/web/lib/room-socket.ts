@@ -1,4 +1,4 @@
-import type { ChatMessage, RoomsApiClient } from '@wgp/api-contract/rooms';
+import type { ChatMessage, RoomChatApiClient } from '@wgp/api-contract/room-chat';
 
 export type RoomEvent =
   | { v: 1; type: 'message'; roomId: string; message: ChatMessage }
@@ -13,7 +13,7 @@ export interface RoomSocketHandlers {
 const retryMs = 2_000;
 
 export async function openRoomSocket(
-  api: Pick<RoomsApiClient, 'getRealtimeTicket'>,
+  api: Pick<RoomChatApiClient, 'getRealtimeTicket'>,
   code: string,
   handlers: RoomSocketHandlers,
 ): Promise<() => void> {
