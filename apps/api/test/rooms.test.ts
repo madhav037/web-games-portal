@@ -4,6 +4,7 @@ import { syncFeed } from '@wgp/worker/feed-sync';
 import { PLAYGAMA, playgamaAdapter } from '@wgp/worker/playgama-source';
 import playgamaSample from '@wgp/worker/playgama-sample' with { type: 'json' };
 import { captureLogs } from '@wgp/observability/testing';
+import { Redis } from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type FakeResend, startFakeResend } from '../../../infra/ci/fake-resend.mjs';
 import { createApp } from '../src/app.js';
@@ -28,12 +29,27 @@ interface RoomView {
   members: Member[];
 }
 
+interface ChatMessage {
+  id: string;
+  memberId: string;
+  chatName: string;
+  body: string;
+  sentAt: string;
+}
+
+interface MessagePage {
+  data: ChatMessage[];
+  meta: { nextCursor: string | null };
+}
+
 const codePattern = /^[a-hjkmnp-z2-9]{8}$/;
+const realtimeUrl = 'http://localhost:3008';
 
 describe('Friend rooms over HTTP', () => {
   let api: StartedApi;
   let prisma: PrismaClient;
   let resend: FakeResend;
+  let redis: Redis;
   let nextIp = 1;
   let nextEmail = 1;
 
@@ -76,6 +92,40 @@ describe('Friend rooms over HTTP', () => {
   const join = (cookie: string | undefined, code: string) =>
     call('POST', `/v1/rooms/${code}/members`, cookie);
 
+  const send = (cookie: string | undefined, code: string, body: unknown) =>
+    call('POST', `/v1/rooms/${code}/messages`, cookie, { body });
+
+  async function list(cookie: string, code: string, query = ''): Promise<MessagePage> {
+    const response = await call('GET', `/v1/rooms/${code}/messages${query}`, cookie);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    return (await response.json()) as MessagePage;
+  }
+
+  async function roomWithFriend(): Promise<{ owner: string; friend: string; code: string }> {
+    const owner = await signInNamed('Mia');
+    const code = await makeRoom(owner);
+    const friend = await signInNamed('Leo');
+    expect((await join(friend, code)).status).toBe(200);
+    return { owner, friend, code };
+  }
+
+  async function published(during: () => Promise<void>): Promise<Record<string, unknown>[]> {
+    const subscriber = new Redis(api.redis.getConnectionUrl());
+    const events: Record<string, unknown>[] = [];
+    try {
+      subscriber.on('message', (_channel: string, raw: string) => {
+        events.push(JSON.parse(raw) as Record<string, unknown>);
+      });
+      await subscriber.subscribe('rooms:v1');
+      await during();
+      await expect.poll(() => events.length).toBeGreaterThan(0);
+      return events;
+    } finally {
+      subscriber.disconnect();
+    }
+  }
+
   beforeAll(async () => {
     resend = await startFakeResend();
     api = await startApi([], {
@@ -84,8 +134,10 @@ describe('Friend rooms over HTTP', () => {
         RESEND_BASE_URL: resend.url,
         RESEND_API_KEY: 're_test_fake',
         RESEND_FROM: 'playnest <sign-in@example.com>',
+        REALTIME_PUBLIC_URL: realtimeUrl,
       },
     });
+    redis = new Redis(api.redis.getConnectionUrl());
     const databaseUrl = api.postgres.getConnectionUri();
     applyMigrations(databaseUrl);
     prisma = createPrismaClient(databaseUrl);
@@ -101,6 +153,7 @@ describe('Friend rooms over HTTP', () => {
   });
 
   afterAll(async () => {
+    redis?.disconnect();
     await prisma?.$disconnect();
     await api?.stop();
     await resend?.stop();
@@ -281,11 +334,12 @@ describe('Friend rooms over HTTP', () => {
     const lines = await captureLogs(async () => {
       code = await makeRoom(owner);
       expect((await join(friend, code)).status).toBe(200);
+      expect((await send(friend, code, 'Secretmessage')).status).toBe(201);
     });
 
     const room = await prisma.room.findUniqueOrThrow({ where: { code } });
     const actions = lines.filter((line) => line.event === 'room-action');
-    expect(actions.map((line) => line.action)).toEqual(['create', 'join']);
+    expect(actions.map((line) => line.action)).toEqual(['create', 'join', 'message']);
     for (const line of actions) {
       const { level, pid, timestamp, context, requestId, ...fields } = line;
       expect({ level, context, requestId }).toEqual({
@@ -298,9 +352,163 @@ describe('Friend rooms over HTTP', () => {
       expect(fields).toMatchObject({ roomId: room.id, userId: expect.any(String) });
     }
     const logged = JSON.stringify(lines);
-    for (const secret of ['Secretname', 'Othername', '@example.com']) {
+    for (const secret of ['Secretname', 'Othername', 'Secretmessage', '@example.com']) {
       expect(logged).not.toContain(secret);
     }
+  });
+
+  it('stores a trimmed message from a member and lists it to every member, newest first', async () => {
+    const { owner, friend, code } = await roomWithFriend();
+
+    const sent = await send(friend, code, '  hi Mia  ');
+
+    expect(sent.status).toBe(201);
+    expect(sent.headers.get('cache-control')).toBe('private, no-store');
+    const { data: message } = (await sent.json()) as { data: ChatMessage };
+    expect(message).toEqual({
+      id: expect.any(String),
+      memberId: expect.any(String),
+      chatName: 'Leo',
+      body: 'hi Mia',
+      sentAt: expect.any(String),
+    });
+    expect((await send(owner, code, 'hi Leo')).status).toBe(201);
+    for (const cookie of [owner, friend]) {
+      const page = await list(cookie, code);
+      expect(page.data.map(({ chatName, body }) => [chatName, body])).toEqual([
+        ['Mia', 'hi Leo'],
+        ['Leo', 'hi Mia'],
+      ]);
+      expect(page.meta.nextCursor).toBeNull();
+    }
+    const room = await prisma.room.findUniqueOrThrow({ where: { code } });
+    expect(room.lastMessageAt).not.toBeNull();
+  });
+
+  it('pages back with before and catches up with after', async () => {
+    const { owner, friend, code } = await roomWithFriend();
+    for (const body of ['one', 'two', 'three', 'four', 'five']) {
+      expect((await send(friend, code, body)).status).toBe(201);
+    }
+
+    const first = await list(owner, code, '?limit=2');
+    expect(first.data.map(({ body }) => body)).toEqual(['five', 'four']);
+    expect(first.meta.nextCursor).toBe(first.data[1]?.id);
+    const second = await list(owner, code, `?limit=2&before=${first.meta.nextCursor}`);
+    expect(second.data.map(({ body }) => body)).toEqual(['three', 'two']);
+    const last = await list(owner, code, `?limit=2&before=${second.meta.nextCursor}`);
+    expect(last.data.map(({ body }) => body)).toEqual(['one']);
+    expect(last.meta.nextCursor).toBeNull();
+
+    const two = second.data[1]?.id;
+    const newer = await list(owner, code, `?after=${two}`);
+    expect(newer.data.map(({ body }) => body)).toEqual(['five', 'four', 'three']);
+    expect(newer.meta.nextCursor).toBeNull();
+    const newerPaged = await list(owner, code, `?after=${two}&limit=2`);
+    expect(newerPaged.data.map(({ body }) => body)).toEqual(['five', 'four']);
+    const rest = await list(
+      owner,
+      code,
+      `?after=${two}&limit=2&before=${newerPaged.meta.nextCursor}`,
+    );
+    expect(rest.data.map(({ body }) => body)).toEqual(['three']);
+    expect(rest.meta.nextCursor).toBeNull();
+
+    for (const query of ['?before=nope', '?after=1', '?limit=0', '?limit=101']) {
+      const response = await call('GET', `/v1/rooms/${code}/messages${query}`, owner);
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ error: { code: 'VALIDATION_FAILED' } });
+    }
+  });
+
+  it('refuses a message that is empty after trimming, over 500 characters or not text', async () => {
+    const { friend, code } = await roomWithFriend();
+
+    for (const body of ['', '   ', 'x'.repeat(501), 42, null]) {
+      const response = await send(friend, code, body);
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ error: { code: 'VALIDATION_FAILED' } });
+    }
+    expect((await send(friend, code, 'x'.repeat(500))).status).toBe(201);
+    expect((await list(friend, code)).data).toHaveLength(1);
+  });
+
+  it('keeps messages and the realtime ticket to members: 401 for a Guest, 403 for anyone else', async () => {
+    const { code } = await roomWithFriend();
+    const stranger = await signInNamed('Sam');
+    const routes = [
+      ['GET', `/v1/rooms/${code}/messages`, undefined],
+      ['POST', `/v1/rooms/${code}/messages`, { body: 'hello' }],
+      ['POST', `/v1/rooms/${code}/ticket`, undefined],
+    ] as const;
+
+    for (const [method, path, body] of routes) {
+      const guest = await call(method, path, undefined, body);
+      expect(guest.status).toBe(401);
+      expect(await guest.json()).toMatchObject({ error: { code: 'NOT_SIGNED_IN' } });
+
+      const outsider = await call(method, path, stranger, body);
+      expect(outsider.status).toBe(403);
+      expect(await outsider.json()).toMatchObject({ error: { code: 'NOT_ROOM_MEMBER' } });
+
+      const unknown = await call(method, path.replace(code, 'abcdefgh'), stranger, body);
+      expect(unknown.status).toBe(404);
+    }
+  });
+
+  it('answers CHAT_NAME_REQUIRED to a member sending before picking a chat name', async () => {
+    const owner = await signIn();
+    const code = await makeRoom(owner);
+
+    const response = await send(owner, code, 'hello');
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ error: { code: 'CHAT_NAME_REQUIRED' } });
+  });
+
+  it('hands a member a one-minute realtime ticket for the room and the realtime address', async () => {
+    const { friend, code } = await roomWithFriend();
+    const room = await prisma.room.findUniqueOrThrow({ where: { code } });
+
+    const response = await call('POST', `/v1/rooms/${code}/ticket`, friend);
+
+    expect(response.status).toBe(201);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    const { data } = (await response.json()) as { data: { ticket: string; url: string } };
+    expect(data.url).toBe(realtimeUrl);
+    expect(data.ticket).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    const key = `rooms:ticket:${data.ticket}`;
+    const stored = JSON.parse((await redis.get(key)) ?? 'null') as unknown;
+    const friendId = (await view(friend, code)).members.find((member) => member.you)?.memberId;
+    expect(stored).toEqual({ roomId: room.id, userId: friendId });
+    expect(await redis.ttl(key)).toBeGreaterThan(55);
+    expect(await redis.ttl(key)).toBeLessThanOrEqual(60);
+  });
+
+  it('publishes each stored message and each join on rooms:v1 as plain versioned JSON', async () => {
+    const owner = await signInNamed('Mia');
+    const code = await makeRoom(owner);
+    const room = await prisma.room.findUniqueOrThrow({ where: { code } });
+    const friend = await signInNamed('Leo');
+
+    const joined = await published(async () => {
+      expect((await join(friend, code)).status).toBe(200);
+    });
+    const friendId = (await view(friend, code)).members.find((member) => member.you)?.memberId;
+    expect(joined).toEqual([{ v: 1, type: 'member-joined', roomId: room.id, memberId: friendId }]);
+
+    let message: ChatMessage | undefined;
+    const sent = await published(async () => {
+      message = ((await (await send(friend, code, 'hello')).json()) as { data: ChatMessage }).data;
+    });
+    expect(sent).toEqual([{ v: 1, type: 'message', roomId: room.id, message }]);
+
+    const again = await published(async () => {
+      expect((await join(friend, code)).status).toBe(200);
+      expect((await send(owner, code, 'after a no-op join')).status).toBe(201);
+    });
+    expect(again.map((event) => event.type)).toEqual(['message']);
   });
 
   it('answers 404 NOT_FOUND on every room route while FRIEND_ROOMS is off', async () => {
@@ -322,6 +530,9 @@ describe('Friend rooms over HTTP', () => {
         ['GET', `/v1/rooms/${code}`, undefined],
         ['GET', `/v1/rooms/${code}/me`, undefined],
         ['POST', `/v1/rooms/${code}/members`, undefined],
+        ['GET', `/v1/rooms/${code}/messages`, undefined],
+        ['POST', `/v1/rooms/${code}/messages`, { body: 'hello' }],
+        ['POST', `/v1/rooms/${code}/ticket`, undefined],
         ['PUT', '/v1/me/chat-name', { chatName: 'Mia' }],
       ] as const) {
         const response = await call(method, path, cookie, body, baseUrl);

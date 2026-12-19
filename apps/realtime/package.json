@@ -1,0 +1,28 @@
+{
+  "name": "@wgp/realtime",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@socket.io/redis-adapter": "^8.3.0",
+    "@wgp/observability": "workspace:*",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.15.1",
+    "ioredis": "^6.1.0",
+    "reflect-metadata": "^0.2.2",
+    "socket.io": "^4.8.4"
+  },
+  "devDependencies": {
+    "@testcontainers/redis": "^12.2.2",
+    "@types/node": "^26.6.11",
+    "@wgp/config": "workspace:*",
+    "socket.io-client": "^4.8.4",
+    "vitest": "^5.1.2"
+  }
+}

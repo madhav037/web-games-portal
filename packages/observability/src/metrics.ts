@@ -9,6 +9,9 @@ export const metricNames = {
   jobs: 'wgp_jobs_total',
   feedSyncRuns: 'wgp_feed_sync_runs_total',
   thumbnailCopies: 'wgp_thumbnail_copies_total',
+  realtimeSockets: 'wgp_realtime_sockets',
+  realtimeTicketsRefused: 'wgp_realtime_tickets_refused_total',
+  realtimeEvents: 'wgp_realtime_events_total',
 } as const;
 
 export interface MetricsServer {

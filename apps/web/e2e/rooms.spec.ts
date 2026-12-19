@@ -1,4 +1,11 @@
-import { type Browser, expect, type Page, test, type TestInfo } from '@playwright/test';
+import {
+  type Browser,
+  expect,
+  type Page,
+  test,
+  type TestInfo,
+  type WebSocketRoute,
+} from '@playwright/test';
 import { roomPanelMarker } from '../components/rooms/room-panel-marker';
 import { blockGameHosts } from './block-game-hosts';
 import {
@@ -16,7 +23,33 @@ test.beforeEach(async ({ page }, testInfo) => {
 const roomUrl = /\/r\/([a-hjkmnp-z2-9]{8})$/;
 const roomUrlWithInvite = /\/r\/[a-hjkmnp-z2-9]{8}#invite$/;
 
-const panel = (page: Page) => page.getByRole('region', { name: /In this room/ });
+const panel = (page: Page) => page.getByRole('region', { name: /of 8 in this room/ });
+const messages = (page: Page) => panel(page).getByRole('log', { name: 'Messages' });
+
+async function say(page: Page, text: string) {
+  await panel(page).getByLabel('Message your friends').fill(text);
+  await panel(page).getByRole('button', { name: 'Send' }).click();
+  await expect(panel(page).getByLabel('Message your friends')).toHaveValue('');
+}
+
+async function cuttableRealtime(page: Page) {
+  let open = true;
+  const sockets: WebSocketRoute[] = [];
+  await page.routeWebSocket(/:3008\//, (socket) => {
+    if (!open) return void socket.close();
+    socket.connectToServer();
+    sockets.push(socket);
+  });
+  return {
+    async cut() {
+      open = false;
+      await Promise.all(sockets.splice(0).map((socket) => socket.close()));
+    },
+    restore() {
+      open = true;
+    },
+  };
+}
 
 async function pickChatName(page: Page, chatName: string) {
   const prompt = page.getByRole('region', { name: 'Pick a chat name' });
@@ -70,6 +103,44 @@ test('two Accounts: one makes a room, the other joins from the link, and both se
 
   await friend.goto(`/r/${code}`);
   await expect(panel(friend).getByRole('listitem')).toHaveCount(2);
+  await friend.context().close();
+});
+
+test('two Accounts chat live, and a message sent while the socket was cut appears once it is back', async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  const code = await makeRoom(page, request);
+  await pickChatName(page, 'Mia');
+  await expect(messages(page)).toContainText('No messages yet');
+  const friend = await friendPage(browser, testInfo);
+  const realtime = await cuttableRealtime(friend);
+  await friend.goto('/');
+  await signInFromHeader(friend, request, uniqueEmail('friend'));
+  await friend.goto(`/r/${code}`);
+  await pickChatName(friend, 'Leo');
+
+  await expect(panel(page).getByRole('list', { name: 'Members' })).toContainText('Leo');
+  await say(page, 'hi Leo');
+  await expect(messages(friend)).toContainText(/Mia\s*hi Leo/);
+  await say(friend, 'hi Mia');
+  await expect(messages(page)).toContainText(/Leo\s*hi Mia/);
+
+  await realtime.cut();
+  await expect(panel(friend).getByRole('status')).toHaveText('Reconnecting…');
+  await say(page, 'sent while you were away');
+  await expect(messages(friend)).not.toContainText('sent while you were away');
+  realtime.restore();
+
+  await expect(messages(friend)).toContainText('sent while you were away');
+  await expect(panel(friend).getByRole('status')).toBeHidden();
+  await say(page, 'and live again');
+  await expect(messages(friend)).toContainText('and live again');
+  await friend.reload();
+  await expect(
+    messages(friend).getByText(/^(hi Leo|hi Mia|sent while you were away|and live again)$/),
+  ).toHaveCount(4);
   await friend.context().close();
 });
 
@@ -169,18 +240,24 @@ for (const path of ['/', '/game/golf-orbit']) {
   });
 }
 
-test('the room page loads the room panel code, so the marker check above can see it', async ({
+test('the room page loads the room panel and the Socket.IO client, so the checks above can see them', async ({
   page,
   request,
 }) => {
   const code = await makeRoom(page, request);
-  const panelLoaded = page.waitForResponse(
-    async (response) =>
-      response.request().resourceType() === 'script' &&
-      (await response.text()).includes(roomPanelMarker),
-  );
+  await pickChatName(page, 'Ada');
+  const loaded = (marker: string) =>
+    page.waitForResponse(
+      async (response) =>
+        response.request().resourceType() === 'script' && (await response.text()).includes(marker),
+    );
+  const sockets: string[] = [];
+  page.on('websocket', (socket) => sockets.push(socket.url()));
+  const panelLoaded = loaded(roomPanelMarker);
+  const socketClientLoaded = loaded('engine.io');
 
   await page.goto(`/r/${code}`);
 
-  await panelLoaded;
+  await Promise.all([panelLoaded, socketClientLoaded]);
+  await expect.poll(() => sockets).toEqual([expect.stringMatching(/^ws:\/\/localhost:3008\//)]);
 });

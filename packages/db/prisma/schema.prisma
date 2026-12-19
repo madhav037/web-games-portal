@@ -211,6 +211,7 @@ model Room {
   createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz
   updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz
   members       RoomMember[]
+  messages      ChatMessage[]
 
   @@index([gameId])
   @@index([ownerUserId])
@@ -231,6 +232,20 @@ model RoomMember {
   @@id([roomId, userId])
   @@index([userId])
   @@map("room_members")
+}
+
+model ChatMessage {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  roomId    String   @map("room_id") @db.Uuid
+  room      Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  body      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([roomId, id])
+  @@index([userId])
+  @@map("chat_messages")
 }
 
 model FeedSyncRun {
@@ -286,6 +301,7 @@ model User {
   adminActions     AdminAction[]
   ownedRooms       Room[]
   roomMemberships  RoomMember[]
+  chatMessages     ChatMessage[]
 
   @@map("users")
 }
