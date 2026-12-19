@@ -6,7 +6,7 @@ import { Icon } from '../ui/icon';
 
 export function InviteFriendsButton() {
   return (
-    <Button variant="outline" onClick={() => (window.location.hash = inviteHash)}>
+    <Button variant="ink" onClick={() => (window.location.hash = inviteHash)}>
       <Icon name="friends" size={20} />
       Invite friends
     </Button>
