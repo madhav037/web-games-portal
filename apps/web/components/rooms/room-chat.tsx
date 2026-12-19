@@ -4,11 +4,12 @@ import { ApiError } from '@wgp/api-contract/api-error';
 import type { ChatMessage } from '@wgp/api-contract/room-chat';
 import { Clock, SendHorizontal, TriangleAlert } from 'lucide-react';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
-import { mergeMessages, messagesSince } from '../../lib/chat-messages';
+import { arrivedFromOthers, mergeMessages, messagesSince } from '../../lib/chat-messages';
 import { roomChatApi } from '../../lib/room-chat-api';
 import { openRoomSocket } from '../../lib/room-socket';
 import { Button } from '../ui/button';
 import { fieldClassName } from '../ui/field';
+import { useChatSurface } from './chat-surface';
 
 export type Departure = 'member-left' | 'member-removed';
 
@@ -30,16 +31,32 @@ export function RoomChat({
   const newest = useRef<string>(undefined);
   const handlers = useRef({ me, onMembersChanged, onDeparted });
   const log = useRef<HTMLDivElement>(null);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
+  const countingArrivals = useRef(false);
+  const noteArrived = useChatSurface()?.noteArrived;
   const shown = messages.filter((message) => !muted.has(message.memberId));
+  const mutedNow = useRef(muted);
 
   useEffect(() => {
     handlers.current = { me, onMembersChanged, onDeparted };
   }, [me, onMembersChanged, onDeparted]);
 
   useEffect(() => {
+    mutedNow.current = muted;
+  }, [muted]);
+
+  useEffect(() => {
+    if (countingArrivals.current) {
+      noteArrived?.(
+        arrivedFromOthers(messages, newest.current, me).filter(
+          (message) => !mutedNow.current.has(message.memberId),
+        ),
+      );
+    }
+    countingArrivals.current = historyLoaded;
     newest.current = messages.at(-1)?.id;
     log.current?.scrollTo({ top: log.current.scrollHeight });
-  }, [messages]);
+  }, [messages, historyLoaded, me, noteArrived]);
 
   useEffect(() => {
     const api = roomChatApi();
@@ -48,7 +65,13 @@ export function RoomChat({
     let connectedOnce = false;
     const take = (incoming: ChatMessage[]) => setMessages((held) => mergeMessages(held, incoming));
     const catchUp = () => messagesSince(api, code, newest.current).then(take, () => undefined);
-    void catchUp();
+    messagesSince(api, code, undefined).then(
+      (history) => {
+        take(history);
+        setHistoryLoaded(true);
+      },
+      () => setHistoryLoaded(true),
+    );
     openRoomSocket(api, code, {
       onConnect: () => {
         connectedOnce = true;
@@ -87,6 +110,7 @@ export function RoomChat({
       <div
         ref={log}
         role="log"
+        aria-live="off"
         aria-label="Messages"
         className="grid max-h-96 min-h-40 content-start gap-2.5 overflow-y-auto"
       >
@@ -154,6 +178,14 @@ function Composer({ code, onSent }: { code: string; onSent: (message: ChatMessag
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState<Notice>();
+  const field = useRef<HTMLInputElement>(null);
+  const inDrawer = useChatSurface()?.inDrawer;
+
+  useEffect(() => {
+    if (inDrawer && (document.activeElement ?? document.body) === document.body) {
+      field.current?.focus();
+    }
+  }, [inDrawer]);
 
   useEffect(() => {
     if (notice?.tone !== 'slow') return;
@@ -172,6 +204,7 @@ function Composer({ code, onSent }: { code: string; onSent: (message: ChatMessag
       setNotice(noticeFor(error));
     } finally {
       setSending(false);
+      if (document.activeElement === document.body) field.current?.focus();
     }
   };
 
@@ -182,6 +215,7 @@ function Composer({ code, onSent }: { code: string; onSent: (message: ChatMessag
           Message your friends
         </label>
         <input
+          ref={field}
           id={id}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}

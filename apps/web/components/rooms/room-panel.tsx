@@ -16,6 +16,7 @@ import { useSignedIn } from '../../lib/use-signed-in';
 import { useSignInSheet } from '../account/use-sign-in-sheet';
 import { Button } from '../ui/button';
 import { Field, fieldClassName } from '../ui/field';
+import { ChatSurface } from './chat-surface';
 import { InviteSheet } from './invite-sheet';
 import { OpeningRoom, PanelFrame } from './panel-frame';
 import { PlayWithFriendsButton } from './play-with-friends-button';
@@ -127,14 +128,16 @@ export function RoomPanel({ code, gameSlug }: { code: string; gameSlug: string }
 
   return (
     <>
-      <RoomView
-        code={code}
-        gameSlug={gameSlug}
-        view={view}
-        onEnter={() => void enter()}
-        onMembersChanged={() => void refreshMembers()}
-        onDeparted={depart}
-      />
+      <ChatSurface>
+        <RoomView
+          code={code}
+          gameSlug={gameSlug}
+          view={view}
+          onEnter={() => void enter()}
+          onMembersChanged={() => void refreshMembers()}
+          onDeparted={depart}
+        />
+      </ChatSurface>
       <InviteSheet code={code} />
     </>
   );

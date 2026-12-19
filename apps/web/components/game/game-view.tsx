@@ -48,7 +48,10 @@ export function GameView({
   const playNext = similar.slice(0, playNextCount);
 
   return (
-    <GameSessionProvider landscape={game.orientation === 'landscape' || game.orientation === null}>
+    <GameSessionProvider
+      landscape={game.orientation === 'landscape' || game.orientation === null}
+      wholePageFullscreen={side !== undefined}
+    >
       <ReportProvider
         slug={game.slug}
         doneIcon={<Icon name="check" size={20} className="shrink-0 text-safe" />}
@@ -89,6 +92,9 @@ export function GameView({
                 exitFullscreenIcon={<Icon name="exitFullscreen" size={20} />}
               />
             </div>
+            {side ? (
+              <div className="lg:col-start-2 lg:row-span-3 lg:row-start-1">{side}</div>
+            ) : null}
             <div className="lg:col-start-1">
               <GameHeading
                 game={game}
@@ -100,14 +106,15 @@ export function GameView({
               <ConsentBanner placement="inPage" />
               <ReportControl picks={picks} />
             </div>
-            <div className="lg:col-start-2 lg:row-span-3 lg:row-start-1">
-              {side ?? <PlayNext games={playNext} />}
-            </div>
             {side ? (
               <div className="lg:col-start-1">
                 <PlayNext games={playNext} wide />
               </div>
-            ) : null}
+            ) : (
+              <div className="lg:col-start-2 lg:row-span-3 lg:row-start-1">
+                <PlayNext games={playNext} />
+              </div>
+            )}
           </div>
           {moreLikeThis.length > 0 ? (
             <section aria-labelledby="more-like-this" className="mt-10 md:mt-12">

@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import {
   type Browser,
   expect,
@@ -35,6 +36,7 @@ async function say(page: Page, text: string) {
 const membersButton = (page: Page) => panel(page).getByRole('button', { name: 'Members' });
 
 async function showMembers(page: Page, shown = true) {
+  await openChatOnPhones(page);
   if ((await membersButton(page).getAttribute('aria-expanded')) !== String(shown)) {
     await membersButton(page).click();
   }
@@ -60,7 +62,19 @@ async function cuttableRealtime(page: Page) {
   };
 }
 
+const chatDrawer = (page: Page) => page.getByRole('dialog', { name: 'Room chat' });
+const openChatButton = (page: Page) => page.getByRole('button', { name: /^(Room chat|Chat)$/ });
+
+async function openChatOnPhones(page: Page) {
+  if ((page.viewportSize()?.width ?? 0) >= 1024) return;
+  if ((await openChatButton(page).getAttribute('aria-expanded')) !== 'true') {
+    await openChatButton(page).click();
+  }
+  await expect(chatDrawer(page)).toBeVisible();
+}
+
 async function pickChatName(page: Page, chatName: string) {
+  await openChatOnPhones(page);
   const prompt = page.getByRole('region', { name: 'Pick a chat name' });
   await prompt.getByLabel('Chat name').fill(chatName);
   await prompt.getByRole('button', { name: 'Join the chat' }).click();
@@ -159,6 +173,7 @@ test('two Accounts chat live, and a message sent while the socket was cut appear
   await say(page, 'and live again');
   await expect(messages(friend)).toContainText('and live again');
   await friend.reload();
+  await openChatOnPhones(friend);
   await expect(
     messages(friend).getByText(/^(hi Leo|hi Mia|sent while you were away|and live again)$/),
   ).toHaveCount(4);
@@ -244,6 +259,7 @@ test('the owner removes the friend, whose panel shows the removed state at once 
   await expect(messages(page)).not.toContainText('let me back in');
 
   await friend.reload();
+  await openChatOnPhones(friend);
   await expect(removedCard(friend)).toBeVisible();
   await expect(removedCard(friend).getByRole('button', { name: 'Start a new room' })).toBeVisible();
   await friend.context().close();
@@ -298,6 +314,7 @@ test("mute hides a member's messages for me after a reload, and unmute shows the
   await expect(messages(friend)).toContainText('hello from Leo');
 
   await page.reload();
+  await openChatOnPhones(page);
   await expect(messages(page)).toContainText('Mia still talks');
   await expect(messages(page)).not.toContainText('hello from Leo');
   expect(await page.evaluate(() => localStorage.getItem('room-mutes'))).toContain('"memberId"');
@@ -321,6 +338,7 @@ test('the last one out closes the room, and its link still plays the Game and of
   await expect(page.getByRole('region', { name: 'You left this room' })).toBeVisible();
 
   await page.goto(`/r/${code}`);
+  await openChatOnPhones(page);
   const closed = page.getByRole('region', { name: 'This room has closed' });
   await expect(closed).toContainText('the game still plays here');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Golf Orbit');
@@ -385,10 +403,13 @@ test('a Guest on a room link plays the Game and sees the sign-in panel', async (
 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Golf Orbit');
   await expect(page.getByRole('button', { name: /^Play/ }).first()).toBeVisible();
+  await openChatOnPhones(page);
   const guest = page.getByRole('region', { name: 'Sign in to chat with your friends' });
   await expect(guest).toContainText('The game works without an account');
   await guest.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(
+    page.getByRole('dialog').and(page.locator('[aria-labelledby="sign-in-title"]')),
+  ).toBeVisible();
 });
 
 test('an unknown room code shows the Game not-found page with a 404 status', async ({ page }) => {
@@ -448,4 +469,164 @@ test('the room page loads the room panel and the Socket.IO client, so the checks
 
   await Promise.all([panelLoaded, socketClientLoaded]);
   await expect.poll(() => sockets).toEqual([expect.stringMatching(/^ws:\/\/localhost:3008\//)]);
+});
+
+async function joinAsFriend(
+  browser: Browser,
+  testInfo: TestInfo,
+  request: Parameters<typeof signInFromHeader>[1],
+  code: string,
+) {
+  const friend = await friendPage(browser, testInfo);
+  await friend.goto('/');
+  await signInFromHeader(friend, request, uniqueEmail('friend'));
+  await friend.goto(`/r/${code}`);
+  await pickChatName(friend, 'Leo');
+  return friend;
+}
+
+test.describe('at 390 px', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('the chat drawer opens under the Game, closes, and counts messages from another Account only while closed', async ({
+    page,
+    request,
+    browser,
+  }, testInfo) => {
+    const code = await makeRoom(page, request);
+    await pickChatName(page, 'Mia');
+    const gameBottom = await page
+      .getByTitle('Play Golf Orbit')
+      .boundingBox()
+      .then((box) => (box ? box.y + box.height : Number.NaN));
+    const drawerTop = await chatDrawer(page)
+      .boundingBox()
+      .then((box) => box?.y ?? Number.NaN);
+    expect(drawerTop).toBeGreaterThanOrEqual(gameBottom - 1);
+
+    await chatDrawer(page).getByRole('button', { name: 'Close room chat' }).click();
+    await expect(chatDrawer(page)).toBeHidden();
+    await expect(openChatButton(page)).toHaveAccessibleName('Room chat');
+
+    const friend = await joinAsFriend(browser, testInfo, request, code);
+    await say(friend, 'one');
+    await say(friend, 'try the left ramp');
+
+    await expect(openChatButton(page)).toHaveAccessibleName('Room chat');
+    await expect(openChatButton(page)).toHaveAccessibleDescription('2 new messages');
+    await expect(openChatButton(page)).toContainText('Leo: try the left ramp');
+    await openChatButton(page).click();
+    await expect(messages(page)).toContainText(/Leo\s*try the left ramp/);
+    await say(page, 'on my way');
+    await chatDrawer(page).getByRole('button', { name: 'Close room chat' }).click();
+    await expect(openChatButton(page)).toHaveAccessibleDescription('');
+    await expect(openChatButton(page)).toContainText('Tap to open');
+    await friend.context().close();
+  });
+
+  test('messages from a muted member neither count on the dock nor get announced', async ({
+    page,
+    request,
+    browser,
+  }, testInfo) => {
+    const code = await makeRoom(page, request);
+    await pickChatName(page, 'Mia');
+    const friend = await joinAsFriend(browser, testInfo, request, code);
+    await showMembers(page);
+    await panel(page).getByRole('button', { name: 'Mute Leo' }).click();
+    await expect(panel(page).getByRole('button', { name: 'Muted Leo' })).toBeVisible();
+    await chatDrawer(page).getByRole('button', { name: 'Close room chat' }).click();
+
+    await say(friend, 'you cannot hear me');
+    await expect(messages(friend)).toContainText('you cannot hear me');
+    await page.waitForTimeout(3000);
+    await expect(openChatButton(page)).toHaveAccessibleDescription('');
+    await expect(openChatButton(page)).toContainText('Tap to open');
+    await expect(page.locator('[aria-live="polite"]')).not.toContainText('you cannot hear me');
+    await friend.context().close();
+  });
+
+  test('keyboard only: a member opens the drawer, sends a message and closes it, with focus back on the opener', async ({
+    page,
+    request,
+  }) => {
+    await makeRoom(page, request);
+    await pickChatName(page, 'Mia');
+    await page.reload();
+    const dock = openChatButton(page);
+    await expect(dock).toBeVisible();
+
+    let presses = 0;
+    while (
+      !(await dock.evaluate((element) => element === document.activeElement)) &&
+      presses < 100
+    ) {
+      await page.keyboard.press('Tab');
+      presses += 1;
+    }
+    await expect(dock).toBeFocused();
+    await expect(dock).toHaveAttribute('aria-expanded', 'false');
+    await page.keyboard.press('Enter');
+
+    const field = chatDrawer(page).getByLabel('Message your friends');
+    await expect(field).toBeFocused();
+    await page.keyboard.type('typed without a mouse');
+    await page.keyboard.press('Enter');
+    await expect(messages(page)).toContainText('typed without a mouse');
+    await expect(field).toHaveValue('');
+
+    await page.keyboard.press('Escape');
+    await expect(chatDrawer(page)).toBeHidden();
+    await expect(dock).toBeFocused();
+  });
+});
+
+test('in fullscreen a Chat pill shows beside the exit button and opens the chat', async ({
+  page,
+  request,
+}) => {
+  await makeRoom(page, request);
+  await pickChatName(page, 'Mia');
+  if (await chatDrawer(page).isVisible()) await page.keyboard.press('Escape');
+
+  await page
+    .getByRole('button', { name: /^(Play fullscreen|Fullscreen)$/ })
+    .first()
+    .click();
+  await expect(page.getByRole('button', { name: 'Exit fullscreen' })).toBeVisible();
+  const pill = openChatButton(page);
+  await expect(pill).toHaveCount(1);
+  await expect(pill).toBeInViewport();
+  await pill.click();
+
+  await expect(chatDrawer(page)).toBeInViewport();
+  await say(page, 'hello from fullscreen');
+  await expect(messages(page)).toContainText('hello from fullscreen');
+  await chatDrawer(page).getByRole('button', { name: 'Close room chat' }).click();
+  await expect(chatDrawer(page)).toBeHidden();
+  await expect(pill).toBeFocused();
+  await page.getByRole('button', { name: 'Exit fullscreen' }).click();
+  await expect(page.getByRole('button', { name: 'Exit fullscreen' })).toBeHidden();
+});
+
+test('axe finds nothing on the room page that the Game page does not already have, with the chat closed or open', async ({
+  page,
+  request,
+}) => {
+  const violationsOn = async () =>
+    (await new AxeBuilder({ page }).analyze()).violations.map(({ id }) => id);
+  const code = await makeRoom(page, request);
+  await pickChatName(page, 'Mia');
+  await say(page, 'hello');
+  await page.goto('/game/golf-orbit');
+  const gamePage = new Set(await violationsOn());
+
+  await page.goto(`/r/${code}`);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Golf Orbit');
+  await expect(panel(page).or(openChatButton(page))).toBeVisible();
+  expect((await violationsOn()).filter((id) => !gamePage.has(id))).toEqual([]);
+
+  await openChatOnPhones(page);
+  await expect(messages(page)).toContainText('hello');
+  expect((await violationsOn()).filter((id) => !gamePage.has(id))).toEqual([]);
 });
