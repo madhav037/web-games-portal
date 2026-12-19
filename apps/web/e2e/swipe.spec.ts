@@ -534,7 +534,7 @@ test.describe('card actions', () => {
     await heart(page).click();
     await expect(heart(page)).toHaveAttribute('aria-pressed', 'true');
 
-    await page.goto('/library');
+    await page.goto('/library?tab=favorites');
     await expect(page.getByRole('region', { name: 'Favorites' }).getByRole('listitem')).toHaveText([
       first.title,
     ]);

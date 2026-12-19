@@ -13,10 +13,6 @@ const iconRow = [
   "[&_[aria-label='Rate_this_game']_button]:px-0 [&_[aria-label='Rate_this_game']_button]:text-[0px]",
   "[&_[aria-label='Rate_this_game']_[aria-pressed=true]]:bg-transparent",
   "[&_[aria-label='Rate_this_game']_[aria-pressed=true]]:text-ink",
-  "[&_[aria-label='Rate_this_game']+p]:absolute [&_[aria-label='Rate_this_game']+p]:bottom-full",
-  "[&_[aria-label='Rate_this_game']+p]:left-0 [&_[aria-label='Rate_this_game']+p]:mb-2",
-  "[&_[aria-label='Rate_this_game']+p:not(:empty)]:rounded-md [&_[aria-label='Rate_this_game']+p:not(:empty)]:bg-panel",
-  "[&_[aria-label='Rate_this_game']+p:not(:empty)]:px-3 [&_[aria-label='Rate_this_game']+p:not(:empty)]:shadow-float",
   '[&_[aria-expanded]]:size-11 [&_[aria-expanded]]:gap-0 [&_[aria-expanded]]:px-0',
   '[&_[aria-expanded]]:text-[0px] [&_[aria-expanded]]:text-ink',
   '[&_[aria-expanded]+div]:absolute [&_[aria-expanded]+div]:inset-x-0',
@@ -38,9 +34,9 @@ export function CardActions({
       <div role="group" aria-label={`Actions for ${game.title}`} className={iconRow}>
         <RatingButtons
           slug={game.slug}
-          likedPercent={null}
           likeIcon={icons.like}
           dislikeIcon={icons.dislike}
+          closeIcon={icons.close}
         />
         <FavoriteButton slug={game.slug} icon={icons.heart} />
         <ShareIconButton

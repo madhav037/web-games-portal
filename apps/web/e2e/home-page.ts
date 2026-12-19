@@ -14,10 +14,6 @@ export async function expectEachGameOnce(page: Page) {
 }
 
 export const rankingRows = [
-  { name: 'Trending', path: 'trending-games', subline: 'Catching on in the last 2 days' },
-  {
-    name: 'Popular this week',
-    path: 'popular-games',
-    subline: 'Most time played in the last 7 days',
-  },
+  { name: 'Trending', path: 'trending-games', days: 2 },
+  { name: 'Popular this week', path: 'popular-games', days: 7 },
 ];

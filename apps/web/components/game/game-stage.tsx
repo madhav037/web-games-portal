@@ -42,6 +42,7 @@ export function GameStage({
   look,
   picks,
   hint,
+  card,
   sidewaysIcon,
   exitFullscreenIcon,
 }: {
@@ -49,6 +50,7 @@ export function GameStage({
   look: CategoryLook;
   picks: SimilarGame[];
   hint: string | null;
+  card?: ReactNode;
   sidewaysIcon: ReactNode;
   exitFullscreenIcon: ReactNode;
 }) {
@@ -160,6 +162,8 @@ export function GameStage({
             <TellUs />
           </div>
         ) : null}
+
+        {card}
 
         {fullscreen !== 'off' ? (
           <div className="absolute top-2.5 right-2.5 z-10 flex gap-2">

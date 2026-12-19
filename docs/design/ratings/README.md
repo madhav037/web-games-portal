@@ -19,16 +19,9 @@ Open `index.html` in a browser: each variant is shown at phone width and at desk
 
 Screenshots are in `shots/`, named `ratings-<variant>-<state>-<phone|desktop>.jpg`. They were taken without the web fonts, so the text is in the system fallback face. The screenshot run also measured the frame's top edge in every state: it is the same in all of them (60 px on phone, 128 px on desktop), so no state moves the Game frame.
 
-## Provisional pick
+## Owner's pick (2026-12-20)
 
-The owner is away, so the run chose a **provisional** pick so the build ticket (#78) can proceed. It is logged as "owner: keep / change"; changing it later only changes #78.
-
-**A · Labelled pills.** Reasons:
-
-- **Clear words.** "Like" and "Dislike" are written on the buttons, so nobody has to read a thumb icon, and the screen-reader name is the same word on screen. The labels never change, so the buttons keep their width in every state.
-- **The row the spec names.** It lives in the existing action row next to "Play this with me" (`GameHeading`), with "N% liked" right beside the buttons, as the spec asks. B adds a new strip between the frame and the title, and C moves the percentage away from the buttons into the facts line.
-- **Nothing to overlay.** The Guest line is plain text under the pills, inside the row. It needs no new popover (B) or a second toast-like bar that can cover Play next (C), and it never stacks with another prompt.
-- **Cheapest to build.** It reuses the outlined button style and the ink fill of the segmented switch's selected look; nothing new goes into the design system.
+**C · Percent in the facts line.** The owner reviewed the variants on 2026-12-20 and chose C over the provisional pick A, which the autonomous run had built in #78. Ticket #222 (spec #221) replaced A with C: two 44 px round icon buttons named "Like" and "Dislike" sit beside "Play this with me", "N% liked" with a small thumb sits in the facts line after the Category chip, and the Guest line is a dark bar near the bottom of the screen with a close button. API, data, the 20-Rating rule and behaviour are unchanged.
 
 ## The variants
 
@@ -49,6 +42,8 @@ Every variant passes:
 
 ## Decisions the docs did not settle (owner: keep / change)
 
+These were logged when A was the provisional pick; 1, 2 and 5 to 7 still hold for C. 3 and 4 do not: in C the buttons are icons whose accessible names are the words "Like" and "Dislike", and the Guest bar has a close button because it floats over the page.
+
 1. **Pressed colour is ink, not a brand colour.** DESIGN.md gives each saturated colour a meaning (tomato today, cobalt new, sun the one action), and none of them means "my vote". Ink fill matches the segmented switch's selected look and reads in both themes.
 2. **The percentage does not move when the Player taps.** The API gives only a whole `likedPercent`, not counts, so the page cannot recompute it honestly. The Player's own vote shows at once through the pressed button (user story 15); the percentage catches up when the cached total refreshes.
 3. **"Dislike" is written out.** Some sites show only a thumb for Dislike. A plain word is clearer for younger players and for screen readers; it is the GLOSSARY word.
@@ -57,8 +52,8 @@ Every variant passes:
 6. **The error toast** reuses the heart's toast and text, "Couldn't save right now, try again", and the button goes back to the state it had before the tap.
 7. **A Guest who rates under 20 Ratings** sees the same line as at 20 or more; the percentage rule does not change it.
 
-## Notes for the build ticket (#78)
+## As built (#222)
 
-1. **Where:** a `RatingButtons` client island inside `GameHeading` (`apps/web/components/game/game-details.tsx`), before `PlayWithMeButton`. The server HTML renders both buttons unpressed and "N% liked" when `likedPercent` is not null, so the HTML stays the same for everyone; the island then sets `aria-pressed` from `GET /v1/me/ratings` or the device list.
-2. **Buttons:** reuse the outlined `Button` look with an `aria-pressed` style (ink fill, ground text, filled icon); icons are lucide `thumbs-up` and `thumbs-down`.
-3. **Guest line:** a `role="status"` paragraph under the pills, rendered empty in the server HTML and filled by the island once, then flagged on the device so it never shows again; it follows spec 9's "never stack prompts" rule.
+1. **Where:** `RatingButtons` (`apps/web/components/game/rating-buttons.tsx`) is a client island inside `GameHeading` (`apps/web/components/game/game-details.tsx`), before "Play with friends" and `PlayWithMeButton`. "N% liked" is server HTML in the facts line when `likedPercent` is not null, so the HTML stays the same for everyone; the island sets `aria-pressed` from `GET /v1/me/ratings` or the device list.
+2. **Buttons:** `Button` `icon` with the `toggle` tone (2.5 px ink ring on panel, ink fill and ground icon when pressed, filled icon); icons are lucide `thumbs-up` and `thumbs-down`. The error keeps the heart's bubble under the buttons.
+3. **Guest bar:** a `role="status"` region (`toast-bar` utility in `globals.css`) that is empty in the server HTML; the island fills it once after a Guest's first tap and flags the device so it never shows again. It sits 92 px above the bottom edge on every width, so it clears the "Back to game" pill. The close button hides it for that page view.
