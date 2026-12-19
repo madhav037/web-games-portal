@@ -628,5 +628,13 @@ test('axe finds nothing on the room page that the Game page does not already hav
 
   await openChatOnPhones(page);
   await expect(messages(page)).toContainText('hello');
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+        .map((animation) => animation.finished),
+    ),
+  );
   expect((await violationsOn()).filter((id) => !gamePage.has(id))).toEqual([]);
 });
