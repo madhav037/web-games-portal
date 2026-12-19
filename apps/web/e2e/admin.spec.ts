@@ -10,7 +10,7 @@ const textSlug = 'nuts-puzzle-sort-by-color';
 const ownDescription = 'Sort the nuts onto matching bolts, one colour per bolt.';
 const sameScreenSlug = 'golf-orbit';
 const swipeSlug = 'mahjong-lines';
-const suggestedSlug = 'find-the-frog-hidden-objects';
+const suggestedSlug = 'master-chess';
 
 async function openSetUp(page: Page, request: APIRequestContext): Promise<string> {
   const email = uniqueEmail('admin');
