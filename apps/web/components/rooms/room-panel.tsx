@@ -24,7 +24,7 @@ type Notice = { title: string; line: string };
 type View =
   | { name: 'loading' }
   | { name: 'guest' }
-  | { name: 'chat-name'; failure?: string }
+  | { name: 'chat-name' }
   | { name: 'room'; room: RoomStatus }
   | { name: 'notice'; notice: Notice };
 
