@@ -17,6 +17,7 @@ import {
   ApiConflictResponse,
   ApiDefaultResponse,
   ApiForbiddenResponse,
+  ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiServiceUnavailableResponse,
@@ -42,9 +43,11 @@ import {
   AdminAccountChatReportsResponse,
   AdminChatReportQueue,
   AdminMemberParams,
+  AdminMessageParams,
   AdminReportQueue,
   type AdminReportedAccountDto,
   type AdminReportedGameDto,
+  ChatAccessBody,
   ListAdminReportsQuery,
   type ResolvedReportsDto,
   ResolvedReportsResponse,
@@ -292,6 +295,90 @@ export class AdminController {
   ): Promise<AdminAccountChatReportsDto> {
     await this.access.admit(request, response, 'panel');
     return this.reports.chatReportsAbout(memberId);
+  }
+
+  @Post('chat-reports/:memberId/dismiss')
+  @HttpCode(204)
+  @Header(...personal)
+  @ApiNoContentResponse({
+    description: 'Every open report about the Account is dismissed; none open changes nothing',
+  })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
+  async dismissChatReports(
+    @Param() { memberId }: AdminMemberParams,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<void> {
+    const { userId } = await this.access.admit(request, response, 'panel');
+    await this.reports.dismissChatReports(userId, memberId);
+  }
+
+  @Post('chat-reports/:memberId/strike')
+  @HttpCode(204)
+  @Header(...personal)
+  @ApiNoContentResponse({
+    description:
+      'Every open report about the Account is upheld, its reported messages hidden, and one strike given on the ladder (1: chat paused 24 h, 2 in 180 days: 7 days, 3 or more: removed); none open changes nothing',
+  })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
+  async strike(
+    @Param() { memberId }: AdminMemberParams,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<void> {
+    const { userId } = await this.access.admit(request, response, 'panel');
+    await this.reports.strike(userId, memberId);
+  }
+
+  @Post('chat-messages/:messageId/hide')
+  @HttpCode(204)
+  @Header(...personal)
+  @ApiNoContentResponse({
+    description: 'The message is hidden for everyone in its room; hidden already changes nothing',
+  })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
+  async hideChatMessage(
+    @Param() { messageId }: AdminMessageParams,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<void> {
+    const { userId } = await this.access.admit(request, response, 'panel');
+    await this.reports.hideMessage(userId, messageId);
+  }
+
+  @Post('accounts/:memberId/chat-access')
+  @HttpCode(204)
+  @Header(...personal)
+  @ApiNoContentResponse({
+    description:
+      'remove: chat access removed now, with no strike; restore: pause and removal cleared, strikes kept. Already so changes nothing',
+  })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
+  async setChatAccess(
+    @Param() { memberId }: AdminMemberParams,
+    @Body() { action }: ChatAccessBody,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<void> {
+    const { userId } = await this.access.admit(request, response, 'panel');
+    await this.reports.setChatAccess(userId, memberId, action);
+  }
+
+  @Delete('accounts/:memberId/chat-name')
+  @HttpCode(204)
+  @Header(...personal)
+  @ApiNoContentResponse({
+    description:
+      'The chat name is cleared; the Account picks a new one on its next join. No chat name changes nothing',
+  })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
+  async clearChatName(
+    @Param() { memberId }: AdminMemberParams,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<void> {
+    const { userId } = await this.access.admit(request, response, 'panel');
+    await this.reports.clearChatName(userId, memberId);
   }
 
   @Post('games/:slug/reports/resolve')

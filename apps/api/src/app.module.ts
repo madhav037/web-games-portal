@@ -54,7 +54,7 @@ export class AppModule {
             new MetricsEndpoint(env.METRICS_PORT, registry, new Logger('Metrics')),
         },
       ],
-      exports: [Env, Clock],
+      exports: [Env, Clock, Registry],
     };
   }
 }

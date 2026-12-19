@@ -1,0 +1,10 @@
+groups:
+  - name: rooms
+    rules:
+      - alert: ChatReportWaiting
+        expr: max(wgp_chat_reports_oldest_open_seconds) > 24 * 3600
+        for: 5m
+        labels:
+          severity: email
+        annotations:
+          summary: A chat report has waited more than 24 hours for an admin decision.

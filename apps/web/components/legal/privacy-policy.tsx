@@ -227,6 +227,13 @@ const sections: LegalSection[] = [
           decision. If you delete your Account, your messages are removed from every report&apos;s
           copy and reports about you are closed.
         </p>
+        <p>
+          If an admin upholds a report, the reported Account gets a strike, and we keep when it was
+          given and by which admin. Strikes pause chat for a while or, after three in 180 days,
+          switch it off until an admin turns it back on; the Account can still play every game. The
+          messages the report was about are hidden from the room. Strikes are deleted after 180
+          days.
+        </p>
       </>
     ),
   },
@@ -298,7 +305,7 @@ const sections: LegalSection[] = [
           <li>
             Chat messages: 30 days. Friend rooms: closed after 30 days without a message, deleted 30
             days after they close. Chat reports: their copy of messages until 30 days after an admin
-            decides them, the report itself 180 days after that.
+            decides them, the report itself 180 days after that. Strikes: 180 days.
           </li>
           <li>Your Account: until you delete it.</li>
         </ul>

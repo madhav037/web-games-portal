@@ -185,7 +185,7 @@ export class RoomsService implements OnModuleDestroy {
   ): Promise<Page<ChatMessageDto>> {
     const room = await this.memberRoom(userId, typedCode);
     const rows = await this.prisma.chatMessage.findMany({
-      where: { roomId: room.id, id: { lt: before, gt: after } },
+      where: { roomId: room.id, id: { lt: before, gt: after }, hiddenAt: null },
       orderBy: { id: 'desc' },
       take: limit + 1,
       select: { id: true, userId: true, body: true, createdAt: true },
@@ -275,7 +275,7 @@ export class RoomsService implements OnModuleDestroy {
         where: { roomId: room.id, id: { lte: messageId } },
         orderBy: { id: 'desc' },
         take: evidenceLength,
-        select: { id: true, userId: true, body: true, createdAt: true },
+        select: { id: true, userId: true, body: true, createdAt: true, hiddenAt: true },
       });
       const names = await this.users.chatNames([...new Set(lines.map((line) => line.userId))]);
       const evidence: ChatReportEvidence[] = lines.reverse().map((line) => ({
@@ -285,6 +285,7 @@ export class RoomsService implements OnModuleDestroy {
         body: line.body,
         sentAt: line.createdAt.toISOString(),
         reported: line.id === messageId,
+        hidden: line.hiddenAt !== null,
       }));
       return this.reports.createChatReport(tx, {
         roomId: room.id,

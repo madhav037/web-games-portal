@@ -6,6 +6,7 @@ import { Button } from '../ui/button';
 import { EmptyState } from '../ui/empty-state';
 import { AdminSkeleton, ErrorLine, Retry } from './admin-states';
 import { ReasonCounts } from './reason-counts';
+import { ChatAccessPill } from './status-pill';
 import { useAdminQueue } from './use-admin-queue';
 
 const fetchReportedAccounts = (cursor: string | undefined, signal?: AbortSignal) =>
@@ -38,6 +39,8 @@ export function AdminChatReportsQueue() {
               <tr className="border-b-line border-ink text-left text-xs font-extrabold text-soft">
                 <th className="p-2">Chat name</th>
                 <th className="p-2">Open reports</th>
+                <th className="p-2">Strikes</th>
+                <th className="p-2">Chat access</th>
                 <th className="p-2">Newest</th>
               </tr>
             </thead>
@@ -59,6 +62,15 @@ export function AdminChatReportsQueue() {
                     </td>
                     <td className="p-2 max-md:p-0">
                       <ReasonCounts counts={account.openReports} label={chatReasonLabel} />
+                    </td>
+                    <td className="p-2 max-md:p-0">
+                      {account.strikes}
+                      <span className="md:sr-only">
+                        {account.strikes === 1 ? ' strike' : ' strikes'} in 180 days
+                      </span>
+                    </td>
+                    <td className="p-2 max-md:p-0">
+                      <ChatAccessPill access={account.chatAccess} />
                     </td>
                     <td className="p-2 text-xs text-soft max-md:p-0">
                       <time dateTime={account.newestAt} title={newestAt.toLocaleString('en-US')}>

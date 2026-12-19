@@ -140,6 +140,24 @@ describe('realtime over a real socket', () => {
     expect(leoElsewhere.connected).toBe(true);
   });
 
+  it("relays an admin's message-hidden to every socket of that room and no other", async () => {
+    const [roomId, otherRoom] = [randomUUID(), randomUUID()];
+    const [miaSaw, leoSaw, elsewhereSaw] = [
+      received(await connect(await grant(roomId))),
+      received(await connect(await grant(roomId))),
+      received(await connect(await grant(otherRoom))),
+    ];
+    const hidden = { v: 1, type: 'message-hidden', roomId, messageId: randomUUID() };
+    const marker = { v: 1, type: 'room-closed', roomId: otherRoom };
+
+    await publish(hidden);
+    await publish(marker);
+
+    await expect.poll(() => miaSaw).toEqual([hidden]);
+    await expect.poll(() => leoSaw).toEqual([hidden]);
+    await expect.poll(() => elsewhereSaw).toEqual([marker]);
+  });
+
   it('logs a join with the Account and room IDs, never the ticket', async () => {
     const roomId = randomUUID();
     const userId = randomUUID();
