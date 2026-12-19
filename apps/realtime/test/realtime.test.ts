@@ -113,6 +113,33 @@ describe('realtime over a real socket', () => {
     expect(alsoInA).toEqual([forA]);
   });
 
+  it("tells the room, then disconnects only that Account's sockets in that room when it is removed or leaves", async () => {
+    const [roomId, otherRoom] = [randomUUID(), randomUUID()];
+    const [leo, mia] = [randomUUID(), randomUUID()];
+    const leoTab = await connect(await grant(roomId, leo));
+    const leoOtherTab = await connect(await grant(roomId, leo));
+    const leoElsewhere = await connect(await grant(otherRoom, leo));
+    const miaTab = await connect(await grant(roomId, mia));
+    const [leoSaw, miaSaw] = [received(leoTab), received(miaTab)];
+    const dropped = (socket: Socket) =>
+      new Promise<string>((resolve) => socket.once('disconnect', resolve));
+    const leoDropped = Promise.all([dropped(leoTab), dropped(leoOtherTab)]);
+    const removed = { v: 1, type: 'member-removed', roomId, memberId: leo };
+
+    await publish(removed);
+
+    expect(await leoDropped).toEqual(['io server disconnect', 'io server disconnect']);
+    expect(leoSaw).toEqual([removed]);
+    await expect.poll(() => miaSaw).toEqual([removed]);
+    expect(miaTab.connected).toBe(true);
+    expect(leoElsewhere.connected).toBe(true);
+
+    const miaDropped = dropped(miaTab);
+    await publish({ v: 1, type: 'member-left', roomId, memberId: mia });
+    expect(await miaDropped).toBe('io server disconnect');
+    expect(leoElsewhere.connected).toBe(true);
+  });
+
   it('logs a join with the Account and room IDs, never the ticket', async () => {
     const roomId = randomUUID();
     const userId = randomUUID();

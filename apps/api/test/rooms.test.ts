@@ -5,6 +5,7 @@ import { PLAYGAMA, playgamaAdapter } from '@wgp/worker/playgama-source';
 import playgamaSample from '@wgp/worker/playgama-sample' with { type: 'json' };
 import { captureLogs } from '@wgp/observability/testing';
 import { Redis } from 'ioredis';
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type FakeResend, startFakeResend } from '../../../infra/ci/fake-resend.mjs';
 import { createApp } from '../src/app.js';
@@ -110,7 +111,10 @@ describe('Friend rooms over HTTP', () => {
     return { owner, friend, code };
   }
 
-  async function published(during: () => Promise<void>): Promise<Record<string, unknown>[]> {
+  async function published(
+    during: () => Promise<void>,
+    count = 1,
+  ): Promise<Record<string, unknown>[]> {
     const subscriber = new Redis(api.redis.getConnectionUrl());
     const events: Record<string, unknown>[] = [];
     try {
@@ -119,7 +123,7 @@ describe('Friend rooms over HTTP', () => {
       });
       await subscriber.subscribe('rooms:v1');
       await during();
-      await expect.poll(() => events.length).toBeGreaterThan(0);
+      await expect.poll(() => events.length).toBeGreaterThanOrEqual(count);
       return events;
     } finally {
       subscriber.disconnect();
@@ -511,6 +515,140 @@ describe('Friend rooms over HTTP', () => {
     expect(again.map((event) => event.type)).toEqual(['message']);
   });
 
+  const leave = (cookie: string | undefined, code: string) =>
+    call('DELETE', `/v1/rooms/${code}/members/me`, cookie);
+
+  const remove = (cookie: string | undefined, code: string, memberId: string) =>
+    call('DELETE', `/v1/rooms/${code}/members/${memberId}`, cookie);
+
+  async function memberIdOf(cookie: string, code: string): Promise<string> {
+    const id = (await view(cookie, code)).members.find((member) => member.you)?.memberId;
+    expect(id).toEqual(expect.any(String));
+    return id ?? '';
+  }
+
+  async function expectError(response: Response, status: number, code: string): Promise<void> {
+    expect(response.status).toBe(status);
+    expect(await response.json()).toMatchObject({ error: { code } });
+  }
+
+  it('lets a member leave, stop reading the room, and join again through the link', async () => {
+    const { owner, friend, code } = await roomWithFriend();
+
+    const left = await leave(friend, code);
+
+    expect(left.status).toBe(204);
+    expect(left.headers.get('cache-control')).toBe('private, no-store');
+    expect(await view(friend, code)).toMatchObject({ member: false, removed: false, members: [] });
+    expect((await view(owner, code)).members.map((member) => member.chatName)).toEqual(['Mia']);
+    await expectError(await send(friend, code, 'still here?'), 403, 'NOT_ROOM_MEMBER');
+    await expectError(await leave(friend, code), 403, 'NOT_ROOM_MEMBER');
+    expect((await join(friend, code)).status).toBe(200);
+    expect((await view(owner, code)).members.map((member) => member.chatName)).toEqual([
+      'Mia',
+      'Leo',
+    ]);
+  });
+
+  it('hands the room to the earliest-joined member when the owner leaves, and the last one out closes it', async () => {
+    const owner = await signInNamed('Mia');
+    const code = await makeRoom(owner);
+    const first = await signInNamed('Leo');
+    const second = await signInNamed('Ava');
+    expect((await join(first, code)).status).toBe(200);
+    expect((await join(second, code)).status).toBe(200);
+    const room = await prisma.room.findUniqueOrThrow({ where: { code } });
+    const [ownerId, firstId] = [await memberIdOf(owner, code), await memberIdOf(first, code)];
+
+    const handedOver = await published(async () => {
+      expect((await leave(owner, code)).status).toBe(204);
+    }, 2);
+
+    expect(handedOver).toEqual([
+      { v: 1, type: 'member-left', roomId: room.id, memberId: ownerId },
+      { v: 1, type: 'owner-changed', roomId: room.id, ownerId: firstId },
+    ]);
+    expect(await view(first, code)).toMatchObject({ owner: true, status: 'open' });
+    expect((await view(second, code)).members).toEqual([
+      { memberId: firstId, chatName: 'Leo', owner: true, you: false },
+      { memberId: expect.any(String), chatName: 'Ava', owner: false, you: true },
+    ]);
+
+    expect((await leave(first, code)).status).toBe(204);
+    expect(await view(second, code)).toMatchObject({ owner: true, status: 'open' });
+    const secondId = await memberIdOf(second, code);
+    const closed = await published(async () => {
+      expect((await leave(second, code)).status).toBe(204);
+    }, 2);
+
+    expect(closed).toEqual([
+      { v: 1, type: 'member-left', roomId: room.id, memberId: secondId },
+      { v: 1, type: 'room-closed', roomId: room.id },
+    ]);
+    expect(await view(owner, code)).toMatchObject({ status: 'closed', member: false });
+    expect((await prisma.room.findUniqueOrThrow({ where: { code } })).closedAt).not.toBeNull();
+  });
+
+  it('refuses joins to a closed room, and messages and tickets from members still in it', async () => {
+    const { owner, friend, code } = await roomWithFriend();
+    expect((await leave(friend, code)).status).toBe(204);
+    expect((await leave(owner, code)).status).toBe(204);
+
+    for (const cookie of [owner, friend, await signInNamed('Sam')]) {
+      await expectError(await join(cookie, code), 410, 'ROOM_CLOSED');
+    }
+
+    const idle = await roomWithFriend();
+    await prisma.room.update({ where: { code: idle.code }, data: { closedAt: new Date() } });
+    expect(await view(idle.friend, idle.code)).toMatchObject({ status: 'closed' });
+    await expectError(await send(idle.friend, idle.code, 'anyone?'), 410, 'ROOM_CLOSED');
+    await expectError(
+      await call('POST', `/v1/rooms/${idle.code}/ticket`, idle.friend),
+      410,
+      'ROOM_CLOSED',
+    );
+  });
+
+  it('lets the owner remove a member, who cannot read, send or rejoin through the same link', async () => {
+    const { owner, friend, code } = await roomWithFriend();
+    const room = await prisma.room.findUniqueOrThrow({ where: { code } });
+    const friendId = await memberIdOf(friend, code);
+
+    const events = await published(async () => {
+      const removed = await remove(owner, code, friendId);
+      expect(removed.status).toBe(204);
+      expect(removed.headers.get('cache-control')).toBe('private, no-store');
+    });
+
+    expect(events).toEqual([{ v: 1, type: 'member-removed', roomId: room.id, memberId: friendId }]);
+    expect((await view(owner, code)).members.map((member) => member.chatName)).toEqual(['Mia']);
+    expect(await view(friend, code)).toMatchObject({ member: false, removed: true, members: [] });
+    await expectError(await join(friend, code), 403, 'REMOVED_FROM_ROOM');
+    await expectError(await send(friend, code, 'let me back'), 403, 'REMOVED_FROM_ROOM');
+    await expectError(
+      await call('GET', `/v1/rooms/${code}/messages`, friend),
+      403,
+      'REMOVED_FROM_ROOM',
+    );
+    await expectError(await leave(friend, code), 403, 'REMOVED_FROM_ROOM');
+  });
+
+  it('answers NOT_ROOM_OWNER to anyone but the owner removing, and refuses odd targets', async () => {
+    const { owner, friend, code } = await roomWithFriend();
+    const ownerId = await memberIdOf(owner, code);
+    const friendId = await memberIdOf(friend, code);
+    const stranger = await signInNamed('Sam');
+
+    await expectError(await remove(friend, code, ownerId), 403, 'NOT_ROOM_OWNER');
+    await expectError(await remove(stranger, code, friendId), 403, 'NOT_ROOM_OWNER');
+    await expectError(await remove(undefined, code, friendId), 401, 'NOT_SIGNED_IN');
+    await expectError(await remove(owner, code, ownerId), 400, 'VALIDATION_FAILED');
+    await expectError(await remove(owner, code, 'not-a-uuid'), 400, 'VALIDATION_FAILED');
+    await expectError(await remove(owner, code, randomUUID()), 403, 'NOT_ROOM_MEMBER');
+    await expectError(await remove(owner, 'abcdefgh', friendId), 404, 'ROOM_NOT_FOUND');
+    expect((await view(owner, code)).members).toHaveLength(2);
+  });
+
   it('answers 404 NOT_FOUND on every room route while FRIEND_ROOMS is off', async () => {
     const code = await makeRoom(await signIn());
     const cookie = await signIn();
@@ -533,6 +671,8 @@ describe('Friend rooms over HTTP', () => {
         ['GET', `/v1/rooms/${code}/messages`, undefined],
         ['POST', `/v1/rooms/${code}/messages`, { body: 'hello' }],
         ['POST', `/v1/rooms/${code}/ticket`, undefined],
+        ['DELETE', `/v1/rooms/${code}/members/me`, undefined],
+        ['DELETE', `/v1/rooms/${code}/members/${randomUUID()}`, undefined],
         ['PUT', '/v1/me/chat-name', { chatName: 'Mia' }],
       ] as const) {
         const response = await call(method, path, cookie, body, baseUrl);

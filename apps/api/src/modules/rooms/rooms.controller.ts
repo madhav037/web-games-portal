@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Header,
   HttpCode,
@@ -40,6 +41,7 @@ import {
   type RealtimeTicketDto,
   RealtimeTicketResponse,
   type RoomDto,
+  RoomMemberParams,
   RoomResponse,
   type RoomStatusDto,
   RoomStatusResponse,
@@ -131,6 +133,50 @@ export class RoomsController {
     return this.rooms.join(userId, code);
   }
 
+  @Delete('rooms/:code/members/me')
+  @HttpCode(204)
+  @Header('Cache-Control', 'private, no-store')
+  @ApiNoContentResponse({
+    description:
+      'The signed-in Account left; an owner hands the room to the earliest-joined member, and the last one out closes it',
+  })
+  @ApiUnauthorizedResponse(notSignedIn)
+  @ApiForbiddenResponse(notMember)
+  @ApiNotFoundResponse(roomNotFound)
+  async leave(
+    @Param('code') code: string,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<void> {
+    const { userId } = await signedInAccount(this.sessions, request, response);
+    await this.rooms.leave(userId, code);
+  }
+
+  @Delete('rooms/:code/members/:memberId')
+  @HttpCode(204)
+  @Header('Cache-Control', 'private, no-store')
+  @ApiNoContentResponse({
+    description: 'The owner removed the member, who cannot rejoin through this link',
+  })
+  @ApiBadRequestResponse({
+    description: 'VALIDATION_FAILED, also for the owner removing themselves',
+    type: ErrorResponse,
+  })
+  @ApiUnauthorizedResponse(notSignedIn)
+  @ApiForbiddenResponse({
+    description: 'NOT_ROOM_OWNER, or NOT_ROOM_MEMBER when that member is not in the room',
+    type: ErrorResponse,
+  })
+  @ApiNotFoundResponse(roomNotFound)
+  async remove(
+    @Param() { code, memberId }: RoomMemberParams,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<void> {
+    const { userId } = await signedInAccount(this.sessions, request, response);
+    await this.rooms.remove(userId, code, memberId);
+  }
+
   @Get('rooms/:code/messages')
   @Header('Cache-Control', 'private, no-store')
   @ApiOkResponse({ description: "The room's messages, newest first", type: ChatMessagePage })
@@ -179,6 +225,7 @@ export class RoomsController {
   @ApiUnauthorizedResponse(notSignedIn)
   @ApiForbiddenResponse(notMember)
   @ApiNotFoundResponse(roomNotFound)
+  @ApiGoneResponse({ description: 'ROOM_CLOSED', type: ErrorResponse })
   async ticket(
     @Param('code') code: string,
     @Req() request: IncomingMessage,
