@@ -2,7 +2,7 @@
 
 import { ApiError } from '@wgp/api-contract/api-error';
 import type { CreatedFriendLink, Friend } from '@wgp/api-contract/friends';
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { forgetSignedIn } from '../../lib/account';
 import { deviceStorage } from '../../lib/device-list';
 import { friendsPath } from '../../lib/friend-path';
@@ -62,6 +62,11 @@ export function FriendsScreen() {
   const [announcement, setAnnouncement] = useState('');
   const [now, setNow] = useState(() => Date.now());
   const live = view.name === 'list';
+  const shownFriends = useRef<Friend[]>([]);
+
+  useEffect(() => {
+    if (view.name === 'list') shownFriends.current = view.friends;
+  }, [view]);
 
   const updateList = useCallback(
     (change: (list: ListView) => Partial<ListView>) =>
@@ -110,12 +115,10 @@ export function FriendsScreen() {
       onConnect: () => void refetch(),
       onDisconnect: () => undefined,
       onEvent: (event) => {
+        const said = announcementFor(shownFriends.current, event);
+        if (said) setAnnouncement(said);
         setNow(Date.now());
-        updateList(({ friends }) => {
-          const said = announcementFor(friends, event);
-          if (said) setAnnouncement(said);
-          return { friends: applyUserEvent(friends, event) };
-        });
+        updateList(({ friends }) => ({ friends: applyUserEvent(friends, event) }));
       },
     }).then(
       (opened) => (closed ? opened() : (close = opened)),

@@ -334,3 +334,89 @@ test('the Friends page loads the friends code, so the first-load check on / and 
   await friendsLoaded;
   await expect(page.getByRole('heading', { name: 'Sign in to see your friends' })).toBeVisible();
 });
+
+test('two Accounts: A sees B in a room, then playing, then nothing once B turns activity off, all without reloading', async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  const [mia, leo] = [uniqueName('Mia'), uniqueName('Leo')];
+  await signedIn(page, request, 'presence-a');
+  const friend = await newPlayer(browser, testInfo);
+  await signedIn(friend, request, 'presence-b');
+  await befriended(page, friend, mia, leo);
+  await page.goto('/friends');
+  const row = page
+    .getByRole('list', { name: 'Your friends' })
+    .getByRole('listitem')
+    .filter({ hasText: leo });
+  await expect(row).toBeVisible();
+  await expect(row.getByText(/Online|Playing|In a room/)).toHaveCount(0);
+
+  await friend.goto('/game/golf-orbit');
+  await friend.getByRole('button', { name: 'Play with friends' }).click();
+  await friend
+    .getByRole('dialog', { name: 'Your room is ready' })
+    .getByRole('button', {
+      name: 'Start playing',
+    })
+    .click();
+  await expect(row.getByText('In a room · Golf Orbit')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('status').filter({ hasText: `${leo}: In a room` })).toBeAttached();
+  expect(await row.textContent()).not.toMatch(/\/r\/|[a-hjkmnp-z2-9]{8}/);
+
+  const calls: string[] = [];
+  const sockets: string[] = [];
+  friend.on('request', (sent) => {
+    const { pathname } = new URL(sent.url());
+    if (pathname.startsWith('/v1/')) calls.push(`${sent.method()} ${pathname}`);
+  });
+  friend.on('websocket', (socket) => sockets.push(socket.url()));
+  await friend.goto('/game/master-chess');
+  await expect(row.getByText(/^Playing Master Chess/i)).toBeVisible({ timeout: 15_000 });
+  expect(calls).toContain('PUT /v1/library/history/master-chess');
+  expect(calls.filter((call) => /presence|realtime-ticket/.test(call))).toEqual([]);
+  expect(sockets).toEqual([]);
+
+  await friend.goto('/friends');
+  const activity = friend.getByRole('switch', { name: 'Show my activity to friends' });
+  await expect(activity).toHaveAttribute('aria-checked', 'true');
+  await expect(row.getByText('Online')).toBeVisible({ timeout: 15_000 });
+  await activity.click();
+  await expect(activity).toHaveAttribute('aria-checked', 'false');
+  await expect(friend.getByText(/Friends don.t see when you.re on/)).toBeVisible();
+  await expect(row.getByText(/Online|Playing|In a room/)).toHaveCount(0, { timeout: 15_000 });
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  expect((await new AxeBuilder({ page: friend }).analyze()).violations).toEqual([]);
+
+  await friend.reload();
+  await expect(activity).toHaveAttribute('aria-checked', 'false');
+  await page.reload();
+  await expect(row.getByText(/Online|Playing|In a room/)).toHaveCount(0);
+});
+
+test('a Friend added or removed on another device appears or leaves /friends without reloading', async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  const [mia, leo] = [uniqueName('Mia'), uniqueName('Leo')];
+  await signedIn(page, request, 'live-a');
+  const link = await makeFriendLink(page, mia);
+  await page.goto('/friends');
+  await expect(page.getByRole('heading', { name: 'No friends here yet' })).toBeVisible();
+
+  const friend = await newPlayer(browser, testInfo);
+  await signedIn(friend, request, 'live-b');
+  await friend.goto(link);
+  await friend.getByRole('button', { name: 'Accept' }).click();
+  await nameInSheet(friend, leo, 'Save and accept');
+  await expectOnlyFriend(page, leo);
+
+  await friend.goto('/friends');
+  await friend.getByRole('button', { name: `Options for ${mia}` }).click();
+  await friend.getByRole('menuitem', { name: `Remove ${mia}` }).click();
+  await friend.getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'No friends here yet' })).toBeVisible();
+});
