@@ -16,6 +16,7 @@ const iconTones = {
   clear: 'text-ink',
   sun: 'sun-surface',
   outline: 'text-ink md:border-line md:border-ink md:bg-panel',
+  toggle: 'border-line border-ink bg-panel text-ink aria-pressed:bg-ink aria-pressed:text-ground',
 };
 
 const sizes = {
