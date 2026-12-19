@@ -2,11 +2,21 @@
 
 import { ApiError } from '@wgp/api-contract/api-error';
 import type { CreatedFriendLink, Friend } from '@wgp/api-contract/friends';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { forgetSignedIn } from '../../lib/account';
 import { deviceStorage } from '../../lib/device-list';
 import { friendsPath } from '../../lib/friend-path';
+import {
+  announcementFor,
+  applyUserEvent,
+  nextExpiry,
+  shownPresence,
+  sortFriends,
+  type UserEvent,
+} from '../../lib/friend-presence';
 import { friendsApi } from '../../lib/friends-api';
+import { openRealtimeSocket } from '../../lib/realtime-socket';
+import { useRenewedPresence } from '../../lib/use-renewed-presence';
 import { copyLink, shareOrCopy, type ShareState } from '../../lib/share-link';
 import { siteName } from '../../lib/site';
 import { useSignedIn } from '../../lib/use-signed-in';
@@ -14,6 +24,7 @@ import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Icon } from '../ui/icon';
 import { Sheet } from '../ui/sheet';
+import { Switch } from '../ui/switch';
 import { ChatNameSheet } from './chat-name-sheet';
 import { FriendRow } from './friend-row';
 import { friendsMarker } from './friends-marker';
@@ -24,7 +35,14 @@ type View =
   | { name: 'loading' }
   | { name: 'guest' }
   | { name: 'failed' }
-  | { name: 'list'; friends: Friend[]; links: CreatedFriendLink[] };
+  | {
+      name: 'list';
+      friends: Friend[];
+      links: CreatedFriendLink[];
+      showPresence: boolean;
+    };
+
+type ListView = Extract<View, { name: 'list' }>;
 
 type Opened = { name: 'chat-name' } | { name: 'link'; url: string; shared: ShareState } | null;
 
@@ -41,6 +59,22 @@ export function FriendsScreen() {
   const [making, setMaking] = useState(false);
   const [failure, setFailure] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [announcement, setAnnouncement] = useState('');
+  const [now, setNow] = useState(() => Date.now());
+  const live = view.name === 'list';
+  const shownFriends = useRef<Friend[]>([]);
+
+  useEffect(() => {
+    if (view.name === 'list') shownFriends.current = view.friends;
+  }, [view]);
+
+  const updateList = useCallback(
+    (change: (list: ListView) => Partial<ListView>) =>
+      setView((current) =>
+        current.name === 'list' ? { ...current, ...change(current) } : current,
+      ),
+    [],
+  );
 
   const toGuest = useCallback(() => {
     forgetSignedIn(deviceStorage());
@@ -52,7 +86,9 @@ export function FriendsScreen() {
     const controller = new AbortController();
     const api = friendsApi(controller.signal);
     Promise.all([api.listFriends(), api.listOpenFriendLinks()])
-      .then(([{ friends }, links]) => setView({ name: 'list', friends, links }))
+      .then(([{ friends, showPresence }, links]) =>
+        setView({ name: 'list', friends, links, showPresence }),
+      )
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
         if (isNotSignedIn(error)) return toGuest();
@@ -60,6 +96,46 @@ export function FriendsScreen() {
       });
     return () => controller.abort();
   }, [signedIn, toGuest]);
+
+  useRenewedPresence({ enabled: live, onlyWhileVisible: true });
+
+  useEffect(() => {
+    if (!live) return;
+    let close: (() => void) | undefined;
+    let closed = false;
+    const refetch = () =>
+      friendsApi()
+        .listFriends()
+        .then(({ friends, showPresence }) => {
+          setNow(Date.now());
+          updateList(() => ({ friends, showPresence }));
+        })
+        .catch(() => undefined);
+    openRealtimeSocket<UserEvent>(() => friendsApi().getRealtimeTicket(), 'user-event', {
+      onConnect: () => void refetch(),
+      onDisconnect: () => undefined,
+      onEvent: (event) => {
+        const said = announcementFor(shownFriends.current, event);
+        if (said) setAnnouncement(said);
+        setNow(Date.now());
+        updateList(({ friends }) => ({ friends: applyUserEvent(friends, event) }));
+      },
+    }).then(
+      (opened) => (closed ? opened() : (close = opened)),
+      () => undefined,
+    );
+    return () => {
+      closed = true;
+      close?.();
+    };
+  }, [live, updateList]);
+
+  const expiry = view.name === 'list' ? nextExpiry(view.friends, now) : undefined;
+  useEffect(() => {
+    if (expiry === undefined) return;
+    const timer = setTimeout(() => setNow(Date.now()), Math.max(0, expiry - Date.now()) + 50);
+    return () => clearTimeout(timer);
+  }, [expiry]);
 
   const makeLink = async () => {
     setMaking(true);
@@ -104,8 +180,12 @@ export function FriendsScreen() {
     }
   };
 
-  const updateList = (change: (list: Extract<View, { name: 'list' }>) => Partial<typeof list>) =>
-    setView((current) => (current.name === 'list' ? { ...current, ...change(current) } : current));
+  const toggleShowPresence = (show: boolean) =>
+    act(async () => {
+      await friendsApi().setShowPresence(show);
+      updateList(() => ({ showPresence: show }));
+      if (show) await friendsApi().setPresence();
+    }, "Couldn't change your activity setting, try again.");
 
   const remove = (friend: Friend) =>
     act(async () => {
@@ -138,12 +218,23 @@ export function FriendsScreen() {
       ) : null}
       <FriendsBody
         view={view}
+        now={now}
         busy={busy}
         onAdd={() => void makeLink()}
         onRemove={(friend) => void remove(friend)}
       />
+      <p role="status" className="sr-only">
+        {announcement}
+      </p>
       {view.name === 'list' && view.links.length > 0 ? (
         <OpenLinks links={view.links} busy={busy} onCancel={(code) => void cancel(code)} />
+      ) : null}
+      {view.name === 'list' ? (
+        <ActivityCard
+          show={view.showPresence}
+          busy={busy}
+          onChange={(show) => void toggleShowPresence(show)}
+        />
       ) : null}
       {opened?.name === 'chat-name' ? (
         <ChatNameSheet
@@ -165,11 +256,13 @@ export function FriendsScreen() {
 
 function FriendsBody({
   view,
+  now,
   busy,
   onAdd,
   onRemove,
 }: {
   view: View;
+  now: number;
   busy: boolean;
   onAdd: () => void;
   onRemove: (friend: Friend) => void;
@@ -215,15 +308,52 @@ function FriendsBody({
   return (
     <Card>
       <ul aria-label="Your friends" className="grid gap-3">
-        {view.friends.map((friend) => (
+        {sortFriends(view.friends, now).map((friend) => (
           <FriendRow
             key={friend.friendId}
             friend={friend}
+            presence={shownPresence(friend.presence, now)}
             busy={busy}
             onRemove={() => onRemove(friend)}
           />
         ))}
       </ul>
+    </Card>
+  );
+}
+
+function ActivityCard({
+  show,
+  busy,
+  onChange,
+}: {
+  show: boolean;
+  busy: boolean;
+  onChange: (show: boolean) => void;
+}) {
+  const labelId = useId();
+  const hintId = useId();
+  return (
+    <Card>
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p id={labelId} className="font-display text-lg font-bold">
+            Show my activity to friends
+          </p>
+          <p id={hintId} className="text-sm text-soft">
+            {show
+              ? 'Friends see when you’re online, playing a game or in a room. Never when you were last on.'
+              : 'Friends don’t see when you’re on or what you play. You still see theirs.'}
+          </p>
+        </div>
+        <Switch
+          checked={show}
+          aria-labelledby={labelId}
+          aria-describedby={hintId}
+          disabled={busy}
+          onClick={() => onChange(!show)}
+        />
+      </div>
     </Card>
   );
 }

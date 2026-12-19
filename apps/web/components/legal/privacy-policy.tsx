@@ -106,8 +106,8 @@ const sections: LegalSection[] = [
             there, as the Friend rooms section explains.
           </li>
           <li>
-            if you add friends: who your Friends are and the Friend links you made, as the Friends
-            section explains.
+            if you add friends: who your Friends are, the Friend links you made and whether your
+            Friends see your activity, as the Friends and Presence sections explain.
           </li>
         </ul>
         <p>
@@ -280,6 +280,29 @@ const sections: LegalSection[] = [
     ),
   },
   {
+    id: 'presence',
+    title: 'Presence: what your Friends see',
+    body: (
+      <>
+        <p>
+          Your Friends see what you are doing right now: in a room (with its game), playing a game,
+          online on your Friends page, or nothing. They never see a room&apos;s code, when you were
+          last on, or anything you did before.
+        </p>
+        <p>
+          We hold this only in memory, for at most 10 minutes: 1 minute for online and in a room,
+          renewed while the page stays open, and 10 minutes after you open a game. It is never
+          stored in our database and there is no history. To deliver it live, your Friends page
+          keeps a connection open to our chat server, which passes it on and keeps nothing.
+        </p>
+        <p>
+          Turn off &quot;Show my activity to friends&quot; on your Friends page and your Friends see
+          nothing at once; you still see theirs.
+        </p>
+      </>
+    ),
+  },
+  {
     id: 'reports',
     title: 'Reports',
     body: (
@@ -351,7 +374,8 @@ const sections: LegalSection[] = [
             your Account. Strikes: 180 days.
           </li>
           <li>Friend links: until used, or deleted the night after they stop working.</li>
-          <li>Friends: until either of you deletes your Account.</li>
+          <li>Friends: until either of you removes the other or deletes your Account.</li>
+          <li>Presence: at most 10 minutes, in memory only.</li>
           <li>Your Account: until you delete it.</li>
         </ul>
         <p>

@@ -18,8 +18,11 @@ import {
   hiddenFrom,
   parseGrant,
   parseRoomEvent,
+  parseUserEvent,
   roomEventsChannel,
+  type TicketGrant,
   ticketKey,
+  userEventsChannel,
 } from './room-events.js';
 
 export interface Realtime {
@@ -47,7 +50,7 @@ export async function startRealtime(
   });
   const relayed = new Counter({
     name: metricNames.realtimeEvents,
-    help: 'rooms:v1 events relayed to this instance, by type',
+    help: 'rooms:v1 and users:v1 events relayed to this instance, by type',
     labelNames: ['type'],
     registers: [registry],
   });
@@ -92,14 +95,25 @@ export async function startRealtime(
   });
 
   io.on('connection', (socket) => {
-    const { roomId, userId } = socket.data as { roomId: string; userId: string };
-    void socket.join([`room:${roomId}`, `account:${userId}`]);
+    const { roomId, userId } = socket.data as TicketGrant;
+    void socket.join(roomId ? [`room:${roomId}`, `user:${userId}`] : `user:${userId}`);
     sockets.inc();
     logger.log({ event: 'realtime-join', userId, roomId }, context);
     socket.on('disconnect', () => sockets.dec());
   });
 
-  events.on('message', (_channel: string, raw: string) => {
+  const relayToUsers = (raw: string) => {
+    const event = parseUserEvent(raw);
+    if (!event) return;
+    relayed.inc({ type: event.type });
+    const { to, ...forUsers } = event;
+    const accounts = to.map((id) => `user:${id}`);
+    if (event.type === 'account-closed') io.local.in(accounts).disconnectSockets(true);
+    else io.local.to(accounts).emit('user-event', forUsers);
+  };
+
+  events.on('message', (channel: string, raw: string) => {
+    if (channel === userEventsChannel) return relayToUsers(raw);
     const event = parseRoomEvent(raw);
     if (!event) return;
     relayed.inc({ type: event.type });
@@ -107,7 +121,7 @@ export async function startRealtime(
     const { relayed: forRoom, skipped } = hiddenFrom(event);
     io.local
       .to(room)
-      .except(skipped.map((id) => `account:${id}`))
+      .except(skipped.map((id) => `user:${id}`))
       .emit('room-event', forRoom);
     const memberId = departedMember(event);
     if (!memberId) return;
@@ -120,7 +134,7 @@ export async function startRealtime(
         }
       });
   });
-  await events.subscribe(roomEventsChannel);
+  await events.subscribe(roomEventsChannel, userEventsChannel);
 
   await new Promise<void>((resolve, reject) => {
     http.once('error', reject).listen(port, () => resolve());

@@ -1,4 +1,16 @@
-import { Controller, Delete, Get, Header, HttpCode, Param, Post, Req, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Header,
+  HttpCode,
+  Param,
+  Post,
+  Put,
+  Req,
+  Res,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
@@ -14,6 +26,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { ErrorResponse } from '../../common/api-schemas.js';
 import { SessionsService } from '../auth/sessions.service.js';
 import { signedInAccount } from '../auth/signed-in.js';
+import { type RealtimeTicketDto, RealtimeTicketResponse } from '../rooms/room.dto.js';
 import {
   type AcceptedFriendLinkDto,
   AcceptedFriendLinkResponse,
@@ -25,6 +38,8 @@ import {
   FriendListResponse,
   FriendParams,
   OpenFriendLinksResponse,
+  SetPresenceBody,
+  ShowPresenceBody,
 } from './friend.dto.js';
 import { FriendsService } from './friends.service.js';
 
@@ -190,5 +205,53 @@ export class FriendsController {
   ): Promise<void> {
     const { userId } = await signedInAccount(this.sessions, request, response);
     await this.friends.remove(userId, friendId);
+  }
+
+  @Put('me/presence')
+  @HttpCode(204)
+  @Header('Cache-Control', 'private, no-store')
+  @ApiNoContentResponse({
+    description:
+      'Renews Presence: in-room with the Game for a Member of that open room, else online; sets nothing while show_presence is off',
+  })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
+  @ApiUnauthorizedResponse(notSignedIn)
+  async setPresence(
+    @Body() { roomCode }: SetPresenceBody,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<void> {
+    const { userId } = await signedInAccount(this.sessions, request, response);
+    await this.friends.setPresence(userId, roomCode);
+  }
+
+  @Put('me/show-presence')
+  @HttpCode(204)
+  @Header('Cache-Control', 'private, no-store')
+  @ApiNoContentResponse({ description: 'Off clears my Presence for every Friend at once' })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
+  @ApiUnauthorizedResponse(notSignedIn)
+  async setShowPresence(
+    @Body() { show }: ShowPresenceBody,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<void> {
+    const { userId } = await signedInAccount(this.sessions, request, response);
+    await this.friends.setShowPresence(userId, show);
+  }
+
+  @Post('me/realtime-ticket')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiCreatedResponse({
+    description: 'A ticket for a realtime socket that is in no room',
+    type: RealtimeTicketResponse,
+  })
+  @ApiUnauthorizedResponse(notSignedIn)
+  async ticket(
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<RealtimeTicketDto> {
+    const { userId } = await signedInAccount(this.sessions, request, response);
+    return this.friends.ticket(userId);
   }
 }

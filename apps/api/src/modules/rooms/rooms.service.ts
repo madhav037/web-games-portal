@@ -1,6 +1,5 @@
 import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { PrismaClient } from '@wgp/db';
-import { randomBytes } from 'node:crypto';
 import { Clock } from '../../common/clock.js';
 import { Env } from '../../common/env.js';
 import { AppError } from '../../common/errors.js';
@@ -330,9 +329,18 @@ export class RoomsService implements OnModuleDestroy {
   async ticket(userId: string, typedCode: string): Promise<RealtimeTicketDto> {
     await this.chatAccess.ensureChatAllowed(userId);
     const room = await this.openMemberRoom(userId, typedCode);
-    const ticket = randomBytes(32).toString('base64url');
-    await this.realtime.storeTicket(ticket, { roomId: room.id, userId });
+    const ticket = await this.realtime.issueTicket({ roomId: room.id, userId });
     return { ticket, url: this.env.REALTIME_PUBLIC_URL };
+  }
+
+  async memberGameId(userId: string, typedCode: string): Promise<string | null> {
+    const code = normaliseShortCode(typedCode);
+    if (!code) return null;
+    const member = await this.prisma.roomMember.findFirst({
+      where: { userId, ...activeMember, room: { code, closedAt: null } },
+      select: { room: { select: { gameId: true } } },
+    });
+    return member?.room.gameId ?? null;
   }
 
   async onModuleDestroy(): Promise<void> {

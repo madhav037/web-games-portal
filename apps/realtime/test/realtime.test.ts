@@ -34,14 +34,20 @@ describe('realtime over a real socket', () => {
     await container?.stop();
   });
 
-  async function grant(roomId: string, userId = randomUUID(), ttl = 60_000): Promise<string> {
+  async function grant(
+    roomId: string | undefined,
+    userId: string = randomUUID(),
+    ttl = 60_000,
+  ): Promise<string> {
     const ticket = randomBytes(32).toString('base64url');
     await redis.set(`rooms:ticket:${ticket}`, JSON.stringify({ roomId, userId }), 'PX', ttl);
     return ticket;
   }
 
-  function connect(ticket: unknown, origin = webOrigin): Promise<Socket> {
-    const socket = io(`http://127.0.0.1:${realtime.port}`, {
+  const accountTicket = (userId: string) => grant(undefined, userId);
+
+  function connect(ticket: unknown, origin = webOrigin, port = realtime.port): Promise<Socket> {
+    const socket = io(`http://127.0.0.1:${port}`, {
       auth: { ticket },
       transports: ['websocket'],
       reconnection: false,
@@ -61,8 +67,20 @@ describe('realtime over a real socket', () => {
     return events;
   }
 
+  function receivedForAccount(socket: Socket): unknown[] {
+    const events: unknown[] = [];
+    socket.on('user-event', (event: unknown) => events.push(event));
+    return events;
+  }
+
   const publish = (event: unknown) =>
     redis.publish('rooms:v1', typeof event === 'string' ? event : JSON.stringify(event));
+
+  const publishToUsers = (event: unknown) =>
+    redis.publish('users:v1', typeof event === 'string' ? event : JSON.stringify(event));
+
+  const dropped = (socket: Socket) =>
+    new Promise<string>((resolve) => socket.once('disconnect', resolve));
 
   it('joins the room of a valid ticket and relays its events, and the ticket works once', async () => {
     const roomId = randomUUID();
@@ -121,8 +139,6 @@ describe('realtime over a real socket', () => {
     const leoElsewhere = await connect(await grant(otherRoom, leo));
     const miaTab = await connect(await grant(roomId, mia));
     const [leoSaw, miaSaw] = [received(leoTab), received(miaTab)];
-    const dropped = (socket: Socket) =>
-      new Promise<string>((resolve) => socket.once('disconnect', resolve));
     const leoDropped = Promise.all([dropped(leoTab), dropped(leoOtherTab)]);
     const removed = { v: 1, type: 'member-removed', roomId, memberId: leo };
 
@@ -206,6 +222,70 @@ describe('realtime over a real socket', () => {
     await expect.poll(() => miaSaw).toEqual([hidden]);
     await expect.poll(() => leoSaw).toEqual([hidden]);
     await expect.poll(() => elsewhereSaw).toEqual([marker]);
+  });
+
+  it('joins only the Account of a ticket without a room, so room events never reach it', async () => {
+    const [roomId, mia] = [randomUUID(), randomUUID()];
+    const accountSocket = await connect(await accountTicket(mia));
+    const [roomSaw, accountSaw] = [received(accountSocket), receivedForAccount(accountSocket)];
+    const inRoomSaw = received(await connect(await grant(roomId, mia)));
+    const forMia = { v: 1, type: 'friend-removed', to: [mia], friendId: randomUUID() };
+
+    await publish({ v: 1, type: 'room-closed', roomId });
+    await publishToUsers(forMia);
+
+    await expect.poll(() => accountSaw).toHaveLength(1);
+    await expect.poll(() => inRoomSaw).toHaveLength(1);
+    expect(roomSaw).toEqual([]);
+  });
+
+  it('relays a users:v1 event only to the listed Accounts’ sockets, without the list, across two instances', async () => {
+    const second = await startRealtime(
+      loadEnv({ PORT: '3008', REDIS_URL: container.getConnectionUrl(), WEB_ORIGIN: webOrigin }),
+      { port: 0 },
+    );
+    try {
+      const [mia, leo, ada] = [randomUUID(), randomUUID(), randomUUID()];
+      const miaHere = receivedForAccount(await connect(await accountTicket(mia)));
+      const miaThere = receivedForAccount(
+        await connect(await accountTicket(mia), webOrigin, second.port),
+      );
+      const miaInRoom = receivedForAccount(await connect(await grant(randomUUID(), mia)));
+      const leoThere = receivedForAccount(
+        await connect(await accountTicket(leo), webOrigin, second.port),
+      );
+      const adaHere = receivedForAccount(await connect(await accountTicket(ada)));
+      const presence = { state: 'online', until: new Date().toISOString() };
+      const event = { v: 1, type: 'presence-changed', to: [mia, leo], friendId: ada, presence };
+      const marker = { v: 1, type: 'friend-removed', to: [ada], friendId: mia };
+
+      await publishToUsers('not json');
+      await publishToUsers({ v: 2, type: 'presence-changed', to: [ada] });
+      await publishToUsers({ v: 1, type: 'presence-changed', to: 'everyone' });
+      await publishToUsers(event);
+      await publishToUsers(marker);
+
+      const relayed = { v: 1, type: 'presence-changed', friendId: ada, presence };
+      await expect.poll(() => adaHere).toEqual([{ v: 1, type: 'friend-removed', friendId: mia }]);
+      for (const seen of [miaHere, miaThere, miaInRoom, leoThere]) {
+        await expect.poll(() => seen).toEqual([relayed]);
+      }
+    } finally {
+      await second.close();
+    }
+  });
+
+  it("disconnects every socket of an Account on account-closed, in rooms or not, and nobody else's", async () => {
+    const [mia, leo] = [randomUUID(), randomUUID()];
+    const miaAccount = await connect(await accountTicket(mia));
+    const miaRoom = await connect(await grant(randomUUID(), mia));
+    const leoAccount = await connect(await accountTicket(leo));
+    const miaGone = Promise.all([dropped(miaAccount), dropped(miaRoom)]);
+
+    await publishToUsers({ v: 1, type: 'account-closed', to: [mia] });
+
+    expect(await miaGone).toEqual(['io server disconnect', 'io server disconnect']);
+    expect(leoAccount.connected).toBe(true);
   });
 
   it('logs a join with the Account and room IDs, never the ticket', async () => {
