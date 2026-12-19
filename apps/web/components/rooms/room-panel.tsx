@@ -2,7 +2,7 @@
 
 import { ApiError } from '@wgp/api-contract/api-error';
 import type { ChatAccess, RoomMember, RoomStatus } from '@wgp/api-contract/rooms';
-import { ArrowLeft, Ban, Crown, LogOut, Users } from 'lucide-react';
+import { ArrowLeft, Ban, Crown, LogOut, Mic, Users } from 'lucide-react';
 import { type FormEvent, useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { forgetSignedIn } from '../../lib/account';
 import { rememberAfterSignIn } from '../../lib/after-sign-in';
@@ -326,6 +326,7 @@ function Room({
   );
   const hidden = useMemo(() => new Set([...muted, ...blocked]), [muted, blocked]);
   const membersId = useId();
+  const me = room.members.find((member) => member.you)?.memberId;
 
   const setBlock = async (memberId: string, block: boolean) => {
     try {
@@ -373,7 +374,7 @@ function Room({
     >
       {room.voiceEnabled ? (
         <div hidden={reporting !== undefined}>
-          <VoiceBlock code={code} room={room} link={link} />
+          <VoiceBlock code={code} room={room} link={link} me={me} muted={hidden} />
         </div>
       ) : null}
       {reporting ? (
@@ -407,7 +408,7 @@ function Room({
       <div hidden={showMembers || reporting !== undefined} className="grid gap-3.5">
         <RoomChat
           code={code}
-          me={room.members.find((member) => member.you)?.memberId}
+          me={me}
           muted={hidden}
           link={link}
           onMembersChanged={onMembersChanged}
@@ -487,8 +488,9 @@ function MemberList({
   return (
     <>
       <p className="text-sm text-soft">
-        Mute hides someone here, on this device. Block hides their messages from you and yours from
-        them, in every room. Nobody is told. Only the room owner can remove someone.
+        Mute: hide messages and voice from someone, on this device. Block: neither of you sees the
+        other&apos;s messages or hears the other in Voice, in any room. Nobody is told. Only the
+        room owner can remove someone.
       </p>
       {failure ? (
         <p role="alert" className="text-sm font-bold">
@@ -510,6 +512,12 @@ function MemberList({
                   <span className="inline-flex items-center gap-1 rounded-sm sun-surface px-1.5 font-sans text-xs font-extrabold">
                     <Crown size={16} strokeWidth={2.5} aria-hidden="true" />
                     Owner
+                  </span>
+                ) : null}
+                {room.voice.includes(member.memberId) ? (
+                  <span className="inline-flex items-center gap-1 rounded-sm bg-skeleton px-1.5 font-sans text-xs font-extrabold">
+                    <Mic size={14} strokeWidth={2.5} aria-hidden="true" />
+                    In Voice
                   </span>
                 ) : null}
                 {member.blocked ? (
@@ -537,7 +545,7 @@ function MemberList({
                     onClick={() => toggleMute(deviceStorage(), code, member.memberId)}
                   >
                     {muted.has(member.memberId) ? 'Muted' : 'Mute'}
-                    <span className="sr-only"> {member.chatName}</span>
+                    <span className="sr-only"> {member.chatName}: hide messages and voice</span>
                   </Button>
                   <Button variant="outline" size="sm" onClick={() => onReport(member)}>
                     Report<span className="sr-only"> {member.chatName}</span>

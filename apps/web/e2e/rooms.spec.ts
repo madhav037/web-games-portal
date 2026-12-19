@@ -1,12 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import {
-  type Browser,
-  expect,
-  type Page,
-  test,
-  type TestInfo,
-  type WebSocketRoute,
-} from '@playwright/test';
+import { type Browser, expect, type Page, test, type TestInfo } from '@playwright/test';
 import { roomPanelMarker } from '../components/rooms/room-panel-marker';
 import { voiceMarker } from '../components/rooms/voice/voice-marker';
 import { reportViewMarker } from '../components/rooms/report-view-marker';
@@ -14,6 +7,7 @@ import { signInAsAdmin } from './admin-steps';
 import { blockGameHosts } from './block-game-hosts';
 import {
   chatDrawer,
+  cuttableRealtime,
   friendPage,
   joinAsFriend,
   makeRoom,
@@ -22,6 +16,7 @@ import {
   panel,
   pickChatName,
   roomUrlWithInvite,
+  showMembers,
 } from './room-steps';
 import {
   signInByEmailLink,
@@ -41,35 +36,6 @@ async function say(page: Page, text: string) {
   await panel(page).getByLabel('Message your friends').fill(text);
   await panel(page).getByRole('button', { name: 'Send' }).click();
   await expect(panel(page).getByLabel('Message your friends')).toHaveValue('');
-}
-
-const membersButton = (page: Page) => panel(page).getByRole('button', { name: 'Members' });
-
-async function showMembers(page: Page, shown = true) {
-  await openChatOnPhones(page);
-  if ((await membersButton(page).getAttribute('aria-expanded')) !== String(shown)) {
-    await membersButton(page).click();
-  }
-  await expect(membersButton(page)).toHaveAttribute('aria-expanded', String(shown));
-}
-
-async function cuttableRealtime(page: Page) {
-  let open = true;
-  const sockets: WebSocketRoute[] = [];
-  await page.routeWebSocket(/:3008\//, (socket) => {
-    if (!open) return void socket.close();
-    socket.connectToServer();
-    sockets.push(socket);
-  });
-  return {
-    async cut() {
-      open = false;
-      await Promise.all(sockets.splice(0).map((socket) => socket.close()));
-    },
-    restore() {
-      open = true;
-    },
-  };
 }
 
 test('two Accounts: one makes a room, the other joins from the link, and both see both names with the owner marked', async ({
@@ -92,7 +58,7 @@ test('two Accounts: one makes a room, the other joins from the link, and both se
 
   await showMembers(friend);
   await expect(panel(friend).getByRole('listitem')).toHaveText([
-    /^Mia\s*Owner\s*Mute\s*Mia\s*Report\s*Mia\s*Block\s*Mia$/,
+    /^Mia\s*Owner\s*Mute\s*Mia: hide messages and voice\s*Report\s*Mia\s*Block\s*Mia$/,
     /^Leo\s*You$/,
   ]);
   await expect(panel(friend)).toContainText('2 of 8 in this room');
@@ -100,7 +66,7 @@ test('two Accounts: one makes a room, the other joins from the link, and both se
   await showMembers(page);
   await expect(panel(page).getByRole('listitem')).toHaveText([
     /^Mia\s*You\s*Owner$/,
-    /^Leo\s*Mute\s*Leo\s*Report\s*Leo\s*Block\s*Leo\s*Remove$/,
+    /^Leo\s*Mute\s*Leo: hide messages and voice\s*Report\s*Leo\s*Block\s*Leo\s*Remove$/,
   ]);
 
   await friend.goto(`/r/${code}`);
