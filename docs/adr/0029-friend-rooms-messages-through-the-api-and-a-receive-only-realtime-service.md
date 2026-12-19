@@ -1,6 +1,6 @@
 # Friend rooms send messages through the API, and `realtime` only delivers them
 
-Status: provisional (spec #172, spec 21, the month 4 text-chat item of phase 2, planned 2026-12-19 without a grilling). The owner has not yet answered the provisional decisions listed on #172, so this stays provisional until the owner keeps or changes them.
+Status: provisional, pending the owner (spec #172, spec 21, the month 4 text-chat item of phase 2, planned 2026-12-19 without a grilling). Built as described here on branch `172-friend-rooms` (tickets #173–#180), behind `FRIEND_ROOMS`, which is off. The owner has not yet answered the provisional decisions listed on #172 or the build decisions in the done comments of #174–#179, so this stays provisional until the owner keeps or changes them.
 
 Business plan §5.3 (B16) and technical design §13 (T17) decide friend rooms with private text chat: invite-only rooms of up to 8 signed-in Players aged 13+, a chat panel beside the Game, a Socket.IO service `realtime` with the Redis adapter, and the safety controls of §13.2. They leave open where the message checks run, how `realtime` knows who a socket belongs to, how the API and `realtime` talk, and which profanity filter we use. Those choices decide how much logic lives in a service that §16 says may move to Go, so they are recorded here.
 
@@ -37,9 +37,23 @@ The chat panel, the Socket.IO client and (later) voice load through dynamic impo
 ## Consequences
 
 - `realtime` holds no business logic, no database access and no secret, so moving it to Go means reimplementing a ticket read, a room join and a channel relay. The Socket.IO protocol remains the known cost in §16.
-- Technical design §13.1 step 3, §10 (`rooms`, `room_members`, `chat_messages`, `users.chat_name`), §12 (`chat-retention`) and §17 change with the build; the last ticket of #172 updates them.
+- Technical design §9.1, §10 (`rooms`, `room_members`, `chat_messages`, `users.chat_name`), §12 (`chat-retention`), §13.1 and §13.2, §15 and §17 were brought up to date with the build by #180, and `docs/diagrams/friend-rooms.html` shows the flow as built.
 - `/privacy` gains chat data in the same PR that first stores messages (ADR 0023).
-- Switching rooms on needs, in order: report and block in `main`, the provisional decisions on #172 answered, `obscenity` kept, the production path for `realtime` routed through the tunnel (hosting spec #158), then `FRIEND_ROOMS=on` in the API and the web app.
+- Switching rooms on is the owner's call and follows the checklist below.
+
+### The owner's switch-on checklist
+
+Rooms stay off (`FRIEND_ROOMS=off`, the default) until every item is done, in this order:
+
+1. [ ] **Report and block in rooms** (spec #182) is merged into `main`. Technical design §13.2 makes report, block and the moderation queue required before release, and spec 21 does not build them.
+2. [ ] The provisional decisions on #172, and the build decisions in the done comments of #174–#179, are answered (keep or change), and this ADR's status is updated from the answers.
+3. [ ] `obscenity` is kept (§5), or replaced and its replacement recorded here.
+4. [ ] The production path for `realtime` is routed: the `realtime` container runs in production and the Cloudflare Tunnel routes its path (hosting spec #158 and its build follow-up), with WebSockets allowed.
+5. [ ] On the production `realtime`: `WEB_ORIGIN` is the site's origin (`https://<our domain>`), and `REDIS_URL` points at the same Redis as the API. Alloy scrapes its `METRICS_PORT` (`infra/monitoring/alloy/config.alloy` does not list `realtime` yet).
+6. [ ] On the production API: `REALTIME_PUBLIC_URL` is the routed address from step 4 (it may carry a path, such as `https://<our domain>/realtime`; the default `http://localhost:3008` only works locally).
+7. [ ] `FRIEND_ROOMS=on` in the API and in the web app, together, then a smoke test in two browsers: make a room, join it from the link, chat both ways.
+
+Switching off again is `FRIEND_ROOMS=off` in both; stored rooms and messages stay and `chat-retention` keeps deleting them on time.
 
 ## Considered options
 

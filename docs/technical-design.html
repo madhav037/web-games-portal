@@ -147,7 +147,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
 
 <header class="top">
   <div class="wrap">
-    <div class="eyebrow">Technical design · Updated 11 Dec 2026</div>
+    <div class="eyebrow">Technical design · Updated 19 Dec 2026</div>
     <h1>Web Games Portal: Technical Design</h1>
     <p class="lede">Architecture and every technical decision, with the reason behind it: the stack real game portals use, built for 1 million monthly users, cheap to run, and ready to move to Go later.</p>
     <div class="legend">
@@ -530,20 +530,23 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
     <div class="grid2">
       <div class="panel"><h3>How a room works</h3>
         <ol class="seq">
-          <li>A signed-in player (13+) taps "Play with friends", and the API creates a room and an invite link (<code>/r/AbC123</code>).</li>
-          <li>Friends open the link, sign in, and join the same game page, which connects to <code>realtime</code> over a WebSocket.</li>
-          <li><b>Text:</b> each message is rate-limited and filtered, then sent to the room. It is kept 30 days for handling reports.</li>
-          <li><b>Voice:</b> players exchange connection details through <code>realtime</code>, then audio flows directly between them. A TURN relay is used only when a direct connection fails. Voice is never recorded.</li>
-          <li>The game stays in its iframe. Chat sits beside it on desktop and in a drawer on phones. Our own fullscreen mode keeps a chat bubble visible.</li>
-        </ol></div>
+          <li>A signed-in Player (13+) taps "Play with friends", and the API creates a room and an Invite link (<code>/r/&lt;code&gt;</code>). A Guest signs in first.</li>
+          <li>Friends open the link: the same Game page for everyone (<code>noindex</code>, canonical <code>/game/&lt;slug&gt;</code>); the chat panel and Socket.IO client load only on <code>/r/</code>. A signed-in friend picks a Chat name and joins; a Guest plays and sees a sign-in panel.</li>
+          <li><b>Text goes through the API:</b> <code>POST /v1/rooms/:code/messages</code> is rate-limited, checked (links, images, contact details refused; swear words masked with <code>obscenity</code>), stored for 30 days, then published as plain versioned JSON on the Redis channel <code>rooms:v1</code>.</li>
+          <li><b><code>realtime</code> only delivers:</b> the browser gets a one-use 60-second ticket from the API, opens a WebSocket with it, and <code>realtime</code> takes it from Redis with <code>GETDEL</code>, joins the room and relays <code>rooms:v1</code> events. No database, no secret, no business logic. Missed messages are fetched from the API on reconnect.</li>
+          <li><b>Voice</b> (month 5): players exchange connection details through <code>realtime</code>, then audio flows directly between them. A TURN relay is used only when a direct connection fails. Voice is never recorded.</li>
+          <li>The game stays in its iframe. Chat takes the right-hand column on desktop and a drawer behind a dock that counts new messages on phones. Whole-page fullscreen on <code>/r/</code> keeps a "Chat" pill visible.</li>
+        </ol>
+        <p class="small muted">Built in spec 21 (ADR 0029) <span class="chip sketch">Provisional</span> behind <code>FRIEND_ROOMS</code>, default off. Diagram: <code>docs/diagrams/friend-rooms.html</code>.</p></div>
       <div class="panel"><h3>Safety (required before release)</h3>
         <div class="rule"><span>Signed-in users who confirmed they're 13+; invite-only; no public rooms</span></div>
         <div class="rule"><span>Up to 8 people in text chat, 4 in voice</span></div>
         <div class="rule"><span>Word filter; links, images and phone numbers or emails blocked</span></div>
         <div class="rule"><span>Mute, block, report, leave; room owner can remove people</span></div>
-        <div class="rule"><span>Rate limits on messages and room creation</span></div>
+        <div class="rule"><span>Rate limits on messages and room creation (built: 5 messages / 10 s, 10 rooms and 30 joins / hour per Account)</span></div>
         <div class="rule"><span>Reports go to an admin queue; repeat offenders lose chat access</span></div>
         <div class="rule"><span>Chat history deleted after 30 days</span></div>
+        <div class="rule"><span><b>Built in spec 21:</b> access, the cap of 8, filters, mute, leave, remove, rate limits and the 30-day deletion. <b>Not yet:</b> block, report and the admin queue (spec #182). <code>FRIEND_ROOMS</code> stays off until #182 is in <code>main</code>; the owner switches it on with the checklist in ADR 0029</span></div>
       </div>
     </div>
     <div class="callout"><p class="small"><b>Load and cost <span class="chip est">Estimate</span>:</b> at 1M MAU with ~5% of daily users in rooms, that's a few thousand rooms and ~5–10k connections at peak. One <code>realtime</code> instance holds this, and the Redis adapter allows a second. Voice is peer-to-peer, so only relayed calls (often 10–20%) use our bandwidth. Extra cost: <b>~$20–100 / month at 1M MAU</b>.</p></div>
@@ -558,7 +561,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
   <div class="stack">
     <div class="grid4">
       <div class="panel"><code>auth</code><p class="small">Google, email link, sessions, deletion</p></div>
-      <div class="panel"><code>users</code><p class="small">The Account: email and "13+ confirmed" only</p></div>
+      <div class="panel"><code>users</code><p class="small">The Account: email, "13+ confirmed" and an optional Chat name (<code>PUT /v1/me/chat-name</code>)</p></div>
       <div class="panel"><code>catalog</code><p class="small">Games, categories, tags, similar, "games like X", trending. Close matches from one shared function in <code>packages/db</code>, also used by the worker (ADR 0026): <code>/v1/games/:slug/games-like</code>, <code>/v1/games-like</code> (sitemap list), <code>GameDetail.hasGamesLikePage</code></p></div>
       <div class="panel"><code>search</code><p class="small">Full-text + typo-tolerant; inside <code>catalog</code> until it needs its own store (ADR 0009)</p></div>
       <div class="panel"><code>library</code><p class="small">Favorites, history, continue playing</p></div>
@@ -567,6 +570,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
       <div class="panel"><code>events</code><p class="small">Play events → queue</p></div>
       <div class="panel"><code>reports</code><p class="small"><code>POST /v1/reports</code> (202, 10 per IP per hour, same-origin writes) and <code>GET /v1/reports/reasons</code>; stores Game reports only; its service serves the admin queue and resolve</p></div>
       <div class="panel"><code>admin</code><p class="small">Built month 2 spec 14 (ADR 0022). Guard: 401 <code>NOT_SIGNED_IN</code> → 404 for non-admins → 503 <code>ADMIN_NOT_CONFIGURED</code> → 403 <code>SECOND_FACTOR_SETUP_REQUIRED</code> / <code>SECOND_FACTOR_REQUIRED</code> (12 hours). <code>/v1/admin/me</code>, <code>second-factor/setup|enable|verify</code> (5 codes per 15 min); Games list and page; hide / show, feature / unfeature, Same-screen 2-player, our text (409 <code>GAME_STATUS_LOCKED</code>); reports queue by Game and resolve. Every change: one <code>admin_actions</code> row + one <code>cache-purge</code> job; <code>private, no-store</code>; same-origin writes</p></div>
+      <div class="panel"><code>rooms</code><p class="small">Spec 21 (ADR 0029) <span class="chip sketch">Provisional</span>, only when <code>FRIEND_ROOMS=on</code> (else 404): create, read, join, leave, remove, messages (<code>before</code> / <code>after</code> cursors), ticket. Message checks and rate limits here: 5 messages / 10 s, 10 rooms and 30 joins / hour. Errors <code>ROOM_NOT_FOUND</code>, <code>ROOM_FULL</code>, <code>ROOM_CLOSED</code>, <code>REMOVED_FROM_ROOM</code>, <code>NOT_ROOM_MEMBER</code>, <code>NOT_ROOM_OWNER</code>, <code>CHAT_NAME_REQUIRED</code>, <code>MESSAGE_BLOCKED</code>. Logs: IDs and action only</p></div>
       <div class="panel"><code>health</code><p class="small"><code>/health</code>, <code>/ready</code> (database, migrations, Redis)</p></div>
     </div>
     <div class="grid2">
@@ -602,7 +606,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
     <table>
       <thead><tr><th>Table</th><th>Key columns</th><th>Notes</th></tr></thead>
       <tbody>
-        <tr><td><code>users</code></td><td>id, email, adult_confirmed_at, role, deleted_at</td><td>Email only; tombstone after deletion</td></tr>
+        <tr><td><code>users</code></td><td>id, email, adult_confirmed_at, role, chat_name, deleted_at</td><td>Email only; tombstone after deletion. <code>chat_name</code> (spec 21): nullable, 2–20 ASCII letters, digits, space, <code>-</code>, <code>_</code> (CHECK), not unique, cleared at deletion</td></tr>
         <tr><td><code>auth_identities</code></td><td>user_id, provider, provider_user_id</td><td>google / email; unique per provider</td></tr>
         <tr><td><code>sessions</code></td><td>user_id, token_hash, expires_at, last_seen_at, second_factor_at</td><td>Readable from any language; no user agent; <code>second_factor_at</code> = admin passed two-factor (12 hours, ADR 0022)</td></tr>
         <tr><td><code>games</code></td><td>slug, title, description, how_to_play, controls, thumbnail_url (16:9), square_thumbnail_url (the feed’s <code>/icon/</code> image, nullable), thumbnail_key, square_thumbnail_key (nullable, spec #151), orientation, is_multiplayer, phone/PC flags, has_in_game_purchases, status, hidden_reason (brand, not-family-safe, unsupported-host, removed-from-feed, manual, and from spec #106 low-quality and duplicate, ADR 0021), feed_id, feed_game_id, embed_url, featured, same_screen_two_player, same_screen_two_player_override, description_override, how_to_play_override</td><td>One copy per game; a Thumbnail copy key belongs to the current image URL; the Feed sync clears it when the URL changes, and a null key means pages use the Feed's URL; the overrides are written only from the admin panel and beat the Feed sync (ADR 0022)</td></tr>
@@ -616,8 +620,10 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
         <tr><td><code>admin_second_factors</code> · <code>admin_actions</code></td><td>user_id, secret_ciphertext, enabled_at, last_used_step · id, user_id, action, game_id, created_at</td><td>Month 2 spec 14 (ADR 0022): TOTP secret sealed with AES-256-GCM · one row per admin change, no text or before/after copy</td></tr>
         <tr><td><code>feed_sync_runs</code></td><td>status, entries, added, updated, hidden, failed, uncategorised, warning</td><td>Ops; the 80% safety stop reads the last good run</td></tr>
         <tr><td><code>health_check_runs</code> · <code>game_health_checks</code></td><td>feed, status (ok / failed), checked, failed, newly_broken, recovered, cause · game_id, checked_at, passed, failed_probes, last_status, last_error, broken_at</td><td>One row per full run · latest result per Game, not a history</td></tr>
-        <tr><td><code>rooms</code> · <code>room_members</code></td><td>code, game_id, owner · user, role, joined/left</td><td>Phase 2</td></tr>
-        <tr><td><code>chat_messages</code> · <code>user_blocks</code></td><td>room_id, user_id, body, hidden · blocked user</td><td><b>Deleted after 30 days</b>; phase 2</td></tr>
+        <tr><td><code>rooms</code></td><td>id, code (8, CHECK), game_id, owner_user_id (both RESTRICT), last_message_at, closed_at</td><td>Spec 21 (ADR 0029). No role column: the owner passes to the earliest-joined Member; the last one out closes the room</td></tr>
+        <tr><td><code>room_members</code></td><td>(room_id, user_id), joined_at, left_at, removed_at</td><td>Counts toward the cap of 8 while left and removed are empty; a removed row blocks rejoining by the same link</td></tr>
+        <tr><td><code>chat_messages</code></td><td>id, room_id, user_id (both CASCADE), body (CHECK 1–500), created_at</td><td><b>Deleted after 30 days</b> and with the Account; indexes (room_id, id), user_id, created_at. <code>hidden</code> comes with report and block (#182)</td></tr>
+        <tr><td><code>user_blocks</code></td><td>user_id, blocked_user_id</td><td>Not built; report and block (#182)</td></tr>
       </tbody>
     </table>
   </div>
@@ -662,11 +668,12 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
         <tr><td><code>reported-games-check</code></td><td>Every 15 min; by hand</td><td>Re-check up to 20 Games with a not-loading or stuck report; 2 failures 30 s apart mark <code>broken</code></td><td>3 attempts, dead-letter queue</td></tr>
         <tr><td><code>stats-rollup</code></td><td>Every minute</td><td>Recompute today's <code>game_stats_daily</code> from raw events (and yesterday just after midnight UTC)</td><td>Idempotent; dead-letter queue</td></tr>
         <tr><td><code>play-events-retention</code></td><td>Nightly 03:30 UTC</td><td>Delete raw events older than 30 days in batches; keep daily stats</td><td>Idempotent; dead-letter queue</td></tr>
+        <tr><td><code>chat-retention</code></td><td>Nightly 04:00 UTC; <code>pnpm chat-retention</code></td><td><code>{ version: 1 }</code>. Delete chat messages older than 30 days (batches of 5,000); close rooms with no message for 30 days (no <code>room-closed</code> event: the worker has no realtime channel); delete rooms closed over 30 days ago with their members and messages (spec 21)</td><td>Idempotent; 3 attempts → <code>chat-retention-dlq</code></td></tr>
         <tr><td><code>cache-purge</code></td><td>Feed sync, health check, re-check, <code>thumbnails</code> job or an admin changed a Game</td><td>Mark <code>web</code>'s catalog data stale and expire the reads of the Games that are no longer <code>active</code> (<code>{ leftGameSlugs }</code>, ADR 0027 §2); IndexNow when indexing is on (changed Games, home, <code>/browse</code>, their Category and indexable Tag pages, and the changed Games' own indexable <code>/games-like/&lt;slug&gt;</code> pages); later purge Cloudflare URLs</td><td>3 retries, dead-letter queue</td></tr>
       </tbody>
     </table>
   </div>
-  <p class="small muted" style="margin-top:0.6rem">All jobs are idempotent and use plain versioned JSON. Each job type has a watched dead-letter queue: the worker exports <code>wgp_queue_dead_letter_jobs</code>, the <code>DeadLetterJobs</code> rule emails when any queue holds a job for 5 minutes, and the job is reported to Sentry when it lands there. Real-time (friends, presence) is phase 2: Socket.IO with the Redis adapter, as a separate <code>realtime</code> service.</p>
+  <p class="small muted" style="margin-top:0.6rem">All jobs are idempotent and use plain versioned JSON. Each job type has a watched dead-letter queue: the worker exports <code>wgp_queue_dead_letter_jobs</code>, the <code>DeadLetterJobs</code> rule emails when any queue holds a job for 5 minutes, and the job is reported to Sentry when it lands there. Real-time is the separate <code>realtime</code> service (Socket.IO with the Redis adapter, spec 21): it relays the API's <code>rooms:v1</code> events and runs no jobs.</p>
 </section>
 
 <section id="go">
@@ -770,6 +777,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
       <div class="rule"><span><b>Global Privacy Control</b> with no stored choice counts as "No thanks" and hides the banner; Cookie settings can still opt in</span></div>
       <div class="rule"><span><b>CCPA:</b> "Do not sell or share" link; privacy policy wording</span></div>
       <div class="rule"><span><b>COPPA:</b> general audience, not directed to children; a neutral age screen before sign-in, under 13 gets no Account; revisit if analytics show many under-13s</span></div>
+      <div class="rule"><span><b>Friend rooms</b> (spec 21): a Chat name, messages and memberships, seen only by the room's Members, never in server HTML or logs; messages deleted after 30 days and at once with the Account; <code>/privacy</code> says so</span></div>
       <div class="rule"><span>Minimal personal data; account deletion; data processing listed in the privacy policy at <code>/privacy</code> (spec 16, ADR 0023), a marked, unindexed draft until the owner and a lawyer review it</span></div>
       <div class="rule"><span><b>Keep the policy true</b> (ADR 0023): a change that adds or changes a data flow (cookie, vendor, stored Player field, analytics, ads) updates <code>/privacy</code> and its date in the same PR</span></div>
       <div class="rule"><span>Family-safe catalog; content ratings checked at import</span></div>
@@ -809,7 +817,8 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
 │   ├── web/            Next.js website (+ admin pages)
 │   ├── api/            NestJS API
 │   ├── worker/         NestJS worker (queues + scheduled jobs)
-│   └── realtime/       Socket.IO: friend rooms, chat, voice signaling (phase 2)
+│   └── realtime/       Socket.IO, plain Node (spec 21): one-use tickets from Redis,
+│                       relays rooms:v1 to room sockets; no database (ADR 0029)
 ├── packages/
 │   ├── api-contract/   openapi.json (from api, ADR 0001) + generated client
 │   ├── db/             schema.prisma + migrations (plain SQL, ADR 0002)
