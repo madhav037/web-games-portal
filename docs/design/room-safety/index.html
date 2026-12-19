@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spec 22 room-safety variants</title><link rel="stylesheet" href="../friend-rooms/rooms.css">
+<style>
+main{max-width:1500px;margin:0 auto;padding:24px 16px}
+h2{font-size:var(--text-display-lg);margin:24px 0 8px} h3{font-size:var(--text-display-sm);margin:20px 0 8px} h3 a{font:800 .875rem var(--font-sans);color:var(--color-cobalt)}
+.pick{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px}
+.pick a{padding:10px 14px;border-radius:999px;border:var(--line) solid var(--color-ink);color:var(--color-ink);text-decoration:none;font:800 .875rem/1 var(--font-sans)}
+.pick a[aria-current='true']{background:var(--color-bar);color:var(--color-white);border-color:var(--color-bar)}
+.pair{display:flex;gap:24px;align-items:flex-start;overflow-x:auto}
+iframe{border:var(--line) solid var(--color-ink);border-radius:var(--radius-md);background:var(--color-ground)}
+.phone{width:390px;height:780px;flex:none}
+.desk{width:768px;height:520px;flex:none;overflow:hidden}
+.desk iframe{width:1440px;height:975px;transform:scale(.5333);transform-origin:0 0}
+</style></head><body><main>
+<h1 class="display" style="font-size:var(--text-display-xl)">Report and block: design variants</h1>
+<p class="soft" style="margin-top:8px">Ticket #183, spec 22 (#182). Pick a screen or state; every variant shows at 390 px (phone) and 1440 px (desktop, scaled down). Open a variant on its own to resize it and step through its states from the bar at its top. README.md has the provisional pick and the research §4 checklist.</p>
+<nav class="pick" aria-label="Screens and states" id="pick"></nav>
+<div id="out"></div>
+</main>
+<script>
+const win = globalThis;
+const screens = [
+  ['menu', 'Message menu', 'room', [['a', 'A · Menu and Sheet'], ['b', 'B · In the panel'], ['c', 'C · Inline']]],
+  ['report', 'Report reasons', 'room'],
+  ['failed', 'Report not sent', 'room'],
+  ['thanks', 'Thanks + Block', 'room'],
+  ['members', 'Member list', 'room'],
+  ['paused', 'Chat paused', 'room'],
+  ['removed', 'Chat removed', 'room'],
+  ['list', 'Blocked players', 'account', [['a', 'A · Card'], ['b', 'B · Settings row'], ['c', 'C · Name chips']]],
+  ['empty', 'Blocked players, empty', 'account'],
+  ['queue', 'Admin: Chat reports queue', 'chat-reports', [['a', 'A · Table and one column'], ['b', 'B · Cards and side panel'], ['c', 'C · Inbox']]],
+  ['account', 'Admin: an Account\u2019s reports', 'chat-reports'],
+  ['strike', 'Admin: confirm strike', 'chat-reports'],
+  ['remove', 'Admin: confirm remove now', 'chat-reports'],
+  ['removed', 'Admin: chat removed, Restore', 'chat-reports'],
+];
+const names = {};
+screens.forEach(([, , file, v]) => { if (v) names[file] = v; });
+const id = ([state, , file]) => `${file}:${state}`;
+const show = () => {
+  const hit = screens.find((s) => id(s) === win.location.hash.slice(1)) || screens[0];
+  const [state, label, file] = hit;
+  win.document.getElementById('pick').innerHTML = screens.map((s) => `<a href="#${id(s)}"${s === hit ? ' aria-current="true"' : ''}>${s[1]}</a>`).join('');
+  win.document.getElementById('out').innerHTML = `<h2>${label}</h2>` + names[file].map(([v, l]) => `<article><h3>${l} <a href="${file}-${v}.html#${state}">open</a></h3><div class="pair"><iframe title="${l}, phone" src="${file}-${v}.html#${state}" class="phone"></iframe><div class="desk"><iframe title="${l}, desktop" src="${file}-${v}.html#${state}"></iframe></div></div></article>`).join('');
+};
+show();
+win.addEventListener('hashchange', show);
+</script></body></html>

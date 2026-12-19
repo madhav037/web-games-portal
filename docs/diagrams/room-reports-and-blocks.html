@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Report and block in rooms · Web Games Portal</title>
+    <link rel="stylesheet" href="assets/diagram.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Report and block in rooms: a report, a block, and an admin's Strike</h1>
+      <p class="meta">
+        UML sequence, state machine and ER diagrams · updated 2026-12-19 · source: spec #182, ADR 0030,
+        ADR 0029, <code>docs/technical-design.md</code> §13.2, <code>docs/business-plan.md</code> §5.3
+      </p>
+
+      <p>
+        Friend rooms stay switched off until a Member can report a message or another Member, block
+        someone, and an admin can act on reports. The first figure follows one report from the tap to
+        the admin's decision reaching the room. The second shows how an Account's Chat access moves
+        down the Strike ladder and back. The third shows the new tables. Press <b>Play</b> to walk a
+        flow, or click any step.
+      </p>
+
+      <h2>1. Report, block, and an admin's Strike</h2>
+      <figure class="diagram" data-animated>
+<svg viewBox="0 0 1060 820" role="img" aria-label="Sequence diagram: the reporter's browser posts a chat report to the API, which copies the room's recent messages as evidence and stores the report in Postgres, then answers 202 and offers Block; the reporter blocks the member, which the API stores; the blocked member's next message is published on rooms:v1 with a hiddenFrom list and realtime skips the reporter's sockets; an admin reads the report and its evidence, gives a strike; the API upholds the reports, hides the messages, records the strike, pauses chat and removes the Account from its rooms, then publishes message-hidden and member-left; realtime removes the message from the room and drops the struck Account's sockets.">
+<defs>
+<marker id="arrow-rb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor" /></marker>
+<marker id="open-rb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10" fill="none" stroke="currentColor" stroke-width="1.5" /></marker>
+</defs>
+<g class="participants">
+<rect class="object" x="10" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+<text class="name" x="80" y="29" text-anchor="middle">Reporter's browser</text>
+<text class="sub" x="80" y="45" text-anchor="middle">/r/&lt;code&gt;</text>
+<rect class="object" x="190" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+<text class="name" x="260" y="29" text-anchor="middle">Admin's browser</text>
+<text class="sub" x="260" y="45" text-anchor="middle">/admin/chat-reports</text>
+<rect class="object" x="370" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+<text class="name" x="440" y="29" text-anchor="middle">api</text>
+<text class="sub" x="440" y="45" text-anchor="middle">reports · admin</text>
+<rect class="object" x="550" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+<text class="name" x="620" y="29" text-anchor="middle">Postgres</text>
+<text class="sub" x="620" y="45" text-anchor="middle">via Prisma</text>
+<rect class="object" x="730" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+<text class="name" x="800" y="29" text-anchor="middle">Redis</text>
+<text class="sub" x="800" y="45" text-anchor="middle">rooms:v1</text>
+<rect class="object" x="910" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+<text class="name" x="980" y="29" text-anchor="middle">realtime</text>
+<text class="sub" x="980" y="45" text-anchor="middle">Socket.IO</text>
+<line class="lane" x1="80" y1="54" x2="80" y2="810" stroke="#d6d3cb" stroke-dasharray="6 4" />
+<line class="lane" x1="260" y1="54" x2="260" y2="810" stroke="#d6d3cb" stroke-dasharray="6 4" />
+<line class="lane" x1="440" y1="54" x2="440" y2="810" stroke="#d6d3cb" stroke-dasharray="6 4" />
+<line class="lane" x1="620" y1="54" x2="620" y2="810" stroke="#d6d3cb" stroke-dasharray="6 4" />
+<line class="lane" x1="800" y1="54" x2="800" y2="810" stroke="#d6d3cb" stroke-dasharray="6 4" />
+<line class="lane" x1="980" y1="54" x2="980" y2="810" stroke="#d6d3cb" stroke-dasharray="6 4" />
+</g>
+<g data-step="1">
+<path class="flow" d="M80 100 H438" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-rb)" />
+<text class="label" x="260" y="92" text-anchor="middle">POST /v1/rooms/:code/reports</text>
+</g>
+<g data-step="2">
+<path class="flow" d="M440 150 H618" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-rb)" />
+<text class="label" x="530" y="142" text-anchor="middle">snapshot 20 messages · INSERT chat_reports</text>
+</g>
+<g data-step="3">
+<path class="flow dashed" d="M440 200 H82" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-rb)" />
+<text class="label" x="260" y="192" text-anchor="middle">202 → thanks, Block?</text>
+</g>
+<g data-step="4">
+<path class="flow" d="M80 250 H438" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-rb)" />
+<text class="label" x="260" y="242" text-anchor="middle">PUT /v1/me/blocks/:memberId</text>
+</g>
+<g data-step="5">
+<path class="flow" d="M440 300 H618" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-rb)" />
+<text class="label" x="530" y="292" text-anchor="middle">INSERT user_blocks</text>
+</g>
+<g data-step="6">
+<path class="flow" d="M440 350 H798" stroke="#1d1d1f" fill="none" marker-end="url(#open-rb)" />
+<text class="label" x="620" y="342" text-anchor="middle">next message: publish { hiddenFrom }</text>
+</g>
+<g data-step="7">
+<path class="flow" d="M800 400 H978" stroke="#1d1d1f" fill="none" marker-end="url(#open-rb)" />
+<text class="label" x="890" y="392" text-anchor="middle">emit, skip hiddenFrom</text>
+</g>
+<g data-step="8">
+<path class="flow" d="M260 450 H438" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-rb)" />
+<text class="label" x="350" y="442" text-anchor="middle">GET /v1/admin/chat-reports/:memberId</text>
+</g>
+<g data-step="9">
+<path class="flow dashed" d="M440 500 H262" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-rb)" />
+<text class="label" x="350" y="492" text-anchor="middle">200 reports + evidence</text>
+</g>
+<g data-step="10">
+<path class="flow" d="M260 550 H438" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-rb)" />
+<text class="label" x="350" y="542" text-anchor="middle">POST …/:memberId/strike</text>
+</g>
+<g data-step="11">
+<path class="flow" d="M440 600 H618" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-rb)" />
+<text class="label" x="530" y="592" text-anchor="middle">upheld · hide · strike · pause · leave</text>
+</g>
+<g data-step="12">
+<path class="flow" d="M440 650 H798" stroke="#1d1d1f" fill="none" marker-end="url(#open-rb)" />
+<text class="label" x="620" y="642" text-anchor="middle">publish message-hidden, member-left</text>
+</g>
+<g data-step="13">
+<path class="flow" d="M800 700 H978" stroke="#1d1d1f" fill="none" marker-end="url(#open-rb)" />
+<text class="label" x="890" y="692" text-anchor="middle">rooms:v1</text>
+</g>
+<g data-step="14">
+<path class="flow" d="M980 750 H82" stroke="#1d1d1f" fill="none" marker-end="url(#open-rb)" />
+<text class="label" x="530" y="742" text-anchor="middle">remove message; drop struck sockets</text>
+</g>
+</svg>
+        <figcaption>
+          Boxes across the top are the participants; dashed vertical lines are their lifelines. Solid
+          arrows with a filled head are calls; an open head is a message that does not wait for an
+          answer (a Redis publish, a socket emit); dashed arrows are responses. Browser calls to the
+          API pass through <code>web</code>'s <code>/v1</code> forwarding, left out to keep the picture
+          small. Time runs top to bottom.
+        </figcaption>
+        <ol class="steps">
+<li><b>A Member reports a message.</b> In a Friend room the Player opens the menu on someone else's message, taps <b>Report</b> and picks one of six reasons (mean or bullying, sexual or creepy, asking for personal details or to meet, spam, seems under 13, something else). The browser posts <code>{ memberId, messageId, reason }</code> through <code>web</code>'s <code>/v1</code> forwarding. The sheet and menu load only on <code>/r/</code>. Anyone who ever joined the room may report, so a removed Member still can; 10 reports per Account per hour.</li>
+<li><b>The API copies the evidence and stores the report.</b> The <code>rooms</code> module checks the reporter joined the room and the message is that Member's; in the same transaction it copies up to 20 room messages ending at the reported one, with Chat names and times, and the <code>reports</code> module inserts the <code>chat_reports</code> row. A repeat report is a no-op. The log line carries the reporter's Account ID, room ID and reason only (ADR 0030 §1, §2).</li>
+<li><b>202, and a thank-you that offers Block.</b> The reported Member is never told who reported them.</li>
+<li><b>The reporter blocks the Member.</b> <code>PUT /v1/me/blocks/:memberId</code>, idempotent. Only an Account that has shared a room with the reporter can be blocked, so the endpoint cannot probe Account IDs.</li>
+<li><b>The API stores the block</b> in <code>user_blocks</code>. From now on <code>GET /v1/rooms/:code/messages</code> leaves out messages either way between the two Accounts. The blocked Account's view of the room does not change.</li>
+<li><b>The blocked Member writes again.</b> The API checks and stores the message as in spec 21, then publishes it on <code>rooms:v1</code> with <code>hiddenFrom</code>: the Account IDs in that room with a block either way with the sender (ADR 0030 §3).</li>
+<li><b><code>realtime</code> emits to the room and skips the <code>hiddenFrom</code> sockets.</b> It keeps no block list and decides nothing; the third Member still sees both Players.</li>
+<li><b>An admin opens the Chat reports queue.</b> The tab lists reported Accounts, newest open report first, with a count per reason, Strikes in the last 180 days and Chat access. Opening one asks for its reports, behind the admin guard (ADR 0022).</li>
+<li><b>The API returns each report with its evidence</b>, the reported message highlighted among the messages before it. The <code>admin</code> module reads chat reports only through <code>ReportsService</code> (ADR 0006).</li>
+<li><b>The admin gives a Strike.</b> The other choices are Dismiss (no consequence), Hide one message, Remove chat access now (severe cases), Restore, and Reset the Chat name. Each writes one <code>admin_actions</code> row with <code>target_user_id</code>.</li>
+<li><b>One transaction does the whole decision.</b> Open reports become <code>upheld</code>, the reported messages get <code>hidden_at</code>, a <code>chat_strikes</code> row is added and the ladder applied (first Strike in 180 days: 24-hour pause, second: 7 days, third: removed). The Account leaves every open room, with owner hand-over and last-out closing as in spec 21.</li>
+<li><b>After the commit the API publishes</b> <code>message-hidden</code> for each hidden message and <code>member-left</code> for each room the Account left.</li>
+<li><b>Every <code>realtime</code> instance receives the events</b> on <code>rooms:v1</code>.</li>
+<li><b><code>realtime</code> removes the message from the room's screens and drops the struck Account's sockets</b> through spec 21's removed-member path. The struck Player's panel shows “Chat is paused until …” with a Contact us link, and the Game keeps playing. An alert emails if a chat report waits 24 hours.</li>
+        </ol>
+      </figure>
+
+      <h2>2. Chat access and the Strike ladder</h2>
+      <figure class="diagram" data-animated>
+<svg viewBox="0 0 940 400" role="img" aria-label="State machine of an Account's chat access: from Chat normal, a first strike pauses chat for 24 hours, which ends back at normal; a second strike within 180 days pauses it for 7 days, which also ends back at normal; a third strike within 180 days, or an admin's remove-now from any state, removes chat access; an admin restores it back to normal.">
+<defs><marker id="arrow-ca" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor" /></marker></defs>
+<circle class="box" cx="30" cy="185" r="8" fill="#1d1d1f" stroke="#1d1d1f" />
+<rect class="box" x="70" y="160" width="150" height="50" rx="14" fill="#fff" stroke="#1d1d1f" />
+<text class="name" x="145" y="182" text-anchor="middle">Chat normal</text>
+<text class="sub" x="145" y="199" text-anchor="middle">rooms open to you</text>
+<rect class="box" x="380" y="30" width="180" height="50" rx="14" fill="#fff" stroke="#1d1d1f" />
+<text class="name" x="470" y="52" text-anchor="middle">Paused 24 h</text>
+<text class="sub" x="470" y="69" text-anchor="middle">chat_paused_until</text>
+<rect class="box" x="380" y="290" width="180" height="50" rx="14" fill="#fff" stroke="#1d1d1f" />
+<text class="name" x="470" y="312" text-anchor="middle">Paused 7 days</text>
+<text class="sub" x="470" y="329" text-anchor="middle">chat_paused_until</text>
+<rect class="box" x="730" y="160" width="170" height="50" rx="14" fill="#fff" stroke="#1d1d1f" />
+<text class="name" x="815" y="182" text-anchor="middle">Chat removed</text>
+<text class="sub" x="815" y="199" text-anchor="middle">chat_removed_at</text>
+<g data-step="1">
+<path class="flow" d="M38 185 H68" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-ca)" />
+</g>
+<g data-step="2">
+<path class="flow" d="M200 160 L380 62" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-ca)" />
+<text class="label" x="395" y="104" text-anchor="start">Strike 1 / pause 24 h</text>
+</g>
+<g data-step="3">
+<path class="flow" d="M380 72 L215 170" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-ca)" />
+<text class="label" x="318" y="140" text-anchor="start">24 h pass</text>
+</g>
+<g data-step="4">
+<path class="flow" d="M200 210 L380 310" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-ca)" />
+<text class="label" x="390" y="278" text-anchor="start">Strike 2 in 180 days / pause 7 days</text>
+</g>
+<g data-step="5">
+<path class="flow" d="M380 300 L215 205" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-ca)" />
+<text class="label" x="318" y="240" text-anchor="start">7 days pass</text>
+</g>
+<g data-step="6">
+<path class="flow" d="M560 315 L780 212" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-ca)" />
+<text class="label" x="680" y="300" text-anchor="start">Strike 3 in 180 days / remove</text>
+</g>
+<g data-step="7">
+<path class="flow" d="M220 185 H728" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-ca)" />
+<text class="label" x="470" y="177" text-anchor="middle">Remove now (severe) / remove</text>
+</g>
+<g data-step="8">
+<path class="flow" d="M815 210 V370 H145 V212" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-ca)" />
+<text class="label" x="470" y="362" text-anchor="middle">Admin restores</text>
+</g>
+</svg>
+        <figcaption>
+          State machine: rounded boxes are states, the filled circle is where every Account starts, and
+          each arrow is a transition labelled <code>event / action</code>. Strikes are counted over
+          the last 180 days, including the new one.
+        </figcaption>
+        <ol class="steps">
+<li><b>Every Account starts with normal Chat access.</b> It may create, join and chat in Friend rooms.</li>
+<li><b>First Strike in 180 days: chat paused for 24 hours.</b> The API sets <code>chat_paused_until</code>; create, join, send and ticket answer <code>CHAT_SUSPENDED</code> with the end time, and the Account leaves its open rooms.</li>
+<li><b>The pause ends by itself</b> when <code>chat_paused_until</code> passes; nothing runs, the API just compares times.</li>
+<li><b>Second Strike in 180 days: chat paused for 7 days.</b> A second Strike given during a 24-hour pause replaces it with the 7-day one.</li>
+<li><b>The 7-day pause ends by itself</b> in the same way. Strikes older than 180 days no longer count and are deleted by <code>chat-retention</code>.</li>
+<li><b>Third Strike in 180 days: Chat access removed.</b> The API sets <code>chat_removed_at</code>; <code>CHAT_SUSPENDED</code> then carries no end time.</li>
+<li><b>Remove now, for severe cases</b> (sexual content, an adult contacting a younger Player): an admin removes Chat access from any state without a Strike or the ladder.</li>
+<li><b>Only an admin restores it.</b> Restore clears both columns and keeps the Strikes, so the next Strike still counts them. Losing Chat access never stops the Account playing Games, and Reports alone never move an Account between states (ADR 0030 §4).</li>
+        </ol>
+      </figure>
+
+      <h2>3. The tables</h2>
+      <figure class="diagram">
+<svg viewBox="0 0 960 520" role="img" aria-label="ER diagram: users make and receive zero or many chat reports; a chat report belongs to zero or one room and is about zero or one chat message; users block zero or many users through user_blocks; users get zero or many chat strikes; a room has zero or many chat messages.">
+<rect class="object" x="20" y="30" width="220" height="126" fill="#fff" stroke="#1d1d1f" />
+<line class="lane" x1="20" y1="60" x2="240" y2="60" stroke="#d6d3cb" />
+<text class="name" x="130" y="50" text-anchor="middle">users</text>
+<text class="sub" x="32" y="80">PK id</text>
+<text class="sub" x="32" y="102">chat_name</text>
+<text class="sub" x="32" y="124">chat_paused_until (new)</text>
+<text class="sub" x="32" y="146">chat_removed_at (new)</text>
+<rect class="object" x="370" y="30" width="250" height="214" fill="#fff" stroke="#1d1d1f" />
+<line class="lane" x1="370" y1="60" x2="620" y2="60" stroke="#d6d3cb" />
+<text class="name" x="495" y="50" text-anchor="middle">chat_reports (new)</text>
+<text class="sub" x="382" y="80">PK id (uuid v7)</text>
+<text class="sub" x="382" y="102">FK reporter_user_id</text>
+<text class="sub" x="382" y="124">FK reported_user_id</text>
+<text class="sub" x="382" y="146">FK room_id (set null)</text>
+<text class="sub" x="382" y="168">FK message_id (set null)</text>
+<text class="sub" x="382" y="190">reason · status</text>
+<text class="sub" x="382" y="212">evidence (jsonb)</text>
+<text class="sub" x="382" y="234">resolved_at · created_at</text>
+<rect class="object" x="720" y="30" width="220" height="82" fill="#fff" stroke="#1d1d1f" />
+<line class="lane" x1="720" y1="60" x2="940" y2="60" stroke="#d6d3cb" />
+<text class="name" x="830" y="50" text-anchor="middle">rooms</text>
+<text class="sub" x="732" y="80">PK id</text>
+<text class="sub" x="732" y="102">code (unique)</text>
+<rect class="object" x="720" y="200" width="220" height="104" fill="#fff" stroke="#1d1d1f" />
+<line class="lane" x1="720" y1="230" x2="940" y2="230" stroke="#d6d3cb" />
+<text class="name" x="830" y="220" text-anchor="middle">chat_messages</text>
+<text class="sub" x="732" y="250">PK id</text>
+<text class="sub" x="732" y="272">FK room_id</text>
+<text class="sub" x="732" y="294">hidden_at (new)</text>
+<rect class="object" x="20" y="300" width="220" height="104" fill="#fff" stroke="#1d1d1f" />
+<line class="lane" x1="20" y1="330" x2="240" y2="330" stroke="#d6d3cb" />
+<text class="name" x="130" y="320" text-anchor="middle">user_blocks (new)</text>
+<text class="sub" x="32" y="350">PK FK user_id</text>
+<text class="sub" x="32" y="372">PK FK blocked_user_id</text>
+<text class="sub" x="32" y="394">created_at</text>
+<rect class="object" x="370" y="330" width="250" height="126" fill="#fff" stroke="#1d1d1f" />
+<line class="lane" x1="370" y1="360" x2="620" y2="360" stroke="#d6d3cb" />
+<text class="name" x="495" y="350" text-anchor="middle">chat_strikes (new)</text>
+<text class="sub" x="382" y="380">PK id (uuid v7)</text>
+<text class="sub" x="382" y="402">FK user_id</text>
+<text class="sub" x="382" y="424">FK admin_user_id</text>
+<text class="sub" x="382" y="446">created_at</text>
+<path class="flow" d="M240 110 H370" stroke="#1d1d1f" fill="none" />
+<text class="label" x="305" y="100" text-anchor="middle">reports · is reported</text>
+<line class="flow" x1="252" y1="102" x2="252" y2="118" stroke="#1d1d1f" />
+<line class="flow" x1="260" y1="102" x2="260" y2="118" stroke="#1d1d1f" />
+<path class="flow" d="M370 100 L354 110 L370 120" stroke="#1d1d1f" fill="none" />
+<circle class="box" cx="346" cy="110" r="5" fill="#fff" stroke="#1d1d1f" />
+<path class="flow" d="M620 80 H720" stroke="#1d1d1f" fill="none" />
+<text class="label" x="670" y="70" text-anchor="middle">in</text>
+<line class="flow" x1="708" y1="72" x2="708" y2="88" stroke="#1d1d1f" />
+<line class="flow" x1="700" y1="72" x2="700" y2="88" stroke="#1d1d1f" />
+<path class="flow" d="M620 70 L636 80 L620 90" stroke="#1d1d1f" fill="none" />
+<circle class="box" cx="644" cy="80" r="5" fill="#fff" stroke="#1d1d1f" />
+<path class="flow" d="M620 230 H720" stroke="#1d1d1f" fill="none" />
+<text class="label" x="670" y="220" text-anchor="middle">about</text>
+<line class="flow" x1="708" y1="222" x2="708" y2="238" stroke="#1d1d1f" />
+<line class="flow" x1="700" y1="222" x2="700" y2="238" stroke="#1d1d1f" />
+<path class="flow" d="M620 220 L636 230 L620 240" stroke="#1d1d1f" fill="none" />
+<circle class="box" cx="644" cy="230" r="5" fill="#fff" stroke="#1d1d1f" />
+<path class="flow" d="M830 128 V200" stroke="#1d1d1f" fill="none" />
+<text class="label" x="850" y="168" text-anchor="middle">has</text>
+<line class="flow" x1="822" y1="140" x2="838" y2="140" stroke="#1d1d1f" />
+<line class="flow" x1="822" y1="148" x2="838" y2="148" stroke="#1d1d1f" />
+<path class="flow" d="M820 200 L830 184 L840 200" stroke="#1d1d1f" fill="none" />
+<circle class="box" cx="830" cy="176" r="5" fill="#fff" stroke="#1d1d1f" />
+<path class="flow" d="M130 160 V300" stroke="#1d1d1f" fill="none" />
+<text class="label" x="190" y="235" text-anchor="middle">blocks · is blocked</text>
+<line class="flow" x1="122" y1="170" x2="138" y2="170" stroke="#1d1d1f" />
+<line class="flow" x1="122" y1="178" x2="138" y2="178" stroke="#1d1d1f" />
+<path class="flow" d="M120 300 L130 284 L140 300" stroke="#1d1d1f" fill="none" />
+<circle class="box" cx="130" cy="276" r="5" fill="#fff" stroke="#1d1d1f" />
+<path class="flow" d="M240 150 H300 V400 H370" stroke="#1d1d1f" fill="none" />
+<text class="label" x="312" y="280" text-anchor="middle">gets</text>
+<line class="flow" x1="252" y1="142" x2="252" y2="158" stroke="#1d1d1f" />
+<line class="flow" x1="260" y1="142" x2="260" y2="158" stroke="#1d1d1f" />
+<path class="flow" d="M370 390 L354 400 L370 410" stroke="#1d1d1f" fill="none" />
+<circle class="box" cx="346" cy="400" r="5" fill="#fff" stroke="#1d1d1f" />
+</svg>
+        <figcaption>
+          Crow's-foot notation: two bars mean exactly one, a circle with a three-pronged foot means
+          zero or many. Every change is an add-only migration (ADR 0006); “(new)” marks what this spec
+          adds. <code>admin_actions</code> also gains a nullable <code>target_user_id</code>, left out
+          of the picture.
+        </figcaption>
+      </figure>
+      <ul>
+        <li>
+          <code>chat_reports</code> links to <code>users</code> twice (reporter and reported) and
+          checks they differ. <code>evidence</code> is a copy of up to 20 messages, kept while the
+          report is open and 30 days after it is resolved; resolved reports are deleted after 180
+          days. Game reports stay in <code>reports</code>, which stores nobody (ADR 0018).
+        </li>
+        <li>
+          <code>user_blocks</code> links to <code>users</code> twice (who blocked, who is blocked),
+          with both as the primary key. A block hides messages both ways and is deleted on unblock or
+          with either Account.
+        </li>
+        <li>
+          <code>chat_strikes</code> rows older than 180 days are deleted by <code>chat-retention</code>;
+          a removal stays in <code>users.chat_removed_at</code> until an admin restores it.
+        </li>
+        <li>
+          Deleting an Account deletes its blocks both ways and its Strikes, removes its messages from
+          every report's evidence, and dismisses the reports about it.
+        </li>
+        <li>
+          Logs carry the <code>requestId</code>, Account IDs, room ID, action and report reason only:
+          never evidence, message text, Chat names or who blocked whom.
+        </li>
+      </ul>
+    </main>
+    <script src="assets/player.js"></script>
+  </body>
+</html>
