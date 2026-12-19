@@ -2,10 +2,12 @@
 
 import { ApiError } from '@wgp/api-contract/api-error';
 import { LogOut, Mic, MicOff } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { suspendedAccess } from '../../../lib/chat-access';
 import type { RoomLink } from '../../../lib/room-link';
 import { roomVoiceApi } from '../../../lib/room-voice-api';
 import { Button } from '../../ui/button';
+import { TileOptions } from './tile-options';
 import { type PeerView, VoiceMesh } from './voice-mesh';
 import { voiceMarker } from './voice-marker';
 
@@ -16,19 +18,26 @@ export function VoiceCall({
   stream,
   link,
   names,
+  me,
   onLeave,
+  onReport,
+  onSuspended,
 }: {
   code: string;
   stream: MediaStream;
   link: RoomLink;
   names: ReadonlyMap<string, string>;
+  me: string | undefined;
   onLeave: () => void;
+  onReport: (memberId: string, chatName: string) => void;
+  onSuspended: () => void;
 }) {
   const [peers, setPeers] = useState<PeerView[]>([]);
   const [micOff, setMicOff] = useState(false);
   const [failed, setFailed] = useState(false);
   const [seated, setSeated] = useState(false);
   const mesh = useRef<VoiceMesh>(undefined);
+  const suspend = useEffectEvent(onSuspended);
 
   useEffect(() => {
     const api = roomVoiceApi();
@@ -50,13 +59,21 @@ export function VoiceCall({
           });
           stopListening = link.listen((message) => {
             if ('signal' in message) return mesh.current?.receive(message.signal);
-            if (message.event.type === 'voice-left') mesh.current?.drop(message.event.memberId);
+            const { event } = message;
+            if (event.type === 'voice-left') mesh.current?.drop(event.memberId);
+            if (event.type === 'voice-peers-changed' && me && event.memberId === me) {
+              mesh.current?.keepOnly(event.peers);
+              callNew(event.peers.filter((memberId) => me < memberId));
+            }
           });
         }
         setSeated(true);
         callNew(seat.peers);
       });
-    takeSeat().catch(() => setFailed(true));
+    takeSeat().catch((error: unknown) => {
+      if (suspendedAccess(error)) suspend();
+      else setFailed(true);
+    });
     const renew = setInterval(() => {
       api.renewVoice(code).catch((error: unknown) => {
         if (error instanceof ApiError && error.code === 'VOICE_SEAT_GONE') void takeSeat();
@@ -76,7 +93,7 @@ export function VoiceCall({
       mesh.current = undefined;
       leave();
     };
-  }, [code, stream, link]);
+  }, [code, stream, link, me]);
 
   const toggleMic = () => {
     mesh.current?.setMicOff(!micOff);
@@ -116,6 +133,7 @@ export function VoiceCall({
               state={peer.connected ? 'connected' : 'connecting'}
               audio={peer.audio}
               micOff={peer.micOff}
+              options={<TileOptions name={name} onReport={() => onReport(peer.memberId, name)} />}
             />
           );
         })}
@@ -152,6 +170,7 @@ function Tile({
   state,
   audio,
   micOff = false,
+  options,
 }: {
   name: string;
   label: string;
@@ -160,6 +179,7 @@ function Tile({
   state?: 'connecting' | 'connected';
   audio?: MediaStream;
   micOff?: boolean;
+  options?: ReactNode;
 }) {
   const player = useRef<HTMLAudioElement>(null);
 
@@ -171,7 +191,7 @@ function Tile({
     <li
       aria-label={label}
       data-voice-state={state}
-      className={`flex min-h-14 items-center gap-2 rounded-md bg-ground p-2 ${me ? 'border-line border-ink' : 'border-line border-skeleton'}`}
+      className={`flex min-h-14 flex-wrap items-center gap-2 rounded-md bg-ground p-2 ${me ? 'border-line border-ink' : 'border-line border-skeleton'}`}
     >
       <span
         aria-hidden="true"
@@ -179,13 +199,14 @@ function Tile({
       >
         {name.charAt(0).toUpperCase()}
       </span>
-      <span className="grid min-w-0">
+      <span className="grid min-w-0 grow">
         <span className="truncate font-display font-bold">{name}</span>
         {status ? <span className="text-xs font-bold text-soft">{status}</span> : null}
       </span>
       {micOff ? (
         <MicOff size={16} strokeWidth={2.5} aria-hidden="true" className="ml-auto flex-none" />
       ) : null}
+      {options}
       {audio ? <audio ref={player} autoPlay /> : null}
     </li>
   );

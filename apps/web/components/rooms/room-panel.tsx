@@ -37,7 +37,7 @@ type View =
   | { name: 'guest' }
   | { name: 'chat-name' }
   | { name: 'room'; room: RoomStatus }
-  | { name: 'suspended'; access: ChatAccess }
+  | { name: 'suspended'; access: ChatAccess; voice: boolean }
   | { name: 'notice'; notice: Notice };
 
 const notices = {
@@ -80,7 +80,9 @@ const noticeFor = (error: unknown): Notice =>
     : unreachable;
 
 function settledView(room: RoomStatus): View | null {
-  if (room.chatAccess.state !== 'ok') return { name: 'suspended', access: room.chatAccess };
+  if (room.chatAccess.state !== 'ok') {
+    return { name: 'suspended', access: room.chatAccess, voice: room.voiceEnabled };
+  }
   if (room.removed) return { name: 'notice', notice: notices.REMOVED_FROM_ROOM };
   if (room.status === 'closed') return { name: 'notice', notice: notices.ROOM_CLOSED };
   if (room.member && room.chatName) return { name: 'room', room };
@@ -108,7 +110,9 @@ export function RoomPanel({ code, gameSlug }: { code: string; gameSlug: string }
         }
         const access = suspendedAccess(error);
         setView(
-          access ? { name: 'suspended', access } : { name: 'notice', notice: noticeFor(error) },
+          access
+            ? { name: 'suspended', access, voice: false }
+            : { name: 'notice', notice: noticeFor(error) },
         );
       }
     },
@@ -133,15 +137,12 @@ export function RoomPanel({ code, gameSlug }: { code: string; gameSlug: string }
 
   const depart = useCallback(
     async (how: Departure) => {
-      const access = await roomsApi()
+      const room = await roomsApi()
         .getRoomStatus(code)
-        .then(
-          ({ chatAccess }) => chatAccess,
-          () => undefined,
-        );
+        .catch(() => undefined);
       setView(
-        access && access.state !== 'ok'
-          ? { name: 'suspended', access }
+        room && room.chatAccess.state !== 'ok'
+          ? { name: 'suspended', access: room.chatAccess, voice: room.voiceEnabled }
           : { name: 'notice', notice: departures[how] },
       );
     },
@@ -186,7 +187,7 @@ function RoomView({
   if (view.name === 'suspended') {
     return (
       <PanelFrame title={chatAccessTitle(view.access)} marker={roomPanelMarker}>
-        <ChatAccessNotice access={view.access} />
+        <ChatAccessNotice access={view.access} voice={view.voice} />
       </PanelFrame>
     );
   }
@@ -373,7 +374,13 @@ function Room({
     >
       {room.voiceEnabled ? (
         <div hidden={reporting !== undefined}>
-          <VoiceBlock code={code} room={room} link={link} />
+          <VoiceBlock
+            code={code}
+            room={room}
+            link={link}
+            onReport={(memberId, chatName) => setReporting({ memberId, chatName, inVoice: true })}
+            onSuspended={() => onDeparted('member-left')}
+          />
         </div>
       ) : null}
       {reporting ? (

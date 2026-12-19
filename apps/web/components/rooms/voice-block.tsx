@@ -17,10 +17,14 @@ export function VoiceBlock({
   code,
   room,
   link,
+  onReport,
+  onSuspended,
 }: {
   code: string;
   room: RoomStatus;
   link: RoomLink;
+  onReport: (memberId: string, chatName: string) => void;
+  onSuspended: () => void;
 }) {
   const [step, setStep] = useState<Step>('idle');
   const [call, setCall] = useState<Call>();
@@ -61,7 +65,13 @@ export function VoiceBlock({
         stream={call.stream}
         link={link}
         names={names}
+        me={room.members.find((member) => member.you)?.memberId}
         onLeave={() => setCall(undefined)}
+        onReport={onReport}
+        onSuspended={() => {
+          setCall(undefined);
+          onSuspended();
+        }}
       />
     );
   }

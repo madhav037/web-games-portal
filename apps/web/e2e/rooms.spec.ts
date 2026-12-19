@@ -17,11 +17,14 @@ import {
   friendPage,
   joinAsFriend,
   makeRoom,
+  messages,
   openChatButton,
   openChatOnPhones,
   panel,
   pickChatName,
   roomUrlWithInvite,
+  say,
+  showMembers,
 } from './room-steps';
 import {
   signInByEmailLink,
@@ -34,24 +37,6 @@ test.beforeEach(async ({ page }, testInfo) => {
   await blockGameHosts({ page });
   await useFreshClientIp(page, testInfo, '203.0.113');
 });
-
-const messages = (page: Page) => panel(page).getByRole('log', { name: 'Messages' });
-
-async function say(page: Page, text: string) {
-  await panel(page).getByLabel('Message your friends').fill(text);
-  await panel(page).getByRole('button', { name: 'Send' }).click();
-  await expect(panel(page).getByLabel('Message your friends')).toHaveValue('');
-}
-
-const membersButton = (page: Page) => panel(page).getByRole('button', { name: 'Members' });
-
-async function showMembers(page: Page, shown = true) {
-  await openChatOnPhones(page);
-  if ((await membersButton(page).getAttribute('aria-expanded')) !== String(shown)) {
-    await membersButton(page).click();
-  }
-  await expect(membersButton(page)).toHaveAttribute('aria-expanded', String(shown));
-}
 
 async function cuttableRealtime(page: Page) {
   let open = true;

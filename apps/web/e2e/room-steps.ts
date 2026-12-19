@@ -19,6 +19,24 @@ export async function openChatOnPhones(page: Page) {
   await expect(chatDrawer(page)).toBeVisible();
 }
 
+export const messages = (page: Page) => panel(page).getByRole('log', { name: 'Messages' });
+
+export async function say(page: Page, text: string) {
+  await panel(page).getByLabel('Message your friends').fill(text);
+  await panel(page).getByRole('button', { name: 'Send' }).click();
+  await expect(panel(page).getByLabel('Message your friends')).toHaveValue('');
+}
+
+export const membersButton = (page: Page) => panel(page).getByRole('button', { name: 'Members' });
+
+export async function showMembers(page: Page, shown = true) {
+  await openChatOnPhones(page);
+  if ((await membersButton(page).getAttribute('aria-expanded')) !== String(shown)) {
+    await membersButton(page).click();
+  }
+  await expect(membersButton(page)).toHaveAttribute('aria-expanded', String(shown));
+}
+
 export async function pickChatName(page: Page, chatName: string) {
   await openChatOnPhones(page);
   const prompt = page.getByRole('region', { name: 'Pick a chat name' });

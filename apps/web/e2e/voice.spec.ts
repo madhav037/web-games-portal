@@ -1,8 +1,25 @@
-import { expect, type Page, test } from '@playwright/test';
+import {
+  type APIRequestContext,
+  type Browser,
+  expect,
+  type Page,
+  test,
+  type TestInfo,
+} from '@playwright/test';
 import { voiceMarker } from '../components/rooms/voice/voice-marker';
+import { signInAsAdmin } from './admin-steps';
 import { blockGameHosts } from './block-game-hosts';
-import { joinAsFriend, makeRoom, openChatOnPhones, panel, pickChatName } from './room-steps';
-import { useFreshClientIp } from './sign-in-steps';
+import {
+  friendPage,
+  joinAsFriend,
+  makeRoom,
+  openChatOnPhones,
+  panel,
+  pickChatName,
+  say,
+  showMembers,
+} from './room-steps';
+import { signInFromHeader, uniqueEmail, useFreshClientIp } from './sign-in-steps';
 
 test.use({
   launchOptions: {
@@ -120,6 +137,134 @@ test('two Members join Voice and hear each other; Mic off shows on the other sid
   expect((await probe(page)).tracksLive).toEqual(['ended']);
   await expect(miaForLeo).toBeHidden();
   await friend.context().close();
+});
+
+async function joinNamed(
+  browser: Browser,
+  testInfo: TestInfo,
+  request: APIRequestContext,
+  code: string,
+  chatName: string,
+) {
+  const member = await friendPage(browser, testInfo);
+  await member.addInitScript(watchVoice);
+  await member.goto('/');
+  await signInFromHeader(member, request, uniqueEmail('voice'));
+  await member.goto(`/r/${code}`);
+  await pickChatName(member, chatName);
+  return member;
+}
+
+const tileOf = (page: Page, chatName: string) =>
+  tiles(page).getByRole('listitem', { name: new RegExp(`^${chatName}`) });
+
+const connectionsMade = (page: Page) =>
+  page.evaluate(
+    () => (window as unknown as { voiceProbe: VoiceProbe }).voiceProbe.connections.length,
+  );
+
+async function setBlock(page: Page, chatName: string, block: boolean) {
+  await showMembers(page);
+  await panel(page)
+    .getByRole('button', { name: `${block ? 'Block' : 'Unblock'} ${chatName}` })
+    .click();
+  await expect(
+    panel(page).getByRole('button', { name: `${block ? 'Unblock' : 'Block'} ${chatName}` }),
+  ).toBeVisible();
+  await showMembers(page, false);
+}
+
+test('three Accounts: A blocks B, so A and B never connect in Voice while C connects with both, and nothing tells B', async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  await page.addInitScript(watchVoice);
+  const code = await makeRoom(page, request);
+  await pickChatName(page, 'Mia');
+  const leo = await joinNamed(browser, testInfo, request, code, 'Leo');
+  const ada = await joinNamed(browser, testInfo, request, code, 'Ada');
+  await openChatOnPhones(page);
+  await expect(panel(page)).toContainText('3 of 8 in this room');
+  await setBlock(page, 'Leo', true);
+
+  await joinVoice(page);
+  await joinVoice(leo);
+  await joinVoice(ada);
+
+  for (const [member, other] of [
+    [ada, 'Mia'],
+    [ada, 'Leo'],
+    [page, 'Ada'],
+    [leo, 'Ada'],
+  ] as const) {
+    await expect(tileOf(member, other)).toHaveAttribute('data-voice-state', 'connected', {
+      timeout: 15_000,
+    });
+  }
+  await expect(tileOf(page, 'Leo')).toHaveCount(0);
+  await expect(tileOf(leo, 'Mia')).toHaveCount(0);
+  expect(await connectionsMade(page)).toBe(1);
+  expect(await connectionsMade(leo)).toBe(1);
+  await expect(panel(leo)).not.toContainText(/blocked/i);
+
+  await setBlock(page, 'Leo', false);
+  await expect(tileOf(page, 'Leo')).toHaveAttribute('data-voice-state', 'connected', {
+    timeout: 15_000,
+  });
+  await expect(tileOf(leo, 'Mia')).toHaveAttribute('data-voice-state', 'connected', {
+    timeout: 15_000,
+  });
+
+  await setBlock(leo, 'Mia', true);
+  await expect(tileOf(page, 'Leo')).toHaveCount(0);
+  await expect(tileOf(leo, 'Mia')).toHaveCount(0);
+  await expect(tileOf(page, 'Ada')).toHaveAttribute('data-voice-state', 'connected');
+  await expect(tileOf(ada, 'Mia')).toHaveAttribute('data-voice-state', 'connected');
+  await expect(tileOf(ada, 'Leo')).toHaveAttribute('data-voice-state', 'connected');
+  await expect(panel(page)).not.toContainText(/blocked/i);
+  await leo.context().close();
+  await ada.context().close();
+});
+
+test('Report on a Voice tile opens the report view for that Member, and the report reaches the admin queue', async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  const pest = `Pest${Date.now().toString(36)}`;
+  await page.addInitScript(watchVoice);
+  const code = await makeRoom(page, request);
+  await pickChatName(page, 'Mia');
+  const friend = await joinNamed(browser, testInfo, request, code, pest);
+  await say(friend, 'you will hear me shout');
+  await joinVoice(page);
+  await joinVoice(friend);
+  const tile = tileOf(page, pest);
+  await expect(tile).toHaveAttribute('data-voice-state', 'connected', { timeout: 15_000 });
+
+  await tile.getByRole('button', { name: `Options for ${pest}` }).click();
+  await tile.getByRole('button', { name: `Report ${pest}` }).click();
+  const report = page.getByRole('region', { name: `Report ${pest}` });
+  await expect(report).toContainText(`Why are you reporting ${pest}?`);
+  await expect(report).toContainText('Voice is never recorded');
+  await report.getByRole('button', { name: 'Mean or bullying' }).click();
+  await expect(report.getByRole('status')).toHaveText('Thanks for telling us');
+  expect((await probe(page)).tracksLive).toEqual(['live']);
+  await report.getByRole('button', { name: 'Back to chat' }).last().click();
+  await expect(tile).toHaveAttribute('data-voice-state', 'connected');
+  await friend.context().close();
+
+  const admin = await friendPage(browser, testInfo);
+  await signInAsAdmin(admin, request);
+  await admin.goto('/admin/chat-reports');
+  const row = admin.getByRole('row').filter({ hasText: pest });
+  await expect(row.getByRole('list', { name: 'Open reports' })).toHaveText('1 Bullying');
+  await row.getByRole('link', { name: pest }).click();
+  await expect(admin.getByRole('list', { name: 'Evidence, oldest first' })).toContainText(
+    'you will hear me shout',
+  );
+  await admin.context().close();
 });
 
 test('the room page loads no voice code and asks for no microphone until Join voice is tapped', async ({
