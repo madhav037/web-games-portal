@@ -141,6 +141,8 @@ FRIEND_ROOMS=on pnpm dev:full
 
 A member's browser sends messages to the api over `/v1` as usual. To receive them live it asks the api for a one-use ticket (`POST /v1/rooms/<code>/ticket`), which answers with the ticket and `REALTIME_PUBLIC_URL` (default `http://localhost:3008`), and opens the socket there. `realtime` takes the ticket from Redis once, joins the socket to its room, and relays the events the api publishes on the Redis channel `rooms:v1`. It has no database and no business logic. Its settings are `PORT`, `REDIS_URL`, `WEB_ORIGIN` (the only page origin allowed to open a socket) and `METRICS_PORT`; its health check is `GET /health`. On this stack chat works from `http://localhost:3000` only: from a phone's LAN address the game plays, but the socket points at the phone's own `localhost`.
 
+In production rooms stay off. Switching them on is the owner's call, after the switch-on checklist in ADR 0029 (`docs/adr/0029-friend-rooms-messages-through-the-api-and-a-receive-only-realtime-service.md`), whose first item is report and block in rooms (spec #182) in `main`.
+
 ## Error reports and monitoring
 
 Each app reports unexpected errors to its own Sentry project when its DSN is set: `API_SENTRY_DSN` (passed to the api as `SENTRY_DSN`), `WORKER_SENTRY_DSN` (to the worker as `SENTRY_DSN`), and the web settings above. `SENTRY_ENVIRONMENT` (default `development`) and `SENTRY_RELEASE` (the git SHA, a build argument of all three images) tag the reports. Left empty, Sentry is off and each app logs `"sentry": "off"` once at start.
