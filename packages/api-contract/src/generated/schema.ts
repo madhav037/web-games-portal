@@ -2138,6 +2138,10 @@ export interface components {
         AcceptedFriendLinkResponse: {
             data: components["schemas"]["AcceptedFriendLink"];
         };
+        DeclineFriendLink: {
+            /** @description Also block the sender */
+            block?: boolean;
+        };
         OpenFriendLinksResponse: {
             /** @description Open Friend links, newest first */
             data: components["schemas"]["CreatedFriendLink"][];
@@ -6202,7 +6206,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Invites a Friend for 10 minutes; answers the same and delivers nothing to a non-Friend, a removed or current Member, or the same Friend again within 10 minutes */
+            /** @description Invites a Friend for 10 minutes; answers the same and delivers nothing to a non-Friend, a removed or current Member, a Friend without Chat access, or the same Friend again within 10 minutes */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -6227,7 +6231,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description NOT_ROOM_MEMBER, or REMOVED_FROM_ROOM for a removed member */
+            /** @description NOT_ROOM_MEMBER, or REMOVED_FROM_ROOM for a removed member, or CHAT_SUSPENDED while chat is paused or removed for the Account; `details` holds `until` with the end of a pause */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6526,7 +6530,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Neither Account sees the other's messages in any room; the blocked Account is not told. Blocking again changes nothing */
+            /** @description Neither Account sees the other's messages in any room, a friendship between them ends as if removed, and Room invites between them are dropped; the blocked Account is not told. Blocking again changes nothing */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -6551,7 +6555,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description REPORT_TARGET_NOT_FOUND for an Account never in a room with you */
+            /** @description REPORT_TARGET_NOT_FOUND for an Account that is not a Friend and was never in a room with you */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -6663,6 +6667,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description CHAT_SUSPENDED while chat is paused or removed for the Account; `details` holds `until` with the end of a pause */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description CHAT_NAME_REQUIRED */
             409: {
                 headers: {
@@ -6721,7 +6734,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description FRIEND_LINK_NOT_FOUND for an unknown, used or expired link */
+            /** @description FRIEND_LINK_NOT_FOUND for an unknown, used or expired link, or when either Account blocked the other */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -6788,7 +6801,16 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description FRIEND_LINK_NOT_FOUND for an unknown, used or expired link */
+            /** @description CHAT_SUSPENDED while chat is paused or removed for the Account; `details` holds `until` with the end of a pause */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description FRIEND_LINK_NOT_FOUND for an unknown, used or expired link, or when either Account blocked the other */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -6835,9 +6857,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeclineFriendLink"];
+            };
+        };
         responses: {
-            /** @description The link is deleted; the sender is not told */
+            /** @description The link is deleted, and with `block` the sender is blocked; the sender is not told */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -6862,8 +6888,17 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description FRIEND_LINK_NOT_FOUND for an unknown, used or expired link */
+            /** @description FRIEND_LINK_NOT_FOUND for an unknown, used or expired link, or when either Account blocked the other */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description BLOCK_LIMIT_REACHED with `block` */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -116,6 +116,14 @@ export class FriendParams {
   friendId!: string;
 }
 
+@ApiSchema({ name: 'DeclineFriendLink' })
+export class DeclineFriendLinkBody {
+  @ApiPropertyOptional({ description: 'Also block the sender' })
+  @IsOptional()
+  @IsBoolean()
+  block?: boolean;
+}
+
 @ApiSchema({ name: 'SetPresence' })
 export class SetPresenceBody {
   @ApiPropertyOptional({

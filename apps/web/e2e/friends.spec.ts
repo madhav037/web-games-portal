@@ -146,7 +146,7 @@ test('B declines A’s link: B sees Declined, the link stops working and neither
   await signedIn(friend, request, 'decline-b');
 
   await friend.goto(link);
-  await friend.getByRole('button', { name: 'Decline' }).click();
+  await friend.getByRole('button', { name: 'Decline', exact: true }).click();
 
   await expect(linkHeading(friend, 'Declined')).toBeVisible();
   await expect(friend.getByText("Mia isn't told.")).toBeVisible();
@@ -214,6 +214,81 @@ test('A removes B with the Remove button on B’s row, and B no longer lists A a
   await expect(page.getByRole('heading', { name: 'No friends here yet' })).toBeVisible();
   await friend.reload();
   await expect(friend.getByRole('heading', { name: 'No friends here yet' })).toBeVisible();
+});
+
+test("two Accounts: A blocks B from /friends, each leaves the other's list, and B's old link no longer works for A", async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  await signedIn(page, request, 'block-a');
+  const friend = await newPlayer(browser, testInfo);
+  await signedIn(friend, request, 'block-b');
+  await befriended(page, friend, 'Mia', 'Leo');
+  await friend.goto('/friends');
+  const oldLink = await linkFromScreen(friend);
+  await page.reload();
+  await expectOnlyFriend(page, 'Leo');
+
+  const block = friendRows(page).getByRole('button', { name: 'Block Leo' });
+  await block.click();
+  const confirm = page.getByRole('group', { name: 'Block Leo' });
+  await confirm.getByRole('button', { name: 'Cancel' }).click();
+  await expect(confirm).toBeHidden();
+  await expect(block).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(confirm).toContainText("Leo isn't told.");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await confirm.getByRole('button', { name: 'Block' }).click();
+
+  await expect(page.getByRole('heading', { name: 'No friends here yet' })).toBeVisible();
+  await expect(friend.getByRole('heading', { name: 'No friends here yet' })).toBeVisible();
+  await friend.reload();
+  await expect(friend.getByRole('heading', { name: 'No friends here yet' })).toBeVisible();
+  await page.goto(oldLink);
+  await expect(linkHeading(page, 'This link no longer works')).toBeVisible();
+});
+
+test("B declines and blocks A's link, and A's next link no longer works for B", async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  await signedIn(page, request, 'decline-block-a');
+  const link = await makeFriendLink(page, 'Mia');
+  const friend = await newPlayer(browser, testInfo);
+  await signedIn(friend, request, 'decline-block-b');
+
+  await friend.goto(link);
+  await friend.getByRole('button', { name: 'Decline and block' }).click();
+
+  await expect(linkHeading(friend, 'Declined')).toBeVisible();
+  await friend.goto(await linkFromScreen(page));
+  await expect(linkHeading(friend, 'This link no longer works')).toBeVisible();
+});
+
+test('while chat is paused, Add a friend and accepting say so, and the Friends list still loads', async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  const pausedName = uniqueName('Paused');
+  await signedIn(page, request, 'paused-a');
+  const link = await makeFriendLink(page, 'Mia');
+  const friend = await newPlayer(browser, testInfo);
+  await signedIn(friend, request, 'paused-b');
+  await makeFriendLink(friend, pausedName);
+  runSql(
+    `UPDATE users SET chat_paused_until = now() + interval '1 day' WHERE chat_name = '${pausedName}'`,
+  );
+
+  await friend.getByRole('button', { name: 'Add a friend' }).first().click();
+  const said = friend.getByText(/^Chat is paused until .+ Your friends list still works\.$/);
+  await expect(said).toHaveRole('alert');
+  await friend.goto(link);
+  await friend.getByRole('button', { name: 'Accept' }).click();
+  await expect(linkHeading(friend, 'Chat is paused')).toBeVisible();
+  expect((await new AxeBuilder({ page: friend }).analyze()).violations).toEqual([]);
 });
 
 test('the link page says "This is your link" to its sender and "already friends" to a Friend', async ({
@@ -432,6 +507,31 @@ test('a Friend added or removed on another device appears or leaves /friends wit
   await friend.getByRole('button', { name: `Remove ${mia}` }).click();
   await friend.getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'No friends here yet' })).toBeVisible();
+});
+
+test('two Accounts: B deletes the Account and disappears from A’s /friends without reloading', async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  const [mia, leo] = [uniqueName('Mia'), uniqueName('Leo')];
+  await signedIn(page, request, 'erase-a');
+  const friend = await newPlayer(browser, testInfo);
+  await signedIn(friend, request, 'erase-b');
+  await befriended(page, friend, mia, leo);
+  await page.goto('/friends');
+  await expectOnlyFriend(page, leo);
+
+  await friend.goto('/account');
+  await friend.getByRole('button', { name: 'Delete account…' }).click();
+  await friend
+    .getByRole('alertdialog', { name: 'Delete your account?' })
+    .getByRole('button', { name: 'Delete my account' })
+    .click();
+  await expect(friend.getByRole('heading', { name: 'Your account is deleted' })).toBeVisible();
+
+  await expect(page.getByRole('heading', { name: 'No friends here yet' })).toBeVisible();
+  await friend.context().close();
 });
 
 test('two Accounts: B invites A from the room invite sheet, A sees it on /friends without reloading, and Join puts A in the room', async ({

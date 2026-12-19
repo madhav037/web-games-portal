@@ -6,15 +6,15 @@ import { type RateLimit, RateLimiter } from '../../common/rate-limiter.js';
 import { normaliseShortCode } from '../../common/short-code.js';
 import { CatalogService } from '../catalog/catalog.service.js';
 import { FriendPresence } from '../friends/friend-presence.js';
+import { ChatAccessService } from '../users/chat-access.service.js';
 import { UsersService } from '../users/users.service.js';
 import { RealtimeChannel } from './realtime-channel.js';
 import type { RoomInviteDto } from './room.dto.js';
+import { invitesKey } from './room-invite-keys.js';
 
 const inviteLifetimeMs = 10 * 60 * 1000;
 const keptInvites = 20;
 export const inviteLimit: RateLimit = { name: 'room-invite', max: 30, windowSeconds: 3600 };
-
-const invitesKey = (userId: string) => `room-invites:${userId}`;
 
 interface StoredInvite {
   roomId: string;
@@ -39,11 +39,16 @@ export class RoomInvites implements OnModuleDestroy {
     private readonly friends: FriendPresence,
     private readonly users: UsersService,
     private readonly catalog: CatalogService,
+    private readonly chatAccess: ChatAccessService,
   ) {}
 
   async send(inviterId: string, room: InviteRoom, friendId: string): Promise<boolean> {
     await this.rateLimiter.hit(inviteLimit, inviterId);
-    if (friendId === inviterId || !(await this.friends.areFriends(inviterId, friendId))) {
+    if (
+      friendId === inviterId ||
+      !(await this.friends.areFriends(inviterId, friendId)) ||
+      !(await this.hasChat(friendId))
+    ) {
       return false;
     }
     const membership = await this.prisma.roomMember.findUnique({
@@ -75,7 +80,7 @@ export class RoomInvites implements OnModuleDestroy {
 
   async list(userId: string): Promise<RoomInviteDto[]> {
     const invites = await this.stored(userId, this.clock.now().getTime());
-    if (invites.length === 0) return [];
+    if (invites.length === 0 || !(await this.hasChat(userId))) return [];
     const rooms = await this.prisma.room.findMany({
       where: { id: { in: [...new Set(invites.map((one) => one.roomId))] }, closedAt: null },
       select: { id: true, code: true, gameId: true },
@@ -107,6 +112,10 @@ export class RoomInvites implements OnModuleDestroy {
 
   onModuleDestroy(): void {
     this.redis.disconnect();
+  }
+
+  private async hasChat(userId: string): Promise<boolean> {
+    return (await this.chatAccess.access(userId)).state === 'ok';
   }
 
   private async stored(userId: string, now: number): Promise<StoredInvite[]> {

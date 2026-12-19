@@ -1,7 +1,9 @@
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@wgp/db';
 import { Clock } from '../../common/clock.js';
+import { FriendErasure } from '../friends/friend-erasure.js';
 import { RatingTotals } from '../ratings/rating-totals.js';
+import { RealtimeChannel } from '../rooms/realtime-channel.js';
 import { RoomDepartures } from '../rooms/room-departures.js';
 
 export interface GoogleAccount {
@@ -19,6 +21,8 @@ export class UsersService implements OnModuleDestroy {
     private readonly clock: Clock,
     private readonly ratingTotals: RatingTotals,
     private readonly roomDepartures: RoomDepartures,
+    private readonly friendErasure: FriendErasure,
+    private readonly realtime: RealtimeChannel,
   ) {}
 
   async exists(email: string): Promise<boolean> {
@@ -127,6 +131,7 @@ export class UsersService implements OnModuleDestroy {
       select: { gameId: true },
     });
     await this.roomDepartures.leaveAll(id);
+    await this.friendErasure.erase(id);
     const now = this.clock.now();
     await this.prisma.$transaction([
       this.prisma.userBlock.deleteMany({ where: { OR: [{ userId: id }, { blockedUserId: id }] } }),
@@ -148,8 +153,6 @@ export class UsersService implements OnModuleDestroy {
         WHERE evidence @> jsonb_build_array(jsonb_build_object('memberId', ${id}::text))`,
       this.prisma.chatMessage.deleteMany({ where: { userId: id } }),
       this.prisma.roomMember.deleteMany({ where: { userId: id } }),
-      this.prisma.friendLink.deleteMany({ where: { userId: id } }),
-      this.prisma.friendship.deleteMany({ where: { OR: [{ userAId: id }, { userBId: id }] } }),
       this.prisma.favorite.deleteMany({ where: { userId: id } }),
       this.prisma.rating.deleteMany({ where: { userId: id } }),
       this.prisma.playHistory.deleteMany({ where: { userId: id } }),
@@ -165,6 +168,7 @@ export class UsersService implements OnModuleDestroy {
       }),
     ]);
     await this.ratingTotals.forget(rated.map(({ gameId }) => gameId));
+    await this.realtime.publishToUsers({ v: 1, type: 'account-closed', to: [id] });
   }
 
   async onModuleDestroy(): Promise<void> {

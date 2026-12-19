@@ -2,12 +2,15 @@
 
 import { ApiError } from '@wgp/api-contract/api-error';
 import type { FriendLink } from '@wgp/api-contract/friends';
+import type { ChatAccess } from '@wgp/api-contract/rooms';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { forgetSignedIn } from '../../lib/account';
+import { suspendedAccess } from '../../lib/chat-access';
 import { deviceStorage } from '../../lib/device-list';
 import { friendLinkPath, friendsPath } from '../../lib/friend-path';
 import { friendsApi } from '../../lib/friends-api';
 import { useSignedIn } from '../../lib/use-signed-in';
+import { ChatAccessNotice, chatAccessTitle } from '../rooms/chat-access-notice';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Icon } from '../ui/icon';
@@ -25,6 +28,7 @@ type View =
   | { name: 'slow' }
   | { name: 'request'; link: FriendLink }
   | { name: 'limit'; link: FriendLink }
+  | { name: 'suspended'; access: ChatAccess }
   | { name: 'accepted'; chatName: string }
   | { name: 'declined'; chatName: string };
 
@@ -77,7 +81,9 @@ export function FriendLinkCard({ code }: { code: string }) {
       setView(await send());
     } catch (error) {
       const code = errorCode(error);
-      if (code === 'CHAT_NAME_REQUIRED') setNaming(true);
+      const access = suspendedAccess(error);
+      if (access) setView({ name: 'suspended', access });
+      else if (code === 'CHAT_NAME_REQUIRED') setNaming(true);
       else if (code === 'FRIEND_LIMIT_REACHED') setView({ name: 'limit', link });
       else fail(error);
     } finally {
@@ -91,9 +97,9 @@ export function FriendLinkCard({ code }: { code: string }) {
       return { name: 'accepted', chatName };
     }, link);
 
-  const decline = (link: FriendLink) =>
+  const decline = (link: FriendLink, block: boolean) =>
     answer(async () => {
-      await friendsApi().declineFriendLink(code);
+      await friendsApi().declineFriendLink(code, block);
       return { name: 'declined', chatName: link.fromChatName };
     }, link);
 
@@ -104,7 +110,7 @@ export function FriendLinkCard({ code }: { code: string }) {
         code={code}
         busy={busy}
         onAccept={(link) => void accept(link)}
-        onDecline={(link) => void decline(link)}
+        onDecline={(link, block) => void decline(link, block)}
       />
       {naming && view.name === 'request' ? (
         <ChatNameSheet
@@ -132,7 +138,7 @@ function LinkView({
   code: string;
   busy: boolean;
   onAccept: (link: FriendLink) => void;
-  onDecline: (link: FriendLink) => void;
+  onDecline: (link: FriendLink, block: boolean) => void;
 }) {
   if (view.name === 'loading') {
     return (
@@ -188,6 +194,17 @@ function LinkView({
       </Answer>
     );
   }
+  if (view.name === 'suspended') {
+    return (
+      <Answer title={chatAccessTitle(view.access)}>
+        <p className="text-soft">
+          You can&apos;t accept friend links while chat is off. Your friends list still works.
+        </p>
+        <ChatAccessNotice access={view.access} />
+        <Actions>{backToGames}</Actions>
+      </Answer>
+    );
+  }
   if (view.name === 'declined') {
     return (
       <Answer title="Declined">
@@ -209,7 +226,7 @@ function LinkView({
         </p>
         <Actions>
           {openFriends}
-          <Button variant="outline" onClick={() => onDecline(view.link)} disabled={busy}>
+          <Button variant="outline" onClick={() => onDecline(view.link, false)} disabled={busy}>
             Decline
           </Button>
         </Actions>
@@ -260,8 +277,11 @@ function LinkView({
           <Icon name="check" size={20} />
           Accept
         </Button>
-        <Button variant="outline" onClick={() => onDecline(view.link)} disabled={busy}>
+        <Button variant="outline" onClick={() => onDecline(view.link, false)} disabled={busy}>
           Decline
+        </Button>
+        <Button variant="outline" onClick={() => onDecline(view.link, true)} disabled={busy}>
+          Decline and block
         </Button>
       </Actions>
     </Answer>

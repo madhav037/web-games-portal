@@ -9,6 +9,8 @@ import { insertWithFreshCode, normaliseShortCode } from '../../common/short-code
 import { RealtimeChannel } from '../rooms/realtime-channel.js';
 import type { RealtimeTicketDto } from '../rooms/room.dto.js';
 import { RoomsService } from '../rooms/rooms.service.js';
+import { ChatAccessService } from '../users/chat-access.service.js';
+import { UserBlocks } from '../users/user-blocks.service.js';
 import { UsersService } from '../users/users.service.js';
 import type {
   AcceptedFriendLinkDto,
@@ -18,6 +20,7 @@ import type {
   FriendListDto,
   PresenceDto,
 } from './friend.dto.js';
+import { friendPair } from './friend-pair.js';
 import { FriendPresence, presenceRank } from './friend-presence.js';
 
 const linkLifetimeMs = 7 * 24 * 60 * 60 * 1000;
@@ -32,9 +35,6 @@ type FriendAction =
 const linkNotFound = () => new AppError('FRIEND_LINK_NOT_FOUND', 'This link no longer works');
 const ownLink = () => new AppError('VALIDATION_FAILED', 'This is your own Friend link');
 const chatNameRequired = () => new AppError('CHAT_NAME_REQUIRED', 'Pick a chat name first');
-
-const pair = (one: string, other: string) =>
-  one < other ? { userAId: one, userBId: other } : { userAId: other, userBId: one };
 
 const friend = (
   friendId: string,
@@ -56,6 +56,8 @@ export class FriendsService implements OnModuleDestroy {
     private readonly presence: FriendPresence,
     private readonly rooms: RoomsService,
     private readonly realtime: RealtimeChannel,
+    private readonly blocks: UserBlocks,
+    private readonly chatAccess: ChatAccessService,
     registry: Registry,
   ) {
     this.actions = new Counter({
@@ -67,6 +69,7 @@ export class FriendsService implements OnModuleDestroy {
   }
 
   async createLink(userId: string): Promise<CreatedFriendLinkDto> {
+    await this.chatAccess.ensureChatAllowed(userId);
     if (!(await this.users.chatName(userId))) throw chatNameRequired();
     await this.rateLimiter.hit(linkLimit, userId);
     const expiresAt = new Date(this.clock.now().getTime() + linkLifetimeMs);
@@ -95,7 +98,7 @@ export class FriendsService implements OnModuleDestroy {
 
   async readLink(userId: string, typedCode: string): Promise<FriendLinkDto> {
     await this.rateLimiter.hit(readLimit, userId);
-    const { link, fromChatName } = await this.openLink(typedCode);
+    const { link, fromChatName } = await this.openLink(userId, typedCode);
     return {
       fromChatName,
       own: link.userId === userId,
@@ -107,7 +110,8 @@ export class FriendsService implements OnModuleDestroy {
 
   async accept(userId: string, typedCode: string): Promise<AcceptedFriendLinkDto> {
     await this.rateLimiter.hit(answerLimit, userId);
-    const { link, fromChatName } = await this.openLink(typedCode);
+    await this.chatAccess.ensureChatAllowed(userId);
+    const { link, fromChatName } = await this.openLink(userId, typedCode);
     if (link.userId === userId) throw ownLink();
     if (!(await this.users.chatName(userId))) throw chatNameRequired();
     const sender = friend(link.userId, fromChatName);
@@ -119,6 +123,7 @@ export class FriendsService implements OnModuleDestroy {
       if (used.count === 0) throw linkNotFound();
       const both = [userId, link.userId].sort();
       await tx.$queryRaw`SELECT id FROM users WHERE id = ANY(${both}::uuid[]) ORDER BY id FOR UPDATE`;
+      if (await this.blocks.isBlockedEitherWay(userId, link.userId, tx)) throw linkNotFound();
       for (const id of both) {
         const count = await tx.friendship.count({
           where: { OR: [{ userAId: id }, { userBId: id }] },
@@ -128,7 +133,7 @@ export class FriendsService implements OnModuleDestroy {
         }
       }
       await tx.friendship.createMany({
-        data: [pair(userId, link.userId)],
+        data: [friendPair(userId, link.userId)],
         skipDuplicates: true,
       });
     });
@@ -154,10 +159,11 @@ export class FriendsService implements OnModuleDestroy {
     return { friend: sender };
   }
 
-  async decline(userId: string, typedCode: string): Promise<void> {
+  async decline(userId: string, typedCode: string, block: boolean): Promise<void> {
     await this.rateLimiter.hit(answerLimit, userId);
-    const { link } = await this.openLink(typedCode);
+    const { link } = await this.openLink(userId, typedCode);
     if (link.userId === userId) throw ownLink();
+    if (block) await this.blocks.blockLinkSender(userId, link.userId);
     const { count } = await this.prisma.friendLink.deleteMany({ where: { id: link.id } });
     if (count === 0) throw linkNotFound();
     this.record(userId, 'declined');
@@ -165,7 +171,9 @@ export class FriendsService implements OnModuleDestroy {
 
   async remove(userId: string, friendId: string): Promise<void> {
     await this.rateLimiter.hit(answerLimit, userId);
-    const { count } = await this.prisma.friendship.deleteMany({ where: pair(userId, friendId) });
+    const { count } = await this.prisma.friendship.deleteMany({
+      where: friendPair(userId, friendId),
+    });
     if (count === 0) return;
     this.record(userId, 'removed');
     for (const [to, gone] of [
@@ -221,7 +229,7 @@ export class FriendsService implements OnModuleDestroy {
     await this.prisma.$disconnect();
   }
 
-  private async openLink(typedCode: string) {
+  private async openLink(userId: string, typedCode: string) {
     const code = normaliseShortCode(typedCode);
     const link = code
       ? await this.prisma.friendLink.findFirst({
@@ -231,6 +239,9 @@ export class FriendsService implements OnModuleDestroy {
       : null;
     const fromChatName = link ? await this.users.chatName(link.userId) : null;
     if (!link || !fromChatName) throw linkNotFound();
+    if (link.userId !== userId && (await this.blocks.isBlockedEitherWay(userId, link.userId))) {
+      throw linkNotFound();
+    }
     return { link, fromChatName };
   }
 
