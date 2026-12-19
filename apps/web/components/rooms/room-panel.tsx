@@ -1,6 +1,6 @@
 'use client';
 
-import { ApiError } from '@wgp/api-contract';
+import { ApiError } from '@wgp/api-contract/api-error';
 import type { RoomStatus } from '@wgp/api-contract/rooms';
 import { Crown, LogOut, Users } from 'lucide-react';
 import { type FormEvent, useCallback, useEffect, useId, useState } from 'react';
