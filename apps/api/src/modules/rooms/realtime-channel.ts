@@ -6,7 +6,7 @@ export const roomEventsChannel = 'rooms:v1';
 export const ticketSeconds = 60;
 
 export type RoomEvent =
-  | { v: 1; type: 'message'; roomId: string; message: ChatMessageDto }
+  | { v: 1; type: 'message'; roomId: string; message: ChatMessageDto; hiddenFrom: string[] }
   | {
       v: 1;
       type: 'member-joined' | 'member-left' | 'member-removed';
@@ -16,6 +16,7 @@ export type RoomEvent =
   | { v: 1; type: 'voice-joined'; roomId: string; memberId: string; peers: string[] }
   | { v: 1; type: 'voice-left'; roomId: string; memberId: string }
   | { v: 1; type: 'owner-changed'; roomId: string; ownerId: string }
+  | { v: 1; type: 'message-hidden'; roomId: string; messageId: string }
   | { v: 1; type: 'room-closed'; roomId: string };
 
 export interface TicketGrant {

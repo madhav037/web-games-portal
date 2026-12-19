@@ -1,6 +1,6 @@
 import { ApiError } from '@wgp/api-contract';
 import { describe, expect, it } from 'vitest';
-import { adminGate, groupedKey, statusReason, timeAgo } from './admin';
+import { adminGate, groupedKey, ordinal, statusReason, strikeOutcome, timeAgo } from './admin';
 import { isAdminPath } from './admin-path';
 
 describe('admin helpers', () => {
@@ -50,5 +50,27 @@ describe('timeAgo', () => {
     [3 * 24 * 60, '3 days ago'],
   ])('says a report %i minutes old arrived %s', (minutes, text) => {
     expect(timeAgo(before(minutes), now)).toBe(text);
+  });
+});
+
+describe('the strike ladder line', () => {
+  it('names the strike by its ordinal', () => {
+    expect([1, 2, 3, 4, 11, 12, 13, 21, 22].map(ordinal)).toEqual([
+      '1st',
+      '2nd',
+      '3rd',
+      '4th',
+      '11th',
+      '12th',
+      '13th',
+      '21st',
+      '22nd',
+    ]);
+  });
+
+  it('says what the next strike does', () => {
+    expect(strikeOutcome('pause-24h')).toBe('chat paused for 24 hours');
+    expect(strikeOutcome('pause-7d')).toBe('chat paused for 7 days');
+    expect(strikeOutcome('remove')).toBe('chat access removed until an admin restores it');
   });
 });

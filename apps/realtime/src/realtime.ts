@@ -17,6 +17,7 @@ import {
   departedMember,
   type PeerChange,
   voicePeerChange,
+  hiddenFrom,
   parseGrant,
   parseRoomEvent,
   parseVoiceSignal,
@@ -126,7 +127,7 @@ export async function startRealtime(
   io.on('connection', (socket) => {
     const grant = socket.data as SocketGrant;
     const { roomId, userId } = grant;
-    void socket.join([`room:${roomId}`, memberRoom(roomId, userId)]);
+    void socket.join([`room:${roomId}`, memberRoom(roomId, userId), `account:${userId}`]);
     sockets.inc();
     logger.log({ event: 'realtime-join', userId, roomId }, context);
     socket.on('disconnect', () => sockets.dec());
@@ -156,7 +157,11 @@ export async function startRealtime(
         if (grant.roomId === event.roomId) updatePeers(grant, peerChange);
       }
     }
-    io.local.to(room).emit('room-event', event);
+    const { relayed: forRoom, skipped } = hiddenFrom(event);
+    io.local
+      .to(room)
+      .except(skipped.map((id) => `account:${id}`))
+      .emit('room-event', forRoom);
     const memberId = departedMember(event);
     if (!memberId) return;
     void io.local

@@ -7,6 +7,7 @@ export interface AdminActionRecord {
   userId: string;
   action: AdminActionKind;
   game?: { id: string; slug: string };
+  targetUserId?: string;
 }
 
 @Injectable()
@@ -15,9 +16,17 @@ export class AdminActionsService {
 
   async record(
     db: Prisma.TransactionClient,
-    { userId, action, game }: AdminActionRecord,
+    { userId, action, game, targetUserId }: AdminActionRecord,
   ): Promise<void> {
-    await db.adminAction.create({ data: { userId, action, gameId: game?.id ?? null } });
-    this.logger.log({ event: 'admin-action', userId, action, game: game?.slug ?? null });
+    await db.adminAction.create({
+      data: { userId, action, gameId: game?.id ?? null, targetUserId: targetUserId ?? null },
+    });
+    this.logger.log({
+      event: 'admin-action',
+      userId,
+      action,
+      game: game?.slug ?? null,
+      ...(targetUserId ? { targetUserId } : {}),
+    });
   }
 }

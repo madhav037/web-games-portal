@@ -14,23 +14,38 @@ type Step =
   | { name: 'sending'; picked: ChatReportReason['key'] }
   | { name: 'sent' };
 
+const blockLine = (chatName: string) =>
+  `Block hides ${chatName}’s messages from you and yours from ${chatName}, in every room. ${chatName} isn’t told.`;
+
 const failures = {
   unsent: 'Your report wasn’t sent. Check your connection and try again; your choice is kept.',
   'too-many': 'You’ve sent a lot of reports in the last hour. Try again later.',
 };
 
+export interface ReportTarget {
+  memberId: string;
+  chatName: string;
+  message?: ChatMessage;
+}
+
 export function ReportView({
   code,
-  message,
+  target,
+  blocked,
+  onBlock,
   onDone,
 }: {
   code: string;
-  message: ChatMessage;
+  target: ReportTarget;
+  blocked: boolean;
+  onBlock: () => Promise<boolean>;
   onDone: () => void;
 }) {
+  const { chatName, message } = target;
   const [reasons, setReasons] = useState<ChatReportReason[] | 'loading' | 'failed'>('loading');
   const [attempt, setAttempt] = useState(0);
   const [step, setStep] = useState<Step>({ name: 'choose' });
+  const [blockFailed, setBlockFailed] = useState(false);
   const question = useRef<HTMLParagraphElement>(null);
   const questionId = useId();
 
@@ -54,8 +69,8 @@ export function ReportView({
     setStep({ name: 'sending', picked: reason });
     try {
       await roomChatApi().reportInRoom(code, {
-        memberId: message.memberId,
-        messageId: message.id,
+        memberId: target.memberId,
+        messageId: message?.id,
         reason,
       });
       setStep({ name: 'sent' });
@@ -79,9 +94,30 @@ export function ReportView({
           Thanks for telling us
         </p>
         <p className="text-soft">
-          Our team will look at it. {message.chatName} isn&apos;t told who reported.
+          Our team will look at it. {chatName} isn&apos;t told who reported.
         </p>
-        <span>
+        {blocked ? (
+          <p role="status" className="text-sm font-bold">
+            {chatName} is blocked.
+          </p>
+        ) : (
+          <p className="text-sm text-soft">{blockLine(chatName)}</p>
+        )}
+        {blockFailed && !blocked ? (
+          <p role="alert" className="text-sm font-bold">
+            Couldn&apos;t block {chatName}, try again.
+          </p>
+        ) : null}
+        <span className="flex flex-wrap gap-2">
+          {blocked ? null : (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void onBlock().then((done) => setBlockFailed(!done))}
+            >
+              Block {chatName}
+            </Button>
+          )}
           <Button variant="outline" size="sm" onClick={onDone}>
             Back to chat
           </Button>
@@ -93,17 +129,19 @@ export function ReportView({
   const picked = step.picked;
   return (
     <div data-panel={reportViewMarker} className="grid gap-3.5">
-      <p className={`max-w-[85%] ${bubbleClassName(false)}`}>
-        <span className="sr-only">{message.chatName}: </span>
-        {message.body}
-      </p>
+      {message ? (
+        <p className={`max-w-[85%] ${bubbleClassName(false)}`}>
+          <span className="sr-only">{chatName}: </span>
+          {message.body}
+        </p>
+      ) : null}
       <p
         ref={question}
         id={questionId}
         tabIndex={-1}
         className="font-display font-bold outline-none"
       >
-        Why are you reporting it?
+        {message ? 'Why are you reporting it?' : `Why are you reporting ${chatName}?`}
       </p>
       {step.name === 'choose' && step.failed ? (
         <>
@@ -151,8 +189,9 @@ export function ReportView({
         </ul>
       )}
       <p className="text-sm text-soft">
-        {message.chatName} isn&apos;t told who reported. We keep a copy of this message and the ones
-        just before it for our team.
+        {chatName} isn&apos;t told who reported. We keep a copy of{' '}
+        {message ? 'this message and the ones just before it' : 'the latest messages in this room'}{' '}
+        for our team.
       </p>
     </div>
   );
