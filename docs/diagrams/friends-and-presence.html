@@ -10,8 +10,8 @@
     <main>
       <h1>Friends and presence: Friend links, live Presence and Room invites</h1>
       <p class="meta">
-        UML sequence and state machine diagrams · updated 2026-12-19 · source: spec #198, ADR 0033,
-        ADR 0029, ADR 0030, ADR 0031, <code>docs/technical-design.md</code> §13 (T17)
+        UML sequence and state machine diagrams · updated 2026-12-20 (as built, #200–#205, with the owner's screen picks #203 and #220) · source: spec #198, ADR 0033,
+        ADR 0029, ADR 0030, ADR 0031, <code>docs/technical-design.md</code> §9.1, §13.4 (T17)
       </p>
 
       <p>
@@ -25,7 +25,7 @@
 
       <h2>1. Ana adds Ben with a Friend link</h2>
       <figure class="diagram" data-animated>
-<svg viewBox="0 0 900 520" role="img" aria-label="Sequence diagram: Ana's browser asks the API for a Friend link; the API checks her chat name and chat access and stores the link in Postgres for 7 days; Ana shares /f/code through her own chat app; Ben opens it, signs in if needed, and his browser reads the link from the API, which answers with Ana's chat name or a not-found answer for unknown, used, expired or blocked links; Ben accepts; the API deletes the link and creates the friendship in one transaction, then publishes friend-added on users:v1 for both; realtime emits it to both Accounts' sockets.">
+<svg viewBox="0 0 900 520" role="img" aria-label="Sequence diagram: Ana's browser asks the API for a Friend link; the API checks her chat name and chat access and stores the link in Postgres for 7 days; Ana shares /f/code through her own chat app; Ben opens it, signs in if needed, and his browser reads the link from the API, which answers with Ana's chat name or a not-found answer for unknown, used, expired or blocked links; Ben accepts; the API locks both Accounts, deletes the link and creates the friendship in one transaction, then publishes one friend-added event per side on users:v1; realtime emits each as user-event to that Account's sockets.">
 <defs>
 <marker id="arrow-fp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor" /></marker>
 <marker id="open-fp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10" fill="none" stroke="currentColor" stroke-width="1.5" /></marker>
@@ -74,24 +74,24 @@
 </g>
 <g data-step="6">
 <path class="flow dashed" d="M260 300 H798" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-fp)" />
-<text class="label" x="530" y="292" text-anchor="middle">Ana's Chat name, or FRIEND_LINK_NOT_FOUND</text>
+<text class="label" x="530" y="292" text-anchor="middle">{ fromChatName, own, alreadyFriends } or FRIEND_LINK_NOT_FOUND</text>
 </g>
 <g data-step="7">
 <path class="flow" d="M800 350 H262" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-fp)" />
-<text class="label" x="530" y="342" text-anchor="middle">POST …/accept</text>
+<text class="label" x="530" y="342" text-anchor="middle">POST …/accept (or …/decline { block? })</text>
 </g>
 <g data-step="8">
 <path class="flow" d="M260 390 H438" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-fp)" />
-<text class="label" x="350" y="382" text-anchor="middle">delete link + friendship</text>
+<text class="label" x="350" y="382" text-anchor="middle">lock · delete link + friendship</text>
 </g>
 <g data-step="9">
 <path class="flow" d="M260 440 H618" stroke="#1d1d1f" fill="none" marker-end="url(#open-fp)" />
-<text class="label" x="440" y="432" text-anchor="middle">publish friend-added to [Ana, Ben]</text>
+<text class="label" x="440" y="432" text-anchor="middle">friend-added to [Ana] and to [Ben]</text>
 </g>
 <g data-step="10">
 <path class="flow" d="M620 480 H82" stroke="#1d1d1f" fill="none" marker-end="url(#open-fp)" />
 <path class="dashed" d="M620 480 H798" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#open-fp)" />
-<text class="label" x="350" y="472" text-anchor="middle">emit to user:Ana and user:Ben</text>
+<text class="label" x="350" y="472" text-anchor="middle">user-event to user:Ana and user:Ben</text>
 </g>
 </svg>
         <figcaption>
@@ -102,22 +102,22 @@
           forwarding, left out to keep the picture small. Time runs top to bottom.
         </figcaption>
         <ol class="steps">
-<li><b>Ana taps Add a friend</b> on her Friends screen. The API checks she is signed in, has a Chat name (<code>CHAT_NAME_REQUIRED</code>), has normal Chat access (<code>CHAT_SUSPENDED</code>) and has made fewer than 20 links today. There is no search and no suggestion anywhere: this link is the only way to become Friends (ADR 0033 §1).</li>
-<li><b>The API stores the Friend link</b> in <code>friend_links</code> with an 8-character code and a 7-day expiry.</li>
-<li><b>The API answers with the code and the URL</b> <code>/f/&lt;code&gt;</code>. Ana's open links show on her Friends screen, each with Cancel.</li>
-<li><b>Ana sends the link through her own chat app</b> (the share sheet on phones, the clipboard elsewhere). The page at <code>/f/&lt;code&gt;</code> is the same HTML for everyone and its preview card names nobody.</li>
-<li><b>Ben opens the link.</b> A Guest is asked to sign in first and comes back to the same link. His browser reads the link from the API.</li>
-<li><b>The API answers with Ana's Chat name</b>, or <code>FRIEND_LINK_NOT_FOUND</code> when the link is unknown, used, cancelled, expired, or when either of them has blocked the other. The answer is the same in every one of those cases, so a link never reveals a block.</li>
-<li><b>Ben taps Accept.</b> Decline deletes the link without telling Ana; "Decline and block" also blocks her.</li>
-<li><b>In one transaction the API deletes the link and creates the friendship</b>, one <code>friendships</code> row with the smaller Account ID first. Each Account holds at most 200 Friends.</li>
-<li><b>The API publishes <code>friend-added</code></b> on the Redis channel <code>users:v1</code>, naming both Accounts in <code>to</code>.</li>
-<li><b>Every <code>realtime</code> instance emits it to the sockets in <code>user:Ana</code> and <code>user:Ben</code></b> that it holds. If Ana has her Friends screen open, Ben appears in her list without a reload.</li>
+<li><b>Ana taps Add a friend</b>, beside the heading of her Friends screen. The API checks she is signed in, has normal Chat access (<code>CHAT_SUSPENDED</code>, checked first, so a paused Account is not asked for a name it cannot use), has a Chat name (<code>CHAT_NAME_REQUIRED</code>; the page then asks for one in spec 21's chat-name Sheet) and has made fewer than 20 links today (<code>RATE_LIMITED</code>). There is no search and no suggestion anywhere: this link is the only way to become Friends (ADR 0033 §1).</li>
+<li><b>The API stores the Friend link</b> in <code>friend_links</code> with an 8-character code from the Challenge link alphabet and a 7-day expiry.</li>
+<li><b>The API answers with the code, the URL <code>/f/&lt;code&gt;</code> and the expiry.</b> A "Your friend link" card appears at the top of Ana's Friends screen, with no dialog; the link also joins "Links waiting to be opened" at the end of the page, with Cancel.</li>
+<li><b>Ana sends the link through her own chat app</b>: Share opens the system share sheet on phones, Copy link shows "Link copied". The page at <code>/f/&lt;code&gt;</code> is the same HTML for everyone and its preview card ("A friend link on …") names nobody.</li>
+<li><b>Ben opens the link.</b> As a Guest he sees "A friend sent you a friend link" with no name, signs in through the existing sign-in Sheet and comes back to the same link. Signed in, his browser reads the link from the API (60 reads an hour).</li>
+<li><b>The API answers with Ana's Chat name</b> and whether the link is Ben's own or they are already Friends, or with <code>FRIEND_LINK_NOT_FOUND</code> when the link is unknown, used, cancelled, expired, or when either of them has blocked the other. The answer is the same in every one of those cases, so a link never reveals a block. The page puts the title in a sun band: "Ana wants to be friends", or "This link no longer works".</li>
+<li><b>Ben taps Accept</b> under the band. Decline deletes the link without telling Ana; "Decline and block", under those two, also blocks her through spec 22's block. Accepts, declines and removals share one limit of 30 an hour.</li>
+<li><b>In one transaction the API locks both Accounts, checks again for a block and for the 200-Friend limit</b> (<code>FRIEND_LIMIT_REACHED</code>, "Friends list full", the link kept), <b>deletes the link and creates the friendship</b>: one <code>friendships</code> row with the smaller Account ID first. Two accepts at once cannot both win.</li>
+<li><b>The API publishes two <code>friend-added</code> events</b> on the Redis channel <code>users:v1</code>, one to Ana naming Ben and one to Ben naming Ana, each with the other's Presence.</li>
+<li><b>Every <code>realtime</code> instance emits each event as <code>user-event</code> to the sockets it holds in <code>user:Ana</code> or <code>user:Ben</code></b>, with the <code>to</code> list removed. If Ana has her Friends screen open, Ben appears in the right Presence group without a reload, and a screen reader hears "Ben is now your friend".</li>
         </ol>
       </figure>
 
       <h2>2. Ben's Presence reaches Ana, and Ben invites her into his room</h2>
       <figure class="diagram" data-animated>
-<svg viewBox="0 0 900 560" role="img" aria-label="Sequence diagram: Ana's Friends screen gets a ticket without a room and connects to realtime, joining user:Ana; Ben in his room sends a presence heartbeat with the room code every 25 seconds; the API checks he is a member and writes presence:Ben in Redis for 60 seconds; the state changed, so it publishes presence-changed on users:v1 to Ben's friends; realtime emits it to user:Ana; Ben taps Invite beside Ana; the API checks the friendship, blocks and chat access, stores the invite in room-invites:Ana for 10 minutes and publishes room-invite to Ana; realtime emits it; Ana taps Join and opens the room's invite link, joining through the normal room join.">
+<svg viewBox="0 0 900 560" role="img" aria-label="Sequence diagram: Ana's Friends screen gets a ticket without a room and connects to realtime, joining user:Ana; Ben in his room sends a presence heartbeat with the room code every 25 seconds; the API checks he is a member and writes presence:Ben in Redis for 60 seconds; the state changed, so it publishes presence-changed on users:v1 to Ben's friends; realtime emits it to user:Ana; Ben taps Invite beside Ana; the API checks the friendship (a block always ends it) and both Accounts' chat access, stores the invite in room-invites:Ana for 10 minutes and publishes room-invite to Ana; realtime emits it; Ana taps Join and opens the room's invite link, joining through the normal room join.">
 <defs>
 <marker id="arrow-fq" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor" /></marker>
 <marker id="open-fq" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10" fill="none" stroke="currentColor" stroke-width="1.5" /></marker>
@@ -150,7 +150,7 @@
 </g>
 <g data-step="2">
 <path class="flow" d="M800 140 H622" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-fq)" />
-<text class="label" x="710" y="132" text-anchor="middle">PUT /v1/me/presence</text>
+<text class="label" x="710" y="132" text-anchor="middle">PUT /v1/me/presence · 25 s</text>
 </g>
 <g data-step="3">
 <path class="flow" d="M620 180 H442" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-fq)" />
@@ -166,7 +166,7 @@
 </g>
 <g data-step="6">
 <path class="flow" d="M260 300 H82" stroke="#1d1d1f" fill="none" marker-end="url(#open-fq)" />
-<text class="label" x="170" y="292" text-anchor="middle">emit to user:Ana</text>
+<text class="label" x="170" y="292" text-anchor="middle">user-event to user:Ana</text>
 </g>
 <g data-step="7">
 <path class="flow" d="M800 350 H622" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-fq)" />
@@ -182,7 +182,7 @@
 </g>
 <g data-step="10">
 <path class="flow" d="M260 470 H82" stroke="#1d1d1f" fill="none" marker-end="url(#open-fq)" />
-<text class="label" x="170" y="462" text-anchor="middle">emit to user:Ana</text>
+<text class="label" x="170" y="462" text-anchor="middle">user-event to user:Ana</text>
 </g>
 <g data-step="11">
 <path class="flow" d="M80 520 H618" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-fq)" />
@@ -196,16 +196,16 @@
         </figcaption>
         <ol class="steps">
 <li><b>Ana's Friends screen connects to <code>realtime</code>.</b> It asks the API for a ticket without a room (<code>POST /v1/me/realtime-ticket</code>, 60 seconds, use once, ADR 0029 §2), and <code>realtime</code> joins the socket to <code>user:Ana</code>. Every socket, room sockets included, joins its Account's <code>user:&lt;id&gt;</code> room. The screen also renews Ana's own <code>online</code> Presence every 25 seconds while it is visible.</li>
-<li><b>Ben is in a Friend room.</b> His room panel sends <code>PUT /v1/me/presence { roomCode }</code> every 25 seconds. Had he only opened a Game page, the Game page's existing Recently played call would have set "playing" instead; the Game page gains no code (ADR 0033 §2).</li>
-<li><b>The API checks Ben is a Member of that open room and writes <code>presence:Ben</code></b> in Redis: <code>in-room</code> with the room's Game, for 60 seconds. When Ben closes the tab the heartbeats stop and the key expires. Nothing goes to Postgres. With "Show my activity to friends" off, nothing is written at all.</li>
+<li><b>Ben is in a Friend room.</b> His room panel sends <code>PUT /v1/me/presence { roomCode }</code> every 25 seconds, whether or not the tab is visible. Had he only opened a Game page, the Game page's existing Recently played call (<code>PUT /v1/library/history/:slug</code>) would have set "playing" for 10 minutes instead; the Game page gains no code (ADR 0033 §2).</li>
+<li><b>The API checks Ben is a Member of that open room and writes <code>presence:Ben</code></b> in Redis with <code>SET … EX … GET</code>: <code>in-room</code> with the room's Game, for 60 seconds, the old value coming back in the same command. A code he is not a Member of answers 204 and sets nothing. When Ben closes the tab the heartbeats stop and the key expires. Nothing goes to Postgres. With "Show my activity to friends" off, with rooms switched off, or for a Hidden Game, nothing is written at all.</li>
 <li><b>Because the state changed, the API publishes <code>presence-changed</code></b> with <code>to</code> = Ben's Friends. A plain renewal publishes nothing. The room's code is never in the event.</li>
 <li><b>Redis delivers it on <code>users:v1</code> to every <code>realtime</code> instance.</b></li>
-<li><b><code>realtime</code> emits it to the sockets in <code>user:Ana</code></b>, and to nobody not named in <code>to</code>. Ana sees "Ben · in a room · <i>Game</i>". The event carries <code>until</code>, so her screen drops it if no renewal comes; it also refetches the list after any reconnect.</li>
-<li><b>Ben taps Invite beside Ana</b> in his room's invite sheet.</li>
-<li><b>The API checks and stores the Room invite.</b> Ben must be a Member of the open room with normal Chat access. If Ana is not his Friend, either has blocked the other, Ana was removed from this room, is already in it or has lost Chat access, the API answers 204 and stores nothing, so Ben learns nothing. Otherwise it adds the invite to <code>room-invites:Ana</code> for 10 minutes.</li>
+<li><b><code>realtime</code> emits it as <code>user-event</code> to the sockets in <code>user:Ana</code></b>, without the <code>to</code> list and to nobody not named in it. On Ana's screen Ben moves into the "Playing now" group with "In a room · <i>Game</i>", and a screen reader hears it politely. The Presence carries <code>until</code>, so her screen drops it if no renewal comes; it also refetches the list after any reconnect.</li>
+<li><b>Ben taps Invite beside Ana</b> in the "Your friends" tab of his room's invite Sheet (the "Send the link" tab opens first).</li>
+<li><b>The API checks and stores the Room invite.</b> Ben must be a Member of the open room with normal Chat access (30 invite attempts an hour). If Ana is not his Friend (a block either way always ends a friendship), Ana was removed from this room, is already in it, has lost Chat access, or already has an invite to this room from the last 10 minutes, the API answers 204 and stores nothing, so Ben learns nothing. Otherwise it adds the invite to <code>room-invites:Ana</code> for 10 minutes, keeping at most 20.</li>
 <li><b>The API publishes <code>room-invite</code> to Ana</b> on <code>users:v1</code>.</li>
-<li><b><code>realtime</code> emits it to <code>user:Ana</code></b>: her Friends screen (or the panel of another room she is in) shows "Ben invited you to play <i>Game</i>". No push, no email, nothing on any other page.</li>
-<li><b>Ana taps Join</b>, a plain link to the room's Invite link. She joins through spec 21's normal join, with its cap of 8, removal and closed-room checks, and the invite is removed.</li>
+<li><b><code>realtime</code> emits it to <code>user:Ana</code></b>: a sun card "Ben invited you to play <i>Game</i>" with Join and Dismiss appears at the top of her Friends screen, or pinned above the chat if she is in another room, and is announced politely. It goes away at expiry. No push, no email, no badge, nothing on any other page.</li>
+<li><b>Ana taps Join</b>, a plain link to the room's Invite link. She joins through spec 21's normal join, with its cap of 8, removal and closed-room checks; joining drops the invite and publishes <code>room-invite-gone</code> to her other tabs. Dismiss does the same without joining.</li>
         </ol>
       </figure>
 
@@ -238,7 +238,7 @@
 </g>
 <g data-step="3">
 <path class="flow" d="M200 145 L420 250" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-fs)" />
-<text class="label" x="320" y="185" text-anchor="start">Decline · Cancel</text>
+<text class="label" x="320" y="185" text-anchor="start">Decline · Cancel · Block</text>
 </g>
 <g data-step="4">
 <path class="flow" d="M145 145 V248" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-fs)" />
@@ -263,10 +263,10 @@
         <ol class="steps">
 <li><b>Add a friend makes an Open link.</b> It works for one person only.</li>
 <li><b>Accept turns it into a friendship.</b> The link row is deleted and the <code>friendships</code> row created in the same transaction, so a link can never make two friendships.</li>
-<li><b>Decline or Cancel delete the link.</b> The sender is not told about a Decline; the link simply stops being open. While either Account has blocked the other, the link answers as if it did not exist.</li>
+<li><b>Decline, "Decline and block" or Cancel delete the link.</b> The sender is not told about a Decline; the link simply stops being open. While either Account has blocked the other, the link answers as if it did not exist.</li>
 <li><b>After 7 days an unused link expires</b> and answers <code>FRIEND_LINK_NOT_FOUND</code>.</li>
 <li><b>The nightly <code>chat-retention</code> job deletes expired links</b> in batches; running it twice changes nothing.</li>
-<li><b>A friendship ends</b> when either Friend removes the other, either blocks the other, or either deletes the Account. Remove and Block look the same to the other Account. Losing Chat access does not end it: the Account keeps its Friends but cannot make new ones or send Room invites (ADR 0033 §5).</li>
+<li><b>A friendship ends</b> when either Friend removes the other (Remove on the row), either blocks the other (Block on the row or in a room), or either deletes the Account. Each side gets <code>friend-removed</code> and the row leaves the list without a reload; a block also drops Room invites between the two. Remove and Block look the same to the other Account. Deleting an Account deletes its friendships, links, Presence and the invites sent to it, tells every former Friend at once and disconnects its sockets (<code>account-closed</code>). Losing Chat access does not end a friendship: the Account keeps its Friends but cannot make new ones or send or receive Room invites (ADR 0033 §5).</li>
 <li><b>Nothing is left behind:</b> deleted links, friendships, Presence keys and Room invites leave no history.</li>
         </ol>
       </figure>
