@@ -2,7 +2,14 @@ import type { ChatMessage, RoomChatApiClient } from '@wgp/api-contract/room-chat
 
 export type RoomEvent =
   | { v: 1; type: 'message'; roomId: string; message: ChatMessage }
-  | { v: 1; type: 'member-joined'; roomId: string; memberId: string };
+  | {
+      v: 1;
+      type: 'member-joined' | 'member-left' | 'member-removed';
+      roomId: string;
+      memberId: string;
+    }
+  | { v: 1; type: 'owner-changed'; roomId: string; ownerId: string }
+  | { v: 1; type: 'room-closed'; roomId: string };
 
 export interface RoomSocketHandlers {
   onConnect(): void;

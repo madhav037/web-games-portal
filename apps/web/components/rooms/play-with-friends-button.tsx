@@ -14,7 +14,15 @@ import { StatusBubble } from '../ui/status-bubble';
 
 const failed = "Couldn't make a room, try again";
 
-export function PlayWithFriendsButton({ slug }: { slug: string }) {
+export function PlayWithFriendsButton({
+  slug,
+  label = 'Play with friends',
+  variant = 'outline',
+}: {
+  slug: string;
+  label?: string;
+  variant?: 'outline' | 'ink';
+}) {
   const router = useRouter();
   const signedIn = useSignedIn();
   const signInSheet = useSignInSheet();
@@ -42,9 +50,9 @@ export function PlayWithFriendsButton({ slug }: { slug: string }) {
 
   return (
     <span className="relative">
-      <Button variant="outline" disabled={making} onClick={() => void makeRoom()}>
+      <Button variant={variant} disabled={making} onClick={() => void makeRoom()}>
         <Icon name="friends" size={20} />
-        Play with friends
+        {label}
       </Button>
       <StatusBubble text={status} />
       {signInSheet.sheet}

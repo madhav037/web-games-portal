@@ -13,7 +13,13 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Server } from 'socket.io';
 import type { Env } from './env.js';
-import { parseGrant, parseRoomEvent, roomEventsChannel, ticketKey } from './room-events.js';
+import {
+  departedMember,
+  parseGrant,
+  parseRoomEvent,
+  roomEventsChannel,
+  ticketKey,
+} from './room-events.js';
 
 export interface Realtime {
   port: number;
@@ -96,7 +102,18 @@ export async function startRealtime(
     const event = parseRoomEvent(raw);
     if (!event) return;
     relayed.inc({ type: event.type });
-    io.local.to(`room:${event.roomId}`).emit('room-event', event);
+    const room = `room:${event.roomId}`;
+    io.local.to(room).emit('room-event', event);
+    const memberId = departedMember(event);
+    if (!memberId) return;
+    void io.local
+      .in(room)
+      .fetchSockets()
+      .then((inRoom) => {
+        for (const socket of inRoom) {
+          if ((socket.data as { userId?: string }).userId === memberId) socket.disconnect(true);
+        }
+      });
   });
   await events.subscribe(roomEventsChannel);
 

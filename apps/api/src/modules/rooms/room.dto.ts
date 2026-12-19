@@ -40,6 +40,16 @@ export class SetChatNameBody {
   chatName!: string;
 }
 
+export class RoomMemberParams {
+  @ApiProperty()
+  @IsString()
+  code!: string;
+
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID('all')
+  memberId!: string;
+}
+
 @ApiSchema({ name: 'CreatedRoom' })
 export class CreatedRoomDto {
   @ApiProperty({ description: '8 lowercase characters without lookalikes' })
