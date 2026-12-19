@@ -1,18 +1,21 @@
 'use client';
 
-import type { Friend } from '@wgp/api-contract/friends';
+import type { Friend, Presence } from '@wgp/api-contract/friends';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../ui/button';
 import { Icon } from '../ui/icon';
 import { InlineConfirm } from '../ui/inline-confirm';
 import { FriendDisc } from './friend-disc';
+import { PresenceLine } from './presence-line';
 
 export function FriendRow({
   friend,
+  presence,
   busy,
   onRemove,
 }: {
   friend: Friend;
+  presence: Presence;
   busy: boolean;
   onRemove: () => void;
 }) {
@@ -43,7 +46,10 @@ export function FriendRow({
         }}
       >
         <FriendDisc chatName={chatName} />
-        <span className="min-w-0 flex-1 font-extrabold break-words">{chatName}</span>
+        <span className="grid min-w-0 flex-1 gap-0.5">
+          <span className="font-extrabold break-words">{chatName}</span>
+          <PresenceLine presence={presence} />
+        </span>
         <Button
           ref={toggle}
           variant="icon"

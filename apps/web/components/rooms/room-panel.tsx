@@ -12,6 +12,7 @@ import { roomsApi } from '../../lib/rooms-api';
 import { deviceStorage } from '../../lib/device-list';
 import { roomPath } from '../../lib/room-path';
 import { useDeviceList } from '../../lib/use-device-list';
+import { useRenewedPresence } from '../../lib/use-renewed-presence';
 import { useSignedIn } from '../../lib/use-signed-in';
 import { useSignInSheet } from '../account/use-sign-in-sheet';
 import { Button } from '../ui/button';
@@ -245,6 +246,7 @@ function Room({
 }) {
   const [showMembers, setShowMembers] = useState(false);
   const [reporting, setReporting] = useState<ReportTarget>();
+  useRenewedPresence({ roomCode: code });
   const muted = mutedIn(useDeviceList(roomMutes) ?? [], code);
   const blocked = useMemo(
     () => new Set(room.members.filter((member) => member.blocked).map((member) => member.memberId)),
