@@ -15,6 +15,7 @@ import { Button } from '../ui/button';
 import { Field, fieldClassName } from '../ui/field';
 import { InviteSheet } from './invite-sheet';
 import { OpeningRoom, PanelFrame } from './panel-frame';
+import { RoomChat } from './room-chat';
 import { roomPanelMarker } from './room-panel-marker';
 
 const roomCapacity = 8;
@@ -88,9 +89,22 @@ export function RoomPanel({ code }: { code: string }) {
     return () => controller.abort();
   }, [signedIn, enter]);
 
+  const refreshMembers = useCallback(async () => {
+    try {
+      setView({ name: 'room', room: await roomsApi().getRoomStatus(code) });
+    } catch {
+      return;
+    }
+  }, [code]);
+
   return (
     <>
-      <RoomView code={code} view={view} onChatName={() => void enter()} />
+      <RoomView
+        code={code}
+        view={view}
+        onChatName={() => void enter()}
+        onMembersChanged={() => void refreshMembers()}
+      />
       <InviteSheet code={code} />
     </>
   );
@@ -100,10 +114,12 @@ function RoomView({
   code,
   view,
   onChatName,
+  onMembersChanged,
 }: {
   code: string;
   view: View;
   onChatName: () => void;
+  onMembersChanged: () => void;
 }) {
   if (view.name === 'loading') return <OpeningRoom marker={roomPanelMarker} />;
   if (view.name === 'guest') return <GuestCard code={code} />;
@@ -115,7 +131,7 @@ function RoomView({
       </PanelFrame>
     );
   }
-  return <MemberList room={view.room} />;
+  return <Room code={code} room={view.room} onMembersChanged={onMembersChanged} />;
 }
 
 function GuestCard({ code }: { code: string }) {
@@ -198,10 +214,18 @@ function ChatNameForm({ onSaved }: { onSaved: () => void }) {
   );
 }
 
-function MemberList({ room }: { room: RoomStatus }) {
+function Room({
+  code,
+  room,
+  onMembersChanged,
+}: {
+  code: string;
+  room: RoomStatus;
+  onMembersChanged: () => void;
+}) {
   return (
     <PanelFrame
-      title="In this room"
+      title="Room chat"
       subtitle={`${room.members.length} of ${roomCapacity} in this room`}
       marker={roomPanelMarker}
     >
@@ -226,6 +250,11 @@ function MemberList({ room }: { room: RoomStatus }) {
           </li>
         ))}
       </ul>
+      <RoomChat
+        code={code}
+        me={room.members.find((member) => member.you)?.memberId}
+        onMembersChanged={onMembersChanged}
+      />
     </PanelFrame>
   );
 }
