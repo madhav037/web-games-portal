@@ -65,13 +65,15 @@ export async function GameHeading({
 
 export async function ReportControl({ picks }: { picks: SimilarGame[] }) {
   return (
-    <ReportProblem
-      reasons={await listReportReasonsOrNone()}
-      picks={picks}
-      icon={actionIcons.report}
-      reasonIcon={actionIcons.reason}
-      thanksIcon={actionIcons.thanks}
-    />
+    <div className="mt-2">
+      <ReportProblem
+        reasons={await listReportReasonsOrNone()}
+        picks={picks}
+        icon={actionIcons.report}
+        reasonIcon={actionIcons.reason}
+        thanksIcon={actionIcons.thanks}
+      />
+    </div>
   );
 }
 
