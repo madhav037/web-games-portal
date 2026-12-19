@@ -5,6 +5,7 @@ import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redi
 import { applyMigrations, createPrismaClient, type PrismaClient } from '@wgp/db';
 import { BullMqJobQueue } from '@wgp/jobs';
 import { Job, Queue, QueueEvents } from 'bullmq';
+import { Redis } from 'ioredis';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deleteOldChat } from '../src/chat-retention/delete-old-chat.js';
 import { loadEnv } from '../src/common/env.js';
@@ -298,6 +299,42 @@ describe('the chat-retention job', () => {
     expect(await roomState(old)).toBeUndefined();
     expect(await roomState(fresh)).toMatchObject({ closedAt: null });
     expect((await snapshot()).messages).toEqual([`${fresh} message 0`]);
+  });
+
+  it('ends Voice in each room it closes as idle: drops the seats and publishes voice-left, then room-closed', async () => {
+    const idle = await makeRoom({ createdAt: daysAgo(400) });
+    const active = await makeRoom({ createdAt: new Date(), messages: [new Date()] });
+    const [idleRoom, activeRoom] = await Promise.all(
+      [idle, active].map((code) => prisma.room.findUniqueOrThrow({ where: { code } })),
+    );
+    const [owner, friend] = userIds as [string, string];
+    const redisClient = new Redis(redis.getConnectionUrl());
+    const subscriber = new Redis(redis.getConnectionUrl());
+    const published: unknown[] = [];
+    try {
+      const seatExpiry = Date.now() + 45_000;
+      await redisClient.zadd(`room:${idleRoom.id}:voice`, seatExpiry, owner, seatExpiry, friend);
+      await redisClient.zadd(`room:${activeRoom.id}:voice`, seatExpiry, owner);
+      subscriber.on('message', (_channel: string, raw: string) => published.push(JSON.parse(raw)));
+      await subscriber.subscribe('rooms:v1');
+
+      const jobId = await jobQueue.add('chat-retention', { version: 1 });
+      await (await Job.fromId(queue, jobId))?.waitUntilFinished(events, 10_000);
+      await vi.waitFor(() => expect(published).toHaveLength(3), { timeout: 2_000 });
+
+      expect(published.slice(0, 2)).toEqual(
+        expect.arrayContaining([
+          { v: 1, type: 'voice-left', roomId: idleRoom.id, memberId: owner },
+          { v: 1, type: 'voice-left', roomId: idleRoom.id, memberId: friend },
+        ]),
+      );
+      expect(published[2]).toEqual({ v: 1, type: 'room-closed', roomId: idleRoom.id });
+      expect(await redisClient.exists(`room:${idleRoom.id}:voice`)).toBe(0);
+      expect(await redisClient.zrange(`room:${activeRoom.id}:voice`, 0, -1)).toEqual([owner]);
+    } finally {
+      subscriber.disconnect();
+      redisClient.disconnect();
+    }
   });
 
   it('is scheduled nightly at 04:00 UTC and queued by hand with pnpm chat-retention', async () => {

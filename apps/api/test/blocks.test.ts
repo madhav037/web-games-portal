@@ -106,7 +106,10 @@ describe('Blocking a member over HTTP', () => {
     return ((await response.json()) as Envelope<{ members: Member[] }>).data;
   }
 
-  async function published(during: () => Promise<void>): Promise<Record<string, unknown>[]> {
+  async function published(
+    during: () => Promise<void>,
+    count = 1,
+  ): Promise<Record<string, unknown>[]> {
     const subscriber = new Redis(api.redis.getConnectionUrl());
     const events: Record<string, unknown>[] = [];
     try {
@@ -115,7 +118,7 @@ describe('Blocking a member over HTTP', () => {
       });
       await subscriber.subscribe('rooms:v1');
       await during();
-      await expect.poll(() => events.length).toBeGreaterThanOrEqual(1);
+      await expect.poll(() => events.length).toBeGreaterThanOrEqual(count);
       return events;
     } finally {
       subscriber.disconnect();
@@ -127,6 +130,7 @@ describe('Blocking a member over HTTP', () => {
     api = await startApi([], {
       env: {
         FRIEND_ROOMS: 'on',
+        ROOM_VOICE: 'on',
         RESEND_BASE_URL: resend.url,
         RESEND_API_KEY: 're_test_fake',
         RESEND_FROM: 'playnest <sign-in@example.com>',
@@ -258,6 +262,96 @@ describe('Blocking a member over HTTP', () => {
     expect(await hiddenFrom(leo)).toEqual([[mia.memberId]]);
     expect(await hiddenFrom(mia)).toEqual([[leo.memberId]]);
     expect(await hiddenFrom(ada)).toEqual([[]]);
+  });
+
+  async function joinVoice(account: Account, code: string): Promise<string[]> {
+    const response = await call('POST', `/v1/rooms/${code}/voice`, account.cookie);
+    expect(response.status).toBe(200);
+    return ((await response.json()) as Envelope<{ peers: string[] }>).data.peers.sort();
+  }
+
+  const ids = (...accounts: Account[]) => accounts.map(({ memberId }) => memberId).sort();
+
+  it("leaves a blocked pair out of each other's Voice peers either way, while a third member's peers hold both", async () => {
+    const { code, members } = await roomOf('Mia', 'Leo', 'Ada');
+    const [mia, leo, ada] = members as [Account, Account, Account];
+    const room = await prisma.room.findUniqueOrThrow({ where: { code } });
+    expect((await block(leo, mia.memberId)).status).toBe(204);
+
+    expect(await joinVoice(mia, code)).toEqual([]);
+    const events = await published(async () => {
+      expect(await joinVoice(leo, code)).toEqual([]);
+      expect(await joinVoice(ada, code)).toEqual(ids(mia, leo));
+      expect(await joinVoice(mia, code)).toEqual(ids(ada));
+    }, 3);
+
+    expect(events.map((event) => ({ ...event, peers: (event.peers as string[]).sort() }))).toEqual([
+      { v: 1, type: 'voice-joined', roomId: room.id, memberId: leo.memberId, peers: [] },
+      { v: 1, type: 'voice-joined', roomId: room.id, memberId: ada.memberId, peers: ids(mia, leo) },
+      { v: 1, type: 'voice-joined', roomId: room.id, memberId: mia.memberId, peers: ids(ada) },
+    ]);
+  });
+
+  it('publishes voice-peers-changed for both when a seated pair blocks or unblocks, and nothing when either is not seated or nothing changed', async () => {
+    const { code, members } = await roomOf('Mia', 'Leo', 'Ada');
+    const [mia, leo, ada] = members as [Account, Account, Account];
+    const room = await prisma.room.findUniqueOrThrow({ where: { code } });
+    const elsewhere = await roomOf('Zed');
+    expect((await call('POST', `/v1/rooms/${elsewhere.code}/members`, mia.cookie)).status).toBe(
+      200,
+    );
+    for (const account of [mia, leo, ada]) await joinVoice(account, code);
+    await joinVoice(mia, elsewhere.code);
+    const changes = (events: Record<string, unknown>[]) =>
+      events
+        .filter(({ type }) => type === 'voice-peers-changed')
+        .map((event) => ({ ...event, peers: (event.peers as string[]).sort() }));
+
+    const blocked = await published(() => block(mia, leo.memberId).then(() => undefined), 2);
+    expect(changes(blocked)).toEqual([
+      {
+        v: 1,
+        type: 'voice-peers-changed',
+        roomId: room.id,
+        memberId: mia.memberId,
+        peers: ids(ada),
+      },
+      {
+        v: 1,
+        type: 'voice-peers-changed',
+        roomId: room.id,
+        memberId: leo.memberId,
+        peers: ids(ada),
+      },
+    ]);
+
+    const unblocked = await published(() => unblock(mia, leo.memberId).then(() => undefined), 2);
+    expect(changes(unblocked)).toEqual([
+      {
+        v: 1,
+        type: 'voice-peers-changed',
+        roomId: room.id,
+        memberId: mia.memberId,
+        peers: ids(leo, ada),
+      },
+      {
+        v: 1,
+        type: 'voice-peers-changed',
+        roomId: room.id,
+        memberId: leo.memberId,
+        peers: ids(mia, ada),
+      },
+    ]);
+
+    expect((await call('DELETE', `/v1/rooms/${code}/voice`, leo.cookie)).status).toBe(204);
+    const quiet = await published(async () => {
+      await unblock(mia, leo.memberId);
+      await block(mia, leo.memberId);
+      await block(mia, leo.memberId);
+      await unblock(ada, leo.memberId);
+      expect((await call('DELETE', `/v1/rooms/${code}/voice`, ada.cookie)).status).toBe(204);
+    });
+    expect(quiet).toEqual([{ v: 1, type: 'voice-left', roomId: room.id, memberId: ada.memberId }]);
   });
 
   it("marks members I blocked in my room view, and leaves the blocked Account's view unchanged", async () => {
