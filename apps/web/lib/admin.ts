@@ -5,6 +5,7 @@ import {
   type GameStatus,
   type HiddenReason,
   type ReportReasonKey,
+  type SwipeFeedCheck,
 } from '@wgp/api-contract/admin';
 import { browserClientOptions } from './browser-api';
 
@@ -37,6 +38,29 @@ const hiddenReasons: Record<HiddenReason, string> = {
 export function statusReason(status: GameStatus, reason: HiddenReason | null): string | null {
   if (status === 'broken') return 'Health check';
   return status === 'hidden' && reason ? hiddenReasons[reason] : null;
+}
+
+const orientationLabels: Record<string, string> = {
+  portrait: 'Portrait',
+  both: 'Portrait or landscape',
+  landscape: 'Landscape only',
+};
+
+const says = (match: string | null) => `How to play says “${match ?? ''}”`;
+
+export function swipeFeedCheckLabel({ rule, passed, match }: SwipeFeedCheck): string {
+  switch (rule) {
+    case 'phone':
+      return passed ? 'Plays on phones' : 'Not on phones';
+    case 'orientation':
+      return (match && orientationLabels[match]) ?? 'No orientation from the Feed';
+    case 'noClashingControls':
+      return passed ? 'No swipe, drag, joystick or keyboard words' : says(match);
+    case 'tapTag':
+      return passed ? `Tag: ${match ?? ''}` : 'No tap Tag';
+    case 'tapWords':
+      return passed ? says(match) : 'How to play doesn’t say tap or click';
+  }
 }
 
 export const groupedKey = (key: string): string => key.match(/.{1,4}/g)?.join(' ') ?? key;

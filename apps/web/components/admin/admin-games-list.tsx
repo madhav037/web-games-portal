@@ -19,6 +19,14 @@ const statusFilters: { label: string; status?: GameStatus }[] = [
   { label: 'Broken', status: 'broken' },
 ];
 
+const swipeFeedFilters: {
+  label: string;
+  value: NonNullable<ListAdminGamesQuery['swipeFeed']>;
+}[] = [
+  { label: 'Swipe: suggested', value: 'suggested' },
+  { label: 'In swipe feed', value: 'approved' },
+];
+
 type Listing = { games: AdminGame[]; nextCursor: string | null };
 
 export function AdminGamesList() {
@@ -27,7 +35,7 @@ export function AdminGamesList() {
   const [status, setStatus] = useState<GameStatus>();
   const [featuredOnly, setFeaturedOnly] = useState(false);
   const [sameScreen, setSameScreen] = useState(false);
-  const [inSwipeFeed, setInSwipeFeed] = useState(false);
+  const [swipeFeed, setSwipeFeed] = useState<ListAdminGamesQuery['swipeFeed']>();
   const [listing, setListing] = useState<Listing | 'loading' | 'failed'>('loading');
   const [moreFailed, setMoreFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -42,7 +50,7 @@ export function AdminGamesList() {
           status,
           featured: featuredOnly || undefined,
           sameScreen: sameScreen || undefined,
-          swipeFeed: inSwipeFeed ? 'approved' : undefined,
+          swipeFeed,
         })
         .then(({ data, meta }) => setListing({ games: data, nextCursor: meta.nextCursor }))
         .catch((error: unknown) => {
@@ -53,7 +61,7 @@ export function AdminGamesList() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [q, status, featuredOnly, sameScreen, inSwipeFeed, attempt, refused]);
+  }, [q, status, featuredOnly, sameScreen, swipeFeed, attempt, refused]);
 
   const loadMore = async (current: Listing) => {
     if (!current.nextCursor) return;
@@ -63,7 +71,7 @@ export function AdminGamesList() {
       status,
       featured: featuredOnly || undefined,
       sameScreen: sameScreen || undefined,
-      swipeFeed: inSwipeFeed ? 'approved' : undefined,
+      swipeFeed,
       cursor: current.nextCursor,
     };
     try {
@@ -119,14 +127,17 @@ export function AdminGamesList() {
         >
           Same-screen 2-player
         </Button>
-        <Button
-          variant={inSwipeFeed ? 'ink' : 'outline'}
-          size="sm"
-          aria-pressed={inSwipeFeed}
-          onClick={() => setInSwipeFeed(!inSwipeFeed)}
-        >
-          In swipe feed
-        </Button>
+        {swipeFeedFilters.map((filter) => (
+          <Button
+            key={filter.value}
+            variant={swipeFeed === filter.value ? 'ink' : 'outline'}
+            size="sm"
+            aria-pressed={swipeFeed === filter.value}
+            onClick={() => setSwipeFeed(swipeFeed === filter.value ? undefined : filter.value)}
+          >
+            {filter.label}
+          </Button>
+        ))}
       </div>
       {listing === 'loading' ? (
         <AdminSkeleton />
@@ -180,6 +191,8 @@ export function AdminGamesList() {
                       ) : null}
                       {game.swipeFeedApproved ? (
                         <FlagPill label="Swipe" title="In swipe feed" />
+                      ) : game.swipeFeedSuggested && game.swipeFeedApproved === null ? (
+                        <FlagPill label="Swipe?" title="Swipe: suggested" />
                       ) : null}
                     </span>
                   </td>

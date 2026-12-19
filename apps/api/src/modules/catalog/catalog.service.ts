@@ -7,6 +7,7 @@ import {
   Prisma,
   PrismaClient,
   rankSimilarGames,
+  swipeFeedChecks,
 } from '@wgp/db';
 import { AppError } from '../../common/errors.js';
 import { Page } from '../../common/page.js';
@@ -66,6 +67,12 @@ const adminGameFields = {
   swipeFeedApproved: true,
   updatedAt: true,
 } as const;
+
+const swipeFeedFilters = {
+  suggested: { swipeFeedSuggested: true, swipeFeedApproved: null },
+  approved: { swipeFeedApproved: true },
+  declined: { swipeFeedApproved: false },
+} satisfies Record<NonNullable<ListAdminGamesQuery['swipeFeed']>, Prisma.GameWhereInput>;
 
 export type GameChange = { gameId: string; changed: boolean };
 
@@ -496,7 +503,7 @@ export class CatalogService implements OnModuleDestroy {
         ...(status && { status }),
         ...(featured !== undefined && { featured }),
         ...(sameScreen !== undefined && { sameScreenTwoPlayer: sameScreen }),
-        ...(swipeFeed && { swipeFeedApproved: swipeFeed === 'approved' }),
+        ...(swipeFeed && swipeFeedFilters[swipeFeed]),
         ...(q && {
           OR: [
             { title: { contains: q, mode: 'insensitive' } },
@@ -568,12 +575,25 @@ export class CatalogService implements OnModuleDestroy {
         howToPlay: true,
         descriptionOverride: true,
         howToPlayOverride: true,
-        feed: true,
+        playsOnPhone: true,
+        orientation: true,
+        feed: { select: { name: true } },
+        tags: { select: { tag: { select: { slug: true } } } },
       },
     });
     if (!game) throw new AppError('GAME_NOT_FOUND', 'Game not found');
-    const { feed, ...details } = game;
-    return { ...this.gameImages.wide(details), feedName: feed.name };
+    const { feed, playsOnPhone, orientation, tags, ...details } = game;
+    return {
+      ...this.gameImages.wide(details),
+      feedName: feed.name,
+      swipeFeedReasons: swipeFeedChecks({
+        feedName: feed.name,
+        playsOnPhone,
+        orientation,
+        howToPlay: details.howToPlay,
+        tags: tags.map(({ tag }) => tag.slug),
+      }),
+    };
   }
 
   async hideGame(db: Prisma.TransactionClient, slug: string): Promise<GameChange> {

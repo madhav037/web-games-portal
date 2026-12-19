@@ -13,6 +13,7 @@ const textSlug = 'nuts-puzzle-sort-by-color';
 const ownDescription = 'Sort the nuts onto matching bolts, one colour per bolt.';
 const sameScreenSlug = 'golf-orbit';
 const swipeSlug = 'mahjong-lines';
+const suggestedSlug = 'find-the-frog-hidden-objects';
 
 function grantAdmin(email: string) {
   execFileSync('pnpm', ['--silent', 'admin:grant', email], {
@@ -303,6 +304,32 @@ test('an admin approves a Game for the swipe feed and turns it down', async ({ p
   await page.getByRole('searchbox').fill(swipeSlug);
   await expect(page.getByRole('row', { name: new RegExp(swipeSlug) })).toBeVisible();
   await expect(swipeMarker).toHaveCount(0);
+});
+
+test('the Swipe: suggested filter lists a suggested Game with its reasons', async ({
+  page,
+  request,
+}) => {
+  await turnOnTwoFactor(page, await openSetUp(page, request));
+  const suggested = page.getByRole('button', { name: 'Swipe: suggested' });
+  const row = page.getByRole('row', { name: new RegExp(suggestedSlug) });
+
+  await page.goto('/admin/games');
+  await suggested.click();
+  await expect(suggested).toHaveAttribute('aria-pressed', 'true');
+  await expect(row.getByTitle('Swipe: suggested')).toBeVisible();
+  await expect(page.getByRole('row', { name: /sudoku-online/ })).toHaveCount(0);
+
+  await row.getByRole('link').click();
+  await expect(page.getByText('Suggested, not reviewed')).toBeVisible();
+  await expect(
+    page.getByRole('list', { name: 'Swipe feed checks' }).getByRole('listitem'),
+  ).toHaveText([
+    'Passed: Plays on phones',
+    'Passed: Portrait or landscape',
+    'Passed: No swipe, drag, joystick or keyboard words',
+    'Passed: How to play says “tap”',
+  ]);
 });
 
 test('public pages are the same HTML with an admin signed in and signed out', async ({

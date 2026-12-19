@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { isSwipeFeedSuggestion } from '@wgp/db';
 import { plainToInstance, Transform } from 'class-transformer';
 import {
   IsNotEmpty,
@@ -137,18 +138,26 @@ function orientationOf(orientation: string | undefined): FeedOwnedFields['orient
 }
 
 function feedOwnedFields(entry: GamepixEntry, sid: string): FeedOwnedFields {
-  return {
-    title: entry.title,
-    description: entry.description ?? null,
+  const facts = {
+    feedName: GAMEPIX,
     howToPlay: null,
     orientation: orientationOf(entry.orientation),
     playsOnPhone: true,
+    tags: [],
+  };
+  return {
+    title: entry.title,
+    description: entry.description ?? null,
+    howToPlay: facts.howToPlay,
+    orientation: facts.orientation,
+    playsOnPhone: facts.playsOnPhone,
     playsOnPc: true,
     hasInGamePurchases: false,
     embedUrl: withSearchParam(entry.url, 'sid', sid),
     thumbnailUrl: entry.banner_image ?? entry.image ?? '',
     squareThumbnailUrl: entry.banner_image ? (entry.image ?? null) : null,
     sameScreenTwoPlayer: false,
+    swipeFeedSuggested: isSwipeFeedSuggestion(facts),
   };
 }
 

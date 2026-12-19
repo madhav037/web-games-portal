@@ -3,6 +3,15 @@ import { PrismaClient } from './generated/client.js';
 
 export { applyMigrations, migrationNames } from './apply-migrations.js';
 export { type CategorySlug, categories, categorySlugList, isCategorySlug } from './categories.js';
+export { firstWordIn, normalisedPadded } from './plain-words.js';
+export {
+  isSwipeFeedSuggestion,
+  type SwipeFeedCheck,
+  swipeFeedChecks,
+  type SwipeFeedFacts,
+  type SwipeFeedRule,
+  swipeFeedRules,
+} from './swipe-feed.js';
 export {
   shareImageFile,
   thumbnailFile,

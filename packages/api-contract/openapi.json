@@ -2512,10 +2512,11 @@
             "name": "swipeFeed",
             "required": false,
             "in": "query",
-            "description": "approved: only Games approved for the Swipe feed; declined: only turned down",
+            "description": "suggested: suggested by the Feed sync and not reviewed; approved: approved for the Swipe feed; declined: turned down",
             "schema": {
               "type": "string",
               "enum": [
+                "suggested",
                 "approved",
                 "declined"
               ]
@@ -6057,6 +6058,41 @@
           "meta"
         ]
       },
+      "SwipeFeedRule": {
+        "type": "string",
+        "enum": [
+          "phone",
+          "orientation",
+          "noClashingControls",
+          "tapTag",
+          "tapWords"
+        ]
+      },
+      "SwipeFeedCheck": {
+        "type": "object",
+        "properties": {
+          "rule": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SwipeFeedRule"
+              }
+            ]
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "match": {
+            "type": "string",
+            "nullable": true,
+            "description": "The orientation, or the Tag or word that matched"
+          }
+        },
+        "required": [
+          "rule",
+          "passed",
+          "match"
+        ]
+      },
       "AdminGameDetail": {
         "type": "object",
         "properties": {
@@ -6109,6 +6145,13 @@
             "type": "string",
             "format": "date-time"
           },
+          "swipeFeedReasons": {
+            "description": "The Swipe feed suggestion's rules, checked on read from the Feed's data",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SwipeFeedCheck"
+            }
+          },
           "description": {
             "type": "string",
             "nullable": true,
@@ -6150,6 +6193,7 @@
           "swipeFeedSuggested",
           "swipeFeedApproved",
           "updatedAt",
+          "swipeFeedReasons",
           "description",
           "howToPlay",
           "descriptionOverride",

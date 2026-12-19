@@ -12,6 +12,7 @@ export type AdminGameDetail = Schemas['AdminGameDetail'];
 export type GameText = Schemas['GameText'];
 export type GameStatus = Schemas['GameStatus'];
 export type HiddenReason = Schemas['HiddenReason'];
+export type SwipeFeedCheck = Schemas['SwipeFeedCheck'];
 export type ListAdminGamesQuery = NonNullable<
   paths['/v1/admin/games']['get']['parameters']['query']
 >;

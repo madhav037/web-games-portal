@@ -21,6 +21,7 @@ export type FeedOwnedFields = Pick<
   | 'thumbnailUrl'
   | 'squareThumbnailUrl'
   | 'sameScreenTwoPlayer'
+  | 'swipeFeedSuggested'
 >;
 
 export type FilterReason = (typeof filterReasons)[number];

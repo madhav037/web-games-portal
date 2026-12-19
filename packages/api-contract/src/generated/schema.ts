@@ -1444,6 +1444,14 @@ export interface components {
             data: components["schemas"]["AdminGame"][];
             meta: components["schemas"]["PageMeta"];
         };
+        /** @enum {string} */
+        SwipeFeedRule: "phone" | "orientation" | "noClashingControls" | "tapTag" | "tapWords";
+        SwipeFeedCheck: {
+            rule: components["schemas"]["SwipeFeedRule"];
+            passed: boolean;
+            /** @description The orientation, or the Tag or word that matched */
+            match: string | null;
+        };
         AdminGameDetail: {
             slug: string;
             title: string;
@@ -1461,6 +1469,8 @@ export interface components {
             swipeFeedApproved: boolean | null;
             /** Format: date-time */
             updatedAt: string;
+            /** @description The Swipe feed suggestion's rules, checked on read from the Feed's data */
+            swipeFeedReasons: components["schemas"]["SwipeFeedCheck"][];
             /** @description The Feed's description */
             description: string | null;
             /** @description The Feed's how-to-play text */
@@ -3712,8 +3722,8 @@ export interface operations {
                 featured?: boolean;
                 /** @description true: only Same-screen 2-player Games; false: only the rest */
                 sameScreen?: boolean;
-                /** @description approved: only Games approved for the Swipe feed; declined: only turned down */
-                swipeFeed?: "approved" | "declined";
+                /** @description suggested: suggested by the Feed sync and not reviewed; approved: approved for the Swipe feed; declined: turned down */
+                swipeFeed?: "suggested" | "approved" | "declined";
             };
             header?: never;
             path?: never;

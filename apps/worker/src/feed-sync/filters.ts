@@ -1,4 +1,4 @@
-import type { HiddenReason } from '@wgp/db';
+import { type HiddenReason, normalisedPadded } from '@wgp/db';
 import type { FilterReason } from './feed-adapter.js';
 import type { GamepixEntry } from './gamepix-source.js';
 import type { PlaygamaEntry } from './playgama-source.js';
@@ -130,16 +130,6 @@ export const filterReasons = [
   'lowQuality',
   'duplicate',
 ] as const satisfies readonly HiddenReason[];
-
-function normalisedPadded(text: string): string {
-  const plain = text
-    .normalize('NFKD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-  return ` ${plain} `;
-}
 
 const brandPhrases = brandWords.map(normalisedPadded);
 const notFamilySafePhrases = notFamilySafeWords.map(normalisedPadded);

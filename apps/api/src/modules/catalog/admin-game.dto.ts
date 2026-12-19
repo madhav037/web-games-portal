@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional, ApiSchema } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
-import type { GameStatus, HiddenReason } from '@wgp/db';
+import { type GameStatus, type HiddenReason, type SwipeFeedRule, swipeFeedRules } from '@wgp/db';
 import {
   IsBoolean,
   IsIn,
@@ -24,7 +24,7 @@ const hiddenReasons = [
   'manual',
 ] as const satisfies HiddenReason[];
 
-const swipeFeedReviews = ['approved', 'declined'] as const;
+const swipeFeedReviews = ['suggested', 'approved', 'declined'] as const;
 
 @ApiSchema({ name: 'AdminGame' })
 export class AdminGameDto {
@@ -71,8 +71,30 @@ export class AdminGameDto {
   updatedAt!: Date;
 }
 
+@ApiSchema({ name: 'SwipeFeedCheck' })
+export class SwipeFeedCheckDto {
+  @ApiProperty({ enum: swipeFeedRules, enumName: 'SwipeFeedRule' })
+  rule!: SwipeFeedRule;
+
+  @ApiProperty()
+  passed!: boolean;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The orientation, or the Tag or word that matched',
+  })
+  match!: string | null;
+}
+
 @ApiSchema({ name: 'AdminGameDetail' })
 export class AdminGameDetailDto extends AdminGameDto {
+  @ApiProperty({
+    type: [SwipeFeedCheckDto],
+    description: "The Swipe feed suggestion's rules, checked on read from the Feed's data",
+  })
+  swipeFeedReasons!: SwipeFeedCheckDto[];
+
   @ApiProperty({ type: String, nullable: true, description: "The Feed's description" })
   description!: string | null;
 
@@ -142,7 +164,8 @@ export class ListAdminGamesQuery {
 
   @ApiPropertyOptional({
     enum: swipeFeedReviews,
-    description: 'approved: only Games approved for the Swipe feed; declined: only turned down',
+    description:
+      'suggested: suggested by the Feed sync and not reviewed; approved: approved for the Swipe feed; declined: turned down',
   })
   @IsOptional()
   @IsIn(swipeFeedReviews)

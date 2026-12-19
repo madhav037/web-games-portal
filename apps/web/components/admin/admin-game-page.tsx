@@ -12,7 +12,7 @@ import { Switch } from '../ui/switch';
 import { useAdminRefusal } from './admin-shell';
 import { AdminSkeleton, ErrorLine, Retry } from './admin-states';
 import { GameTextCard } from './game-text-card';
-import { StatusPill, SwipeFeedPill } from './status-pill';
+import { StatusPill, SwipeFeedPill, SwipeFeedReasons } from './status-pill';
 import { gameArt } from '../../lib/thumbnails';
 
 type Loaded = AdminGameDetail | 'loading' | 'failed' | 'missing';
@@ -259,6 +259,7 @@ function WhereItShowsCard({
         <div>
           <SwipeFeedPill approved={game.swipeFeedApproved} suggested={game.swipeFeedSuggested} />
         </div>
+        <SwipeFeedReasons checks={game.swipeFeedReasons} />
         <div className="flex flex-wrap gap-2">
           {game.swipeFeedApproved === true ? null : (
             <Button

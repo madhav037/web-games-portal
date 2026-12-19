@@ -793,6 +793,68 @@ describe('Admin API over HTTP', () => {
       await prisma.game.update({ where: { slug }, data: { ...original, swipeFeedApproved: null } });
     });
 
+    it('queues the suggested Games nobody reviewed, drops a reviewed one and names the rules that matched', async () => {
+      const { cookie } = await enrolledAdmin();
+      const queue = async () =>
+        (
+          (await (
+            await call('GET', '/v1/admin/games?swipeFeed=suggested&limit=100', cookie)
+          ).json()) as Envelope<AdminGame[]>
+        ).data;
+      const reasonsOf = async (slug: string) =>
+        (
+          (await (await call('GET', `/v1/admin/games/${slug}`, cookie)).json()) as Envelope<{
+            swipeFeedReasons: unknown;
+          }>
+        ).data.swipeFeedReasons;
+
+      const suggested = await queue();
+      expect(suggested.map((game) => game.slug).sort()).toEqual([
+        'find-the-frog-hidden-objects',
+        'mahjong-lines',
+        'master-chess',
+        'nuts-puzzle-sort-by-color',
+        'tile-valley',
+      ]);
+      expect(suggested.every((game) => game.swipeFeedSuggested)).toBe(true);
+      expect(suggested.every((game) => game.swipeFeedApproved === null)).toBe(true);
+
+      expect(await reasonsOf('mahjong-lines')).toEqual([
+        { rule: 'phone', passed: true, match: null },
+        { rule: 'orientation', passed: true, match: 'portrait' },
+        { rule: 'noClashingControls', passed: true, match: null },
+        { rule: 'tapWords', passed: true, match: 'tap' },
+      ]);
+      expect(await reasonsOf('word-finder')).toContainEqual({
+        rule: 'noClashingControls',
+        passed: false,
+        match: 'swipe',
+      });
+      expect(await reasonsOf('golf-orbit')).toEqual([
+        { rule: 'phone', passed: true, match: null },
+        { rule: 'orientation', passed: false, match: 'landscape' },
+        { rule: 'noClashingControls', passed: true, match: null },
+        { rule: 'tapTag', passed: true, match: 'one-button' },
+        { rule: 'tapWords', passed: true, match: 'tap' },
+      ]);
+
+      expect((await call('POST', '/v1/admin/games/mahjong-lines/swipe-feed', cookie)).status).toBe(
+        200,
+      );
+      expect((await call('DELETE', '/v1/admin/games/tile-valley/swipe-feed', cookie)).status).toBe(
+        200,
+      );
+      expect((await queue()).map((game) => game.slug).sort()).toEqual([
+        'find-the-frog-hidden-objects',
+        'master-chess',
+        'nuts-puzzle-sort-by-color',
+      ]);
+      await prisma.game.updateMany({
+        where: { slug: { in: ['mahjong-lines', 'tile-valley'] } },
+        data: { swipeFeedApproved: null },
+      });
+    });
+
     it('answers GAME_NOT_SWIPE_READY to approving a landscape-only or desktop-only Game', async () => {
       const { cookie } = await enrolledAdmin();
       const slug = 'golf-orbit';
