@@ -1,10 +1,9 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-import { SignedInFlag } from '../components/account/account-slot';
-import { ConsentBanner, ConsentFlag } from '../components/consent/consent-banner';
+import { ConsentBanner } from '../components/consent/consent-banner';
 import { Ga4Start } from '../components/consent/ga4-start';
-import { RecentGamesFlag } from '../components/home/keep-playing';
 import { CategoryChipRow } from '../components/layout/category-chip-row';
+import { ConsentFlag, RecentGamesFlag, SignedInFlag } from '../components/layout/html-flags';
 import { PublicChrome } from '../components/layout/public-chrome';
 import { InstallScript } from '../components/layout/install-script';
 import { ServiceWorkerScript } from '../components/layout/service-worker-script';

@@ -1,6 +1,6 @@
 'use client';
 
-import { ApiError } from '@wgp/api-contract';
+import { ApiError } from '@wgp/api-contract/api-error';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { browserApi } from '../../lib/browser-api';
@@ -27,7 +27,8 @@ export function GoogleSignInLanding() {
     const error = new URLSearchParams(window.location.search).get('error');
     if (error) return setFailure(failures[error] ?? refused);
     const controller = new AbortController();
-    finishSignIn(browserApi(controller.signal))
+    browserApi(controller.signal)
+      .then(finishSignIn)
       .then(() => pathAfterSignIn())
       .then((path) => router.replace(path))
       .catch((error: unknown) => {

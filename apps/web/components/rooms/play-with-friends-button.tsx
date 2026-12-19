@@ -1,11 +1,10 @@
 'use client';
 
-import { ApiError } from '@wgp/api-contract';
+import { ApiError } from '@wgp/api-contract/api-error';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { inviteHash, rememberAfterSignIn } from '../../lib/after-sign-in';
-import { roomsApi } from '../../lib/rooms-api';
-import { roomPath } from '../../lib/seo';
+import { roomPath } from '../../lib/room-path';
 import { useSignedIn } from '../../lib/use-signed-in';
 import { useSignInSheet } from '../account/use-sign-in-sheet';
 import { Button } from '../ui/button';
@@ -14,7 +13,15 @@ import { StatusBubble } from '../ui/status-bubble';
 
 const failed = "Couldn't make a room, try again";
 
-export function PlayWithFriendsButton({ slug }: { slug: string }) {
+export function PlayWithFriendsButton({
+  slug,
+  label = 'Play with friends',
+  variant = 'outline',
+}: {
+  slug: string;
+  label?: string;
+  variant?: 'outline' | 'ink';
+}) {
   const router = useRouter();
   const signedIn = useSignedIn();
   const signInSheet = useSignInSheet();
@@ -31,6 +38,7 @@ export function PlayWithFriendsButton({ slug }: { slug: string }) {
     setMaking(true);
     setStatus('');
     try {
+      const { roomsApi } = await import('../../lib/rooms-api');
       const { code } = await roomsApi().createRoom(slug);
       router.push(`${roomPath(code)}${inviteHash}`);
     } catch (error) {
@@ -42,9 +50,9 @@ export function PlayWithFriendsButton({ slug }: { slug: string }) {
 
   return (
     <span className="relative">
-      <Button variant="outline" disabled={making} onClick={() => void makeRoom()}>
+      <Button variant={variant} disabled={making} onClick={() => void makeRoom()}>
         <Icon name="friends" size={20} />
-        Play with friends
+        {label}
       </Button>
       <StatusBubble text={status} />
       {signInSheet.sheet}

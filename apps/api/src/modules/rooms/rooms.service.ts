@@ -26,9 +26,11 @@ const messageLimit: RateLimit = { name: 'room-message', max: 5, windowSeconds: 1
 const creationLimit: RateLimit = { name: 'room-create', max: 10, windowSeconds: 3600 };
 const joinLimit: RateLimit = { name: 'room-join', max: 30, windowSeconds: 3600 };
 
-type RoomAction = 'create' | 'join' | 'message';
+type RoomAction = 'create' | 'join' | 'message' | 'leave' | 'remove';
 
 const roomNotFound = () => new AppError('ROOM_NOT_FOUND', 'Room not found');
+const roomClosed = () => new AppError('ROOM_CLOSED', 'This room has closed');
+const activeMember = { leftAt: null, removedAt: null };
 
 @Injectable()
 export class RoomsService implements OnModuleDestroy {
@@ -70,8 +72,8 @@ export class RoomsService implements OnModuleDestroy {
         select: { leftAt: true, removedAt: true },
       }),
       this.prisma.roomMember.findMany({
-        where: { roomId: room.id, leftAt: null, removedAt: null },
-        orderBy: { joinedAt: 'asc' },
+        where: { roomId: room.id, ...activeMember },
+        orderBy: [{ joinedAt: 'asc' }, { userId: 'asc' }],
         select: { userId: true },
       }),
       this.users.chatName(userId),
@@ -114,12 +116,12 @@ export class RoomsService implements OnModuleDestroy {
       });
       if (own?.removedAt) throw new AppError('REMOVED_FROM_ROOM', 'Removed from this room');
       if (own && own.leftAt === null) return false;
-      if (room.closedAt) throw new AppError('ROOM_CLOSED', 'This room has closed');
+      if (room.closedAt) throw roomClosed();
       if (!(await this.users.chatName(userId))) {
         throw new AppError('CHAT_NAME_REQUIRED', 'Pick a chat name first');
       }
       const members = await tx.roomMember.count({
-        where: { roomId: room.id, leftAt: null, removedAt: null },
+        where: { roomId: room.id, ...activeMember },
       });
       if (members >= roomCapacity) throw new AppError('ROOM_FULL', 'This room is full');
       await tx.roomMember.upsert({
@@ -142,8 +144,7 @@ export class RoomsService implements OnModuleDestroy {
   }
 
   async send(userId: string, typedCode: string, text: string): Promise<ChatMessageDto> {
-    const room = await this.memberRoom(userId, typedCode);
-    if (room.closedAt) throw new AppError('ROOM_CLOSED', 'This room has closed');
+    const room = await this.openMemberRoom(userId, typedCode);
     const chatName = await this.users.chatName(userId);
     if (!chatName) throw new AppError('CHAT_NAME_REQUIRED', 'Pick a chat name first');
     await this.rateLimiter.hit(messageLimit, userId);
@@ -206,8 +207,60 @@ export class RoomsService implements OnModuleDestroy {
     await this.users.setChatName(userId, chatName);
   }
 
-  async ticket(userId: string, typedCode: string): Promise<RealtimeTicketDto> {
+  async leave(userId: string, typedCode: string): Promise<void> {
     const room = await this.memberRoom(userId, typedCode);
+    const after = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM rooms WHERE id = ${room.id}::uuid FOR UPDATE`;
+      const left = await tx.roomMember.updateMany({
+        where: { roomId: room.id, userId, ...activeMember },
+        data: { leftAt: this.clock.now() },
+      });
+      if (left.count === 0) throw new AppError('NOT_ROOM_MEMBER', 'Join the room first');
+      const { ownerUserId, closedAt } = await tx.room.findUniqueOrThrow({
+        where: { id: room.id },
+        select: { ownerUserId: true, closedAt: true },
+      });
+      if (ownerUserId !== userId || closedAt) return null;
+      const heir = await tx.roomMember.findFirst({
+        where: { roomId: room.id, ...activeMember },
+        orderBy: [{ joinedAt: 'asc' }, { userId: 'asc' }],
+        select: { userId: true },
+      });
+      await tx.room.update({
+        where: { id: room.id },
+        data: heir ? { ownerUserId: heir.userId } : { closedAt: this.clock.now() },
+        select: { id: true },
+      });
+      return heir ? heir.userId : 'closed';
+    });
+    this.logAction(userId, room.id, 'leave');
+    await this.realtime.publish({ v: 1, type: 'member-left', roomId: room.id, memberId: userId });
+    if (after === 'closed') {
+      await this.realtime.publish({ v: 1, type: 'room-closed', roomId: room.id });
+    } else if (after) {
+      await this.realtime.publish({ v: 1, type: 'owner-changed', roomId: room.id, ownerId: after });
+    }
+  }
+
+  async remove(userId: string, typedCode: string, memberId: string): Promise<void> {
+    const room = await this.find(typedCode);
+    if (room.ownerUserId !== userId) {
+      throw new AppError('NOT_ROOM_OWNER', 'Only the room owner can remove members');
+    }
+    if (memberId === userId) {
+      throw new AppError('VALIDATION_FAILED', 'Leave the room instead of removing yourself');
+    }
+    const removed = await this.prisma.roomMember.updateMany({
+      where: { roomId: room.id, userId: memberId, ...activeMember },
+      data: { removedAt: this.clock.now() },
+    });
+    if (removed.count === 0) throw new AppError('NOT_ROOM_MEMBER', 'Not in this room');
+    this.logAction(userId, room.id, 'remove');
+    await this.realtime.publish({ v: 1, type: 'member-removed', roomId: room.id, memberId });
+  }
+
+  async ticket(userId: string, typedCode: string): Promise<RealtimeTicketDto> {
+    const room = await this.openMemberRoom(userId, typedCode);
     const ticket = randomBytes(32).toString('base64url');
     await this.realtime.storeTicket(ticket, { roomId: room.id, userId });
     return { ticket, url: this.env.REALTIME_PUBLIC_URL };
@@ -237,6 +290,12 @@ export class RoomsService implements OnModuleDestroy {
     });
     if (own?.removedAt) throw new AppError('REMOVED_FROM_ROOM', 'Removed from this room');
     if (!own || own.leftAt) throw new AppError('NOT_ROOM_MEMBER', 'Join the room first');
+    return room;
+  }
+
+  private async openMemberRoom(userId: string, typedCode: string) {
+    const room = await this.memberRoom(userId, typedCode);
+    if (room.closedAt) throw roomClosed();
     return room;
   }
 

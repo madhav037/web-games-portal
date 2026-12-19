@@ -1,6 +1,6 @@
 import createClient, { type ClientOptions } from 'openapi-fetch';
 import type { components, paths } from './generated/schema.js';
-import { unwrap } from '@wgp/api-contract';
+import { expectOk, unwrap } from '@wgp/api-contract';
 
 type Schemas = components['schemas'];
 
@@ -26,6 +26,16 @@ export function createRoomChatApiClient(options: ClientOptions) {
           body: { body },
         }),
       ).data;
+    },
+    async leaveRoom(code: string): Promise<void> {
+      expectOk(await client.DELETE('/v1/rooms/{code}/members/me', { params: { path: { code } } }));
+    },
+    async removeMember(code: string, memberId: string): Promise<void> {
+      expectOk(
+        await client.DELETE('/v1/rooms/{code}/members/{memberId}', {
+          params: { path: { code, memberId } },
+        }),
+      );
     },
     async getRealtimeTicket(code: string): Promise<RealtimeTicket> {
       return unwrap(await client.POST('/v1/rooms/{code}/ticket', { params: { path: { code } } }))

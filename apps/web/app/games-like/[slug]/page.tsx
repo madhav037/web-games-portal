@@ -10,7 +10,8 @@ import { SectionHeading } from '../../../components/ui/section-heading';
 import { getGamesLikeOrNotFound } from '../../../lib/games';
 import { lookOf } from '../../../lib/category-looks';
 import { browseMoreLinks } from '../../../lib/games-like';
-import { gamePath, gamesLikeCopy, gamesLikePath, pageMetadata } from '../../../lib/seo';
+import { gamePath } from '../../../lib/game-path';
+import { gamesLikeCopy, gamesLikePath, pageMetadata } from '../../../lib/seo';
 import { listingPageGraph } from '../../../lib/structured-data';
 import { shareImage } from '../../../lib/thumbnails';
 

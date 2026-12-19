@@ -23,6 +23,30 @@ test('pages viewed before the outage keep answering with their full content afte
   }
 });
 
+test('a server-rendering error reaches Sentry from the server with its route and no personal data', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await context.addCookies([{ name: 'session', value: playerSecrets.cookie, url: baseURL }]);
+  await page.setExtraHTTPHeaders({
+    authorization: `Bearer ${playerSecrets.token}`,
+    'x-forwarded-for': '203.0.113.7',
+  });
+
+  const response = await page.goto(
+    `/search?q=${encodeURIComponent(playerSecrets.email)}&token=${playerSecrets.token}`,
+  );
+
+  expect(response?.status()).toBe(500);
+  const { events, envelopes } = await reportedEvents(
+    (event) => event.tags?.app === 'web' && event.tags.route === '/search',
+  );
+  expect(events[0]?.release).toBe(process.env.SENTRY_RELEASE);
+  expectNoPersonalData(envelopes);
+  expect(JSON.stringify(envelopes)).not.toContain('203.0.113.7');
+});
+
 for (const url of ['/game/never-viewed-before-the-outage', '/search?q=outage']) {
   test(`${url} shows the error page`, async ({ page }) => {
     const response = await page.goto(url);
@@ -31,6 +55,14 @@ for (const url of ['/game/never-viewed-before-the-outage', '/search?q=outage']) 
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hit a snag');
   });
 }
+
+test('Surprise me sends the player to Browse', async ({ request }) => {
+  const response = await request.get('/surprise', { maxRedirects: 0 });
+
+  expect(response.status()).toBe(307);
+  expect(response.headers()['location']).toBe('/browse');
+  expect(response.headers()['cache-control']).toBe('no-store');
+});
 
 test('the privacy policy still shows its title and text', async ({ page }) => {
   const response = await page.goto('/privacy');
@@ -60,28 +92,4 @@ test.describe('a signed-in device while the API is down', () => {
     await page.goto('/');
     await expect(row.getByRole('link')).toHaveText(['Master Chess']);
   });
-});
-
-test('a server-rendering error reaches Sentry from the server with its route and no personal data', async ({
-  page,
-  context,
-  baseURL,
-}) => {
-  await context.addCookies([{ name: 'session', value: playerSecrets.cookie, url: baseURL }]);
-  await page.setExtraHTTPHeaders({
-    authorization: `Bearer ${playerSecrets.token}`,
-    'x-forwarded-for': '203.0.113.7',
-  });
-
-  const response = await page.goto(
-    `/search?q=${encodeURIComponent(playerSecrets.email)}&token=${playerSecrets.token}`,
-  );
-
-  expect(response?.status()).toBe(500);
-  const { events, envelopes } = await reportedEvents(
-    (event) => event.tags?.app === 'web' && event.tags.route === '/search',
-  );
-  expect(events[0]?.release).toBe(process.env.SENTRY_RELEASE);
-  expectNoPersonalData(envelopes);
-  expect(JSON.stringify(envelopes)).not.toContain('203.0.113.7');
 });

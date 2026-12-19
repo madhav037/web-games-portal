@@ -8,11 +8,12 @@
   </head>
   <body>
     <main>
-      <h1>Page caching, outages and offline (spec 6)</h1>
+      <h1>Page caching, outages and offline (specs 6 and 19)</h1>
       <p class="meta">
-        UML sequence and activity diagrams · updated 2026-12-09 · source:
-        <code>docs/adr/0011-cache-api-reads-not-pages.md</code>, <code>docs/technical-design.md</code>
-        §8, §11, §12, §21
+        UML sequence and activity diagrams · updated 2026-12-19 · source:
+        <code>docs/adr/0011-cache-api-reads-not-pages.md</code>,
+        <code>docs/adr/0027-same-html-every-visit-left-games-expire-at-once-and-a-first-load-js-check.md</code>,
+        <code>docs/technical-design.md</code> §8, §11, §12, §21
       </p>
 
       <p>
@@ -20,15 +21,17 @@
         build time. The first figure follows one page view through the data cache, the refresh that
         runs after a Feed sync, and the one case that still fails. The second shows who answers a
         navigation: the service worker when the device is offline, <code>web</code> when it is
-        online. Press <b>Play</b> to walk each figure, or click any step below.
+        online. The third shows how "Surprise me" picks a Game on the press, so no public page
+        carries a random pick and every page gives the same HTML on every visit (spec 19). Press
+        <b>Play</b> to walk each figure, or click any step below.
       </p>
 
       <h2>1. A page view, the refresh after a Feed sync, and a cold outage</h2>
       <figure class="diagram" data-animated>
         <svg
-          viewBox="0 0 1010 560"
+          viewBox="0 0 1010 600"
           role="img"
-          aria-label="Sequence diagram: the browser navigates through the service worker to web; web reads catalog data from its data cache, which refreshes stale entries from the API in the background and keeps the last good answer when the API fails; web returns the page. After a Feed sync the worker calls web's revalidate endpoint, which marks the catalog data stale without dropping it. With nothing cached and the API down, web returns the error page."
+          aria-label="Sequence diagram: the browser navigates through the service worker to web; web reads catalog data from its data cache, which refreshes stale entries from the API in the background and keeps the last good answer when the API fails; web returns the page. After a Feed sync the worker calls web's revalidate endpoint, which marks the catalog data stale without dropping it and expires at once the reads of each Game that left the Catalog. With nothing cached and the API down, web returns the error page."
         >
           <defs>
             <marker id="arrow-pc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -55,16 +58,16 @@
             <rect class="object" x="860" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
             <text class="name" x="930" y="29" text-anchor="middle">worker</text>
             <text class="sub" x="930" y="45" text-anchor="middle">cache-purge job</text>
-            <line class="lane" x1="80" y1="54" x2="80" y2="548" stroke="#d6d3cb" stroke-dasharray="6 4" />
-            <line class="lane" x1="250" y1="54" x2="250" y2="548" stroke="#d6d3cb" stroke-dasharray="6 4" />
-            <line class="lane" x1="420" y1="54" x2="420" y2="548" stroke="#d6d3cb" stroke-dasharray="6 4" />
-            <line class="lane" x1="590" y1="54" x2="590" y2="548" stroke="#d6d3cb" stroke-dasharray="6 4" />
-            <line class="lane" x1="760" y1="54" x2="760" y2="548" stroke="#d6d3cb" stroke-dasharray="6 4" />
-            <line class="lane" x1="930" y1="54" x2="930" y2="548" stroke="#d6d3cb" stroke-dasharray="6 4" />
-            <rect class="lane" x="370" y="358" width="620" height="88" fill="none" stroke="#d6d3cb" />
-            <text class="label" x="378" y="374">opt [a Feed sync changed a Game]</text>
-            <rect class="lane" x="30" y="458" width="620" height="86" fill="none" stroke="#d6d3cb" />
-            <text class="label" x="38" y="474">alt [nothing cached and the API is down]</text>
+            <line class="lane" x1="80" y1="54" x2="80" y2="588" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="250" y1="54" x2="250" y2="588" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="420" y1="54" x2="420" y2="588" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="590" y1="54" x2="590" y2="588" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="760" y1="54" x2="760" y2="588" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="930" y1="54" x2="930" y2="588" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <rect class="lane" x="370" y="358" width="620" height="128" fill="none" stroke="#d6d3cb" />
+            <text class="label" x="378" y="374">opt [a sync, health check or admin changed a Game]</text>
+            <rect class="lane" x="30" y="498" width="620" height="86" fill="none" stroke="#d6d3cb" />
+            <text class="label" x="38" y="514">alt [nothing cached and the API is down]</text>
           </g>
 
           <g data-step="1">
@@ -97,19 +100,23 @@
           </g>
           <g data-step="8">
             <path class="flow" d="M930 400 H422" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pc)" />
-            <text class="label" x="676" y="393" text-anchor="middle">POST /api/revalidate · bearer REVALIDATE_SECRET</text>
+            <text class="label" x="676" y="393" text-anchor="middle">POST /api/revalidate · bearer · { leftGameSlugs }</text>
           </g>
           <g data-step="9">
             <path class="flow" d="M420 432 H588" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pc)" />
             <text class="label" x="505" y="425" text-anchor="middle">revalidateTag catalog, max</text>
           </g>
           <g data-step="10">
-            <path class="flow dashed" d="M590 494 H422" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-pc)" />
-            <text class="label" x="505" y="487" text-anchor="middle">no entry · API error</text>
+            <path class="flow" d="M420 472 H588" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pc)" />
+            <text class="label" x="505" y="465" text-anchor="middle">revalidateTag game:&lt;slug&gt;, expire 0</text>
           </g>
           <g data-step="11">
-            <path class="flow dashed" d="M420 530 H82" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-pc)" />
-            <text class="label" x="250" y="523" text-anchor="middle">500 error page, retries by itself</text>
+            <path class="flow dashed" d="M590 534 H422" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-pc)" />
+            <text class="label" x="505" y="527" text-anchor="middle">no entry · API error</text>
+          </g>
+          <g data-step="12">
+            <path class="flow dashed" d="M420 570 H82" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-pc)" />
+            <text class="label" x="250" y="563" text-anchor="middle">500 error page, retries by itself</text>
           </g>
         </svg>
         <figcaption>
@@ -143,10 +150,12 @@
             <b>Only a 200 answer replaces the cached one.</b> A network error, a 5xx or a time-out is
             ignored, so during an outage the last good answer stays for as long as the API is down.
             The cache folder sits on a Docker volume, so a restart or a new image keeps it.
-            Because a 404 never replaces a cached Game, a Game page also reads a cached
-            <code>true</code>/<code>false</code> "has this Game left the catalog" answer, kept only
-            for slugs that returned a Game; a Hidden or broken Game's page answers 404 with the
-            lost-game page within one refresh time.
+            Because a 404 never replaces a cached Game, the Game page and the Games-like page also
+            read a cached <code>true</code>/<code>false</code> "has this Game left the catalog"
+            answer, kept only for slugs that returned a Game; a Hidden or broken Game's pages answer
+            404 with the lost-game page within one refresh time, even when no purge reaches
+            <code>web</code>. Every read about one Game also carries the tag
+            <code>game:&lt;slug&gt;</code> (step 10).
           </li>
           <li>
             <b>The data cache hands <code>web</code> the last good answer</b>, fresh or stale.
@@ -157,9 +166,10 @@
             decided with the hosting decision (T9/T16, ADR 0011).
           </li>
           <li>
-            <b>After a Feed sync that changed at least one Game, the worker's
-            <code>cache-purge</code> job calls <code>web</code>.</b> The endpoint takes nothing but
-            the bearer secret. On failure the job retries 3 times and then lands in its dead-letter
+            <b>After a Feed sync, health check, reported-games check or admin change that changed at
+            least one Game, the worker's <code>cache-purge</code> job calls <code>web</code>.</b> It
+            sends the bearer secret and, as <code>leftGameSlugs</code>, the job's Games that are no
+            longer <code>active</code> (one query on <code>games.status</code>). On failure the job retries 3 times and then lands in its dead-letter
             queue; pages still catch up within 10 minutes. When indexing is on and an IndexNow key
             is set, the same job then pings IndexNow once with the changed Games' URLs, home,
             <code>/browse</code>, their Category and indexable Tag pages and the indexable
@@ -171,6 +181,16 @@
             The next view of any page is served at once from the old data and refreshes in the
             background. <code>revalidatePath</code> is never used: it throws the data away, and in
             the spike the next view during an outage became a 500.
+          </li>
+          <li>
+            <b>For each Game that left the Catalog, <code>web</code> expires its reads at once</b>
+            (<code>revalidateTag('game:&lt;slug&gt;', { expire: 0 })</code>): its Game read, its
+            left-catalog flag, its Games-like read and its similar Games. The next view fetches from
+            the API, gets the 404 and stores nothing, so the Game page, the Games-like page and any
+            Challenge link answer 404 with the lost-game page on the first view after the purge
+            (ADR 0027 §2). Games that changed but stayed active are not expired, so they keep their
+            outage protection. A Game that comes back can show one more not-found view before its
+            flag refreshes.
           </li>
           <li>
             <b>The one case that still fails:</b> a page with nothing cached (never viewed, an
@@ -312,6 +332,98 @@
           <li>
             <b>The error page retries by itself</b> on a timer, when the device comes back online
             and when the tab is shown again, and the page renders as soon as the API answers.
+          </li>
+        </ol>
+      </figure>
+      <h2>3. Surprise me picks on the press</h2>
+      <figure class="diagram" data-animated>
+        <svg
+          viewBox="0 0 520 334"
+          role="img"
+          aria-label="Sequence diagram: the Browser follows the Surprise me link to /surprise; web reads a random active Game from the API without the data cache and answers 307 to that Game's page with no-store and noindex; if the API fails, web answers 307 to /browse; the Browser then loads the page it was sent to."
+        >
+          <defs>
+            <marker id="arrow-sm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="currentColor" />
+            </marker>
+          </defs>
+
+          <g class="participants">
+            <rect class="object" x="10" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="80" y="29" text-anchor="middle">Browser</text>
+            <text class="sub" x="80" y="45" text-anchor="middle">not-found page</text>
+            <rect class="object" x="190" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="260" y="29" text-anchor="middle">web</text>
+            <text class="sub" x="260" y="45" text-anchor="middle">app/surprise</text>
+            <rect class="object" x="370" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="440" y="29" text-anchor="middle">api</text>
+            <text class="sub" x="440" y="45" text-anchor="middle">NestJS /v1</text>
+            <line class="lane" x1="80" y1="54" x2="80" y2="322" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="260" y1="54" x2="260" y2="322" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="440" y1="54" x2="440" y2="322" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <rect class="lane" x="30" y="148" width="460" height="136" fill="none" stroke="#d6d3cb" />
+            <text class="label" x="38" y="164">alt [the API answered]</text>
+            <line class="lane" x1="30" y1="228" x2="490" y2="228" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <text class="label" x="38" y="244">[it failed or timed out]</text>
+          </g>
+
+          <g data-step="1">
+            <path class="flow" d="M80 90 H258" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-sm)" />
+            <text class="label" x="170" y="83" text-anchor="middle">GET /surprise</text>
+          </g>
+          <g data-step="2">
+            <path class="flow" d="M260 130 H438" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-sm)" />
+            <text class="label" x="350" y="123" text-anchor="middle">GET /v1/random-game</text>
+          </g>
+          <g data-step="3">
+            <path class="flow dashed" d="M440 186 H262" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-sm)" />
+            <text class="label" x="350" y="179" text-anchor="middle">200 one active Game</text>
+          </g>
+          <g data-step="4">
+            <path class="flow dashed" d="M260 216 H82" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-sm)" />
+            <text class="label" x="170" y="209" text-anchor="middle">307 /game/&lt;slug&gt;</text>
+          </g>
+          <g data-step="5">
+            <path class="flow dashed" d="M260 274 H82" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-sm)" />
+            <text class="label" x="170" y="267" text-anchor="middle">307 /browse</text>
+          </g>
+          <g data-step="6">
+            <path class="flow" d="M80 308 H258" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-sm)" />
+            <text class="label" x="170" y="301" text-anchor="middle">GET the page (figure 1)</text>
+          </g>
+        </svg>
+        <figcaption>
+          Same notation as figure 1. The <code>alt</code> frame holds the two outcomes, split by
+          the dashed line: the top one when the API answers, the bottom one when it does not.
+        </figcaption>
+        <ol class="steps">
+          <li>
+            <b>The player presses "Surprise me"</b> on the Game not-found page, the Games-like
+            not-found page or the wrong-turn page. It is a plain link to <code>/surprise</code> with
+            <code>rel="nofollow"</code>, and Next never prefetches it, so nothing is picked until the
+            press. The pages themselves carry no pick, so their HTML is the same on every visit and
+            a CDN could cache it (ADR 0027 §1).
+          </li>
+          <li>
+            <b><code>web</code>'s <code>/surprise</code> route asks the API for one random active
+            Game</b> through the uncached client, so every press is a fresh pick and the data cache
+            never stores one.
+          </li>
+          <li><b>The API answers with one active Game.</b></li>
+          <li>
+            <b><code>web</code> answers 307 to that Game's page</b> with
+            <code>Cache-Control: no-store</code> and <code>X-Robots-Tag: noindex</code>, so no cache
+            keeps the redirect and no search engine indexes it; <code>robots.txt</code> also
+            disallows <code>/surprise</code> when indexing is on.
+          </li>
+          <li>
+            <b>If the API fails or times out, <code>web</code> answers 307 to <code>/browse</code></b>
+            instead of an error, with the same headers. That is why the button shows even during an
+            outage: the press always lands on a playable page.
+          </li>
+          <li>
+            <b>The browser follows the redirect</b> and loads the Game page or All games like any
+            other page view (figure 1).
           </li>
         </ol>
       </figure>

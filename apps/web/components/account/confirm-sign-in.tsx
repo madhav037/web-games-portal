@@ -1,6 +1,6 @@
 'use client';
 
-import { ApiError } from '@wgp/api-contract';
+import { ApiError } from '@wgp/api-contract/api-error';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { readAgeAnswer } from '../../lib/account';
@@ -40,7 +40,7 @@ export function ConfirmSignIn() {
     setSigningIn(true);
     setFailure(undefined);
     try {
-      const api = browserApi();
+      const api = await browserApi();
       await api.confirmEmailLink({ token: linkToken(), ageConfirmed: ageConfirmed || undefined });
       await finishSignIn(api);
       router.replace(await pathAfterSignIn());

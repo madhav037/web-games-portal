@@ -5,7 +5,8 @@ import { InviteFriendsButton } from '../../../components/rooms/invite-friends-bu
 import { RoomPanelSlot } from '../../../components/rooms/room-panel-slot';
 import { friendRoomsOn } from '../../../lib/env';
 import { getGameOrNotFound, getRoomOrNotFound, listSimilarGamesOrNone } from '../../../lib/games';
-import { gamePath, pageMetadata } from '../../../lib/seo';
+import { gamePath } from '../../../lib/game-path';
+import { pageMetadata } from '../../../lib/seo';
 import { siteName } from '../../../lib/site';
 import { shareImage } from '../../../lib/thumbnails';
 
@@ -38,7 +39,7 @@ export default async function RoomPage({ params }: Params) {
       game={game}
       similar={similar}
       friendsAction={<InviteFriendsButton />}
-      side={<RoomPanelSlot code={room.code} />}
+      side={<RoomPanelSlot code={room.code} gameSlug={game.slug} />}
     />
   );
 }

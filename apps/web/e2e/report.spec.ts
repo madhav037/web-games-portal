@@ -1,6 +1,6 @@
 import { type APIRequestContext, expect, type Page, type Request, test } from '@playwright/test';
 import { blockGameHosts } from './block-game-hosts';
-import { comparable } from './comparable-html';
+import { comparable } from './same-html';
 import { playOnThisDevice } from './sign-in-steps';
 
 test.beforeEach(async ({ page }) => {

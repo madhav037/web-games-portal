@@ -33,6 +33,16 @@ async function say(page: Page, text: string) {
   await expect(panel(page).getByLabel('Message your friends')).toHaveValue('');
 }
 
+const membersButton = (page: Page) => panel(page).getByRole('button', { name: 'Members' });
+
+async function showMembers(page: Page, shown = true) {
+  await openChatOnPhones(page);
+  if ((await membersButton(page).getAttribute('aria-expanded')) !== String(shown)) {
+    await membersButton(page).click();
+  }
+  await expect(membersButton(page)).toHaveAttribute('aria-expanded', String(shown));
+}
+
 async function cuttableRealtime(page: Page) {
   let open = true;
   const sockets: WebSocketRoute[] = [];
@@ -57,7 +67,9 @@ const openChatButton = (page: Page) => page.getByRole('button', { name: /^(Room 
 
 async function openChatOnPhones(page: Page) {
   if ((page.viewportSize()?.width ?? 0) >= 1024) return;
-  await openChatButton(page).click();
+  if ((await openChatButton(page).getAttribute('aria-expanded')) !== 'true') {
+    await openChatButton(page).click();
+  }
   await expect(chatDrawer(page)).toBeVisible();
 }
 
@@ -97,6 +109,7 @@ test('two Accounts: one makes a room, the other joins from the link, and both se
 }, testInfo) => {
   const code = await makeRoom(page, request);
   await pickChatName(page, 'Mia');
+  await showMembers(page);
   await expect(panel(page).getByRole('listitem')).toHaveText([/^Mia\s*You\s*Owner$/]);
   await expect(panel(page)).toContainText('1 of 8 in this room');
 
@@ -107,14 +120,21 @@ test('two Accounts: one makes a room, the other joins from the link, and both se
   await expect(friend.getByRole('heading', { level: 1 })).toHaveText('Golf Orbit');
   await pickChatName(friend, 'Leo');
 
-  await expect(panel(friend).getByRole('listitem')).toHaveText([/^Mia\s*Owner$/, /^Leo\s*You$/]);
+  await showMembers(friend);
+  await expect(panel(friend).getByRole('listitem')).toHaveText([
+    /^Mia\s*Owner\s*Mute\s*Mia$/,
+    /^Leo\s*You$/,
+  ]);
   await expect(panel(friend)).toContainText('2 of 8 in this room');
   await page.reload();
-  await openChatOnPhones(page);
-  await expect(panel(page).getByRole('listitem')).toHaveText([/^Mia\s*You\s*Owner$/, /^Leo$/]);
+  await showMembers(page);
+  await expect(panel(page).getByRole('listitem')).toHaveText([
+    /^Mia\s*You\s*Owner$/,
+    /^Leo\s*Mute\s*Leo\s*Remove$/,
+  ]);
 
   await friend.goto(`/r/${code}`);
-  await openChatOnPhones(friend);
+  await showMembers(friend);
   await expect(panel(friend).getByRole('listitem')).toHaveCount(2);
   await friend.context().close();
 });
@@ -134,7 +154,9 @@ test('two Accounts chat live, and a message sent while the socket was cut appear
   await friend.goto(`/r/${code}`);
   await pickChatName(friend, 'Leo');
 
+  await showMembers(page);
   await expect(panel(page).getByRole('list', { name: 'Members' })).toContainText('Leo');
+  await showMembers(page, false);
   await say(page, 'hi Leo');
   await expect(messages(friend)).toContainText(/Mia\s*hi Leo/);
   await say(friend, 'hi Mia');
@@ -186,6 +208,116 @@ test('a refused link shows its reason and keeps the text, and sending too fast s
   );
   await expect(field).toHaveValue('six');
   await expect(sendButton).toBeDisabled();
+});
+
+async function roomWithFriend(
+  page: Page,
+  browser: Browser,
+  testInfo: TestInfo,
+  request: Parameters<typeof signInFromHeader>[1],
+) {
+  const code = await makeRoom(page, request);
+  await pickChatName(page, 'Mia');
+  const friend = await friendPage(browser, testInfo);
+  await friend.goto('/');
+  await signInFromHeader(friend, request, uniqueEmail('friend'));
+  await friend.goto(`/r/${code}`);
+  await pickChatName(friend, 'Leo');
+  await expect(panel(page)).toContainText('2 of 8 in this room');
+  return { code, friend };
+}
+
+const removedCard = (page: Page) =>
+  page.getByRole('region', { name: 'You were removed from this room' });
+
+test('the owner removes the friend, whose panel shows the removed state at once and whose messages stop reaching the room', async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  const { code, friend } = await roomWithFriend(page, browser, testInfo, request);
+  await say(friend, 'before the remove');
+  await expect(messages(page)).toContainText('before the remove');
+
+  await showMembers(page);
+  const leo = panel(page).getByRole('listitem').filter({ hasText: /^Leo/ });
+  await leo.getByRole('button', { name: 'Remove' }).click();
+  const confirm = leo.getByRole('group', { name: 'Remove Leo' });
+  await expect(confirm).toContainText("They can't come back through this link.");
+  await confirm.getByRole('button', { name: 'Remove Leo' }).click();
+
+  await expect(removedCard(friend)).toBeVisible();
+  await expect(friend.getByLabel('Message your friends')).toHaveCount(0);
+  await expect(panel(page)).toContainText('1 of 8 in this room');
+  await expect(panel(page).getByRole('listitem')).toHaveText([/^Mia\s*You\s*Owner$/]);
+  const sent = await friend.request.post(`/v1/rooms/${code}/messages`, {
+    data: { body: 'let me back in' },
+    headers: { origin: new URL(friend.url()).origin },
+  });
+  expect(sent.status()).toBe(403);
+  await showMembers(page, false);
+  await expect(messages(page)).not.toContainText('let me back in');
+
+  await friend.reload();
+  await expect(removedCard(friend)).toBeVisible();
+  await expect(removedCard(friend).getByRole('button', { name: 'Start a new room' })).toBeVisible();
+  await friend.context().close();
+});
+
+test("mute hides a member's messages for me after a reload, and unmute shows them again", async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  const { friend } = await roomWithFriend(page, browser, testInfo, request);
+  await say(friend, 'hello from Leo');
+  await expect(messages(page)).toContainText('hello from Leo');
+
+  await showMembers(page);
+  const mute = panel(page).getByRole('button', { name: 'Mute Leo' });
+  await mute.click();
+  await expect(panel(page).getByRole('button', { name: 'Muted Leo' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await showMembers(page, false);
+  await expect(messages(page)).not.toContainText('hello from Leo');
+  await say(page, 'Mia still talks');
+  await expect(messages(friend)).toContainText('hello from Leo');
+
+  await page.reload();
+  await expect(messages(page)).toContainText('Mia still talks');
+  await expect(messages(page)).not.toContainText('hello from Leo');
+  expect(await page.evaluate(() => localStorage.getItem('room-mutes'))).toContain('"memberId"');
+
+  await showMembers(page);
+  await panel(page).getByRole('button', { name: 'Muted Leo' }).click();
+  await showMembers(page, false);
+  await expect(messages(page)).toContainText('hello from Leo');
+  await friend.context().close();
+});
+
+test('the last one out closes the room, and its link still plays the Game and offers a new room', async ({
+  page,
+  request,
+}) => {
+  const code = await makeRoom(page, request);
+  await pickChatName(page, 'Mia');
+
+  await showMembers(page);
+  await panel(page).getByRole('button', { name: 'Leave room' }).click();
+  await expect(page.getByRole('region', { name: 'You left this room' })).toBeVisible();
+
+  await page.goto(`/r/${code}`);
+  const closed = page.getByRole('region', { name: 'This room has closed' });
+  await expect(closed).toContainText('the game still plays here');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Golf Orbit');
+  await expect(page.getByRole('button', { name: /^Play/ }).first()).toBeVisible();
+
+  await closed.getByRole('button', { name: 'Start a new room' }).click();
+  await expect(page).toHaveURL(roomUrlWithInvite);
+  expect(page.url()).not.toContain(code);
+  await expect(page.getByRole('dialog', { name: 'Your room is ready' })).toBeVisible();
 });
 
 test('the room page HTML holds no chat name, email or member, is noindex and points at the Game page', async ({

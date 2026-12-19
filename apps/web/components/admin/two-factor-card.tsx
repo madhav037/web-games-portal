@@ -1,6 +1,6 @@
 'use client';
 
-import { ApiError } from '@wgp/api-contract';
+import { ApiError } from '@wgp/api-contract/api-error';
 import type { SecondFactorSetup } from '@wgp/api-contract/admin';
 import { type FormEvent, type ReactNode, useEffect, useId, useState } from 'react';
 import { adminApi, groupedKey } from '../../lib/admin';

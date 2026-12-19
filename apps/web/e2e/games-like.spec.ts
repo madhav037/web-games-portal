@@ -33,24 +33,28 @@ test.describe('without JavaScript', () => {
     page,
     request,
   }) => {
-    const matches = (await tileValleyAnswer(request)).games;
-    expect(matches.length).toBeGreaterThan(0);
+    const tiles = closeMatches(page);
+    await expect(async () => {
+      const matches = (await tileValleyAnswer(request)).games;
+      expect(matches.length).toBeGreaterThan(0);
 
-    const response = await page.goto('/games-like/tile-valley');
+      const response = await page.goto('/games-like/tile-valley');
 
-    expect(response?.status()).toBe(200);
+      expect(response?.status()).toBe(200);
+      expect(
+        await tiles.evaluateAll((links) =>
+          links.map((link) => [link.getAttribute('href'), link.textContent]),
+        ),
+      ).toEqual(
+        matches.map(({ slug, title }) => [`/game/${slug}`, expect.stringContaining(title)]),
+      );
+    }).toPass({ timeout: 15_000 });
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Games like Tile Valley');
     await expect(page.getByRole('link', { name: 'Back to Tile Valley' })).toHaveAttribute(
       'href',
       '/game/tile-valley',
     );
-    const tiles = closeMatches(page);
-    await expect(tiles).toHaveCount(matches.length);
     await expect(tiles.first()).toContainText('Closest match');
-    for (const [index, { slug, title }] of matches.entries()) {
-      await expect(tiles.nth(index)).toHaveAttribute('href', `/game/${slug}`);
-      await expect(tiles.nth(index)).toContainText(title);
-    }
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
   });
 

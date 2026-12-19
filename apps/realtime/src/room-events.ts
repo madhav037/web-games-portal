@@ -45,3 +45,10 @@ export function parseRoomEvent(raw: string): RoomEvent | null {
     ? (value as unknown as RoomEvent)
     : null;
 }
+
+const departures = new Set(['member-left', 'member-removed']);
+
+export function departedMember(event: RoomEvent): string | null {
+  const { memberId } = event as RoomEvent & { memberId?: unknown };
+  return departures.has(event.type) && typeof memberId === 'string' ? memberId : null;
+}
