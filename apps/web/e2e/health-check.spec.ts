@@ -55,31 +55,47 @@ const safetyStops = () => workerLogLinesWith('safety-stop');
 
 const fullHealthCheckRuns = () => workerLogLinesWith('Health check run');
 
-test('a Game whose page stops answering leaves the site after the health check', async ({
+const purgeRuns = () => workerLogLinesWith("Marked web's cached catalog stale");
+
+test('a Game whose page stops answering answers 404 on the first view after the purge, on its Game, Games like and Challenge pages', async ({
+  browser,
   page,
   request,
 }) => {
   test.setTimeout(120_000);
+  const gameViewer = await (await browser.newContext()).newPage();
+  await blockGameHosts({ page: gameViewer });
+  const challenge = await request.post(`${apiBaseUrl}/v1/challenges`, {
+    data: { gameSlug: 'tile-valley', messageKey: 'play-with-me' },
+  });
+  expect(challenge.status()).toBe(201);
+  const { code } = ((await challenge.json()) as { data: { code: string } }).data;
+  const gamePages = ['/game/tile-valley', '/games-like/tile-valley', `/c/${code}`];
+  for (const path of gamePages) {
+    expect((await gameViewer.goto(path))?.status()).toBe(200);
+  }
   for (const path of pagesListingTheGame) {
     await page.goto(path);
     await expect(gameLink(page).first()).toBeVisible();
   }
+  const purgesBefore = purgeRuns();
 
   await switchInFake(request, 'tile-valley', 'broken');
   runHealthCheck();
 
   await expect.poll(() => gameStatus(request), { timeout: 60_000 }).toBe(404);
+  await expect.poll(purgeRuns, { timeout: 60_000 }).toBeGreaterThan(purgesBefore);
+  for (const path of gamePages) {
+    expect((await gameViewer.goto(path))?.status(), path).toBe(404);
+    await expect(gameViewer.getByRole('heading', { level: 1 })).toHaveText(/has left the arcade$/);
+  }
+  await gameViewer.context().close();
   for (const path of pagesListingTheGame) {
     await expect(async () => {
       await page.goto(path);
       await expect(gameLink(page)).toHaveCount(0);
     }).toPass({ timeout: 30_000 });
   }
-  await expect(async () => {
-    const response = await page.goto('/game/tile-valley');
-    expect(response?.status()).toBe(404);
-  }).toPass({ timeout: 30_000 });
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/has left the arcade$/);
 });
 
 test('a broken Game whose page answers again comes back after the health check', async ({

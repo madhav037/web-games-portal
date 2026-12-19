@@ -1,39 +1,71 @@
+import { revalidateTag } from 'next/cache';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   countPlays,
   getGameOrNotFound,
+  getGamesLikeOrNotFound,
   isGameMissing,
+  isGamesLikeMissing,
   listGamePages,
   listRankingsOrNone,
   listingPage,
   listingPageSize,
+  listSimilarGamesOrNone,
   randomGameOrNone,
   searchGamesOrNone,
 } from './games';
 
-const dataCache = vi.hoisted(() => ({
-  entries: new Map<string, unknown>(),
-  options: [] as unknown[],
-}));
+const dataCache = vi.hoisted(() => {
+  type Entry = { value: unknown; storedAt: number; revalidate: number; tags: string[] };
+  const entries = new Map<string, Entry>();
+  return {
+    entries,
+    options: [] as unknown[],
+    async readThrough<R>(
+      key: string,
+      { revalidate, tags }: { revalidate: number; tags: string[] },
+      load: () => Promise<R>,
+      keeps: (value: R) => boolean,
+    ): Promise<R> {
+      const entry = entries.get(key);
+      if (entry && Date.now() - entry.storedAt < entry.revalidate * 1000) return entry.value as R;
+      const fresh = await load().catch((error: unknown) => {
+        if (entry) return entry.value as R;
+        throw error;
+      });
+      if (keeps(fresh)) entries.set(key, { value: fresh, storedAt: Date.now(), revalidate, tags });
+      else if (entry) return entry.value as R;
+      return fresh;
+    },
+    revalidateTag(tag: string, profile: unknown): void {
+      for (const [key, entry] of entries) {
+        if (!entry.tags.includes(tag)) continue;
+        if (typeof profile === 'object' && profile !== null && 'expire' in profile) {
+          entries.delete(key);
+        } else {
+          entry.storedAt = Number.NEGATIVE_INFINITY;
+        }
+      }
+    },
+  };
+});
 
 vi.mock('next/cache', () => ({
+  revalidateTag: dataCache.revalidateTag,
   unstable_cache:
     <A extends unknown[], R>(
       load: (...args: A) => Promise<R>,
       keyParts: string[],
-      options: unknown,
+      options: { revalidate: number; tags: string[] },
     ) =>
-    async (...args: A): Promise<R> => {
+    (...args: A): Promise<R> => {
       dataCache.options.push(options);
-      const key = JSON.stringify([keyParts, args]);
-      try {
-        const fresh = await load(...args);
-        dataCache.entries.set(key, fresh);
-        return fresh;
-      } catch (error) {
-        if (dataCache.entries.has(key)) return dataCache.entries.get(key) as R;
-        throw error;
-      }
+      return dataCache.readThrough(
+        JSON.stringify([keyParts, args]),
+        options,
+        () => load(...args),
+        () => true,
+      );
     },
 }));
 
@@ -152,15 +184,18 @@ describe('reads that must not be cached', () => {
 });
 
 describe('a Game read through the catalog cache', () => {
+  const refreshMs = 5000;
   let answer: 'game' | 'gone' | 'down';
+  let fetchTags: unknown[];
 
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
     dataCache.entries.clear();
     dataCache.options.length = 0;
     answer = 'game';
+    fetchTags = [];
     vi.stubEnv('API_BASE_URL', 'http://api.test');
-    vi.stubEnv('CATALOG_REVALIDATE_SECONDS', '5');
-    const stored200s = new Map<string, Response>();
+    vi.stubEnv('CATALOG_REVALIDATE_SECONDS', String(refreshMs / 1000));
     const api = async (): Promise<Response> => {
       if (answer === 'down') throw new TypeError('fetch failed');
       if (answer === 'gone') {
@@ -169,28 +204,35 @@ describe('a Game read through the catalog cache', () => {
           { status: 404 },
         );
       }
-      return Response.json({ data: game(1) });
+      return Response.json({ data: game(1), meta: { nextCursor: null } });
     };
-    vi.stubGlobal('fetch', async (request: Request, init?: { next?: unknown }) => {
-      if (!init?.next) return api();
-      const stored = stored200s.get(request.url);
-      const fresh = await api().catch(() => undefined);
-      if (fresh?.status === 200) stored200s.set(request.url, fresh.clone());
-      else if (stored) return stored.clone();
-      if (!fresh) throw new TypeError('fetch failed');
-      return fresh;
-    });
+    vi.stubGlobal(
+      'fetch',
+      async (request: Request, init?: { next?: { revalidate: number; tags: string[] } }) => {
+        if (!init?.next) return api();
+        fetchTags.push(init.next.tags);
+        const response = await dataCache.readThrough(
+          request.url,
+          init.next,
+          api,
+          (fresh) => fresh.status === 200,
+        );
+        return response.clone();
+      },
+    );
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
   });
 
-  it('turns the page of a Game that left the catalog into not found, though a 404 never replaces a cached Game', async () => {
+  it('turns the page of a Game that left the catalog into not found after one refresh time, though a 404 never replaces a cached Game', async () => {
     expect((await getGameOrNotFound('game-1')).title).toBe('Game 1');
 
     answer = 'gone';
+    vi.advanceTimersByTime(refreshMs);
 
     await expect(getGameOrNotFound('game-1')).rejects.toThrow('NEXT_NOT_FOUND');
     expect(await isGameMissing('game-1')).toBe(true);
@@ -198,19 +240,68 @@ describe('a Game read through the catalog cache', () => {
     await expect(getGameOrNotFound('game-1')).rejects.toThrow('NEXT_NOT_FOUND');
   });
 
+  it('turns the page of a Game into not found on the next call once its game tag is expired', async () => {
+    expect((await getGameOrNotFound('game-1')).title).toBe('Game 1');
+
+    answer = 'gone';
+    revalidateTag('game:game-1', { expire: 0 });
+
+    await expect(getGameOrNotFound('game-1')).rejects.toThrow('NEXT_NOT_FOUND');
+    expect(await isGameMissing('game-1')).toBe(true);
+  });
+
+  it('turns the Games like page of a Game that left the catalog into not found after one refresh time', async () => {
+    await getGamesLikeOrNotFound('game-1');
+
+    answer = 'gone';
+    vi.advanceTimersByTime(refreshMs);
+
+    await expect(getGamesLikeOrNotFound('game-1')).rejects.toThrow('NEXT_NOT_FOUND');
+    expect(await isGamesLikeMissing('game-1')).toBe(true);
+  });
+
+  it('turns the Games like page of a Game into not found on the next call once its game tag is expired', async () => {
+    await getGamesLikeOrNotFound('game-1');
+
+    answer = 'gone';
+    revalidateTag('game:game-1', { expire: 0 });
+
+    await expect(getGamesLikeOrNotFound('game-1')).rejects.toThrow('NEXT_NOT_FOUND');
+  });
+
+  it('keeps serving a Game after a catalog purge while the API is down', async () => {
+    await getGameOrNotFound('game-1');
+    await getGamesLikeOrNotFound('game-1');
+
+    answer = 'down';
+    revalidateTag('catalog', 'max');
+
+    expect((await getGameOrNotFound('game-1')).title).toBe('Game 1');
+    await expect(getGamesLikeOrNotFound('game-1')).resolves.toBeDefined();
+    expect(await isGameMissing('game-1')).toBe(false);
+  });
+
   it('keeps serving the last Game it read while the API is down', async () => {
     await getGameOrNotFound('game-1');
 
     answer = 'down';
+    vi.advanceTimersByTime(refreshMs);
 
     expect((await getGameOrNotFound('game-1')).title).toBe('Game 1');
     expect(await isGameMissing('game-1')).toBe(false);
   });
 
-  it('refreshes with the catalog refresh time and the catalog tag', async () => {
+  it('refreshes every read of one Game with the catalog refresh time, the catalog tag and its game tag', async () => {
     await getGameOrNotFound('game-1');
+    await getGamesLikeOrNotFound('game-1');
+    await listSimilarGamesOrNone('game-1', 8);
 
-    expect(dataCache.options).toEqual([{ revalidate: 5, tags: ['catalog'] }]);
+    const tags = ['catalog', 'game:game-1'];
+    expect(dataCache.options).toEqual([
+      { revalidate: 5, tags },
+      { revalidate: 5, tags },
+    ]);
+    expect(fetchTags).toEqual([tags, tags, tags]);
   });
 
   it('keeps no cache entry for an address that was never a Game', async () => {

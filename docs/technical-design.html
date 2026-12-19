@@ -634,7 +634,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
   <div class="layers">
     <div class="layer"><b>Browser + service worker</b><span class="small">Site shell, JS, CSS, fonts, icons</span><span class="ttl">long · new file names per release</span></div>
     <div class="layer"><b>Cloudflare edge</b><span class="small">Pages, Thumbnail copies, public JSON; pages purged when a game changes; copies never overwritten, so never purged</span><span class="ttl">pages 5–15 min + SWR · Thumbnail copies 1 year, immutable</span></div>
-    <div class="layer"><b>Next.js data cache</b><span class="small">API answers for public pages (not search); last good copy kept while the API is down; refreshed after a Feed sync; a Hidden or broken Game's page turns 404 within one refresh time through a cached "left the catalog" flag (ADR 0011)</span><span class="ttl">10 min</span></div>
+    <div class="layer"><b>Next.js data cache</b><span class="small">API answers for public pages (not search); last good copy kept while the API is down; refreshed after a Feed sync; a Hidden or broken Game's Game and Games-like pages turn 404 within one refresh time through a cached "left the catalog" flag (ADR 0011), and on the first view after the purge when the purge names it as left: its <code>game:&lt;slug&gt;</code> reads expire at once (ADR 0027 §2)</span><span class="ttl">10 min</span></div>
     <div class="layer"><b>Redis</b><span class="small">Trending and Popular lists, categories, game details, search, sessions, rate limits</span><span class="ttl">1–10 min</span></div>
     <div class="layer"><b>PostgreSQL</b><span class="small">Source of truth</span><span class="ttl">—</span></div>
   </div>
@@ -662,7 +662,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
         <tr><td><code>reported-games-check</code></td><td>Every 15 min; by hand</td><td>Re-check up to 20 Games with a not-loading or stuck report; 2 failures 30 s apart mark <code>broken</code></td><td>3 attempts, dead-letter queue</td></tr>
         <tr><td><code>stats-rollup</code></td><td>Every minute</td><td>Recompute today's <code>game_stats_daily</code> from raw events (and yesterday just after midnight UTC)</td><td>Idempotent; dead-letter queue</td></tr>
         <tr><td><code>play-events-retention</code></td><td>Nightly 03:30 UTC</td><td>Delete raw events older than 30 days in batches; keep daily stats</td><td>Idempotent; dead-letter queue</td></tr>
-        <tr><td><code>cache-purge</code></td><td>Feed sync, health check, <code>thumbnails</code> job or an admin changed a Game</td><td>Mark <code>web</code>'s catalog data stale; IndexNow when indexing is on (changed Games, home, <code>/browse</code>, their Category and indexable Tag pages, and the changed Games' own indexable <code>/games-like/&lt;slug&gt;</code> pages); later purge Cloudflare URLs</td><td>3 retries, dead-letter queue</td></tr>
+        <tr><td><code>cache-purge</code></td><td>Feed sync, health check, <code>thumbnails</code> job or an admin changed a Game</td><td>Mark <code>web</code>'s catalog data stale and expire the reads of the Games that are no longer <code>active</code> (<code>{ leftGameSlugs }</code>, ADR 0027 §2); IndexNow when indexing is on (changed Games, home, <code>/browse</code>, their Category and indexable Tag pages, and the changed Games' own indexable <code>/games-like/&lt;slug&gt;</code> pages); later purge Cloudflare URLs</td><td>3 retries, dead-letter queue</td></tr>
       </tbody>
     </table>
   </div>
