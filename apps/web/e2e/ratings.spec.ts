@@ -1,5 +1,6 @@
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
 import { blockGameHosts } from './block-game-hosts';
+import { holdFirstAnswer } from './held-answer';
 import {
   openSignIn,
   signInByEmailLink,
@@ -147,6 +148,22 @@ test("a Guest's Like waits on the device, shows the line once, and counts after 
   await expect(ratingButton(page, 'Like')).toHaveAttribute('aria-pressed', 'false');
   await page.reload();
   await expect(ratingButton(page, 'Like')).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('signed in, a Like made before the own Rating arrives is kept', async ({ page, request }) => {
+  await page.goto('/');
+  await signInFromHeader(page, request, uniqueEmail('early-rater'));
+  const ownRating = await holdFirstAnswer(page, '**/v1/me/ratings?*');
+
+  await page.goto('/game/word-finder');
+  await ownRating.asked;
+  await ratingButton(page, 'Like').click();
+  await expect(ratingButton(page, 'Like')).toHaveAttribute('aria-pressed', 'true');
+  await ownRating.answer();
+
+  await expect(ratingButton(page, 'Like')).toHaveAttribute('aria-pressed', 'true');
+  await page.reload();
+  await expect(ratingButton(page, 'Like')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test("a Guest vote never changes the Account's own Rating, and sign-out clears Guest Ratings", async ({

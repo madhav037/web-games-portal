@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { startAutoRetry } from '../../lib/auto-retry';
 import { GameTopBar } from '../game/game-top-bar';
+import { KeepPlayingSlot } from '../home/keep-playing';
 import { KeepPlayingAndMoods } from '../home/keep-playing-and-moods';
 import { Button } from '../ui/button';
 import { Icon } from '../ui/icon';
@@ -38,7 +39,7 @@ export function ServerError({ retry, gameBar }: { retry: () => void; gameBar: bo
           </>
         }
       />
-      <KeepPlayingAndMoods className="mt-8 md:mt-10" />
+      <KeepPlayingAndMoods Slot={KeepPlayingSlot} className="mt-8 md:mt-10" />
     </main>
   );
 }

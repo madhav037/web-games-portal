@@ -56,6 +56,10 @@ _Avoid_: Mirror, cache, CDN image
 
 ### Finding more games
 
+**Surprise me**:
+The link on the not-found and wrong-turn pages that sends a Player to one active Game picked at random when they press it; the pick is made on the press, never in the page itself.
+_Avoid_: Random game, shuffle, lucky dip
+
 **Close match**:
 Another active Game that shares enough with a Game to be listed as "like" it: a shared Category plus at least one shared Tag, or at least four shared Tags. Close matches are ranked by how much they share; play time only breaks ties. A Game that shares only a Category is not a Close match.
 _Avoid_: Similar game (the looser Play next and "More games like this" rows, which fill up with new Games), related game, recommendation
@@ -197,3 +201,7 @@ _Avoid_: Moderator, editor, staff, superuser
 **Action log**:
 The record of every change an Admin made: which Admin, what they did, to which Game, and when. It holds no text, email or before-and-after copy.
 _Avoid_: Audit trail, history (that is a Player's Recently played)
+
+**Quality gate**:
+Every check a branch must pass before it merges into `main`: lint, typecheck, unit and integration tests, the end-to-end steps in their CI order, Lighthouse, the first-load JavaScript limit, the Docker builds, Semgrep and Squawk. A check that passes only on a re-run has failed.
+_Avoid_: CI, checks (those are the tools that run it), green build

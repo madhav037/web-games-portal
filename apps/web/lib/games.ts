@@ -1,4 +1,5 @@
 import {
+  type ApiClient,
   ApiError,
   type Challenge,
   type ChallengeLine,
@@ -16,7 +17,14 @@ import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { readCatalogRevalidateSeconds } from './env';
 import { createRoomsApiClient, type Room } from '@wgp/api-contract/rooms';
-import { apiClient, cachedClientOptions, catalogTag, loadOptional, uncachedApiClient } from './api';
+import {
+  apiClient,
+  cachedClientOptions,
+  catalogTag,
+  gameTag,
+  loadOptional,
+  uncachedApiClient,
+} from './api';
 
 function orNotFound<T>(read: Promise<T>, missing: ErrorCode): Promise<T> {
   return read.catch((error: unknown) => {
@@ -38,28 +46,31 @@ async function hasLeftCatalog(slug: string): Promise<boolean> {
 function cachedHasLeftCatalog(slug: string): Promise<boolean> {
   return unstable_cache(hasLeftCatalog, ['game-left-catalog'], {
     revalidate: readCatalogRevalidateSeconds(process.env.CATALOG_REVALIDATE_SECONDS),
-    tags: [catalogTag],
+    tags: [catalogTag, gameTag(slug)],
   })(slug).catch(() => false);
 }
 
-const findGame = cache(async (slug: string): Promise<GameDetail | null> => {
-  try {
-    const game = await apiClient().getGame(slug);
-    return (await cachedHasLeftCatalog(slug)) ? null : game;
-  } catch (error) {
-    if (error instanceof ApiError && error.code === 'GAME_NOT_FOUND') return null;
-    throw error;
-  }
-});
+function gameApi(slug: string): (signal?: AbortSignal) => ApiClient {
+  return (signal) => apiClient(signal, [gameTag(slug)]);
+}
 
-const findGamesLike = cache(async (slug: string): Promise<GamesLike | null> => {
+async function unlessLeftCatalog<T>(slug: string, read: Promise<T>): Promise<T | null> {
   try {
-    return await apiClient().getGamesLike(slug);
+    const found = await read;
+    return (await cachedHasLeftCatalog(slug)) ? null : found;
   } catch (error) {
     if (error instanceof ApiError && error.code === 'GAME_NOT_FOUND') return null;
     throw error;
   }
-});
+}
+
+const findGame = cache((slug: string): Promise<GameDetail | null> =>
+  unlessLeftCatalog(slug, gameApi(slug)().getGame(slug)),
+);
+
+const findGamesLike = cache((slug: string): Promise<GamesLike | null> =>
+  unlessLeftCatalog(slug, gameApi(slug)().getGamesLike(slug)),
+);
 
 export async function getGamesLikeOrNotFound(slug: string): Promise<GamesLike> {
   return (await findGamesLike(slug)) ?? notFound();
@@ -100,14 +111,18 @@ export const listReportReasonsOrNone = cache((): Promise<ReportReason[]> =>
 );
 
 export function listSimilarGamesOrNone(slug: string, limit: number): Promise<SimilarGame[]> {
-  return loadOptional('Similar games', async (api) => {
-    try {
-      return (await api.listSimilarGames(slug, { limit })).data;
-    } catch (error) {
-      if (error instanceof ApiError && error.code === 'GAME_NOT_FOUND') return [];
-      throw error;
-    }
-  });
+  return loadOptional(
+    'Similar games',
+    async (api) => {
+      try {
+        return (await api.listSimilarGames(slug, { limit })).data;
+      } catch (error) {
+        if (error instanceof ApiError && error.code === 'GAME_NOT_FOUND') return [];
+        throw error;
+      }
+    },
+    gameApi(slug),
+  );
 }
 
 export async function listPicksOrNone(limit: number): Promise<Game[]> {

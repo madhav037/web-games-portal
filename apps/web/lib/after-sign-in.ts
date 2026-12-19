@@ -2,7 +2,8 @@ import { deviceStorage } from './device-list';
 import { rememberPending, takePending } from './pending-step';
 import { roomsApi } from './rooms-api';
 import { slugPattern } from './recent-games';
-import { gamePath, roomPath } from './seo';
+import { gamePath } from './game-path';
+import { roomPath } from './room-path';
 
 const key = 'after-sign-in';
 

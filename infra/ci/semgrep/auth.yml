@@ -1,0 +1,123 @@
+rules:
+  - id: personal-data-in-log
+    message: A log call receives an email, token, secret, cookie or IP. Logs carry the requestId and Account id only (technical design §9.3).
+    severity: ERROR
+    languages: [typescript]
+    patterns:
+      - pattern-either:
+          - pattern: $LOG.$LEVEL(..., <... $X.$FIELD ...>, ...)
+          - pattern: $LOG.$LEVEL(..., <... $FIELD ...>, ...)
+      - metavariable-regex:
+          metavariable: $LEVEL
+          regex: ^(log|info|warn|error|debug|verbose|fatal|trace)$
+      - metavariable-regex:
+          metavariable: $LOG
+          regex: (?i).*(logger|console|log)$
+      - metavariable-regex:
+          metavariable: $FIELD
+          regex: (?i)^(email|address|token|sessionToken|secret|password|code|state|cookie|cookies|ip|clientIp|authorization)$
+  - id: insecure-random
+    message: Math.random is not a secure source; use node:crypto randomBytes or randomInt.
+    severity: ERROR
+    languages: [typescript]
+    pattern: Math.random()
+    paths:
+      include: ['apps/api/src/**']
+  - id: weak-hash
+    message: md5 and sha1 are not acceptable for tokens or secrets.
+    severity: ERROR
+    languages: [typescript]
+    pattern-either:
+      - pattern: createHash("md5")
+      - pattern: createHash("sha1")
+  - id: secret-compared-in-plain
+    message: A token, hash or secret is compared directly. Compare digests of fixed length (sha256 both sides) or use timingSafeEqual.
+    severity: WARNING
+    languages: [typescript]
+    patterns:
+      - pattern-either:
+          - pattern: $A === $B
+          - pattern: $A !== $B
+          - pattern: $A == $B
+          - pattern: $A != $B
+      - pattern-not: sha256($X) === sha256($Y)
+      - pattern-not: sha256($X) !== sha256($Y)
+      - pattern-not: $A === undefined
+      - pattern-not: $A !== undefined
+      - pattern-not: $A === null
+      - pattern-not: $A !== null
+      - pattern-not: typeof $A === $T
+      - pattern-not: $A === "..."
+      - pattern-not: $A !== "..."
+      - pattern-not: $A === $N.length
+      - pattern-not: $A === true
+      - pattern-not: $A === false
+      - pattern-not: typeof $A !== $T
+      - metavariable-regex:
+          metavariable: $A
+          regex: (?i).*(token|secret|hash|state|signature|totp)\b
+  - id: raw-sql-unsafe
+    message: $queryRawUnsafe and $executeRawUnsafe take string SQL; use the tagged template forms.
+    severity: ERROR
+    languages: [typescript]
+    pattern-either:
+      - pattern: $P.$queryRawUnsafe(...)
+      - pattern: $P.$executeRawUnsafe(...)
+  - id: cookie-without-hardening
+    message: A cookie is set outside host-cookie.ts, which holds the only HttpOnly; Secure; SameSite attributes.
+    severity: ERROR
+    languages: [typescript]
+    pattern-either:
+      - pattern: $RES.setHeader("Set-Cookie", ...)
+      - pattern: $RES.appendHeader("Set-Cookie", ...)
+      - pattern: $RES.cookie(...)
+      - pattern: cookies().set(...)
+      - pattern: document.cookie = $V
+    paths:
+      exclude: [apps/api/src/modules/auth/host-cookie.ts]
+  - id: user-controlled-redirect
+    message: A redirect target comes from the request. Only same-site paths may be followed.
+    severity: ERROR
+    languages: [typescript]
+    pattern-either:
+      - pattern: $RES.redirect(<... $REQ.query ...>)
+      - pattern: $RES.redirect(<... $REQ.headers ...>)
+      - pattern: redirect(<... searchParams ...>)
+      - pattern: window.location.href = <... searchParams ...>
+      - pattern: window.location.assign(<... searchParams ...>)
+      - pattern: router.push(<... searchParams ...>)
+      - pattern: router.replace(<... searchParams ...>)
+  - id: dangerous-html
+    message: dangerouslySetInnerHTML or innerHTML takes markup; check the value cannot hold user input.
+    severity: WARNING
+    languages: [typescript]
+    pattern-either:
+      - pattern: <$EL dangerouslySetInnerHTML={...} />
+      - pattern: $E.innerHTML = $V
+  - id: code-from-string
+    message: eval and new Function run strings as code.
+    severity: ERROR
+    languages: [typescript]
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: new Function(...)
+  - id: credential-in-browser-storage
+    message: A token or session value is written to browser storage; sessions live only in the HttpOnly cookie.
+    severity: ERROR
+    languages: [typescript]
+    patterns:
+      - pattern-either:
+          - pattern: localStorage.setItem($K, ...)
+          - pattern: sessionStorage.setItem($K, ...)
+          - pattern: $S.setItem($K, ...)
+      - metavariable-regex:
+          metavariable: $K
+          regex: (?i).*(token|session|secret|auth)
+  - id: wide-cors
+    message: CORS reflects any origin with credentials.
+    severity: ERROR
+    languages: [typescript]
+    pattern-either:
+      - pattern: '$APP.enableCors({..., origin: true, ...})'
+      - pattern: "$APP.enableCors({..., origin: '*', ...})"
+      - pattern: $APP.enableCors()

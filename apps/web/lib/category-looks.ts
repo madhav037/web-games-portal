@@ -1,7 +1,7 @@
 import type { CategorySlug } from '@wgp/api-contract';
-import type { IconName } from '../components/ui/icon';
+import type { CategoryIconName } from '../components/ui/category-icon';
 
-export type CategoryLook = { colour: string; icon: IconName; sound: string; tilt: number };
+export type CategoryLook = { colour: string; icon: CategoryIconName; sound: string; tilt: number };
 
 export const categoryLooks: Record<CategorySlug, CategoryLook> = {
   action: { colour: '#ff4d6d', icon: 'action', sound: 'ZAP!', tilt: -6 },

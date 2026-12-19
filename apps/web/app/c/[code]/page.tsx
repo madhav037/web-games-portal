@@ -7,7 +7,8 @@ import {
   getGameOrNotFound,
   listSimilarGamesOrNone,
 } from '../../../lib/games';
-import { gamePath, pageMetadata } from '../../../lib/seo';
+import { gamePath } from '../../../lib/game-path';
+import { pageMetadata } from '../../../lib/seo';
 import { siteName } from '../../../lib/site';
 
 export const dynamic = 'force-dynamic';

@@ -7,6 +7,7 @@ import { gamesLikePath } from '../../lib/seo';
 import { soundFontVariable } from '../../lib/sound-font';
 import { gamePageGraph } from '../../lib/structured-data';
 import { Button } from '../ui/button';
+import { Icon } from '../ui/icon';
 import { GameGrid } from '../ui/game-grid';
 import { JsonLd } from '../ui/json-ld';
 import { SectionHeading } from '../ui/section-heading';
@@ -48,14 +49,34 @@ export function GameView({
 
   return (
     <GameSessionProvider landscape={game.orientation === 'landscape' || game.orientation === null}>
-      <ReportProvider slug={game.slug}>
+      <ReportProvider
+        slug={game.slug}
+        doneIcon={<Icon name="check" size={20} className="shrink-0 text-safe" />}
+      >
         <main className={`page-container pb-12 ${soundFontVariable}`}>
           <JsonLd items={gamePageGraph(game)} />
           {banner}
           <GameTopBar>
-            <FavoriteButton slug={game.slug} />
-            <FullscreenButton />
-            <ShareIconButton title={game.title} slug={game.slug} />
+            <FavoriteButton
+              slug={game.slug}
+              icon={
+                <Icon
+                  name="heart"
+                  size={20}
+                  className="in-aria-pressed:fill-tomato in-aria-pressed:text-tomato"
+                />
+              }
+            />
+            <FullscreenButton
+              icon={<Icon name="fullscreen" size={20} />}
+              compactIcon={<Icon name="fullscreen" size={22} />}
+            />
+            <ShareIconButton
+              title={game.title}
+              slug={game.slug}
+              icon={<Icon name="share" size={20} />}
+              doneIcon={<Icon name="check" size={20} />}
+            />
           </GameTopBar>
           <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(280px,340px)] lg:grid-rows-[auto_auto_1fr] lg:gap-x-7">
             <div className="lg:col-start-1">
@@ -64,6 +85,8 @@ export function GameView({
                 game={game}
                 look={lookOf(game.categories[0]?.slug)}
                 picks={picks}
+                sidewaysIcon={<Icon name="phone" size={22} className="shrink-0 rotate-90" />}
+                exitFullscreenIcon={<Icon name="exitFullscreen" size={20} />}
               />
             </div>
             <div className="lg:col-start-1">
@@ -106,7 +129,7 @@ export function GameView({
             </section>
           ) : null}
           <AboutGame game={game} />
-          <BackToGame />
+          <BackToGame icon={<Icon name="back" size={20} className="rotate-90" />} />
           <RememberGame game={game} />
         </main>
       </ReportProvider>

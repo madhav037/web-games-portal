@@ -1,4 +1,4 @@
-import { ApiError } from '@wgp/api-contract';
+import { ApiError } from '@wgp/api-contract/api-error';
 import {
   type AdminApiClient,
   createAdminApiClient,

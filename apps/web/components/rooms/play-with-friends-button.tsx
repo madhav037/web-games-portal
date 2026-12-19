@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { inviteHash, rememberAfterSignIn } from '../../lib/after-sign-in';
 import { roomsApi } from '../../lib/rooms-api';
-import { roomPath } from '../../lib/seo';
+import { roomPath } from '../../lib/room-path';
 import { useSignedIn } from '../../lib/use-signed-in';
 import { useSignInSheet } from '../account/use-sign-in-sheet';
 import { Button } from '../ui/button';

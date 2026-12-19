@@ -10,7 +10,7 @@ import { roomChatApi } from '../../lib/room-chat-api';
 import { mutedIn, roomMutes, toggleMute } from '../../lib/room-mutes';
 import { roomsApi } from '../../lib/rooms-api';
 import { deviceStorage } from '../../lib/device-list';
-import { roomPath } from '../../lib/seo';
+import { roomPath } from '../../lib/room-path';
 import { useDeviceList } from '../../lib/use-device-list';
 import { useSignedIn } from '../../lib/use-signed-in';
 import { useSignInSheet } from '../account/use-sign-in-sheet';

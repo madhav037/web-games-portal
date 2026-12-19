@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { iconNames } from '../components/ui/icon';
+import { categoryIconNames } from '../components/ui/category-icon';
 import { listCategoriesOrNone } from './categories';
 import { categoryLooks } from './category-looks';
 import { tokenColour, tokenStylesheet } from './tokens';
@@ -49,9 +49,9 @@ describe('the Category registry', () => {
   });
 
   it.each(Object.entries(categoryLooks))(
-    'gives %s an icon the Icon component knows',
+    'gives %s an icon the CategoryIcon component knows',
     (_slug, { icon }) => {
-      expect(iconNames).toContain(icon);
+      expect(categoryIconNames).toContain(icon);
     },
   );
 });

@@ -1,13 +1,12 @@
 'use client';
 
 import type { GameDetail, SimilarGame } from '@wgp/api-contract';
-import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
 import type { CategoryLook } from '../../lib/category-looks';
 import { Button } from '../ui/button';
-import { Icon } from '../ui/icon';
 import { useGameSession } from './game-session';
 import { usePlayEvents } from './use-play-events';
-import { QuickPicks } from './quick-picks';
+import { LazyQuickPicks } from './lazy-quick-picks';
 import { TellUs } from './report-problem';
 import type { WhatNextSheet } from './what-next-sheet';
 
@@ -25,10 +24,16 @@ function firstSentence(text: string | null): string | null {
   return sentence.trim();
 }
 
-function SidewaysHint({ onPlayFullscreen }: { onPlayFullscreen: () => void }) {
+function SidewaysHint({
+  icon,
+  onPlayFullscreen,
+}: {
+  icon: ReactNode;
+  onPlayFullscreen: () => void;
+}) {
   return (
     <div className="hidden items-center gap-2 rounded-md bg-white py-1.5 pr-1.5 pl-2.5 text-left text-on-brand max-md:portrait:flex">
-      <Icon name="phone" size={22} className="shrink-0 rotate-90" />
+      {icon}
       <span className="flex-1 text-xs font-extrabold">Turn your phone sideways</span>
       <Button variant="ink" onClick={onPlayFullscreen}>
         Play fullscreen
@@ -41,10 +46,14 @@ export function GameStage({
   game,
   look,
   picks,
+  sidewaysIcon,
+  exitFullscreenIcon,
 }: {
   game: GameDetail;
   look: CategoryLook;
   picks: SimilarGame[];
+  sidewaysIcon: ReactNode;
+  exitFullscreenIcon: ReactNode;
 }) {
   const { stage, landscape, fullscreen, exitFullscreen, enterFullscreen, onFullscreenExit } =
     useGameSession();
@@ -130,7 +139,7 @@ export function GameStage({
             ) : null}
             {landscape ? (
               <div className="absolute inset-x-2.5 bottom-2.5">
-                <SidewaysHint onPlayFullscreen={enterFullscreen} />
+                <SidewaysHint icon={sidewaysIcon} onPlayFullscreen={enterFullscreen} />
               </div>
             ) : null}
           </div>
@@ -144,7 +153,7 @@ export function GameStage({
             <p className="mt-0.5 mb-2 text-xs font-bold md:mb-3.5 md:text-base">
               {game.title} keeps loading in the background.
             </p>
-            <QuickPicks picks={picks} />
+            <LazyQuickPicks picks={picks} />
             <TellUs />
           </div>
         ) : null}
@@ -152,7 +161,7 @@ export function GameStage({
         {fullscreen !== 'off' ? (
           <div className="absolute top-2.5 right-2.5 z-10">
             <Button variant="ink" onClick={exitFullscreen}>
-              <Icon name="exitFullscreen" size={20} />
+              {exitFullscreenIcon}
               Exit fullscreen
             </Button>
           </div>
@@ -161,7 +170,7 @@ export function GameStage({
 
       {landscape && !loading && fullscreen === 'off' ? (
         <div className="mt-2.5 md:hidden">
-          <SidewaysHint onPlayFullscreen={enterFullscreen} />
+          <SidewaysHint icon={sidewaysIcon} onPlayFullscreen={enterFullscreen} />
         </div>
       ) : null}
 

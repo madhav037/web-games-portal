@@ -1405,14 +1405,26 @@ describe('feed-sync job', () => {
   describe("calling web's revalidate endpoint", () => {
     const revalidateSecret = 'test-revalidate-secret-0123456789abcdef';
     const web = createServer((request, response) => {
-      webCalls.push({
-        method: request.method,
-        url: request.url,
-        authorization: request.headers.authorization,
+      let body = '';
+      request.on('data', (chunk: Buffer) => (body += chunk.toString()));
+      request.on('end', () => {
+        webCalls.push({
+          method: request.method,
+          url: request.url,
+          authorization: request.headers.authorization,
+          contentType: request.headers['content-type'],
+          body: body ? (JSON.parse(body) as unknown) : undefined,
+        });
+        response.writeHead(webStatus).end();
       });
-      response.writeHead(webStatus).end();
     });
-    let webCalls: { method?: string; url?: string; authorization?: string }[];
+    let webCalls: {
+      method?: string;
+      url?: string;
+      authorization?: string;
+      contentType?: string;
+      body?: unknown;
+    }[];
     let webStatus: number;
     let stdout: MockInstance<typeof process.stdout.write>;
 
@@ -1450,8 +1462,33 @@ describe('feed-sync job', () => {
               method: 'POST',
               url: '/api/revalidate',
               authorization: `Bearer ${revalidateSecret}`,
+              contentType: 'application/json',
+              body: { leftGameSlugs: [] },
             },
           ]),
+        { timeout: 10_000, interval: 100 },
+      );
+    }, 15_000);
+
+    it('names exactly the Games that are no longer active in leftGameSlugs', async () => {
+      await syncFeed('Playgama');
+      await vi.waitFor(() => expect(webCalls).toHaveLength(1), { timeout: 10_000, interval: 100 });
+      await prisma.game.update({
+        where: { slug: 'master-chess' },
+        data: { status: 'hidden', hiddenReason: 'manual' },
+      });
+      await prisma.game.update({ where: { slug: 'backgammon' }, data: { status: 'broken' } });
+
+      await jobQueue.add('cache-purge', {
+        version: 1,
+        gameSlugs: ['backgammon', 'golf-orbit', 'master-chess', 'no-such-game'],
+      });
+
+      await vi.waitFor(
+        () =>
+          expect(webCalls[1]?.body).toEqual({
+            leftGameSlugs: ['backgammon', 'master-chess', 'no-such-game'],
+          }),
         { timeout: 10_000, interval: 100 },
       );
     }, 15_000);

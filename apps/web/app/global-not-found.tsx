@@ -4,6 +4,8 @@ import { siteMetadata } from '../lib/seo';
 import { notFoundTitle, siteName } from '../lib/site';
 import RootLayout from './layout';
 
+export const dynamic = 'force-dynamic';
+
 export function generateMetadata(): Metadata {
   return {
     ...siteMetadata(),

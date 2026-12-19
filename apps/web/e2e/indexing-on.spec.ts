@@ -6,7 +6,7 @@ import { apiBaseUrl } from './site';
 
 test.beforeEach(blockGameHosts);
 
-test('robots.txt lets every crawler in but admin and rooms, and names the AI search crawlers', async ({
+test('robots.txt lets every crawler in but the admin pages, Surprise me and rooms, and names the AI search crawlers', async ({
   request,
 }) => {
   const robots = await (await request.get('/robots.txt')).text();
@@ -14,8 +14,10 @@ test('robots.txt lets every crawler in but admin and rooms, and names the AI sea
   expect(robots).toMatch(/User-Agent: \*\s+Allow: \//);
   expect(robots.match(/^Disallow: .*$/gm)).toEqual([
     'Disallow: /admin',
+    'Disallow: /surprise',
     'Disallow: /r/',
     'Disallow: /admin',
+    'Disallow: /surprise',
     'Disallow: /r/',
   ]);
   for (const crawler of [

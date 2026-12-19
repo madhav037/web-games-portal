@@ -6,18 +6,26 @@ const optionalTimeoutMs = 3000;
 
 export const catalogTag = 'catalog';
 
-export function cachedClientOptions(signal = AbortSignal.timeout(defaultTimeoutMs)) {
+export function gameTag(slug: string): string {
+  return `game:${slug}`;
+}
+
+export function cachedClientOptions(
+  signal = AbortSignal.timeout(defaultTimeoutMs),
+  tags: string[] = [],
+) {
   const revalidate = readCatalogRevalidateSeconds(process.env.CATALOG_REVALIDATE_SECONDS);
   return {
     baseUrl: readApiBaseUrl(process.env.API_BASE_URL),
     signal,
     // shortcut: during an outage each stale read retries in the background with no back-off (about 11 calls per home view), fine at Month 1 traffic, add a back-off or circuit breaker when traffic grows or the hosting decision (T9/T16) lands
-    fetch: (request: Request) => fetch(request, { next: { revalidate, tags: [catalogTag] } }),
+    fetch: (request: Request) =>
+      fetch(request, { next: { revalidate, tags: [catalogTag, ...tags] } }),
   };
 }
 
-export function apiClient(signal?: AbortSignal): ApiClient {
-  return createApiClient(cachedClientOptions(signal));
+export function apiClient(signal?: AbortSignal, tags: string[] = []): ApiClient {
+  return createApiClient(cachedClientOptions(signal, tags));
 }
 
 export function uncachedApiClient(signal = AbortSignal.timeout(defaultTimeoutMs)): ApiClient {

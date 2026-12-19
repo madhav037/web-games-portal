@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { inviteHash } from '../../lib/after-sign-in';
-import { roomPath } from '../../lib/seo';
+import { roomPath } from '../../lib/room-path';
 import { Button } from '../ui/button';
 import { Icon } from '../ui/icon';
 import { closeSheet, Sheet } from '../ui/sheet';
