@@ -37,14 +37,14 @@ import { useSignInSheet } from '../account/use-sign-in-sheet';
 import { Button } from '../ui/button';
 import { Field, fieldClassName } from '../ui/field';
 import { ChatAccessNotice, chatAccessTitle } from './chat-access-notice';
-import { ChatSurface } from './chat-surface';
+import { ChatSurface, useChatSurface } from './chat-surface';
 import { InviteSheet } from './invite-sheet';
 import { OpeningRoom, PanelFrame } from './panel-frame';
 import { PlayWithFriendsButton } from './play-with-friends-button';
 import { ReportView, type ReportTarget } from './report-view';
 import { type Departure, RoomChat } from './room-chat';
 import { roomPanelMarker } from './room-panel-marker';
-import { VoiceBlock } from './voice-block';
+import { VoiceBar } from './voice-bar';
 
 const roomCapacity = 8;
 
@@ -346,6 +346,7 @@ function Room({
   const hidden = useMemo(() => new Set([...muted, ...blocked]), [muted, blocked]);
   const tabsId = useId();
   const me = room.members.find((member) => member.you)?.memberId;
+  const openChat = useChatSurface()?.openChat;
 
   const setBlock = async (memberId: string, block: boolean) => {
     try {
@@ -359,92 +360,95 @@ function Room({
   };
 
   return (
-    <PanelFrame
-      title={
-        reporting
-          ? `Report ${reporting.chatName}${reporting.message ? '’s message' : ''}`
-          : 'Room chat'
-      }
-      subtitle={reporting ? undefined : `${room.members.length} of ${roomCapacity} in this room`}
-      marker={roomPanelMarker}
-      action={
-        reporting ? (
-          <Button
-            variant="icon"
-            tone="outline"
-            aria-label="Back to chat"
-            onClick={() => setReporting(undefined)}
-          >
-            <ArrowLeft size={20} strokeWidth={2.5} aria-hidden="true" />
-          </Button>
-        ) : null
-      }
-    >
+    <>
       {room.voiceEnabled ? (
-        <div hidden={reporting !== undefined}>
-          <VoiceBlock
-            code={code}
-            room={room}
-            link={link}
-            me={me}
-            muted={hidden}
-            onReport={(memberId, chatName) => setReporting({ memberId, chatName, inVoice: true })}
-            onSuspended={() => onDeparted('member-left')}
-          />
-        </div>
-      ) : null}
-      {reporting ? (
-        <ReportView
-          key={reporting.message?.id ?? reporting.memberId}
-          code={code}
-          target={reporting}
-          blocked={blocked.has(reporting.memberId)}
-          onBlock={() => setBlock(reporting.memberId, true)}
-          onDone={() => setReporting(undefined)}
-        />
-      ) : (
-        <RoomTabs id={tabsId} tab={tab} count={room.members.length} onPick={setTab} />
-      )}
-      <div
-        id={`${tabsId}-friends`}
-        role="tabpanel"
-        aria-labelledby={`${tabsId}-friends-tab`}
-        hidden={tab !== 'friends' || reporting !== undefined}
-        className="grid gap-3.5"
-      >
-        <MemberList
+        <VoiceBar
           code={code}
           room={room}
-          muted={muted}
-          onMembersChanged={onMembersChanged}
-          onBlock={setBlock}
-          onReport={(member) => {
-            setTab('chat');
-            setReporting(member);
-          }}
-          onLeft={() => onDeparted('member-left')}
-        />
-      </div>
-      <div
-        id={`${tabsId}-chat`}
-        role="tabpanel"
-        aria-labelledby={`${tabsId}-chat-tab`}
-        hidden={tab !== 'chat' || reporting !== undefined}
-        className="grid gap-3.5"
-      >
-        <RoomChat
-          code={code}
+          link={link}
           me={me}
           muted={hidden}
-          link={link}
-          onMembersChanged={onMembersChanged}
-          onDeparted={onDeparted}
-          onReport={(message) =>
-            setReporting({ memberId: message.memberId, chatName: message.chatName, message })
-          }
+          onReport={(memberId, chatName) => {
+            setReporting({ memberId, chatName, inVoice: true });
+            openChat?.();
+          }}
+          onSuspended={() => onDeparted('member-left')}
         />
-      </div>
-    </PanelFrame>
+      ) : null}
+      <PanelFrame
+        title={
+          reporting
+            ? `Report ${reporting.chatName}${reporting.message ? '’s message' : ''}`
+            : 'Room chat'
+        }
+        subtitle={reporting ? undefined : `${room.members.length} of ${roomCapacity} in this room`}
+        marker={roomPanelMarker}
+        action={
+          reporting ? (
+            <Button
+              variant="icon"
+              tone="outline"
+              aria-label="Back to chat"
+              onClick={() => setReporting(undefined)}
+            >
+              <ArrowLeft size={20} strokeWidth={2.5} aria-hidden="true" />
+            </Button>
+          ) : null
+        }
+      >
+        {reporting ? (
+          <ReportView
+            key={reporting.message?.id ?? reporting.memberId}
+            code={code}
+            target={reporting}
+            blocked={blocked.has(reporting.memberId)}
+            onBlock={() => setBlock(reporting.memberId, true)}
+            onDone={() => setReporting(undefined)}
+          />
+        ) : (
+          <RoomTabs id={tabsId} tab={tab} count={room.members.length} onPick={setTab} />
+        )}
+        <div
+          id={`${tabsId}-friends`}
+          role="tabpanel"
+          aria-labelledby={`${tabsId}-friends-tab`}
+          hidden={tab !== 'friends' || reporting !== undefined}
+          className="grid gap-3.5"
+        >
+          <MemberList
+            code={code}
+            room={room}
+            muted={muted}
+            onMembersChanged={onMembersChanged}
+            onBlock={setBlock}
+            onReport={(member) => {
+              setTab('chat');
+              setReporting(member);
+            }}
+            onLeft={() => onDeparted('member-left')}
+          />
+        </div>
+        <div
+          id={`${tabsId}-chat`}
+          role="tabpanel"
+          aria-labelledby={`${tabsId}-chat-tab`}
+          hidden={tab !== 'chat' || reporting !== undefined}
+          className="grid gap-3.5"
+        >
+          <RoomChat
+            code={code}
+            me={me}
+            muted={hidden}
+            link={link}
+            onMembersChanged={onMembersChanged}
+            onDeparted={onDeparted}
+            onReport={(message) =>
+              setReporting({ memberId: message.memberId, chatName: message.chatName, message })
+            }
+          />
+        </div>
+      </PanelFrame>
+    </>
   );
 }
 
