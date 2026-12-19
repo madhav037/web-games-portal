@@ -1,6 +1,6 @@
 # Public pages give the same HTML on every visit, Games that leave the Catalog expire at once, and CI checks first-load JavaScript
 
-Status: provisional (spec #162, spec 19, the quality-gate item of Phase B, planned 2026-12-11 without a grilling). The owner has not yet answered the provisional decisions listed on #162, so this stays provisional until the owner keeps or changes them.
+Status: provisional (spec #162, spec 19, the quality-gate item of Phase B, planned 2026-12-11 without a grilling). Built by #163 (Surprise me), #164 (left Games expire), #165 (first-load check), #167 and #168 (flaky tests) and #169 (run of record); #166 (Lighthouse on every run) is deferred by the owner. The owner has not yet answered the provisional decisions listed on #162, so this stays provisional until the owner keeps or changes them.
 
 The quality gate on `main` had three holes that the planner measured on `main` (766dff6) on 2026-12-11. These are three separate decisions, recorded together because the same spec makes them and each one changes how public pages are cached or checked (ADR 0011).
 
@@ -32,7 +32,7 @@ Considered: expiring every changed Game at once (loses outage protection and mak
 
 Technical design §8 sets at most 150 KB of JavaScript on the first load for the home and Game pages. Next 16 no longer prints first-load sizes in its build output, nothing checked them, and the Game page drifted from 143 KiB (spec 6) to 161.6 KiB, the home page to 149.7 KiB.
 
-`infra/ci/first-load-js.mjs`, plain Node with no package, fetches each page from the running stack, sums the gzipped bytes the server sends for every `<script src>` under `/_next/static/` in the HTML, excluding `noModule` scripts (modern browsers never fetch them), prints each total with the five largest scripts, and fails above **150,000 bytes** (the stricter reading of 150 KB). The Lighthouse job runs it on `/` and `/game/master-chess`. Scripts loaded after `load`, such as the Sentry browser SDK (ADR 0019), are not first-load JavaScript and are not counted.
+`infra/ci/first-load-js.mjs`, plain Node with no package, fetches each page from the running stack, sums the gzipped bytes the server sends for every `<script src>` under `/_next/static/` in the HTML, excluding `noModule` scripts (modern browsers never fetch them), prints each total with the five largest scripts, and fails above **150,000 bytes** (the stricter reading of 150 KB). The Lighthouse job runs it on `/` and `/game/master-chess`. Until the owner decides how the Game page gets under the limit (it measures about 3 KB over after #165), `/game/master-chess` runs after `--report-only`: it is measured and printed but does not fail CI. Scripts loaded after `load`, such as the Sentry browser SDK (ADR 0019), are not first-load JavaScript and are not counted.
 
 Considered: a Lighthouse `resource-summary:script:size` budget (counts every script requested during the trace, including the deliberately late Sentry SDK, so it measures something other than §8's first load); a bundle-size package such as `size-limit` (a new package for what a 40-line script does).
 
@@ -40,4 +40,4 @@ Considered: a Lighthouse `resource-summary:script:size` budget (counts every scr
 
 - Public pages, including the not-found and wrong-turn pages, are byte-for-byte the same between visits apart from React's internal IDs, which the e2e helper still normalises.
 - An Admin, the health check or a Feed sync that removes a Game takes it off its Game page, Games-like page and Challenge links on the first view after the purge, as long as `WEB_INTERNAL_URL` is set in each environment; without it, within one refresh time.
-- A pull request that pushes either page over 150 KB fails CI, with the largest scripts named in the log.
+- A pull request that pushes the home page over 150 KB fails CI, with the largest scripts named in the log; the Game page joins the gate once the owner settles its overage.

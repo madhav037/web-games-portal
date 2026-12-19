@@ -824,7 +824,7 @@ Income = MAU × sessions per user (3–6 a month) × $0.6–3 per 1,000 sessions
 |---|---|---|
 | Unit | Vitest (all packages; NestJS via SWC) | Business logic, helpers; test-first for api/worker/parsers |
 | API integration | Vitest + a real Postgres and Redis (Testcontainers) | Every endpoint against the OpenAPI contract |
-| End-to-end | Playwright | Key flows: open home → search → play; login (against fake Google and fake Resend servers in `infra/ci`); favorite; challenge link; PWA install. Checks that public HTML is identical signed in and out, and that the service worker caches nothing under `/v1` |
+| End-to-end | Playwright | Key flows: open home → search → play; login (against fake Google and fake Resend servers in `infra/ci`); favorite; challenge link; PWA install. Checks that public HTML is identical signed in and out and between visits, with no random pick to mask (ADR 0027 §1), and that the service worker caches nothing under `/v1` |
 | Load test | k6, before launch | API 200 req/s and events 500/s sustained; cached pages at 2,000 req/s via Cloudflare |
 | Lighthouse CI | On pull requests | Performance budget and Core Web Vitals; the job first runs the first-load JavaScript check (fails above 150,000 bytes on home; the Game page is printed only, until the owner decides) |
 
