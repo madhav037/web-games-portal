@@ -261,6 +261,7 @@ test.describe('card actions', () => {
       card(page, game.title).getByRole('button', { name: `Play ${game.title}` }),
     ).toBeInViewport();
     await play(page, game.title);
+    await page.mouse.move(0, 0);
     return game;
   }
 
