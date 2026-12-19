@@ -54,11 +54,24 @@ export class UserBlocks {
     return new Set(rows.map((row) => row.blockedUserId));
   }
 
-  block(userId: string, memberId: string): Promise<void> {
+  async blockedEitherWayAmong(userId: string, memberIds: string[]): Promise<Set<string>> {
+    const rows = await this.prisma.userBlock.findMany({
+      where: {
+        OR: [
+          { userId, blockedUserId: { in: memberIds } },
+          { blockedUserId: userId, userId: { in: memberIds } },
+        ],
+      },
+      select: { userId: true, blockedUserId: true },
+    });
+    return new Set(rows.map((row) => (row.userId === userId ? row.blockedUserId : row.userId)));
+  }
+
+  block(userId: string, memberId: string): Promise<boolean> {
     return this.blockAccount(userId, memberId, true);
   }
 
-  blockLinkSender(userId: string, senderId: string): Promise<void> {
+  blockLinkSender(userId: string, senderId: string): Promise<boolean> {
     return this.blockAccount(userId, senderId, false);
   }
 
@@ -78,7 +91,11 @@ export class UserBlocks {
     return count > 0;
   }
 
-  private async blockAccount(userId: string, memberId: string, needsContact: boolean) {
+  private async blockAccount(
+    userId: string,
+    memberId: string,
+    needsContact: boolean,
+  ): Promise<boolean> {
     if (memberId === userId) {
       throw new AppError('VALIDATION_FAILED', 'You cannot block yourself', [
         { field: 'memberId', message: 'memberId must not be you' },
@@ -100,10 +117,10 @@ export class UserBlocks {
       await tx.userBlock.create({ data: { userId, blockedUserId: memberId } });
       return { wereFriends };
     });
-    if (!outcome) return;
+    if (!outcome) return false;
     this.logger.log({ event: 'room-action', userId, action: 'block' });
     await this.dropInvitesBetween(userId, memberId);
-    if (!outcome.wereFriends) return;
+    if (!outcome.wereFriends) return true;
     for (const [to, gone] of [
       [userId, memberId],
       [memberId, userId],
@@ -115,6 +132,7 @@ export class UserBlocks {
         friendId: gone,
       });
     }
+    return true;
   }
 
   private async sharedRoom(tx: Prisma.TransactionClient, userId: string, memberId: string) {
@@ -140,10 +158,11 @@ export class UserBlocks {
     }
   }
 
-  async unblock(userId: string, memberId: string): Promise<void> {
+  async unblock(userId: string, memberId: string): Promise<boolean> {
     const { count } = await this.prisma.userBlock.deleteMany({
       where: { userId, blockedUserId: memberId },
     });
     if (count > 0) this.logger.log({ event: 'room-action', userId, action: 'unblock' });
+    return count > 0;
   }
 }

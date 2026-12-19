@@ -7,7 +7,8 @@ import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { arrivedFromOthers, mergeMessages, messagesSince } from '../../lib/chat-messages';
 import { roomChatApi } from '../../lib/room-chat-api';
 import type { UserEvent } from '../../lib/friend-presence';
-import { openRoomSocket } from '../../lib/room-socket';
+import type { RoomLink } from '../../lib/room-link';
+import { openRoomSocket, type RoomSocket } from '../../lib/room-socket';
 import { Button } from '../ui/button';
 import { fieldClassName } from '../ui/field';
 import { bubbleClassName, ChatNotice } from './chat-parts';
@@ -24,6 +25,7 @@ export function RoomChat({
   code,
   me,
   muted,
+  link,
   onMembersChanged,
   onDeparted,
   onReport,
@@ -31,6 +33,7 @@ export function RoomChat({
 }: {
   code: string;
   me: string | undefined;
+  link: RoomLink;
   muted: ReadonlySet<string>;
   onMembersChanged: () => void;
   onDeparted: (how: Departure) => void;
@@ -72,7 +75,7 @@ export function RoomChat({
 
   useEffect(() => {
     const api = roomChatApi();
-    let close: (() => void) | undefined;
+    let socket: RoomSocket | undefined;
     let closed = false;
     let connectedOnce = false;
     const take = (incoming: ChatMessage[]) => setMessages((held) => mergeMessages(held, incoming));
@@ -86,14 +89,20 @@ export function RoomChat({
     );
     openRoomSocket(api, code, {
       onConnect: () => {
+        if (connectedOnce) link.deliver({ connection: 'back' });
         connectedOnce = true;
         setReconnecting(false);
         void catchUp();
         handlers.current.account?.onConnect();
       },
       onUserEvent: (event) => handlers.current.account?.onEvent(event),
-      onDisconnect: () => setReconnecting(connectedOnce),
+      onDisconnect: () => {
+        if (connectedOnce) link.deliver({ connection: 'lost' });
+        setReconnecting(connectedOnce);
+      },
+      onSignal: (signal) => link.deliver({ signal }),
       onEvent: (event) => {
+        link.deliver({ event });
         if (event.type === 'message') return take([event.message]);
         if (event.type === 'message-hidden') {
           return setMessages((held) => held.filter((message) => message.id !== event.messageId));
@@ -108,14 +117,19 @@ export function RoomChat({
         refresh();
       },
     }).then(
-      (opened) => (closed ? opened() : (close = opened)),
+      (opened) => {
+        if (closed) return opened.close();
+        socket = opened;
+        link.attach(opened.sendSignal);
+      },
       () => setReconnecting(true),
     );
     return () => {
       closed = true;
-      close?.();
+      link.attach(undefined);
+      socket?.close();
     };
-  }, [code]);
+  }, [code, link]);
 
   return (
     <>

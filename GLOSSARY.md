@@ -193,11 +193,11 @@ The name an Account shows to other Members, picked the first time it joins a Fri
 _Avoid_: Username, nickname, display name, handle
 
 **Mute**:
-Hiding one Member's messages for yourself only, kept in your browser. The Member is not told and nothing changes for anyone else.
-_Avoid_: Block (that hides messages both ways, in every room), ignore, silence
+Hiding one Member's messages, and silencing their Voice, for yourself only, kept in your browser. The Member is not told and nothing changes for anyone else.
+_Avoid_: Block (that hides messages both ways, in every room), Mic off (that stops your own microphone), ignore, silence
 
 **Block**:
-Stopping messages between your Account and another Account in every Friend room, both ways: neither sees the other's messages from then on. A Block also ends a friendship between the two, stops a Friend link working between them and drops any Room invite between them; it can be made from a room, from a Friend's row on the Friends screen, or by declining a Friend link. The blocked Account is not told and sees the same as a removal, and either can still join a room. Undone from the member list or the account page; undoing it does not bring the friendship back.
+Stopping messages between your Account and another Account in every Friend room, both ways: neither sees the other's messages, and the two never hear each other in Voice, from then on. A Block also ends a friendship between the two, stops a Friend link working between them and drops any Room invite between them; it can be made from a room, from a Friend's row on the Friends screen, or by declining a Friend link. The blocked Account is not told and sees the same as a removal, and either can still join a room. Undone from the member list or the account page; undoing it does not bring the friendship back.
 _Avoid_: Mute (that hides one Member for you, in one room, in this browser), ban, ignore
 
 **Chat report**:
@@ -209,8 +209,20 @@ An Admin's decision that a Chat report was right. It hides the reported messages
 _Avoid_: Warning, point, ban
 
 **Chat access**:
-Whether an Account may create, join and chat in Friend rooms, make or accept a Friend link, and send or receive a Room invite: normal, paused until a set time, or removed until an Admin restores it. Losing it never stops the Account playing Games, and it keeps its Friends, can remove or block them, and still shows its Presence.
+Whether an Account may create, join, chat and talk in Voice in Friend rooms, make or accept a Friend link, and send or receive a Room invite: normal, paused until a set time, or removed until an Admin restores it. Losing it never stops the Account playing Games, and it keeps its Friends, can remove or block them, and still shows its Presence.
 _Avoid_: Chat ban, mute, suspension (in UI copy say "chat is paused")
+
+**Voice**:
+Talking out loud with other Members of a Friend room, beside the text chat. Each Member turns it on for themselves by tapping Join voice; the microphone is never on by default. Up to 4 Members can be in Voice at once. Audio goes between the Members' browsers, through a TURN relay when they cannot reach each other directly, and is never recorded or stored.
+_Avoid_: Call, voice channel, voice chat room, VC
+
+**Mic off**:
+Turning your own microphone off while staying in Voice: you still hear the others, and they see that your mic is off. Tapping it again turns the microphone back on.
+_Avoid_: Mute (that hides and silences another Member for you), deafen
+
+**TURN relay**:
+A server that passes Voice audio between two Members whose browsers cannot connect directly, for example behind a strict school or office network. It forwards encrypted audio it cannot read and keeps none of it.
+_Avoid_: Media server, SFU, voice server, proxy
 
 ### Trust and legal
 

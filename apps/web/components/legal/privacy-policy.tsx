@@ -309,6 +309,29 @@ const sections: LegalSection[] = [
     ),
   },
   {
+    id: 'voice',
+    title: 'Voice in friend rooms',
+    body: (
+      <>
+        <p>
+          In a friend room you can tap Join voice to talk with up to 3 friends. Your microphone is
+          only used after you tap Join voice and allow it, and you can turn it off or leave at any
+          time.
+        </p>
+        <p>
+          Voice is never recorded or stored. Audio goes straight from your browser to your
+          friends&apos; browsers, encrypted, and never through our servers. We keep only your place
+          in Voice, for 45 seconds at a time while you stay in it, so the room knows who is talking.
+        </p>
+        <p>
+          To connect directly, the people in Voice with you can see your IP address, unless we relay
+          all Voice through a relay service. A relay service passes on audio it cannot read, and
+          sees IP addresses as any network does.
+        </p>
+      </>
+    ),
+  },
+  {
     id: 'reports',
     title: 'Reports',
     body: (
@@ -382,6 +405,7 @@ const sections: LegalSection[] = [
           <li>Friend links: until used, or deleted the night after they stop working.</li>
           <li>Friends: until either of you removes the other or deletes your Account.</li>
           <li>Presence: at most 10 minutes, in memory only.</li>
+          <li>Voice: never recorded; your place in Voice lasts 45 seconds unless renewed.</li>
           <li>Your Account: until you delete it.</li>
         </ul>
         <p>

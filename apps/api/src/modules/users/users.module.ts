@@ -6,6 +6,7 @@ import { FriendErasure } from '../friends/friend-erasure.js';
 import { RatingTotals } from '../ratings/rating-totals.js';
 import { RealtimeChannel } from '../rooms/realtime-channel.js';
 import { RoomDepartures } from '../rooms/room-departures.js';
+import { VoiceSeats } from '../rooms/voice-seats.js';
 import { ChatAccessService } from './chat-access.service.js';
 import { UserBlocks } from './user-blocks.service.js';
 import { UsersService } from './users.service.js';
@@ -20,9 +21,17 @@ import { UsersService } from './users.service.js';
     RealtimeChannel,
     RoomDepartures,
     FriendErasure,
+    VoiceSeats,
     prismaProvider,
     redisProvider,
   ],
-  exports: [UsersService, UserBlocks, ChatAccessService, RealtimeChannel, RoomDepartures],
+  exports: [
+    UsersService,
+    UserBlocks,
+    ChatAccessService,
+    RealtimeChannel,
+    RoomDepartures,
+    VoiceSeats,
+  ],
 })
 export class UsersModule {}

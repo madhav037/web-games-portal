@@ -15,10 +15,14 @@ import { Server } from 'socket.io';
 import type { Env } from './env.js';
 import {
   departedMember,
+  type PeerChange,
+  voicePeerChange,
   hiddenFrom,
   parseGrant,
   parseRoomEvent,
   parseUserEvent,
+  parseVoiceSignal,
+  privateTo,
   roomEventsChannel,
   type TicketGrant,
   ticketKey,
@@ -31,6 +35,34 @@ export interface Realtime {
 }
 
 const context = 'Realtime';
+const signalLimit = 60;
+const signalWindowMs = 10_000;
+
+interface SocketGrant extends TicketGrant {
+  voicePeers: Set<string>;
+  signalTimes: number[];
+}
+
+const memberRoom = (roomId: string, userId: string) => `member:${roomId}:${userId}`;
+
+function withinSignalLimit(grant: SocketGrant, now: number): boolean {
+  while (grant.signalTimes.length > 0 && (grant.signalTimes[0] ?? now) <= now - signalWindowMs) {
+    grant.signalTimes.shift();
+  }
+  if (grant.signalTimes.length >= signalLimit) return false;
+  grant.signalTimes.push(now);
+  return true;
+}
+
+function updatePeers(grant: SocketGrant, change: PeerChange): void {
+  if (change.memberId === grant.userId) {
+    grant.voicePeers = new Set(change.kind === 'left' ? [] : change.peers);
+  } else if (change.kind !== 'left' && change.peers.includes(grant.userId)) {
+    grant.voicePeers.add(change.memberId);
+  } else if (change.kind !== 'joined') {
+    grant.voicePeers.delete(change.memberId);
+  }
+}
 
 export async function startRealtime(
   env: Env,
@@ -87,7 +119,7 @@ export async function startRealtime(
       (raw) => {
         const grant = parseGrant(raw);
         if (!grant) return refuse();
-        socket.data = grant;
+        socket.data = { ...grant, voicePeers: new Set(), signalTimes: [] } satisfies SocketGrant;
         next();
       },
       () => refuse(),
@@ -95,11 +127,31 @@ export async function startRealtime(
   });
 
   io.on('connection', (socket) => {
-    const { roomId, userId } = socket.data as TicketGrant;
-    void socket.join(roomId ? [`room:${roomId}`, `user:${userId}`] : `user:${userId}`);
+    const grant = socket.data as SocketGrant;
+    const { roomId, userId } = grant;
+    void socket.join(
+      roomId ? [`room:${roomId}`, memberRoom(roomId, userId), `user:${userId}`] : `user:${userId}`,
+    );
     sockets.inc();
     logger.log({ event: 'realtime-join', userId, roomId }, context);
     socket.on('disconnect', () => sockets.dec());
+    socket.on('voice-signal', (raw: unknown) => {
+      const signal = parseVoiceSignal(raw);
+      if (
+        !roomId ||
+        !signal ||
+        !grant.voicePeers.has(signal.to) ||
+        !withinSignalLimit(grant, Date.now())
+      ) {
+        return;
+      }
+      io.to(memberRoom(roomId, signal.to)).emit('voice-signal', {
+        v: 1,
+        from: userId,
+        kind: signal.kind,
+        data: signal.data,
+      });
+    });
   });
 
   const relayToUsers = (raw: string) => {
@@ -118,6 +170,18 @@ export async function startRealtime(
     if (!event) return;
     relayed.inc({ type: event.type });
     const room = `room:${event.roomId}`;
+    const peerChange = voicePeerChange(event);
+    if (peerChange) {
+      for (const socket of io.sockets.sockets.values()) {
+        const grant = socket.data as SocketGrant;
+        if (grant.roomId === event.roomId) updatePeers(grant, peerChange);
+      }
+    }
+    const recipient = privateTo(event);
+    if (recipient) {
+      io.local.to(memberRoom(event.roomId, recipient)).emit('room-event', event);
+      return;
+    }
     const { relayed: forRoom, skipped } = hiddenFrom(event);
     io.local
       .to(room)

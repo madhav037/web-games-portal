@@ -15,6 +15,7 @@ import { SessionsService } from '../auth/sessions.service.js';
 import { signedInAccount } from '../auth/signed-in.js';
 import { type BlockedPlayer, blockLimit, UserBlocks } from '../users/user-blocks.service.js';
 import { BlockedPlayerList, BlockParams } from './room.dto.js';
+import { VoicePeers } from './voice-peers.js';
 
 const notSignedIn = { description: 'NOT_SIGNED_IN', type: ErrorResponse };
 
@@ -24,6 +25,7 @@ export class BlocksController {
   constructor(
     private readonly blocks: UserBlocks,
     private readonly sessions: SessionsService,
+    private readonly voicePeers: VoicePeers,
   ) {}
 
   @Get()
@@ -46,7 +48,7 @@ export class BlocksController {
   @Header('Cache-Control', 'private, no-store')
   @ApiNoContentResponse({
     description:
-      "Neither Account sees the other's messages in any room, a friendship between them ends as if removed, and Room invites between them are dropped; the blocked Account is not told. Blocking again changes nothing",
+      "Neither Account sees the other's messages or connects to the other in Voice in any room, a friendship between them ends as if removed, and Room invites between them are dropped; the blocked Account is not told. Blocking again changes nothing",
   })
   @ApiBadRequestResponse({
     description: 'VALIDATION_FAILED, also for blocking yourself',
@@ -72,7 +74,9 @@ export class BlocksController {
     @Res({ passthrough: true }) response: ServerResponse,
   ): Promise<void> {
     const { userId } = await signedInAccount(this.sessions, request, response);
-    await this.blocks.block(userId, memberId);
+    if (await this.blocks.block(userId, memberId)) {
+      await this.voicePeers.pairChanged(userId, memberId);
+    }
   }
 
   @Delete(':memberId')
@@ -87,6 +91,8 @@ export class BlocksController {
     @Res({ passthrough: true }) response: ServerResponse,
   ): Promise<void> {
     const { userId } = await signedInAccount(this.sessions, request, response);
-    await this.blocks.unblock(userId, memberId);
+    if (await this.blocks.unblock(userId, memberId)) {
+      await this.voicePeers.pairChanged(userId, memberId);
+    }
   }
 }

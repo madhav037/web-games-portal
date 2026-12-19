@@ -131,7 +131,7 @@ export function FriendsScreen() {
         updateList(({ friends }) => ({ friends: applyUserEvent(friends, event) }));
       },
     }).then(
-      (opened) => (closed ? opened() : (close = opened)),
+      (opened) => (closed ? opened.close() : (close = opened.close)),
       () => undefined,
     );
     return () => {

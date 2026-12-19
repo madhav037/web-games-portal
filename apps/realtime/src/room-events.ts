@@ -71,6 +71,52 @@ export function departedMember(event: RoomEvent): string | null {
   return departures.has(event.type) && typeof memberId === 'string' ? memberId : null;
 }
 
+export interface VoiceSignal {
+  v: 1;
+  to: string;
+  kind: 'offer' | 'answer' | 'candidate';
+  data: unknown;
+}
+
+export const signalMaxBytes = 16 * 1024;
+const signalKinds = new Set(['offer', 'answer', 'candidate']);
+
+export function parseVoiceSignal(value: unknown): VoiceSignal | null {
+  if (
+    !isRecord(value) ||
+    value.v !== 1 ||
+    typeof value.to !== 'string' ||
+    typeof value.kind !== 'string' ||
+    !signalKinds.has(value.kind)
+  ) {
+    return null;
+  }
+  const size = Buffer.byteLength(JSON.stringify(value.data ?? null));
+  return size > signalMaxBytes ? null : (value as unknown as VoiceSignal);
+}
+
+export type PeerChange =
+  | { kind: 'joined' | 'changed'; memberId: string; peers: string[] }
+  | { kind: 'left'; memberId: string };
+
+const peerListKinds = { 'voice-joined': 'joined', 'voice-peers-changed': 'changed' } as const;
+
+export function voicePeerChange(event: RoomEvent): PeerChange | null {
+  const { memberId, peers } = event as RoomEvent & { memberId?: unknown; peers?: unknown };
+  if (typeof memberId !== 'string') return null;
+  if (event.type === 'voice-left') return { kind: 'left', memberId };
+  const kind = peerListKinds[event.type as keyof typeof peerListKinds];
+  if (kind && Array.isArray(peers) && peers.every((peer) => typeof peer === 'string')) {
+    return { kind, memberId, peers };
+  }
+  return null;
+}
+
+export function privateTo(event: RoomEvent): string | null {
+  const { memberId } = event as RoomEvent & { memberId?: unknown };
+  return event.type === 'voice-peers-changed' && typeof memberId === 'string' ? memberId : null;
+}
+
 export function hiddenFrom(event: RoomEvent): { relayed: RoomEvent; skipped: string[] } {
   const { hiddenFrom: listed, ...relayed } = event as RoomEvent & { hiddenFrom?: unknown };
   const skipped =

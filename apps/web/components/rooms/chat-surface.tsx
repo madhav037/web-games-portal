@@ -1,7 +1,7 @@
 'use client';
 
 import type { ChatMessage } from '@wgp/api-contract/room-chat';
-import { MessageCircle } from 'lucide-react';
+import { MessageCircle, Mic, MicOff } from 'lucide-react';
 import {
   createContext,
   type CSSProperties,
@@ -10,6 +10,7 @@ import {
   use,
   useCallback,
   useEffect,
+  useEffectEvent,
   useId,
   useRef,
   useState,
@@ -18,16 +19,20 @@ import {
 import { createPortal } from 'react-dom';
 import { announcementFor } from '../../lib/chat-messages';
 import { useGameSession } from '../game/game-session';
-import { Button } from '../ui/button';
+import { Button, buttonClassName } from '../ui/button';
 import { Icon } from '../ui/icon';
 
 type Placement = 'column' | 'drawer' | 'fullscreen';
+
+export type VoiceControl = { micOff: boolean; toggleMic: () => void };
 
 type ChatSurface = {
   inDrawer: boolean;
   closeControl: ReactNode;
   noteArrived: (messages: ChatMessage[]) => void;
   announce: (text: string) => void;
+  openChat: () => void;
+  showVoice: (control: VoiceControl | undefined) => void;
 };
 
 const ChatSurfaceContext = createContext<ChatSurface | null>(null);
@@ -113,6 +118,7 @@ export function ChatSurface({ children }: { children: ReactNode }) {
   const drawerId = useId();
   const unreadId = useId();
   const underStage = useUnderStage(stage, placement === 'drawer' && open);
+  const [voice, showVoice] = useState<VoiceControl>();
 
   useEffect(() => {
     shown.current = open;
@@ -155,6 +161,20 @@ export function ChatSurface({ children }: { children: ReactNode }) {
     opener.current?.focus();
   };
 
+  const closeOnEscape = useEffectEvent((event: KeyboardEvent) => {
+    const target = event.target instanceof Node ? event.target : null;
+    if (event.key !== 'Escape') return;
+    if (target !== document.body && !drawer.current?.contains(target)) return;
+    event.stopPropagation();
+    closeChat();
+  });
+
+  useEffect(() => {
+    if (!open || placement === 'column') return;
+    document.addEventListener('keydown', closeOnEscape, true);
+    return () => document.removeEventListener('keydown', closeOnEscape, true);
+  }, [open, placement]);
+
   const toggle = {
     'aria-expanded': open,
     'aria-controls': drawerId,
@@ -171,29 +191,66 @@ export function ChatSurface({ children }: { children: ReactNode }) {
 
   return (
     <ChatSurfaceContext
-      value={{ inDrawer: placement !== 'column', closeControl, noteArrived, announce }}
+      value={{
+        inDrawer: placement !== 'column',
+        closeControl,
+        noteArrived,
+        announce,
+        openChat: () => {
+          if (!open) openChat();
+        },
+        showVoice,
+      }}
     >
       {placement === 'drawer' ? (
-        <button
-          type="button"
-          {...toggle}
-          className="flex min-h-13 w-full items-center gap-2.5 bg-bar px-4 text-left font-display font-bold text-white max-md:-mx-4 max-md:w-[calc(100%+2rem)] md:mt-2.5 md:rounded-lg"
-        >
-          <MessageCircle size={22} strokeWidth={2.5} aria-hidden="true" className="flex-none" />
-          <span>Room chat</span>
-          <span aria-hidden="true" className="min-w-0 flex-1 truncate font-sans text-sm opacity-85">
-            {unread.newest ? `${unread.newest.chatName}: ${unread.newest.body}` : 'Tap to open'}
-          </span>
-          <UnreadBadge count={unread.count} />
-        </button>
+        <div className="flex items-stretch bg-bar text-white max-md:-mx-4 max-md:w-[calc(100%+2rem)] md:mt-2.5 md:rounded-lg">
+          <button
+            type="button"
+            {...toggle}
+            className="flex min-h-13 min-w-0 flex-1 items-center gap-2.5 px-4 text-left font-display font-bold"
+          >
+            <MessageCircle size={22} strokeWidth={2.5} aria-hidden="true" className="flex-none" />
+            <span>Room chat</span>
+            <span
+              aria-hidden="true"
+              className="min-w-0 flex-1 truncate font-sans text-sm opacity-85"
+            >
+              {unread.newest ? `${unread.newest.chatName}: ${unread.newest.body}` : 'Tap to open'}
+            </span>
+            <UnreadBadge count={unread.count} />
+          </button>
+        </div>
       ) : null}
       {placement === 'fullscreen' && fullscreenTools
         ? createPortal(
-            <Button variant="ink" {...toggle}>
-              <MessageCircle size={20} strokeWidth={2.5} aria-hidden="true" />
-              Chat
-              <UnreadBadge count={unread.count} />
-            </Button>,
+            <span role="group" aria-label="Room" className="inline-flex gap-2">
+              {voice ? (
+                <button
+                  type="button"
+                  aria-pressed={voice.micOff}
+                  onClick={voice.toggleMic}
+                  className={`${buttonClassName({ variant: 'ink' })} px-4! aria-pressed:bg-white aria-pressed:text-on-brand`}
+                >
+                  {voice.micOff ? (
+                    <MicOff size={20} strokeWidth={2.5} aria-hidden="true" />
+                  ) : (
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className="size-2.5 flex-none rounded-full bg-safe"
+                      />
+                      <Mic size={20} strokeWidth={2.5} aria-hidden="true" />
+                    </>
+                  )}
+                  Mic off
+                </button>
+              ) : null}
+              <Button variant="ink" {...toggle}>
+                <MessageCircle size={20} strokeWidth={2.5} aria-hidden="true" />
+                Chat
+                <UnreadBadge count={unread.count} />
+              </Button>
+            </span>,
             fullscreenTools,
           )
         : null}
@@ -205,11 +262,6 @@ export function ChatSurface({ children }: { children: ReactNode }) {
         aria-label={placement === 'column' ? undefined : 'Room chat'}
         hidden={!open}
         style={placement === 'drawer' ? underStage : undefined}
-        onKeyDown={(event) => {
-          if (event.key !== 'Escape' || placement === 'column') return;
-          event.stopPropagation();
-          closeChat();
-        }}
         className={
           placement === 'drawer'
             ? 'fixed inset-x-0 bottom-0 z-40 motion-safe:animate-sheet-up'
