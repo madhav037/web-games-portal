@@ -109,6 +109,8 @@ model Game {
   featured            Boolean          @default(false)
   sameScreenTwoPlayer Boolean          @default(false) @map("same_screen_two_player")
   sameScreenTwoPlayerOverride Boolean? @map("same_screen_two_player_override")
+  swipeFeedSuggested  Boolean          @default(false) @map("swipe_feed_suggested")
+  swipeFeedApproved   Boolean?         @map("swipe_feed_approved")
   embedUrl            String           @map("embed_url")
   thumbnailUrl        String           @map("thumbnail_url")
   squareThumbnailUrl  String?          @map("square_thumbnail_url")
@@ -387,6 +389,8 @@ enum AdminActionKind {
   clearText           @map("clear-text")
   resolveReports      @map("resolve-reports")
   secondFactorEnabled @map("second-factor-enabled")
+  approveSwipeFeed    @map("approve-swipe-feed")
+  removeSwipeFeed     @map("remove-swipe-feed")
 
   @@map("admin_action")
 }

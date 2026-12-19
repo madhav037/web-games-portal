@@ -245,6 +245,47 @@
         ]
       }
     },
+    "/v1/swipe-feed": {
+      "get": {
+        "operationId": "CatalogController_listSwipeFeed",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The Swipe feed: up to 20 approved, active Games that play on phones and are not landscape-only, by minutes played over the last 7 days, then newest",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SwipeGameList"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND while SWIPE_FEED is off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Catalog"
+        ]
+      }
+    },
     "/v1/random-game": {
       "get": {
         "operationId": "CatalogController_getRandomGame",
@@ -2466,6 +2507,19 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "name": "swipeFeed",
+            "required": false,
+            "in": "query",
+            "description": "approved: only Games approved for the Swipe feed; declined: only turned down",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "approved",
+                "declined"
+              ]
+            }
           }
         ],
         "responses": {
@@ -3405,6 +3459,174 @@
         ]
       }
     },
+    "/v1/admin/games/{slug}/swipe-feed": {
+      "post": {
+        "operationId": "AdminController_approveSwipeFeed",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Game is approved for the Swipe feed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminGameResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_SETUP_REQUIRED, SECOND_FACTOR_REQUIRED, or FORBIDDEN_ORIGIN for a write from another site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND for an Account that is not an admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "GAME_NOT_SWIPE_READY for a Game that does not play on phones or is landscape-only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ADMIN_NOT_CONFIGURED when the server has no ADMIN_TOTP_KEY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Admin"
+        ]
+      },
+      "delete": {
+        "operationId": "AdminController_turnDownSwipeFeed",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Game is turned down for the Swipe feed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminGameResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_SETUP_REQUIRED, SECOND_FACTOR_REQUIRED, or FORBIDDEN_ORIGIN for a write from another site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND for an Account that is not an admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ADMIN_NOT_CONFIGURED when the server has no ADMIN_TOTP_KEY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
     "/v1/rooms": {
       "post": {
         "operationId": "RoomsController_create",
@@ -4253,7 +4475,8 @@
           "SECOND_FACTOR_REQUIRED",
           "SECOND_FACTOR_INVALID",
           "ADMIN_NOT_CONFIGURED",
-          "GAME_STATUS_LOCKED"
+          "GAME_STATUS_LOCKED",
+          "GAME_NOT_SWIPE_READY"
         ]
       },
       "ErrorDetail": {
@@ -4659,6 +4882,110 @@
           },
           "meta": {
             "description": "`nextCursor` is always null: a ranking is one short page",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PageMeta"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "SwipeGame": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "embedUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "thumbnailUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "thumbnailSrcSet": {
+            "type": "string",
+            "nullable": true,
+            "description": "srcset of our Thumbnail copy at every width; null while the art comes from the Feed"
+          },
+          "squareThumbnailUrl": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true,
+            "description": "Square art for tiles; fall back to thumbnailUrl when missing"
+          },
+          "squareThumbnailSrcSet": {
+            "type": "string",
+            "nullable": true,
+            "description": "srcset of our Thumbnail copy of the square art at every width; null while it comes from the Feed or is missing"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the Feed last changed the Game"
+          },
+          "featured": {
+            "type": "boolean",
+            "description": "Hand-picked for the home page"
+          },
+          "howToPlay": {
+            "type": "string",
+            "nullable": true
+          },
+          "orientation": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GameOrientation"
+              }
+            ]
+          },
+          "likedPercent": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 100,
+            "description": "The whole-number share of Likes among Ratings; null below 20 Ratings"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "embedUrl",
+          "thumbnailUrl",
+          "thumbnailSrcSet",
+          "squareThumbnailSrcSet",
+          "publishedAt",
+          "updatedAt",
+          "featured",
+          "howToPlay",
+          "orientation",
+          "likedPercent"
+        ]
+      },
+      "SwipeGameList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SwipeGame"
+            }
+          },
+          "meta": {
+            "description": "`nextCursor` is always null: the Swipe feed is one short page",
             "allOf": [
               {
                 "$ref": "#/components/schemas/PageMeta"
@@ -5684,6 +6011,15 @@
           "sameScreenTwoPlayer": {
             "type": "boolean"
           },
+          "swipeFeedSuggested": {
+            "type": "boolean",
+            "description": "The Feed sync suggests the Game for the Swipe feed"
+          },
+          "swipeFeedApproved": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "true: approved for the Swipe feed; false: turned down; null: not reviewed"
+          },
           "updatedAt": {
             "type": "string",
             "format": "date-time"
@@ -5698,6 +6034,8 @@
           "hiddenReason",
           "featured",
           "sameScreenTwoPlayer",
+          "swipeFeedSuggested",
+          "swipeFeedApproved",
           "updatedAt"
         ]
       },
@@ -5758,6 +6096,15 @@
           "sameScreenTwoPlayer": {
             "type": "boolean"
           },
+          "swipeFeedSuggested": {
+            "type": "boolean",
+            "description": "The Feed sync suggests the Game for the Swipe feed"
+          },
+          "swipeFeedApproved": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "true: approved for the Swipe feed; false: turned down; null: not reviewed"
+          },
           "updatedAt": {
             "type": "string",
             "format": "date-time"
@@ -5800,6 +6147,8 @@
           "hiddenReason",
           "featured",
           "sameScreenTwoPlayer",
+          "swipeFeedSuggested",
+          "swipeFeedApproved",
           "updatedAt",
           "description",
           "howToPlay",

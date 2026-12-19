@@ -93,6 +93,16 @@ export function createAdminApiClient(options: ClientOptions) {
         await client.DELETE('/v1/admin/games/{slug}/same-screen', { params: { path: { slug } } }),
       ).data;
     },
+    async approveSwipeFeed(slug: string): Promise<AdminGameDetail> {
+      return unwrap(
+        await client.POST('/v1/admin/games/{slug}/swipe-feed', { params: { path: { slug } } }),
+      ).data;
+    },
+    async turnDownSwipeFeed(slug: string): Promise<AdminGameDetail> {
+      return unwrap(
+        await client.DELETE('/v1/admin/games/{slug}/swipe-feed', { params: { path: { slug } } }),
+      ).data;
+    },
   };
 }
 

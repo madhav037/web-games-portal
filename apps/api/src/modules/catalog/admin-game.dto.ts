@@ -24,6 +24,8 @@ const hiddenReasons = [
   'manual',
 ] as const satisfies HiddenReason[];
 
+const swipeFeedReviews = ['approved', 'declined'] as const;
+
 @ApiSchema({ name: 'AdminGame' })
 export class AdminGameDto {
   @ApiProperty()
@@ -54,6 +56,16 @@ export class AdminGameDto {
 
   @ApiProperty()
   sameScreenTwoPlayer!: boolean;
+
+  @ApiProperty({ description: 'The Feed sync suggests the Game for the Swipe feed' })
+  swipeFeedSuggested!: boolean;
+
+  @ApiProperty({
+    type: Boolean,
+    nullable: true,
+    description: 'true: approved for the Swipe feed; false: turned down; null: not reviewed',
+  })
+  swipeFeedApproved!: boolean | null;
 
   @ApiProperty({ type: String, format: 'date-time' })
   updatedAt!: Date;
@@ -127,6 +139,14 @@ export class ListAdminGamesQuery {
   @BooleanQuery()
   @IsBoolean()
   sameScreen?: boolean;
+
+  @ApiPropertyOptional({
+    enum: swipeFeedReviews,
+    description: 'approved: only Games approved for the Swipe feed; declined: only turned down',
+  })
+  @IsOptional()
+  @IsIn(swipeFeedReviews)
+  swipeFeed?: (typeof swipeFeedReviews)[number];
 }
 
 export const gameTextMaxLength = 2000;

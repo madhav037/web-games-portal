@@ -27,6 +27,7 @@ export function AdminGamesList() {
   const [status, setStatus] = useState<GameStatus>();
   const [featuredOnly, setFeaturedOnly] = useState(false);
   const [sameScreen, setSameScreen] = useState(false);
+  const [inSwipeFeed, setInSwipeFeed] = useState(false);
   const [listing, setListing] = useState<Listing | 'loading' | 'failed'>('loading');
   const [moreFailed, setMoreFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -41,6 +42,7 @@ export function AdminGamesList() {
           status,
           featured: featuredOnly || undefined,
           sameScreen: sameScreen || undefined,
+          swipeFeed: inSwipeFeed ? 'approved' : undefined,
         })
         .then(({ data, meta }) => setListing({ games: data, nextCursor: meta.nextCursor }))
         .catch((error: unknown) => {
@@ -51,7 +53,7 @@ export function AdminGamesList() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [q, status, featuredOnly, sameScreen, attempt, refused]);
+  }, [q, status, featuredOnly, sameScreen, inSwipeFeed, attempt, refused]);
 
   const loadMore = async (current: Listing) => {
     if (!current.nextCursor) return;
@@ -61,6 +63,7 @@ export function AdminGamesList() {
       status,
       featured: featuredOnly || undefined,
       sameScreen: sameScreen || undefined,
+      swipeFeed: inSwipeFeed ? 'approved' : undefined,
       cursor: current.nextCursor,
     };
     try {
@@ -116,6 +119,14 @@ export function AdminGamesList() {
         >
           Same-screen 2-player
         </Button>
+        <Button
+          variant={inSwipeFeed ? 'ink' : 'outline'}
+          size="sm"
+          aria-pressed={inSwipeFeed}
+          onClick={() => setInSwipeFeed(!inSwipeFeed)}
+        >
+          In swipe feed
+        </Button>
       </div>
       {listing === 'loading' ? (
         <AdminSkeleton />
@@ -166,6 +177,9 @@ export function AdminGamesList() {
                       <StatusPill status={game.status} hiddenReason={game.hiddenReason} />
                       {game.sameScreenTwoPlayer ? (
                         <FlagPill label="2P" title="Same-screen 2-player" />
+                      ) : null}
+                      {game.swipeFeedApproved ? (
+                        <FlagPill label="Swipe" title="In swipe feed" />
                       ) : null}
                     </span>
                   </td>

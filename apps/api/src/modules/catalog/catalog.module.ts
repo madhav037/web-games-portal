@@ -6,6 +6,7 @@ import { CatalogController } from './catalog.controller.js';
 import { CatalogService } from './catalog.service.js';
 import { GameImages } from './game-images.js';
 import { RankingsService } from './rankings.service.js';
+import { SwipeFeedService } from './swipe-feed.service.js';
 
 @Module({
   controllers: [CatalogController],
@@ -14,9 +15,10 @@ import { RankingsService } from './rankings.service.js';
     GameImages,
     RatingTotals,
     RankingsService,
+    SwipeFeedService,
     prismaProvider,
     redisProvider,
   ],
-  exports: [CatalogService],
+  exports: [CatalogService, SwipeFeedService],
 })
 export class CatalogModule {}

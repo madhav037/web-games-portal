@@ -27,6 +27,7 @@ export const errorStatus = {
   SECOND_FACTOR_INVALID: HttpStatus.BAD_REQUEST,
   ADMIN_NOT_CONFIGURED: HttpStatus.SERVICE_UNAVAILABLE,
   GAME_STATUS_LOCKED: HttpStatus.CONFLICT,
+  GAME_NOT_SWIPE_READY: HttpStatus.CONFLICT,
 } as const satisfies Record<string, HttpStatus>;
 
 export type ErrorCode = keyof typeof errorStatus;

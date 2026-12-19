@@ -324,4 +324,40 @@ export class AdminController {
     const { userId } = await this.access.admit(request, response, 'panel');
     return this.games.setSameScreen(userId, slug, false);
   }
+
+  @Post('games/:slug/swipe-feed')
+  @HttpCode(200)
+  @Header(...personal)
+  @ApiOkResponse({
+    description: 'The Game is approved for the Swipe feed',
+    type: AdminGameResponse,
+  })
+  @ApiConflictResponse({
+    description:
+      'GAME_NOT_SWIPE_READY for a Game that does not play on phones or is landscape-only',
+    type: ErrorResponse,
+  })
+  async approveSwipeFeed(
+    @Param('slug') slug: string,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<AdminGameDetailDto> {
+    const { userId } = await this.access.admit(request, response, 'panel');
+    return this.games.setSwipeFeed(userId, slug, true);
+  }
+
+  @Delete('games/:slug/swipe-feed')
+  @Header(...personal)
+  @ApiOkResponse({
+    description: 'The Game is turned down for the Swipe feed',
+    type: AdminGameResponse,
+  })
+  async turnDownSwipeFeed(
+    @Param('slug') slug: string,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<AdminGameDetailDto> {
+    const { userId } = await this.access.admit(request, response, 'panel');
+    return this.games.setSwipeFeed(userId, slug, false);
+  }
 }
