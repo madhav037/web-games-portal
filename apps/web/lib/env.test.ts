@@ -7,6 +7,7 @@ import {
   readIndexNowKey,
   readRevalidateSecret,
   readFriendRooms,
+  readSwipeFeed,
   readSiteIndexing,
   readSentryDsn,
   readSentryEnvironment,
@@ -84,6 +85,18 @@ describe('friend rooms switch', () => {
 
   it('refuses anything else', () => {
     expect(() => readFriendRooms('yes')).toThrow(/FRIEND_ROOMS must be on or off, got: "yes"/);
+  });
+});
+
+describe('swipe feed switch', () => {
+  it('is off unless set to on', () => {
+    expect(readSwipeFeed(undefined)).toBe(false);
+    expect(readSwipeFeed('off')).toBe(false);
+    expect(readSwipeFeed('on')).toBe(true);
+  });
+
+  it('refuses anything else', () => {
+    expect(() => readSwipeFeed('yes')).toThrow(/SWIPE_FEED must be on or off, got: "yes"/);
   });
 });
 

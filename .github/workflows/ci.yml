@@ -104,10 +104,10 @@ jobs:
       - run: pnpm --filter @wgp/web exec playwright install --with-deps chromium
       - run: bash infra/ci/start-stack.sh
       - run: pnpm e2e
-      - name: Restart web with friend rooms switched off and check the button and /r/ are gone
+      - name: Restart web with friend rooms and the swipe feed switched off and check the button, /r/ and /swipe are gone
         run: >-
-          FRIEND_ROOMS=off bash infra/ci/restart-web.sh
-          && pnpm --filter @wgp/web exec playwright test --project=rooms-off
+          FRIEND_ROOMS=off SWIPE_FEED=off bash infra/ci/restart-web.sh
+          && pnpm --filter @wgp/web exec playwright test --project=rooms-off --project=swipe-off
       - run: SITE_INDEXING=on CONTACT_EMAIL=hello@ci.example.com bash infra/ci/restart-web.sh
       - run: pnpm --filter @wgp/web exec playwright test --project=indexing-on
       - name: Break, fix, report and then fail every sample Game in the fake Playgama and GamePix and run the health checks, before the outage steps stop the API

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { preconnect } from 'react-dom';
 import { lookOf } from '../../lib/category-looks';
 import { friendRoomsOn } from '../../lib/env';
+import { firstSentence } from '../../lib/first-sentence';
 import { gamesLikePath } from '../../lib/seo';
 import { soundFontVariable } from '../../lib/sound-font';
 import { gamePageGraph } from '../../lib/structured-data';
@@ -88,6 +89,7 @@ export function GameView({
                 game={game}
                 look={lookOf(game.categories[0]?.slug)}
                 picks={picks}
+                hint={firstSentence(game.howToPlay) ?? firstSentence(game.description)}
                 sidewaysIcon={<Icon name="phone" size={22} className="shrink-0 rotate-90" />}
                 exitFullscreenIcon={<Icon name="exitFullscreen" size={20} />}
               />

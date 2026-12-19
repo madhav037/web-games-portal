@@ -29,6 +29,10 @@ export const readFriendRooms = (value: string | undefined) => readSwitch('FRIEND
 
 export const friendRoomsOn = () => readFriendRooms(process.env.FRIEND_ROOMS);
 
+export const readSwipeFeed = (value: string | undefined) => readSwitch('SWIPE_FEED', value);
+
+export const swipeFeedOn = () => readSwipeFeed(process.env.SWIPE_FEED);
+
 const plainEmail = /^[^\s@:]+@[^\s@.]+(\.[^\s@.]+)+$/;
 
 export function readContactEmail(value: string | undefined, indexing: boolean): string | undefined {

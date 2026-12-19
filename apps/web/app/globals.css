@@ -245,3 +245,7 @@
     @apply focus-ring;
   }
 }
+
+body:has(> [data-swipe-feed]) > :not([data-swipe-feed]) {
+  display: none;
+}
