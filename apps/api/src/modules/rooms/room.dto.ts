@@ -1,6 +1,18 @@
-import { ApiProperty, ApiSchema } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
-import { IsNotEmpty, IsString, Matches, MaxLength } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional, ApiSchema } from '@nestjs/swagger';
+import { Transform, Type } from 'class-transformer';
+import {
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Length,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
+import { PageMeta } from '../../common/api-schemas.js';
 
 export const chatNamePattern = /^[A-Za-z0-9_-]([A-Za-z0-9 _-]{0,18}[A-Za-z0-9_-])$/;
 
@@ -106,4 +118,86 @@ export class RoomResponse {
 export class RoomStatusResponse {
   @ApiProperty()
   data!: RoomStatusDto;
+}
+
+@ApiSchema({ name: 'SendChatMessage' })
+export class SendChatMessageBody {
+  @ApiProperty({ minLength: 1, maxLength: 500, description: 'Plain text, trimmed' })
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @Length(1, 500)
+  body!: string;
+}
+
+export class ListChatMessagesQuery {
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Only messages older than this one: `meta.nextCursor` of the previous page',
+  })
+  @IsOptional()
+  @IsUUID('all')
+  before?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Only messages newer than this one, to catch up after a reconnect',
+  })
+  @IsOptional()
+  @IsUUID('all')
+  after?: string;
+
+  @ApiPropertyOptional({ type: 'integer', minimum: 1, maximum: 100, default: 50 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit: number = 50;
+}
+
+@ApiSchema({ name: 'ChatMessage' })
+export class ChatMessageDto {
+  @ApiProperty({ format: 'uuid', description: 'Sorts by time; use as a cursor' })
+  id!: string;
+
+  @ApiProperty({ format: 'uuid' })
+  memberId!: string;
+
+  @ApiProperty()
+  chatName!: string;
+
+  @ApiProperty()
+  body!: string;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  sentAt!: Date;
+}
+
+@ApiSchema({ name: 'ChatMessageResponse' })
+export class ChatMessageResponse {
+  @ApiProperty()
+  data!: ChatMessageDto;
+}
+
+@ApiSchema({ name: 'ChatMessagePage' })
+export class ChatMessagePage {
+  @ApiProperty({ type: [ChatMessageDto], description: 'Newest first' })
+  data!: ChatMessageDto[];
+
+  @ApiProperty()
+  meta!: PageMeta;
+}
+
+@ApiSchema({ name: 'RealtimeTicket' })
+export class RealtimeTicketDto {
+  @ApiProperty({ description: 'Works once, for 60 seconds' })
+  ticket!: string;
+
+  @ApiProperty({ format: 'uri', description: 'Where to open the realtime socket' })
+  url!: string;
+}
+
+@ApiSchema({ name: 'RealtimeTicketResponse' })
+export class RealtimeTicketResponse {
+  @ApiProperty()
+  data!: RealtimeTicketDto;
 }

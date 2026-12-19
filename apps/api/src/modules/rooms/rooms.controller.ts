@@ -7,6 +7,7 @@ import {
   Param,
   Post,
   Put,
+  Query,
   Req,
   Res,
 } from '@nestjs/common';
@@ -24,23 +25,35 @@ import {
 } from '@nestjs/swagger';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { ErrorResponse } from '../../common/api-schemas.js';
+import type { Page } from '../../common/page.js';
 import { SessionsService } from '../auth/sessions.service.js';
 import { signedInAccount } from '../auth/signed-in.js';
 import { UsersService } from '../users/users.service.js';
 import {
+  type ChatMessageDto,
+  ChatMessagePage,
+  ChatMessageResponse,
   CreateRoomBody,
   type CreatedRoomDto,
   CreatedRoomResponse,
+  ListChatMessagesQuery,
+  type RealtimeTicketDto,
+  RealtimeTicketResponse,
   type RoomDto,
   RoomResponse,
   type RoomStatusDto,
   RoomStatusResponse,
+  SendChatMessageBody,
   SetChatNameBody,
 } from './room.dto.js';
 import { RoomsService } from './rooms.service.js';
 
 const notSignedIn = { description: 'NOT_SIGNED_IN', type: ErrorResponse };
 const roomNotFound = { description: 'ROOM_NOT_FOUND', type: ErrorResponse };
+const notMember = {
+  description: 'NOT_ROOM_MEMBER, or REMOVED_FROM_ROOM for a removed member',
+  type: ErrorResponse,
+};
 
 @Controller()
 @ApiDefaultResponse({ description: 'Error', type: ErrorResponse })
@@ -116,6 +129,63 @@ export class RoomsController {
   ): Promise<RoomStatusDto> {
     const { userId } = await signedInAccount(this.sessions, request, response);
     return this.rooms.join(userId, code);
+  }
+
+  @Get('rooms/:code/messages')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOkResponse({ description: "The room's messages, newest first", type: ChatMessagePage })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
+  @ApiUnauthorizedResponse(notSignedIn)
+  @ApiForbiddenResponse(notMember)
+  @ApiNotFoundResponse(roomNotFound)
+  async messages(
+    @Param('code') code: string,
+    @Query() query: ListChatMessagesQuery,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<Page<ChatMessageDto>> {
+    const { userId } = await signedInAccount(this.sessions, request, response);
+    return this.rooms.messages(userId, code, query);
+  }
+
+  @Post('rooms/:code/messages')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiCreatedResponse({
+    description: 'The stored message, also delivered live to the room',
+    type: ChatMessageResponse,
+  })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
+  @ApiUnauthorizedResponse(notSignedIn)
+  @ApiForbiddenResponse(notMember)
+  @ApiNotFoundResponse(roomNotFound)
+  @ApiConflictResponse({ description: 'CHAT_NAME_REQUIRED', type: ErrorResponse })
+  @ApiGoneResponse({ description: 'ROOM_CLOSED', type: ErrorResponse })
+  async send(
+    @Param('code') code: string,
+    @Body() body: SendChatMessageBody,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<ChatMessageDto> {
+    const { userId } = await signedInAccount(this.sessions, request, response);
+    return this.rooms.send(userId, code, body.body);
+  }
+
+  @Post('rooms/:code/ticket')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiCreatedResponse({
+    description: 'A one-use ticket to open the realtime socket for this room',
+    type: RealtimeTicketResponse,
+  })
+  @ApiUnauthorizedResponse(notSignedIn)
+  @ApiForbiddenResponse(notMember)
+  @ApiNotFoundResponse(roomNotFound)
+  async ticket(
+    @Param('code') code: string,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<RealtimeTicketDto> {
+    const { userId } = await signedInAccount(this.sessions, request, response);
+    return this.rooms.ticket(userId, code);
   }
 
   @Put('me/chat-name')

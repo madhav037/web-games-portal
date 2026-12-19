@@ -1,16 +1,26 @@
 import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { PrismaClient } from '@wgp/db';
+import { randomBytes } from 'node:crypto';
 import { Clock } from '../../common/clock.js';
 import { Env } from '../../common/env.js';
 import { AppError } from '../../common/errors.js';
+import { Page } from '../../common/page.js';
 import { insertWithFreshCode, normaliseShortCode } from '../../common/short-code.js';
 import { CatalogService } from '../catalog/catalog.service.js';
 import { UsersService } from '../users/users.service.js';
-import type { CreatedRoomDto, RoomDto, RoomStatusDto } from './room.dto.js';
+import { RealtimeChannel } from './realtime-channel.js';
+import type {
+  ChatMessageDto,
+  CreatedRoomDto,
+  ListChatMessagesQuery,
+  RealtimeTicketDto,
+  RoomDto,
+  RoomStatusDto,
+} from './room.dto.js';
 
 export const roomCapacity = 8;
 
-type RoomAction = 'create' | 'join';
+type RoomAction = 'create' | 'join' | 'message';
 
 const roomNotFound = () => new AppError('ROOM_NOT_FOUND', 'Room not found');
 
@@ -24,6 +34,7 @@ export class RoomsService implements OnModuleDestroy {
     private readonly users: UsersService,
     private readonly env: Env,
     private readonly clock: Clock,
+    private readonly realtime: RealtimeChannel,
   ) {}
 
   async create(userId: string, gameSlug: string): Promise<CreatedRoomDto> {
@@ -109,8 +120,71 @@ export class RoomsService implements OnModuleDestroy {
       });
       return true;
     });
-    if (joined) this.logAction(userId, room.id, 'join');
+    if (joined) {
+      this.logAction(userId, room.id, 'join');
+      await this.realtime.publish({
+        v: 1,
+        type: 'member-joined',
+        roomId: room.id,
+        memberId: userId,
+      });
+    }
     return this.status(userId, room.code);
+  }
+
+  async send(userId: string, typedCode: string, body: string): Promise<ChatMessageDto> {
+    const room = await this.memberRoom(userId, typedCode);
+    if (room.closedAt) throw new AppError('ROOM_CLOSED', 'This room has closed');
+    const chatName = await this.users.chatName(userId);
+    if (!chatName) throw new AppError('CHAT_NAME_REQUIRED', 'Pick a chat name first');
+    const [stored] = await this.prisma.$transaction([
+      this.prisma.chatMessage.create({
+        data: { roomId: room.id, userId, body },
+        select: { id: true, createdAt: true },
+      }),
+      this.prisma.room.update({
+        where: { id: room.id },
+        data: { lastMessageAt: this.clock.now() },
+        select: { id: true },
+      }),
+    ]);
+    const message = { id: stored.id, memberId: userId, chatName, body, sentAt: stored.createdAt };
+    this.logAction(userId, room.id, 'message');
+    await this.realtime.publish({ v: 1, type: 'message', roomId: room.id, message });
+    return message;
+  }
+
+  async messages(
+    userId: string,
+    typedCode: string,
+    { before, after, limit }: ListChatMessagesQuery,
+  ): Promise<Page<ChatMessageDto>> {
+    const room = await this.memberRoom(userId, typedCode);
+    const rows = await this.prisma.chatMessage.findMany({
+      where: { roomId: room.id, id: { lt: before, gt: after } },
+      orderBy: { id: 'desc' },
+      take: limit + 1,
+      select: { id: true, userId: true, body: true, createdAt: true },
+    });
+    const items = rows.slice(0, limit);
+    const names = await this.users.chatNames([...new Set(items.map((row) => row.userId))]);
+    return new Page(
+      items.map((row) => ({
+        id: row.id,
+        memberId: row.userId,
+        chatName: names.get(row.userId) ?? '',
+        body: row.body,
+        sentAt: row.createdAt,
+      })),
+      rows.length > limit ? (items.at(-1)?.id ?? null) : null,
+    );
+  }
+
+  async ticket(userId: string, typedCode: string): Promise<RealtimeTicketDto> {
+    const room = await this.memberRoom(userId, typedCode);
+    const ticket = randomBytes(32).toString('base64url');
+    await this.realtime.storeTicket(ticket, { roomId: room.id, userId });
+    return { ticket, url: this.env.REALTIME_PUBLIC_URL };
   }
 
   async onModuleDestroy(): Promise<void> {
@@ -126,6 +200,17 @@ export class RoomsService implements OnModuleDestroy {
         })
       : null;
     if (!room) throw roomNotFound();
+    return room;
+  }
+
+  private async memberRoom(userId: string, typedCode: string) {
+    const room = await this.find(typedCode);
+    const own = await this.prisma.roomMember.findUnique({
+      where: { roomId_userId: { roomId: room.id, userId } },
+      select: { leftAt: true, removedAt: true },
+    });
+    if (own?.removedAt) throw new AppError('REMOVED_FROM_ROOM', 'Removed from this room');
+    if (!own || own.leftAt) throw new AppError('NOT_ROOM_MEMBER', 'Join the room first');
     return room;
   }
 

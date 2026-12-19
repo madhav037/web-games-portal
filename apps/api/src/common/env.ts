@@ -44,6 +44,10 @@ export class Env extends SentryEnv {
   FRIEND_ROOMS: 'on' | 'off' = 'off';
 
   @Expose()
+  @IsUrl({ protocols: ['http', 'https'], require_protocol: true, require_tld: false })
+  REALTIME_PUBLIC_URL: string = 'http://localhost:3008';
+
+  @Expose()
   @Transform(({ value }: { value: unknown }) => (value ? Number(value) : undefined))
   @ValidateIf((env: Env) => env.METRICS_PORT !== undefined)
   @IsInt()
