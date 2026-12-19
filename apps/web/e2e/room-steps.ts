@@ -69,14 +69,20 @@ export async function joinAsFriend(
   return friend;
 }
 
-export const membersButton = (page: Page) => panel(page).getByRole('button', { name: 'Members' });
+export const roomTab = (page: Page, name: 'Chat' | 'Friends') =>
+  panel(page).getByRole('tab', { name: name === 'Chat' ? 'Chat' : /^Friends \d$/ });
 
 export async function showMembers(page: Page, shown = true) {
   await openChatOnPhones(page);
-  if ((await membersButton(page).getAttribute('aria-expanded')) !== String(shown)) {
-    await membersButton(page).click();
-  }
-  await expect(membersButton(page)).toHaveAttribute('aria-expanded', String(shown));
+  const tab = roomTab(page, shown ? 'Friends' : 'Chat');
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+}
+
+export async function memberMenu(page: Page, chatName: string) {
+  const more = panel(page).getByRole('button', { name: `More for ${chatName}` });
+  if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click();
+  await expect(more).toHaveAttribute('aria-expanded', 'true');
 }
 
 export async function cuttableRealtime(page: Page) {
