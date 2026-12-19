@@ -900,6 +900,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/rooms/{code}/voice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["RoomsController_renewVoice"];
+        post: operations["RoomsController_joinVoice"];
+        delete: operations["RoomsController_leaveVoice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/chat-name": {
         parameters: {
             query?: never;
@@ -921,7 +937,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
-        ErrorCode: "VALIDATION_FAILED" | "NOT_FOUND" | "GAME_NOT_FOUND" | "TAG_NOT_FOUND" | "CHALLENGE_NOT_FOUND" | "ROOM_NOT_FOUND" | "ROOM_FULL" | "ROOM_CLOSED" | "REMOVED_FROM_ROOM" | "NOT_ROOM_OWNER" | "NOT_ROOM_MEMBER" | "CHAT_NAME_REQUIRED" | "MESSAGE_BLOCKED" | "NOT_SIGNED_IN" | "FORBIDDEN_ORIGIN" | "AGE_REQUIRED" | "LINK_EXPIRED" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE" | "EMAIL_NOT_SENT" | "SECOND_FACTOR_SETUP_REQUIRED" | "SECOND_FACTOR_REQUIRED" | "SECOND_FACTOR_INVALID" | "ADMIN_NOT_CONFIGURED" | "GAME_STATUS_LOCKED";
+        ErrorCode: "VALIDATION_FAILED" | "NOT_FOUND" | "GAME_NOT_FOUND" | "TAG_NOT_FOUND" | "CHALLENGE_NOT_FOUND" | "ROOM_NOT_FOUND" | "ROOM_FULL" | "ROOM_CLOSED" | "REMOVED_FROM_ROOM" | "NOT_ROOM_OWNER" | "NOT_ROOM_MEMBER" | "CHAT_NAME_REQUIRED" | "VOICE_OFF" | "VOICE_SEAT_GONE" | "MESSAGE_BLOCKED" | "NOT_SIGNED_IN" | "FORBIDDEN_ORIGIN" | "AGE_REQUIRED" | "LINK_EXPIRED" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE" | "EMAIL_NOT_SENT" | "SECOND_FACTOR_SETUP_REQUIRED" | "SECOND_FACTOR_REQUIRED" | "SECOND_FACTOR_INVALID" | "ADMIN_NOT_CONFIGURED" | "GAME_STATUS_LOCKED";
         ErrorDetail: {
             field: string;
             message: string;
@@ -1488,6 +1504,10 @@ export interface components {
             chatName: string | null;
             /** @description Members with a chat name, earliest first; empty unless the Account is a member */
             members: components["schemas"]["RoomMember"][];
+            /** @description Voice is switched on (ROOM_VOICE) */
+            voiceEnabled: boolean;
+            /** @description Members seated in Voice now; empty unless the Account is a member */
+            voice: string[];
         };
         RoomStatusResponse: {
             data: components["schemas"]["RoomStatus"];
@@ -1528,6 +1548,24 @@ export interface components {
         };
         RealtimeTicketResponse: {
             data: components["schemas"]["RealtimeTicket"];
+        };
+        IceServer: {
+            urls: string[];
+            username?: string;
+            credential?: string;
+        };
+        /** @enum {string} */
+        IceTransportPolicy: "all" | "relay";
+        VoiceSeat: {
+            iceServers: components["schemas"]["IceServer"][];
+            iceTransportPolicy: components["schemas"]["IceTransportPolicy"];
+            /** @description Seated Members this one may connect to; the newcomer offers to each */
+            peers: string[];
+            /** @description How long the seat lasts without a renewal */
+            seatSeconds: number;
+        };
+        VoiceSeatResponse: {
+            data: components["schemas"]["VoiceSeat"];
         };
         SetChatName: {
             /** @description 2 to 20 letters, digits, spaces, - or _, trimmed */
@@ -4977,6 +5015,194 @@ export interface operations {
             };
             /** @description ROOM_CLOSED */
             410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    RoomsController_renewVoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The seat lasts another 45 seconds */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_SIGNED_IN */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_ROOM_MEMBER, or REMOVED_FROM_ROOM for a removed member */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ROOM_NOT_FOUND, or VOICE_OFF while ROOM_VOICE is off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description VOICE_SEAT_GONE: the seat expired or was never taken; take a new one */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ROOM_CLOSED */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    RoomsController_joinVoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A 45-second seat in Voice, the ICE servers and the seated Members to connect to; taking it again renews it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceSeatResponse"];
+                };
+            };
+            /** @description NOT_SIGNED_IN */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_ROOM_MEMBER, or REMOVED_FROM_ROOM for a removed member */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ROOM_NOT_FOUND, or VOICE_OFF while ROOM_VOICE is off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ROOM_CLOSED */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    RoomsController_leaveVoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The signed-in Account is out of Voice; leaving again changes nothing */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_SIGNED_IN */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ROOM_NOT_FOUND, or VOICE_OFF while ROOM_VOICE is off */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -7,10 +7,11 @@ import { CatalogModule } from '../catalog/catalog.module.js';
 import { UsersModule } from '../users/users.module.js';
 import { RoomsController } from './rooms.controller.js';
 import { RoomsService } from './rooms.service.js';
+import { VoiceSeats } from './voice-seats.js';
 
 @Module({
   imports: [AuthModule, CatalogModule, UsersModule],
   controllers: [RoomsController],
-  providers: [RoomsService, RateLimiter, prismaProvider, redisProvider],
+  providers: [RoomsService, VoiceSeats, RateLimiter, prismaProvider, redisProvider],
 })
 export class RoomsModule {}

@@ -52,3 +52,44 @@ export function departedMember(event: RoomEvent): string | null {
   const { memberId } = event as RoomEvent & { memberId?: unknown };
   return departures.has(event.type) && typeof memberId === 'string' ? memberId : null;
 }
+
+export interface VoiceSignal {
+  v: 1;
+  to: string;
+  kind: 'offer' | 'answer' | 'candidate';
+  data: unknown;
+}
+
+export const signalMaxBytes = 16 * 1024;
+const signalKinds = new Set(['offer', 'answer', 'candidate']);
+
+export function parseVoiceSignal(value: unknown): VoiceSignal | null {
+  if (
+    !isRecord(value) ||
+    value.v !== 1 ||
+    typeof value.to !== 'string' ||
+    typeof value.kind !== 'string' ||
+    !signalKinds.has(value.kind)
+  ) {
+    return null;
+  }
+  const size = Buffer.byteLength(JSON.stringify(value.data ?? null));
+  return size > signalMaxBytes ? null : (value as unknown as VoiceSignal);
+}
+
+export type PeerChange =
+  { kind: 'joined'; memberId: string; peers: string[] } | { kind: 'left'; memberId: string };
+
+export function voicePeerChange(event: RoomEvent): PeerChange | null {
+  const { memberId, peers } = event as RoomEvent & { memberId?: unknown; peers?: unknown };
+  if (typeof memberId !== 'string') return null;
+  if (event.type === 'voice-left') return { kind: 'left', memberId };
+  if (
+    event.type === 'voice-joined' &&
+    Array.isArray(peers) &&
+    peers.every((peer) => typeof peer === 'string')
+  ) {
+    return { kind: 'joined', memberId, peers };
+  }
+  return null;
+}

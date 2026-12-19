@@ -1,0 +1,63 @@
+import { type Browser, expect, type Page, type TestInfo } from '@playwright/test';
+import { blockGameHosts } from './block-game-hosts';
+import { signInFromHeader, uniqueEmail, useFreshClientIp } from './sign-in-steps';
+
+export const roomUrl = /\/r\/([a-hjkmnp-z2-9]{8})$/;
+export const roomUrlWithInvite = /\/r\/[a-hjkmnp-z2-9]{8}#invite$/;
+
+export const panel = (page: Page) => page.getByRole('region', { name: /of 8 in this room/ });
+
+export const chatDrawer = (page: Page) => page.getByRole('dialog', { name: 'Room chat' });
+export const openChatButton = (page: Page) =>
+  page.getByRole('button', { name: /^(Room chat|Chat)$/ });
+
+export async function openChatOnPhones(page: Page) {
+  if ((page.viewportSize()?.width ?? 0) >= 1024) return;
+  if ((await openChatButton(page).getAttribute('aria-expanded')) !== 'true') {
+    await openChatButton(page).click();
+  }
+  await expect(chatDrawer(page)).toBeVisible();
+}
+
+export async function pickChatName(page: Page, chatName: string) {
+  await openChatOnPhones(page);
+  const prompt = page.getByRole('region', { name: 'Pick a chat name' });
+  await prompt.getByLabel('Chat name').fill(chatName);
+  await prompt.getByRole('button', { name: 'Join the chat' }).click();
+}
+
+export async function makeRoom(page: Page, request: Parameters<typeof signInFromHeader>[1]) {
+  await page.goto('/');
+  await signInFromHeader(page, request, uniqueEmail('owner'));
+  await page.goto('/game/golf-orbit');
+  await page.getByRole('button', { name: 'Play with friends' }).click();
+  await expect(page).toHaveURL(roomUrlWithInvite);
+  const invite = page.getByRole('dialog', { name: 'Your room is ready' });
+  await expect(invite.getByText(roomUrl)).toBeVisible();
+  await invite.getByRole('button', { name: 'Start playing' }).click();
+  await expect(invite).toBeHidden();
+  await expect(page).toHaveURL(roomUrl);
+  return roomUrl.exec(page.url())?.[1] ?? '';
+}
+
+export async function friendPage(browser: Browser, testInfo: TestInfo): Promise<Page> {
+  const context = await browser.newContext(testInfo.project.use);
+  const page = await context.newPage();
+  await blockGameHosts({ page });
+  await useFreshClientIp(page, testInfo, '203.0.113');
+  return page;
+}
+
+export async function joinAsFriend(
+  browser: Browser,
+  testInfo: TestInfo,
+  request: Parameters<typeof signInFromHeader>[1],
+  code: string,
+) {
+  const friend = await friendPage(browser, testInfo);
+  await friend.goto('/');
+  await signInFromHeader(friend, request, uniqueEmail('friend'));
+  await friend.goto(`/r/${code}`);
+  await pickChatName(friend, 'Leo');
+  return friend;
+}

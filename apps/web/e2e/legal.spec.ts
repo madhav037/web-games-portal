@@ -64,6 +64,22 @@ test('the privacy policy says what friend-room chat stores, who sees it and for 
   await expect(page.getByText('Chat messages: 30 days.', { exact: false })).toBeVisible();
 });
 
+test('the privacy policy says Voice is never recorded, who sees IP addresses and how long a seat lasts', async ({
+  page,
+}) => {
+  await page.goto('/privacy');
+
+  const voice = page.locator('section', {
+    has: page.getByRole('heading', { name: 'Voice in friend rooms' }),
+  });
+  await expect(voice.getByText(/Voice is never recorded or stored/)).toBeVisible();
+  await expect(
+    voice.getByText(/can see your IP address, unless we\s+relay all Voice/),
+  ).toBeVisible();
+  await expect(voice.getByText(/sees IP addresses as any network does/)).toBeVisible();
+  await expect(voice.getByText(/for 45 seconds at a time/)).toBeVisible();
+});
+
 test('the privacy policy says how to withdraw through Cookie settings and that Global Privacy Control is honoured', async ({
   page,
 }) => {

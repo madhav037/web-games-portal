@@ -12,6 +12,7 @@ export const metricNames = {
   realtimeSockets: 'wgp_realtime_sockets',
   realtimeTicketsRefused: 'wgp_realtime_tickets_refused_total',
   realtimeEvents: 'wgp_realtime_events_total',
+  voiceSeats: 'wgp_voice_seats_total',
 } as const;
 
 export interface MetricsServer {

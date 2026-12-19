@@ -7,6 +7,7 @@ import { type FormEvent, useCallback, useEffect, useId, useState } from 'react';
 import { forgetSignedIn } from '../../lib/account';
 import { rememberAfterSignIn } from '../../lib/after-sign-in';
 import { roomChatApi } from '../../lib/room-chat-api';
+import { roomLink } from '../../lib/room-link';
 import { mutedIn, roomMutes, toggleMute } from '../../lib/room-mutes';
 import { roomsApi } from '../../lib/rooms-api';
 import { deviceStorage } from '../../lib/device-list';
@@ -22,6 +23,7 @@ import { OpeningRoom, PanelFrame } from './panel-frame';
 import { PlayWithFriendsButton } from './play-with-friends-button';
 import { type Departure, RoomChat } from './room-chat';
 import { roomPanelMarker } from './room-panel-marker';
+import { VoiceBlock } from './voice-block';
 
 const roomCapacity = 8;
 
@@ -288,6 +290,7 @@ function Room({
   onDeparted: (how: Departure) => void;
 }) {
   const [showMembers, setShowMembers] = useState(false);
+  const [link] = useState(roomLink);
   const muted = mutedIn(useDeviceList(roomMutes) ?? [], code);
   const membersId = useId();
   return (
@@ -308,6 +311,7 @@ function Room({
         </Button>
       }
     >
+      {room.voiceEnabled ? <VoiceBlock code={code} room={room} link={link} /> : null}
       <div id={membersId} hidden={!showMembers} className="grid gap-3.5">
         <MemberList
           code={code}
@@ -322,6 +326,7 @@ function Room({
           code={code}
           me={room.members.find((member) => member.you)?.memberId}
           muted={muted}
+          link={link}
           onMembersChanged={onMembersChanged}
           onDeparted={onDeparted}
         />

@@ -44,6 +44,10 @@ export class Env extends SentryEnv {
   FRIEND_ROOMS: 'on' | 'off' = 'off';
 
   @Expose()
+  @IsIn(['on', 'off'], { message: 'ROOM_VOICE must be on or off' })
+  ROOM_VOICE: 'on' | 'off' = 'off';
+
+  @Expose()
   @IsUrl({ protocols: ['http', 'https'], require_protocol: true, require_tld: false })
   REALTIME_PUBLIC_URL: string = 'http://localhost:3008';
 

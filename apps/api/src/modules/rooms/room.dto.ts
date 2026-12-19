@@ -111,6 +111,16 @@ export class RoomStatusDto {
     description: 'Members with a chat name, earliest first; empty unless the Account is a member',
   })
   members!: RoomMemberDto[];
+
+  @ApiProperty({ description: 'Voice is switched on (ROOM_VOICE)' })
+  voiceEnabled!: boolean;
+
+  @ApiProperty({
+    type: [String],
+    format: 'uuid',
+    description: 'Members seated in Voice now; empty unless the Account is a member',
+  })
+  voice!: string[];
 }
 
 @ApiSchema({ name: 'CreatedRoomResponse' })
@@ -215,4 +225,41 @@ export class RealtimeTicketDto {
 export class RealtimeTicketResponse {
   @ApiProperty()
   data!: RealtimeTicketDto;
+}
+
+@ApiSchema({ name: 'IceServer' })
+export class IceServerDto {
+  @ApiProperty({ type: [String] })
+  urls!: string[];
+
+  @ApiPropertyOptional()
+  username?: string;
+
+  @ApiPropertyOptional()
+  credential?: string;
+}
+
+@ApiSchema({ name: 'VoiceSeat' })
+export class VoiceSeatDto {
+  @ApiProperty({ type: [IceServerDto] })
+  iceServers!: IceServerDto[];
+
+  @ApiProperty({ enum: ['all', 'relay'], enumName: 'IceTransportPolicy' })
+  iceTransportPolicy!: 'all' | 'relay';
+
+  @ApiProperty({
+    type: [String],
+    format: 'uuid',
+    description: 'Seated Members this one may connect to; the newcomer offers to each',
+  })
+  peers!: string[];
+
+  @ApiProperty({ description: 'How long the seat lasts without a renewal' })
+  seatSeconds!: number;
+}
+
+@ApiSchema({ name: 'VoiceSeatResponse' })
+export class VoiceSeatResponse {
+  @ApiProperty()
+  data!: VoiceSeatDto;
 }
