@@ -1,0 +1,321 @@
+import type { INestApplication } from '@nestjs/common';
+import { applyMigrations, createPrismaClient, type PrismaClient } from '@wgp/db';
+import { captureLogs, freePort } from '@wgp/observability/testing';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { type FakeResend, startFakeResend } from '../../../infra/ci/fake-resend.mjs';
+import { createApp } from '../src/app.js';
+import { signInByEmail } from './sign-in.js';
+import { type StartedApi, startApi, testEnv, webOrigin } from './start-api.js';
+
+interface FriendLink {
+  code: string;
+  url: string;
+  expiresAt: string;
+}
+
+interface FriendLinkView {
+  fromChatName: string;
+  own: boolean;
+  alreadyFriends: boolean;
+  expiresAt: string;
+}
+
+interface Friend {
+  friendId: string;
+  chatName: string;
+  presence: { state: string };
+}
+
+const codePattern = /^[a-hjkmnp-z2-9]{8}$/;
+const weekMs = 7 * 24 * 60 * 60 * 1000;
+const resendEnv = {
+  RESEND_API_KEY: 're_test_fake',
+  RESEND_FROM: 'playnest <sign-in@example.com>',
+};
+
+describe('Friends over HTTP', () => {
+  let api: StartedApi;
+  let prisma: PrismaClient;
+  let resend: FakeResend;
+  let metricsUrl: string;
+  let nextIp = 1;
+  let nextEmail = 1;
+
+  function call(method: string, path: string, cookie?: string, body?: unknown, baseUrl?: string) {
+    return fetch(`${baseUrl ?? api.baseUrl}${path}`, {
+      method,
+      headers: {
+        'x-forwarded-for': `198.51.100.${nextIp++}`,
+        origin: webOrigin,
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+        ...(cookie ? { cookie } : {}),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  }
+
+  const signIn = () => signInByEmail(call, resend, `pal${nextEmail++}@example.com`);
+
+  async function signInNamed(chatName: string): Promise<string> {
+    const cookie = await signIn();
+    expect((await call('PUT', '/v1/me/chat-name', cookie, { chatName })).status).toBe(204);
+    return cookie;
+  }
+
+  async function makeLink(cookie: string): Promise<FriendLink> {
+    const response = await call('POST', '/v1/friend-links', cookie);
+    expect(response.status).toBe(201);
+    return ((await response.json()) as { data: FriendLink }).data;
+  }
+
+  const readLink = (cookie: string | undefined, code: string) =>
+    call('GET', `/v1/friend-links/${code}`, cookie);
+
+  const accept = (cookie: string | undefined, code: string) =>
+    call('POST', `/v1/friend-links/${code}/accept`, cookie);
+
+  async function friends(cookie: string) {
+    const response = await call('GET', '/v1/me/friends', cookie);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    return ((await response.json()) as { data: { showPresence: boolean; friends: Friend[] } }).data;
+  }
+
+  async function expectError(response: Response, status: number, code: string) {
+    expect(response.status).toBe(status);
+    expect(await response.json()).toMatchObject({ error: { code } });
+  }
+
+  beforeAll(async () => {
+    resend = await startFakeResend();
+    const metricsPort = await freePort();
+    metricsUrl = `http://127.0.0.1:${metricsPort}/metrics`;
+    api = await startApi([], {
+      env: {
+        FRIEND_ROOMS: 'on',
+        RESEND_BASE_URL: resend.url,
+        METRICS_PORT: String(metricsPort),
+        ...resendEnv,
+      },
+    });
+    const databaseUrl = api.postgres.getConnectionUri();
+    applyMigrations(databaseUrl);
+    prisma = createPrismaClient(databaseUrl);
+  });
+
+  afterAll(async () => {
+    await prisma?.$disconnect();
+    await api?.stop();
+    await resend?.stop();
+  });
+
+  it('makes a 7-day Friend link at /f/<code> for an Account with a chat name', async () => {
+    const before = Date.now();
+
+    const response = await call('POST', '/v1/friend-links', await signInNamed('Mia'));
+
+    expect(response.status).toBe(201);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    const { data } = (await response.json()) as { data: FriendLink };
+    expect(data.code).toMatch(codePattern);
+    expect(data.url).toBe(`${webOrigin}/f/${data.code}`);
+    const expiresIn = new Date(data.expiresAt).getTime() - before;
+    expect(expiresIn).toBeGreaterThan(weekMs - 60_000);
+    expect(expiresIn).toBeLessThanOrEqual(weekMs + 60_000);
+  });
+
+  it('answers CHAT_NAME_REQUIRED to making or accepting a link without a chat name', async () => {
+    const nameless = await signIn();
+    const { code } = await makeLink(await signInNamed('Mia'));
+
+    await expectError(await call('POST', '/v1/friend-links', nameless), 409, 'CHAT_NAME_REQUIRED');
+    await expectError(await accept(nameless, code), 409, 'CHAT_NAME_REQUIRED');
+    expect((await readLink(nameless, code)).status).toBe(200);
+  });
+
+  it('shows a link to another Account with the sender’s chat name, whatever the case of the code', async () => {
+    const mia = await signInNamed('Mia');
+    const link = await makeLink(mia);
+
+    const response = await readLink(await signInNamed('Leo'), link.code.toUpperCase());
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    expect(((await response.json()) as { data: FriendLinkView }).data).toEqual({
+      fromChatName: 'Mia',
+      own: false,
+      alreadyFriends: false,
+      expiresAt: link.expiresAt,
+    });
+    expect(
+      ((await (await readLink(mia, link.code)).json()) as { data: FriendLinkView }).data,
+    ).toMatchObject({ own: true });
+  });
+
+  it('makes both Accounts Friends on accept, lists each to the other, and works only once', async () => {
+    const mia = await signInNamed('Mia');
+    const leo = await signInNamed('Leo');
+    const sam = await signInNamed('Sam');
+    const { code } = await makeLink(mia);
+
+    const accepted = await accept(leo, code.toUpperCase());
+
+    expect(accepted.status).toBe(200);
+    expect(accepted.headers.get('cache-control')).toBe('private, no-store');
+    const { friend } = ((await accepted.json()) as { data: { friend: Friend } }).data;
+    expect(friend).toEqual({
+      friendId: expect.any(String),
+      chatName: 'Mia',
+      presence: { state: 'none' },
+    });
+    expect(await friends(leo)).toEqual({ showPresence: true, friends: [friend] });
+    expect((await friends(mia)).friends).toEqual([
+      { friendId: expect.any(String), chatName: 'Leo', presence: { state: 'none' } },
+    ]);
+    await expectError(await accept(sam, code), 404, 'FRIEND_LINK_NOT_FOUND');
+    await expectError(await readLink(sam, code), 404, 'FRIEND_LINK_NOT_FOUND');
+    expect((await friends(sam)).friends).toEqual([]);
+  });
+
+  it('answers FRIEND_LINK_NOT_FOUND to an expired, unknown or malformed link', async () => {
+    const { code } = await makeLink(await signInNamed('Mia'));
+    await prisma.friendLink.update({
+      where: { code },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+    const leo = await signInNamed('Leo');
+
+    for (const typed of [code, 'abcdefgh', 'nope']) {
+      await expectError(await readLink(leo, typed), 404, 'FRIEND_LINK_NOT_FOUND');
+      await expectError(await accept(leo, typed), 404, 'FRIEND_LINK_NOT_FOUND');
+    }
+    expect((await friends(leo)).friends).toEqual([]);
+  });
+
+  it('refuses accepting your own link with VALIDATION_FAILED and keeps it', async () => {
+    const mia = await signInNamed('Mia');
+    const { code } = await makeLink(mia);
+
+    await expectError(await accept(mia, code), 400, 'VALIDATION_FAILED');
+
+    expect((await readLink(await signInNamed('Leo'), code)).status).toBe(200);
+    expect((await friends(mia)).friends).toEqual([]);
+  });
+
+  it('answers already-Friends with the friend and keeps the link for someone else', async () => {
+    const mia = await signInNamed('Mia');
+    const leo = await signInNamed('Leo');
+    expect((await accept(leo, (await makeLink(mia)).code)).status).toBe(200);
+    const second = await makeLink(mia);
+
+    const view = (await (await readLink(leo, second.code)).json()) as { data: FriendLinkView };
+    const again = await accept(leo, second.code);
+
+    expect(view.data.alreadyFriends).toBe(true);
+    expect(again.status).toBe(200);
+    expect(((await again.json()) as { data: { friend: Friend } }).data.friend.chatName).toBe('Mia');
+    expect((await friends(leo)).friends).toHaveLength(1);
+    expect((await accept(await signInNamed('Sam'), second.code)).status).toBe(200);
+    expect((await friends(mia)).friends.map((friend) => friend.chatName)).toEqual(['Leo', 'Sam']);
+  });
+
+  it('lists Friends sorted by chat name, whatever the case', async () => {
+    const mia = await signInNamed('Mia');
+    for (const name of ['zoe', 'Ada', 'bo']) {
+      expect((await accept(await signInNamed(name), (await makeLink(mia)).code)).status).toBe(200);
+    }
+
+    expect((await friends(mia)).friends.map((friend) => friend.chatName)).toEqual([
+      'Ada',
+      'bo',
+      'zoe',
+    ]);
+  });
+
+  it('drops a deleted Account from its Friends’ lists and deletes its links', async () => {
+    const mia = await signInNamed('Mia');
+    const leo = await signInNamed('Leo');
+    expect((await accept(leo, (await makeLink(mia)).code)).status).toBe(200);
+    const { code } = await makeLink(mia);
+
+    expect((await call('DELETE', '/v1/me', mia)).status).toBe(204);
+
+    expect((await friends(leo)).friends).toEqual([]);
+    await expectError(await readLink(leo, code), 404, 'FRIEND_LINK_NOT_FOUND');
+    expect(await prisma.friendLink.count({ where: { code } })).toBe(0);
+  });
+
+  it('answers NOT_SIGNED_IN to a Guest on every friends route', async () => {
+    const { code } = await makeLink(await signInNamed('Mia'));
+
+    for (const response of [
+      await call('POST', '/v1/friend-links'),
+      await readLink(undefined, code),
+      await accept(undefined, code),
+      await call('GET', '/v1/me/friends'),
+    ]) {
+      await expectError(response, 401, 'NOT_SIGNED_IN');
+    }
+  });
+
+  it('logs and counts each friend action with the Account ID only, never a code, a Friend or a chat name', async () => {
+    const mia = await signInNamed('Secretmia');
+    const leo = await signInNamed('Secretleo');
+    let code = '';
+    const lines = await captureLogs(async () => {
+      code = (await makeLink(mia)).code;
+      expect((await readLink(leo, code)).status).toBe(200);
+      expect((await accept(leo, code)).status).toBe(200);
+    });
+
+    const actions = lines.filter((line) => line.event === 'friend-action');
+    expect(actions.map((line) => line.action)).toEqual(['link-created', 'accepted']);
+    for (const line of actions) {
+      const { level, pid, timestamp, context, requestId, ...fields } = line;
+      expect({ level, context, requestId }).toEqual({
+        level: 'log',
+        context: 'Friends',
+        requestId: expect.any(String),
+      });
+      expect([pid, timestamp]).not.toContain(undefined);
+      expect(Object.keys(fields).sort()).toEqual(['action', 'event', 'userId']);
+    }
+    const miaId = actions[0]?.userId;
+    expect(actions[1]?.userId).not.toBe(miaId);
+    const logged = JSON.stringify(lines.filter((line) => line.event === 'friend-action'));
+    expect(logged).not.toContain(code);
+    const everything = JSON.stringify(lines);
+    for (const secret of ['Secretmia', 'Secretleo', '@example.com']) {
+      expect(everything).not.toContain(secret);
+    }
+    const metrics = await (await fetch(metricsUrl)).text();
+    expect(metrics).toMatch(/wgp_friend_actions_total\{action="link-created"\} [1-9]/);
+    expect(metrics).toMatch(/wgp_friend_actions_total\{action="accepted"\} [1-9]/);
+  });
+
+  it('answers 404 NOT_FOUND on every friends route while FRIEND_ROOMS is off', async () => {
+    const { code } = await makeLink(await signInNamed('Mia'));
+    const cookie = await signInNamed('Leo');
+    let off: INestApplication | undefined;
+    try {
+      off = await createApp(
+        testEnv(api.postgres.getConnectionUri(), api.redis.getConnectionUrl(), {
+          RESEND_BASE_URL: resend.url,
+          ...resendEnv,
+        }),
+      );
+      await off.listen(0);
+      const baseUrl = await off.getUrl();
+      for (const [method, path] of [
+        ['POST', '/v1/friend-links'],
+        ['GET', `/v1/friend-links/${code}`],
+        ['POST', `/v1/friend-links/${code}/accept`],
+        ['GET', '/v1/me/friends'],
+      ] as const) {
+        await expectError(await call(method, path, cookie, undefined, baseUrl), 404, 'NOT_FOUND');
+      }
+    } finally {
+      await off?.close();
+    }
+  });
+});

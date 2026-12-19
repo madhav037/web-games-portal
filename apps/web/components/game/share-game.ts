@@ -1,13 +1,10 @@
 import type { ChallengeLineKey } from '@wgp/api-contract';
 import { browserApi } from '../../lib/browser-api';
 import { gamePath } from '../../lib/game-path';
+import { type Shared, type ShareState, shareOrCopy } from '../../lib/share-link';
 import { siteName } from '../../lib/site';
 
-export type ShareState = 'idle' | 'copied' | 'failed';
-
 const createTimeoutMs = 3000;
-
-type Shared = { title: string; text: string; url: string };
 
 async function challengeOrGameLink(
   title: string,
@@ -36,15 +33,5 @@ export async function shareGame(
   slug: string,
   messageKey: ChallengeLineKey,
 ): Promise<ShareState> {
-  const data = await challengeOrGameLink(title, slug, messageKey);
-  if (navigator.share && navigator.canShare?.(data) && matchMedia('(pointer: coarse)').matches) {
-    await navigator.share(data).catch(() => undefined);
-    return 'idle';
-  }
-  try {
-    await navigator.clipboard.writeText(data.url);
-    return 'copied';
-  } catch {
-    return 'failed';
-  }
+  return shareOrCopy(await challengeOrGameLink(title, slug, messageKey));
 }

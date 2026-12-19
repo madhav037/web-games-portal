@@ -45,6 +45,18 @@ describe('where a Player lands after signing in', () => {
     expect(await pathAfterSignIn(roomFor, storage)).toBe('/');
   });
 
+  it('goes back to the Friend link or the Friends page a Guest signed in from', async () => {
+    const storage = memoryStorage();
+    rememberAfterSignIn({ returnTo: '/f/k7wq9mxe' }, storage);
+    expect(await pathAfterSignIn(roomFor, storage)).toBe('/f/k7wq9mxe');
+
+    rememberAfterSignIn({ returnTo: '/friends' }, storage);
+    expect(await pathAfterSignIn(roomFor, storage)).toBe('/friends');
+
+    rememberAfterSignIn({ returnTo: '/f/x/../../admin' }, storage);
+    expect(await pathAfterSignIn(roomFor, storage)).toBe('/');
+  });
+
   it('goes home after an unreadable or stale entry', async () => {
     expect(await pathAfterSignIn(roomFor, memoryStorage({ 'after-sign-in': '{oops' }))).toBe('/');
 

@@ -11,6 +11,8 @@ export type AfterSignIn = { createRoomFor: string } | { returnTo: string };
 
 export const inviteHash = '#invite';
 
+const returnPaths = /^(\/[rf]\/[a-z0-9]+|\/friends)$/i;
+
 export function rememberAfterSignIn(
   step: AfterSignIn,
   storage = deviceStorage(),
@@ -33,5 +35,5 @@ export async function pathAfterSignIn(
       return gamePath(createRoomFor);
     }
   }
-  return typeof returnTo === 'string' && /^\/r\/[a-z0-9]+$/i.test(returnTo) ? returnTo : '/';
+  return typeof returnTo === 'string' && returnPaths.test(returnTo) ? returnTo : '/';
 }

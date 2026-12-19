@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./admin": "./src/admin.ts",
     "./rooms": "./src/rooms.ts",
+    "./friends": "./src/friends.ts",
     "./room-chat": "./src/room-chat.ts",
     "./api-error": "./src/api-error.ts",
     "./play-events-path": "./src/play-events-path.ts"

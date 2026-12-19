@@ -183,6 +183,26 @@ describe('the chat-retention job', () => {
     expect((await snapshot()).messages).toEqual([`${room} message 5`]);
   });
 
+  it('deletes expired Friend links and keeps open ones', async () => {
+    const [owner] = userIds as [string];
+    const expired = freshCode();
+    const open = freshCode();
+    await prisma.friendLink.createMany({
+      data: [
+        { code: expired, userId: owner, expiresAt: daysAgo(0, 1) },
+        { code: open, userId: owner, expiresAt: daysAgo(0, -1) },
+      ],
+    });
+
+    await deleteOldChat(prisma, now);
+
+    expect(
+      (await prisma.friendLink.findMany({ where: { code: { in: [expired, open] } } })).map(
+        ({ code }) => code,
+      ),
+    ).toEqual([open]);
+  });
+
   it('runs from the queue against the current time', async () => {
     const old = await makeRoom({
       createdAt: daysAgo(400),

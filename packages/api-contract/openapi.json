@@ -4530,6 +4530,238 @@
           "Rooms"
         ]
       }
+    },
+    "/v1/friend-links": {
+      "post": {
+        "operationId": "FriendsController_createLink",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "A single-use Friend link that lasts 7 days",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedFriendLinkResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CHAT_NAME_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Friends"
+        ]
+      }
+    },
+    "/v1/friend-links/{code}": {
+      "get": {
+        "operationId": "FriendsController_readLink",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Friend link as the signed-in Account sees it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendLinkResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FRIEND_LINK_NOT_FOUND for an unknown, used or expired link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Friends"
+        ]
+      }
+    },
+    "/v1/friend-links/{code}/accept": {
+      "post": {
+        "operationId": "FriendsController_accept",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The two Accounts are Friends and the link is used up; when they already were, the link is kept",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptedFriendLinkResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED for your own link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FRIEND_LINK_NOT_FOUND for an unknown, used or expired link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CHAT_NAME_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Friends"
+        ]
+      }
+    },
+    "/v1/me/friends": {
+      "get": {
+        "operationId": "FriendsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The signed-in Account's Friends",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Friends"
+        ]
+      }
     }
   },
   "info": {
@@ -4557,6 +4789,7 @@
           "NOT_ROOM_OWNER",
           "NOT_ROOM_MEMBER",
           "CHAT_NAME_REQUIRED",
+          "FRIEND_LINK_NOT_FOUND",
           "MESSAGE_BLOCKED",
           "REPORT_TARGET_NOT_FOUND",
           "NOT_SIGNED_IN",
@@ -6813,6 +7046,172 @@
         },
         "required": [
           "chatName"
+        ]
+      },
+      "CreatedFriendLink": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "8 lowercase characters without lookalikes"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "The Friend link to send"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "url",
+          "expiresAt"
+        ]
+      },
+      "CreatedFriendLinkResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CreatedFriendLink"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "FriendLink": {
+        "type": "object",
+        "properties": {
+          "fromChatName": {
+            "type": "string",
+            "description": "The sender's chat name"
+          },
+          "own": {
+            "type": "boolean",
+            "description": "The signed-in Account made this link"
+          },
+          "alreadyFriends": {
+            "type": "boolean",
+            "description": "The signed-in Account and the sender are already Friends"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fromChatName",
+          "own",
+          "alreadyFriends",
+          "expiresAt"
+        ]
+      },
+      "FriendLinkResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/FriendLink"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "PresenceState": {
+        "type": "string",
+        "enum": [
+          "none"
+        ]
+      },
+      "Presence": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PresenceState"
+              }
+            ]
+          }
+        },
+        "required": [
+          "state"
+        ]
+      },
+      "Friend": {
+        "type": "object",
+        "properties": {
+          "friendId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "chatName": {
+            "type": "string"
+          },
+          "presence": {
+            "$ref": "#/components/schemas/Presence"
+          }
+        },
+        "required": [
+          "friendId",
+          "chatName",
+          "presence"
+        ]
+      },
+      "AcceptedFriendLink": {
+        "type": "object",
+        "properties": {
+          "friend": {
+            "$ref": "#/components/schemas/Friend"
+          }
+        },
+        "required": [
+          "friend"
+        ]
+      },
+      "AcceptedFriendLinkResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AcceptedFriendLink"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "FriendList": {
+        "type": "object",
+        "properties": {
+          "showPresence": {
+            "type": "boolean",
+            "description": "The signed-in Account shares its Presence"
+          },
+          "friends": {
+            "description": "Friends with a chat name, sorted by it",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Friend"
+            }
+          }
+        },
+        "required": [
+          "showPresence",
+          "friends"
+        ]
+      },
+      "FriendListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/FriendList"
+          }
+        },
+        "required": [
+          "data"
         ]
       }
     }

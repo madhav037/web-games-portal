@@ -1,0 +1,31 @@
+import createClient, { type ClientOptions } from 'openapi-fetch';
+import type { components, paths } from './generated/schema.js';
+import { unwrap } from '@wgp/api-contract';
+
+type Schemas = components['schemas'];
+
+export type CreatedFriendLink = Schemas['CreatedFriendLink'];
+export type FriendLink = Schemas['FriendLink'];
+export type Friend = Schemas['Friend'];
+export type FriendList = Schemas['FriendList'];
+
+export function createFriendsApiClient(options: ClientOptions) {
+  const client = createClient<paths>(options);
+  const link = (code: string) => ({ params: { path: { code } } });
+  return {
+    async createFriendLink(): Promise<CreatedFriendLink> {
+      return unwrap(await client.POST('/v1/friend-links')).data;
+    },
+    async getFriendLink(code: string): Promise<FriendLink> {
+      return unwrap(await client.GET('/v1/friend-links/{code}', link(code))).data;
+    },
+    async acceptFriendLink(code: string): Promise<Friend> {
+      return unwrap(await client.POST('/v1/friend-links/{code}/accept', link(code))).data.friend;
+    },
+    async listFriends(): Promise<FriendList> {
+      return unwrap(await client.GET('/v1/me/friends')).data;
+    },
+  };
+}
+
+export type FriendsApiClient = ReturnType<typeof createFriendsApiClient>;
