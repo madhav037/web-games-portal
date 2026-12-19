@@ -421,6 +421,31 @@ test('a Friend added or removed on another device appears or leaves /friends wit
   await expect(page.getByRole('heading', { name: 'No friends here yet' })).toBeVisible();
 });
 
+test('two Accounts: B deletes the Account and disappears from A’s /friends without reloading', async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  const [mia, leo] = [uniqueName('Mia'), uniqueName('Leo')];
+  await signedIn(page, request, 'erase-a');
+  const friend = await newPlayer(browser, testInfo);
+  await signedIn(friend, request, 'erase-b');
+  await befriended(page, friend, mia, leo);
+  await page.goto('/friends');
+  await expectOnlyFriend(page, leo);
+
+  await friend.goto('/account');
+  await friend.getByRole('button', { name: 'Delete account…' }).click();
+  await friend
+    .getByRole('alertdialog', { name: 'Delete your account?' })
+    .getByRole('button', { name: 'Delete my account' })
+    .click();
+  await expect(friend.getByRole('heading', { name: 'Your account is deleted' })).toBeVisible();
+
+  await expect(page.getByRole('heading', { name: 'No friends here yet' })).toBeVisible();
+  await friend.context().close();
+});
+
 test('two Accounts: B invites A from the room invite sheet, A sees it on /friends without reloading, and Join puts A in the room', async ({
   page,
   request,
