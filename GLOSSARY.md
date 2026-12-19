@@ -144,6 +144,24 @@ _Avoid_: Cookie consent (as a noun for the stored answer), opt-in flag
 The footer link that reopens the Consent choice so a Player can change it. Turning analytics off stops GA4 at once and removes its cookies.
 _Avoid_: Privacy settings, preferences
 
+### Friends
+
+**Friend**:
+An Account you are connected to after one of you sent a Friend link and the other accepted it. Friends see each other's Chat name and Presence and can invite each other into a Friend room. Either can remove the other, and a Block ends it. There is no way to find a Friend by search or suggestion.
+_Avoid_: Contact, follower, buddy, Member (that is someone in a room)
+
+**Friend link**:
+A link, `/f/<code>`, that one Account sends to one person to become Friends. It works once, lasts 7 days and can be cancelled. Unlike an Invite link it leads to no room, and unlike a Challenge link it needs an Account.
+_Avoid_: Friend request, friend code, Invite link, Challenge link
+
+**Presence**:
+What your Friends see about you right now: in a room playing a Game, playing a Game, online, or nothing. It lasts a minute after your last signal (ten after opening a Game page), is never stored and has no "last seen"; one setting turns it off.
+_Avoid_: Status, activity feed, last seen, online status
+
+**Room invite**:
+A Member of a Friend room asking one Friend to join it, shown to that Friend on the Friends screen or in the room they are in, for 10 minutes. Joining goes through the room's Invite link.
+_Avoid_: Invite link (that is the room's address), notification, ping
+
 ### Play with friends
 
 **Challenge link**:
