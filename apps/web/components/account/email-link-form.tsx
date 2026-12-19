@@ -54,7 +54,7 @@ export function EmailLinkForm({
   return (
     <form onSubmit={submit} className="grid gap-3.5">
       {failure ? (
-        <p role="alert" className="rounded-md bg-panel p-3.5 text-sm font-bold">
+        <p role="alert" className="rounded-md bg-panel p-3.5 text-sm font-bold text-ink">
           {failure}
         </p>
       ) : null}

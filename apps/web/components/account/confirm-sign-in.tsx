@@ -10,9 +10,9 @@ import { pathAfterSignIn } from '../../lib/after-sign-in';
 import { finishSignIn } from '../../lib/finish-sign-in';
 import { siteName } from '../../lib/site';
 import { Button } from '../ui/button';
-import { Card } from '../ui/card';
 import { AgeQuestion, ageQuestion, NoAccountYet } from './age-question';
 import { EmailLinkForm, failureMessage } from './email-link-form';
+import { FannedArt, type FanGame } from './fanned-art';
 
 type Step = 'ready' | 'age' | 'refused' | 'expired' | 'resent';
 
@@ -26,7 +26,7 @@ const titles: Record<Step, string> = {
 
 const linkToken = () => new URLSearchParams(window.location.search).get('token') ?? '';
 
-export function ConfirmSignIn() {
+export function ConfirmSignIn({ art }: { art: FanGame[] }) {
   const router = useRouter();
   const [step, setStep] = useState<Step>('ready');
   const [signingIn, setSigningIn] = useState(false);
@@ -56,25 +56,26 @@ export function ConfirmSignIn() {
   };
 
   return (
-    <section aria-labelledby="confirm-title" className="w-full max-w-115">
-      <Card>
-        <h1 id="confirm-title" className="text-display-lg">
+    <section
+      aria-labelledby="confirm-title"
+      className="grid items-center gap-6 rounded-xl bg-tomato px-5 py-7 text-on-brand md:grid-cols-[1.1fr_1fr] md:gap-10 md:px-10 md:py-12 [&_.text-soft]:text-on-brand"
+    >
+      <div className="grid max-w-120 gap-3.5">
+        <h1 id="confirm-title" className="text-display-xl">
           {titles[step]}
         </h1>
         {failure ? (
-          <p role="alert" className="text-sm font-bold">
+          <p role="alert" className="rounded-md bg-panel p-3.5 text-sm font-bold text-ink">
             {failure}
           </p>
         ) : null}
         {step === 'ready' ? (
           <>
             <p>Tap the button to finish signing in on this device.</p>
-            <Button variant="sun" onClick={() => void signIn()} disabled={signingIn}>
+            <Button variant="sun-flat" onClick={() => void signIn()} disabled={signingIn}>
               Sign in
             </Button>
-            <p className="text-sm text-soft">
-              Didn't ask for this? Close the page and nothing happens.
-            </p>
+            <p className="text-sm">Didn't ask for this? Close the page and nothing happens.</p>
           </>
         ) : null}
         {step === 'age' ? (
@@ -85,7 +86,7 @@ export function ConfirmSignIn() {
         {step === 'refused' ? (
           <NoAccountYet
             action={
-              <Button variant="sun" href="/">
+              <Button variant="sun-flat" href="/">
                 Go to the games
               </Button>
             }
@@ -100,7 +101,8 @@ export function ConfirmSignIn() {
         {step === 'resent' ? (
           <p role="status">A new link is on its way. It works once, for 15 minutes.</p>
         ) : null}
-      </Card>
+      </div>
+      <FannedArt games={art} size="lg" />
     </section>
   );
 }
