@@ -32,7 +32,7 @@ test('a Guest heart opens sign-in, and the Game is a Favorite once signed in', a
   await expect(sheet.getByRole('heading', { name: 'Save it to your Favorites' })).toBeVisible();
   await signInByEmailLink(page, request, sheet, uniqueEmail('heart'));
 
-  await page.goto('/library');
+  await page.goto('/library?tab=favorites');
   await expect(favorites(page)).toHaveText(['Golf Orbit']);
   await expect(page.getByRole('region', { name: 'Keep your games on every device' })).toBeHidden();
 });
@@ -44,7 +44,7 @@ test('signed in, the heart saves a Game to the Library and removes it again', as
   await page.goto('/');
   await signInFromHeader(page, request, uniqueEmail('saver'));
 
-  await page.goto('/library');
+  await page.goto('/library?tab=favorites');
   await expect(page.getByText('No Favorites yet')).toBeVisible();
 
   await page.goto('/game/master-chess');
@@ -55,14 +55,14 @@ test('signed in, the heart saves a Game to the Library and removes it again', as
 
   await page.reload();
   await expect(heart(page)).toHaveAttribute('aria-pressed', 'true');
-  await page.goto('/library');
+  await page.goto('/library?tab=favorites');
   await expect(favorites(page)).toHaveText(['Master Chess']);
 
   await page.goto('/game/master-chess');
   await expect(heart(page)).toHaveAttribute('aria-pressed', 'true');
   await heart(page).click();
   await expect(heart(page)).toHaveAttribute('aria-pressed', 'false');
-  await page.goto('/library');
+  await page.goto('/library?tab=favorites');
   await expect(page.getByText('No Favorites yet')).toBeVisible();
 });
 

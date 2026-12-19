@@ -3,6 +3,7 @@ import {
   ageAnswerFor,
   avatarLetter,
   forgetSignedIn,
+  libraryCountLine,
   readAgeAnswer,
   readSignedInLetter,
   rememberSignedIn,
@@ -88,5 +89,19 @@ describe('signed-in hint on this device', () => {
     forgetSignedIn(storage);
 
     expect(readRecentGames(storage).map(({ slug }) => slug)).toEqual(['golf-orbit']);
+  });
+});
+
+describe('the Library counts on the account page', () => {
+  it('counts Favorites and Recently played', () => {
+    expect(libraryCountLine({ favorites: 6, recentlyPlayed: 12 })).toBe(
+      '6 Favorites · 12 Recently played',
+    );
+  });
+
+  it('names one Favorite in the singular', () => {
+    expect(libraryCountLine({ favorites: 1, recentlyPlayed: 0 })).toBe(
+      '1 Favorite · 0 Recently played',
+    );
   });
 });

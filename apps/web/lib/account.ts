@@ -33,6 +33,16 @@ export function avatarLetter(email: string | null): string {
   return email?.charAt(0).toUpperCase() || '?';
 }
 
+export function libraryCountLine({
+  favorites,
+  recentlyPlayed,
+}: {
+  favorites: number;
+  recentlyPlayed: number;
+}): string {
+  return `${favorites} ${favorites === 1 ? 'Favorite' : 'Favorites'} · ${recentlyPlayed} Recently played`;
+}
+
 export function readSignedInLetter(storage: Storage | undefined): string | null {
   try {
     return storage?.getItem(signedInKey) ?? null;

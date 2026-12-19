@@ -1,15 +1,17 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { readAgeAnswer } from '../../lib/account';
+import { browserApi } from '../../lib/browser-api';
 import { deviceStorage } from '../../lib/device-list';
 import { privacyPath, termsPage } from '../../lib/legal';
-import { siteName } from '../../lib/site';
+import { picksOrNewest } from '../../lib/picks';
 import { TextLink } from '../legal/text-link';
 import { Button, buttonClassName } from '../ui/button';
 import { closeSheet, Sheet } from '../ui/sheet';
 import { AgeQuestion, ageQuestion, NoAccountYet } from './age-question';
 import { EmailLinkForm } from './email-link-form';
+import { FannedArt, type FanGame } from './fanned-art';
 
 export type SignInReason = 'heart' | 'room';
 
@@ -22,11 +24,13 @@ function firstStep(): Step {
   return answer === 'adult' ? { name: 'email' } : { name: 'age' };
 }
 
+const bandTitle = 'Your games, on every device';
+
 const titles = {
   age: ageQuestion,
   refused: 'Thanks for telling us',
-  email: `Sign in to ${siteName}`,
-  sent: 'Check your email',
+  email: bandTitle,
+  sent: bandTitle,
 };
 
 const reasons: Record<SignInReason, { title: string; line: string }> = {
@@ -43,9 +47,24 @@ const reasons: Record<SignInReason, { title: string; line: string }> = {
 export function SignInSheet({ reason, onClose }: { reason?: SignInReason; onClose: () => void }) {
   const [step, setStep] = useState<Step>(firstStep);
   const why = reason && step.name === 'email' ? reasons[reason] : undefined;
+  const [art, setArt] = useState<FanGame[]>([]);
+  const banded = step.name === 'email' || step.name === 'sent';
+
+  useEffect(() => {
+    const controller = new AbortController();
+    browserApi(controller.signal)
+      .then((api) => picksOrNewest(api, 3))
+      .then(setArt, () => undefined);
+    return () => controller.abort();
+  }, []);
 
   return (
-    <Sheet titleId="sign-in-title" title={why?.title ?? titles[step.name]} onClose={onClose}>
+    <Sheet
+      titleId="sign-in-title"
+      title={why?.title ?? titles[step.name]}
+      band={banded ? <FanSlot games={art} /> : undefined}
+      onClose={onClose}
+    >
       <div className="mt-2 grid gap-3.5">
         {step.name === 'age' ? (
           <AgeQuestion
@@ -57,7 +76,7 @@ export function SignInSheet({ reason, onClose }: { reason?: SignInReason; onClos
         {step.name === 'refused' ? (
           <NoAccountYet
             action={
-              <Button variant="sun" onClick={closeSheet}>
+              <Button variant="sun-flat" onClick={closeSheet}>
                 Keep playing
               </Button>
             }
@@ -65,8 +84,8 @@ export function SignInSheet({ reason, onClose }: { reason?: SignInReason; onClos
         ) : null}
         {step.name === 'email' ? (
           <>
-            <p className="text-soft">
-              {why?.line ?? 'Keep Favorites and Recently played on every device.'}
+            <p className="text-center text-soft">
+              {why?.line ?? 'Favorites and Recently played, kept for you. Free, no password.'}
             </p>
             <a
               href="/v1/auth/google?ageConfirmed=true"
@@ -97,6 +116,7 @@ export function SignInSheet({ reason, onClose }: { reason?: SignInReason; onClos
         ) : null}
         {step.name === 'sent' ? (
           <>
+            <h3 className="text-display-md">Check your email</h3>
             <p role="status">
               We sent a sign-in link to <b className="break-all">{step.email}</b>. It works once,
               for 15 minutes, on any device.
@@ -119,5 +139,13 @@ export function SignInSheet({ reason, onClose }: { reason?: SignInReason; onClos
         ) : null}
       </div>
     </Sheet>
+  );
+}
+
+function FanSlot({ games }: { games: FanGame[] }) {
+  return (
+    <div className="mb-2 min-h-21">
+      <FannedArt games={games} />
+    </div>
   );
 }

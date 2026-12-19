@@ -44,12 +44,34 @@ test('an old /recent link opens the Library for good', async ({ page, request })
   await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible();
 });
 
-test('a Guest sees a sign-in card above the Recently played on this device', async ({ page }) => {
+test('a Guest sees the sign-in card on both tabs, and the tab is in the URL so Back works', async ({
+  page,
+}) => {
+  await playOnThisDevice(page, 'golf-orbit');
   await page.goto('/library');
-
+  const tabs = page.getByRole('navigation', { name: 'Library lists' });
   const card = page.getByRole('region', { name: 'Keep your games on every device' });
+  const recent = page.getByRole('region', { name: 'Recently played' }).getByRole('listitem');
+  await expect(tabs.getByRole('link', { name: 'Recently played' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect(card).toBeVisible();
+  await expect(recent).toHaveText(['Golf Orbit']);
+
+  await tabs.getByRole('link', { name: 'Favorites' }).click();
+  await expect(page).toHaveURL('/library?tab=favorites');
+  await expect(tabs.getByRole('link', { name: 'Favorites' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
   await expect(card).toBeVisible();
   await expect(page.getByRole('region', { name: 'Favorites' })).toBeHidden();
+  await expect(page.getByRole('region', { name: 'Recently played' })).toHaveCount(0);
+
+  await page.goBack();
+  await expect(page).toHaveURL('/library');
+  await expect(recent).toHaveText(['Golf Orbit']);
   await card.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
 });

@@ -1,9 +1,13 @@
 import Link from 'next/link';
 import type { ComponentProps } from 'react';
 
+const sunLook =
+  'border-heavy border-on-brand sun-surface px-7 font-display focus-visible:ring-2 focus-visible:ring-white';
+
 const variants = {
   ink: 'bg-bar px-7 font-display text-white',
-  sun: 'border-heavy border-on-brand sun-surface px-7 font-display shadow-press focus-visible:ring-2 focus-visible:ring-white',
+  sun: `${sunLook} shadow-press`,
+  'sun-flat': sunLook,
   outline:
     'border-line border-ink bg-panel px-5 font-display text-ink aria-pressed:bg-ink aria-pressed:text-ground',
   text: 'min-h-11 px-2.5 text-sm text-soft',
@@ -32,7 +36,7 @@ const segments = {
 
 type Look =
   | {
-      variant: 'ink' | 'sun' | 'outline';
+      variant: 'ink' | 'sun' | 'sun-flat' | 'outline';
       size?: keyof typeof sizes;
       tone?: never;
       segment?: keyof typeof segments;
@@ -75,7 +79,9 @@ export function buttonClassName({
   return [
     'inline-flex items-center justify-center gap-2 rounded-full font-bold motion-press motion-safe:hover:-translate-y-0.5',
     variants[variant],
-    variant === 'ink' || variant === 'sun' || variant === 'outline' ? sizes[size] : '',
+    variant === 'ink' || variant === 'sun' || variant === 'sun-flat' || variant === 'outline'
+      ? sizes[size]
+      : '',
     variant === 'icon' ? iconTones[tone] : '',
     segment ? segments[segment] : '',
   ].join(' ');
