@@ -10,7 +10,7 @@
     <main>
       <h1>Swipe feed: from an Admin's approval to one Game playing on a phone</h1>
       <p class="meta">
-        UML sequence and state machine diagrams · updated 2026-12-19 · source: spec #209 (spec 25),
+        UML sequence and state machine diagrams · updated 2026-12-19 · source: spec #209 (spec 25), #217,
         ADR 0034, ADR 0025, ADR 0017, ADR 0011, <code>docs/research/engagement-psychology.md</code>
         §4
       </p>
@@ -83,6 +83,7 @@
           <g data-step="3">
             <path class="flow" d="M530 200 H828" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-sf)" />
             <text class="label" x="680" y="190" text-anchor="middle">approved = true + action log row</text>
+            <text class="label" x="455" y="214" text-anchor="middle">Redis swipe list deleted</text>
           </g>
           <g data-step="4">
             <path class="flow" d="M530 240 H678" stroke="#1d1d1f" fill="none" marker-end="url(#open-sf)" />
@@ -134,8 +135,10 @@
             <b>The Feed sync suggests.</b> On every run the worker recomputes
             <code>swipe_feed_suggested</code>: the Game plays on phones, is portrait or both, its
             how-to-play text names no swipe, drag, joystick, arrow-key or keyboard control, and a Tag
-            or its how-to-play text says tap or click. A suggestion is a queue for Admins only; it
-            never shows a Game to Players (ADR 0034 §1).
+            or its how-to-play text says tap or click (GamePix Games by phone and orientation alone).
+            The rule lives in <code>@wgp/db</code>, so the API can show an Admin which checks passed.
+            A suggestion is a queue for Admins only: the admin Games list marks it "Review" until
+            someone decides. It never shows a Game to Players (ADR 0034 §1).
           </li>
           <li>
             <b>An Admin approves.</b> After trying the Game on a phone, an Admin presses Approve on
@@ -146,7 +149,8 @@
           </li>
           <li>
             <b>The API stores it.</b> In one transaction it sets <code>swipe_feed_approved</code> to
-            true and writes one action log row (<code>approve-swipe-feed</code>). A Game that does
+            true and writes one action log row (<code>approve-swipe-feed</code>), then deletes the
+            Redis copy of the swipe list so the change shows at once. A Game that does
             not play on phones or is landscape-only is refused with
             <code>GAME_NOT_SWIPE_READY</code>. Turning a Game down sets the column to false; the
             Feed sync never writes it.
@@ -158,14 +162,16 @@
           </li>
           <li>
             <b>A Player opens <code>/swipe</code>.</b> It is reached only from plain links with
-            prefetch off, so the home page and the Game page never download the feed's code. With
+            prefetch off (a "Swipe through games" band on the home page and a "Swipe" link in the
+            site header), so the home page and the Game page never download the feed's code. With
             <code>SWIPE_FEED=off</code> the page is not found and no link to it is shown.
           </li>
           <li>
             <b><code>web</code> reads the list through the cached public client</b> (ADR 0011). The
             API answers up to 20 Games that are approved, active, play on phones and are not
             landscape-only, ordered by minutes played over 7 days from
-            <code>game_stats_daily</code>, then newest. The server HTML is the same for everyone and
+            <code>game_stats_daily</code>, then newest. The ordered ids stay in Redis for 5 minutes,
+            and every read re-checks each Game, so one turned down or Hidden leaves at once. The server HTML is the same for everyone and
             holds posters only. In the browser, Games on the device's Recently played list move to
             the end.
           </li>
@@ -272,7 +278,8 @@
         <ol class="steps">
           <li>
             <b>Every card starts waiting.</b> When the list is read, each card holds only its title
-            and our Thumbnail copy. Only the next card's image is fetched early, never its Game.
+            and our Thumbnail copy. Only the cards beside the one on screen load their image, and no
+            card loads its Game.
           </li>
           <li>
             <b>The card is swiped on screen.</b> One card fills the screen at a time: the Feed's

@@ -1,6 +1,8 @@
 # The Swipe feed holds only Games an Admin approved, runs one Game frame at a time, and hides everything but one Menu button while a Game runs
 
-Status: provisional, pending the owner (spec #209, spec 25, phase 2, planned 2026-12-19 without a grilling). The owner decided on 2026-12-19 to build a phone-first Swipe feed of Games from our own Catalog, limited to Games whose controls cannot clash with swiping, behind a switch that stays off. Every choice below that the owner did not make is listed under **Provisional decisions** on #209 and stays provisional until the owner keeps or changes it.
+Status: built, switched off (`SWIPE_FEED=off`); provisional, pending the owner (spec #209, spec 25, phase 2, planned 2026-12-19 without a grilling). The owner decided on 2026-12-19 to build a phone-first Swipe feed of Games from our own Catalog, limited to Games whose controls cannot clash with swiping, behind a switch that stays off. Every choice below that the owner did not make is listed under **Provisional decisions** on #209 and stays provisional until the owner keeps or changes it.
+
+Built 2026-12-19 on the integration branch `209-swipe-feed` (tickets #210–#217, #225), behind `SWIPE_FEED`, which stays off. The owner has made these choices so far: the feed itself and its limits (2026-12-19); the redesign of the Player screens into browse mode and play mode, with a theme-following card and menu and one floating Menu button (2026-12-20, §3, §7); design pick A for the admin Game page and pick C for the admin Games list (filter buttons as in A, rows marked "Review"). The planner's 18 provisional decisions on #209 and each ticket's "decisions the docs did not settle" are still waiting for the owner's keep or change; the technical design (§7.7, §7.8, §8, §9.1, §10, §11, §15) and the business plan (§5.2, §6.8) record the feed as built.
 
 Revised 2026-12-20 (#225): the owner turned down the Swipe strip after trying a working prototype and chose a full-screen card with a browse mode and a play mode (§3, §7). The file name keeps its original slug so links stay valid.
 
@@ -19,7 +21,7 @@ A Game is in the Swipe feed when it is `active`, `swipe_feed_approved` is true, 
 
 The admin endpoints are `POST /v1/admin/games/:slug/swipe-feed` (approve) and `DELETE /v1/admin/games/:slug/swipe-feed` (turn down), with two new admin action kinds, `approve-swipe-feed` and `remove-swipe-feed`. Approving a Game that does not play on phones or is landscape-only answers 409 `GAME_NOT_SWIPE_READY`. They work whatever `SWIPE_FEED` says, so the owner can review the first list before switching the feed on.
 
-The sync suggests a Game when it plays on phones, its orientation is `portrait` or `both`, its how-to-play text names none of the controls that clash with swiping (swipe, drag, slide, joystick, arrow keys, WASD, keyboard, tilt, hold and move), and either a Tag says it is tap-only (such as `clicker`, `tap`, `one-button`, `idle`) or the how-to-play text says tap or click. The word lists live in the worker's filter file beside the other hand lists. GamePix sends no Tags and no how-to-play text, so its Games are suggested from orientation alone and need a closer look. Suggestions are a queue in the admin panel, never shown to Players.
+The sync suggests a Game when it plays on phones, its orientation is `portrait` or `both`, its how-to-play text names none of the controls that clash with swiping (swipe, drag, slide, joystick, arrow keys, WASD, keyboard, tilt, hold and move), and either a Tag says it is tap-only (such as `clicker`, `tap`, `one-button`, `idle`) or the how-to-play text says tap or click. The rule and its word lists live in `@wgp/db` (`packages/db/src/swipe-feed.ts`), not the worker's filter file, because the API runs the same rule on read to show an Admin which checks passed (`swipeFeedReasons`). GamePix sends no Tags and no how-to-play text, so its Games are suggested from phone and orientation alone and need a closer look. The tap Tag list has not yet been checked against a real Playgama export. Suggestions are a queue in the admin panel (`GET /v1/admin/games?swipeFeed=suggested`, the "Swipe: suggested" filter, rows marked "Review"; approved rows are marked "In feed"), never shown to Players. Approving or turning down also deletes the Redis copy of the swipe list, so the change shows at once.
 
 ## 2. One live Game frame at a time, and only after a tap
 
@@ -46,7 +48,7 @@ Feed Plays carry no source field, so `game_stats_daily` cannot tell them apart. 
 
 ## 5. A finite session: one ordered page of up to 20 Games and an end card
 
-`GET /v1/swipe-feed` (catalog module, public, `Cache-Control` like the other catalog reads, cached in Redis like the rankings) answers one page of up to 20 Swipe-feed Games in the ADR 0003 envelope, with `nextCursor` always null, like a ranking. They are ordered by minutes played over the last 7 days from `game_stats_daily` (the Popular ranking's data, without its minimums), then newest first. Each item is the catalog's Game summary plus `howToPlay`, `orientation` and `likedPercent`. The browser moves Games in the Player's device Recently played list to the end, so the server's list stays the same for everyone.
+`GET /v1/swipe-feed` (catalog module, public, `Cache-Control` like the other catalog reads, cached in Redis like the rankings) answers one page of up to 20 Swipe-feed Games in the ADR 0003 envelope, with `nextCursor` always null, like a ranking. They are ordered by minutes played over the last 7 days from `game_stats_daily` (the Popular ranking's data, without its minimums), then newest first. Each item is the catalog's Game summary plus `howToPlay`, `orientation`, `likedPercent`, the most specific `category` and `previewVideoUrl` (§7). The Redis copy holds the ordered ids for 5 minutes, and every read re-checks that each Game is still active, approved, on phones and not landscape-only. The browser moves Games in the Player's device Recently played list to the end, so the server's list stays the same for everyone.
 
 After the last card comes an **end card**: "That's all for now", with Browse all games, Home and Start again as equal choices. There is no endless loading, no countdown and no automatic start of the next Game.
 
@@ -54,7 +56,7 @@ After the last card comes an **end card**: "That's all for now", with Browse all
 
 `SWIPE_FEED` (`on` or `off`, default `off`) is read by the API's and the web app's validated env schemas. Off: `GET /v1/swipe-feed` answers 404 `NOT_FOUND`, `/swipe` shows the not-found page, and no link to it is rendered. The admin approval and the sync's suggestions keep working. Switching it on is the owner's call.
 
-The feed is its own route, so its client code is its own chunk. Links to it are plain markup with `prefetch={false}`, so the home page and the Game page never fetch it. The feed's client module exports the marker `wgp-swipe-feed-v1`, and a Playwright test fails if a first-load script of `/` or `/game/<slug>` contains it with `SWIPE_FEED=on`, the same way the room panel's marker is checked. The first-load totals of both pages, measured with `infra/ci/first-load-js.mjs` (ADR 0027), do not grow. `/swipe` is `noindex, follow`, out of the sitemap, and its server HTML is the same for everyone (ADR 0011).
+The feed is its own route, so its client code is its own chunk. Links to it are plain markup with `prefetch={false}`, so the home page and the Game page never fetch it. The feed's client module exports the marker `wgp-swipe-feed-v1`, and a Playwright test fails if a first-load script of `/` or `/game/<slug>` contains it with `SWIPE_FEED=on`, the same way the room panel's marker is checked. The first-load totals of both pages, measured with `infra/ci/first-load-js.mjs` (ADR 0027), do not grow. `/swipe` is `noindex, follow`, out of the sitemap, disallowed in `robots.txt`, and its server HTML is the same for everyone (ADR 0011). The entry points are a "Swipe through games" band on the home page and a "Swipe" link in the site header, rendered on the server only when the switch is on.
 
 ## 7. The picture is the Feed's own gameplay clip, or our Thumbnail copy
 
@@ -66,7 +68,7 @@ Nothing fills the column yet. Playgama's export names each video only by a `play
 
 - No package, no vendor, no new service, and no change to the play-events pipeline.
 - Admins gain a review job: the first list needs an Admin, and the owner, to try each suggested Game on a phone. The list may stay short, because many Feed games use drag or a joystick.
-- Technical design §7, §8, §9.1, §10 and §15, business plan §5.2 and the glossary's Play and Admin entries are updated by the spec's docs ticket, recording the feed as the owner's decision of 2026-12-19.
+- Technical design §7.7, §7.8, §8, §9.1, §10, §11 and §15, business plan §5.2 and §6.8, and the glossary's Play, Admin and Swipe entries were updated by the spec's docs ticket (#217), recording the feed as the owner's decision of 2026-12-19.
 
 ### The owner's switch-on checklist
 
@@ -75,9 +77,10 @@ The Swipe feed stays off (`SWIPE_FEED=off`, the default) until every item is don
 1. [ ] Playgama confirms in writing that a swipe feed on our site is an allowed placement for its Games.
 2. [ ] GamePix confirms the same, or no GamePix Game is approved.
 3. [ ] The provisional decisions on #209 are answered (keep or change), and this ADR's status is updated from the answers.
-4. [ ] The owner approves the first list of Swipe-feed Games in the admin panel, after trying each on a phone.
-5. [ ] `SWIPE_FEED=on` in the API and in the web app, together, then a smoke test on a real phone: tap a picture to play, tap the Menu button and come back, swipe up on it to move on, reach the end card.
-6. [ ] Before any gameplay clip shows, Playgama's written OK also covers its gameplay videos as previews, and how to load them is known (§7).
+4. [ ] Before approving, the suggestions are counted on a current Playgama export and GamePix feed, and the tap Tag list (`clicker`, `tap`, `one-button`, `idle`) is checked against Playgama's real Tags (#213; the cloud network blocks playgama.com).
+5. [ ] The owner approves the first list of Swipe-feed Games in the admin panel, after trying each on a phone.
+6. [ ] `SWIPE_FEED=on` in the API and in the web app, together, then a smoke test on a real phone: tap a picture to play, tap the Menu button and come back, swipe up on it to move on, reach the end card.
+7. [ ] Before any gameplay clip shows, Playgama's written OK also covers its gameplay videos as previews, and how to load them is known (§7).
 
 Switching off again is `SWIPE_FEED=off` in both; approvals stay stored.
 

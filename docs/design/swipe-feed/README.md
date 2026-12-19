@@ -2,7 +2,7 @@
 
 ## The Player screens were redesigned on 2026-12-20 (#225)
 
-The owner turned down the provisional pick below for the Player screens (card before Play, card while a Game runs, top bar) after trying a working prototype; its code is in the first comment on #225 and is the reference for layout, sizes and gesture handling. The variants `feed-a/b/c.html` and the rows of the research checklist that mention the Swipe strip, the top bar or Next describe the first build and are kept only as history. The admin pages are unchanged, except that the owner picked **C** for the admin Games list (filter buttons as in A, rows marked "Review"), to be built in #217. ADR 0034 §3 and §7 record the design; this is how it is built in `apps/web/components/swipe/`.
+The owner turned down the provisional pick below for the Player screens (card before Play, card while a Game runs, top bar) after trying a working prototype; its code is in the first comment on #225 and is the reference for layout, sizes and gesture handling. The variants `feed-a/b/c.html` and the rows of the research checklist that mention the Swipe strip, the top bar or Next describe the first build and are kept only as history. The admin pages are unchanged, except that the owner picked **C** for the admin Games list (filter buttons as in A, rows marked "Review"), built in #217: the list marks an approved Game "In feed" and a suggested, unreviewed one "Review", each with the phone icon. ADR 0034 §3 and §7 record the design; this is how it is built in `apps/web/components/swipe/`.
 
 **Browse mode** (one card on screen):
 
