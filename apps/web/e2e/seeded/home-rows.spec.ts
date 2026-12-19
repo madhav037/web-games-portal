@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 import { blockGameHosts } from '../block-game-hosts';
 import { expectEachGameOnce, rankingRows } from '../home-page';
@@ -13,7 +14,7 @@ async function boxOf(page: Page, name: string) {
   return { top: box.y, bottom: box.y + box.height, left: box.x, right: box.x + box.width };
 }
 
-test('with play stats both rows show each Game with its real play count', async ({
+test('with play stats both rows show their Games with one real total of their plays and no count on the tiles', async ({
   page,
   request,
 }) => {
@@ -26,32 +27,37 @@ test('with play stats both rows show each Game with its real play count', async 
       }
     ).data;
     const plays = new Map(ranked.map(({ slug, plays }) => [`/game/${slug}`, plays]));
-    await expect(region(page, row.name).getByText(row.subline)).toBeVisible();
     const tiles = await region(page, row.name).getByRole('link').all();
     expect(tiles.length).toBeGreaterThanOrEqual(4);
+    let total = 0;
     for (const tile of tiles) {
       const count = plays.get((await tile.getAttribute('href')) ?? '');
       expect(count).toBeDefined();
-      await expect(tile).toHaveAccessibleName(
-        new RegExp(` ${(count ?? 0).toLocaleString('en-US')} plays$`),
-      );
+      total += count ?? 0;
+      await expect(tile).not.toHaveAccessibleName(/plays?$/);
       await expect(tile.locator('img')).toHaveAttribute('loading', 'lazy');
     }
+    await expect(
+      region(page, row.name).getByText(
+        `These games: ${total.toLocaleString('en-US')} plays in the last ${row.days} days`,
+        { exact: true },
+      ),
+    ).toBeVisible();
   }
 });
 
-test('the rows sit after the two-player panel and before the Categories, side by side from tablet width', async ({
+test('the rows sit right after New this week and before the two-player panel, side by side on desktop', async ({
   page,
-}) => {
+}, testInfo) => {
   await page.goto('/');
 
-  const duo = await boxOf(page, 'Two players, one screen');
+  const newThisWeek = await boxOf(page, 'New this week');
   const trending = await boxOf(page, 'Trending');
   const popular = await boxOf(page, 'Popular this week');
-  const categories = await boxOf(page, 'Categories');
-  expect(trending.top).toBeGreaterThan(duo.bottom);
-  expect(categories.top).toBeGreaterThan(Math.max(trending.bottom, popular.bottom));
-  if ((page.viewportSize()?.width ?? 0) >= 768) {
+  const duo = await boxOf(page, 'Two players, one screen');
+  expect(trending.top).toBeGreaterThan(newThisWeek.bottom);
+  expect(duo.top).toBeGreaterThan(Math.max(trending.bottom, popular.bottom));
+  if (testInfo.project.name === 'seeded-desktop') {
     expect(popular.top).toBe(trending.top);
     expect(popular.left).toBeGreaterThan(trending.right);
   } else {
@@ -91,3 +97,17 @@ test('the rows are the same public HTML on every visit', async ({ request }) => 
   expect(rowsOf(first)).toContain('id="popular"');
   expect(rowsOf(second)).toBe(rowsOf(first));
 });
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`axe finds no violations in the rows in ${colorScheme} mode`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await page.goto('/');
+
+    await expect(region(page, 'Trending')).toBeVisible();
+    const { violations } = await new AxeBuilder({ page })
+      .include('section[aria-labelledby="trending"]')
+      .include('section[aria-labelledby="popular"]')
+      .analyze();
+    expect(violations.map(({ id }) => id)).toEqual([]);
+  });
+}

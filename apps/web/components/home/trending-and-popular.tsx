@@ -1,62 +1,42 @@
 import type { RankedGame } from '@wgp/api-contract';
 import { countPlays } from '../../lib/games';
-import { Rail } from '../ui/rail';
-import { RailTile } from '../ui/rail-tile';
-import { SectionHeading } from '../ui/section-heading';
-import { SectionSubline } from '../ui/section-subline';
+import { MosaicSection } from './mosaic-section';
 
 const minimumRankedGames = 4;
 
-function RankedRow({
-  id,
-  title,
-  subline,
-  games,
-}: {
-  id: string;
-  title: string;
-  subline: string;
-  games: RankedGame[];
-}) {
-  return (
-    <section aria-labelledby={id} className="min-w-0 md:flex-1">
-      <SectionHeading id={id}>{title}</SectionHeading>
-      <SectionSubline>{subline}</SectionSubline>
-      <Rail>
-        {games.map((game) => (
-          <RailTile key={game.slug} game={game} note={countPlays(game.plays)} />
-        ))}
-      </Rail>
-    </section>
-  );
-}
+const totalLine = (games: RankedGame[], days: number) =>
+  `These games: ${countPlays(games.reduce((total, { plays }) => total + plays, 0))} in the last ${days} days`;
 
 export function TrendingAndPopular({
   trending,
   popular,
+  now,
 }: {
   trending: RankedGame[];
   popular: RankedGame[];
+  now: number;
 }) {
   const showTrending = trending.length >= minimumRankedGames;
   const showPopular = popular.length >= minimumRankedGames;
   if (!showTrending && !showPopular) return null;
   return (
-    <div className="mt-12 flex flex-col gap-10 md:mt-14 md:flex-row">
+    <div className="mt-12 flex flex-wrap gap-10 md:mt-14">
       {showTrending ? (
-        <RankedRow
+        <MosaicSection
           id="trending"
           title="Trending"
-          subline="Catching on in the last 2 days"
+          subline={totalLine(trending, 2)}
           games={trending}
+          now={now}
         />
       ) : null}
       {showPopular ? (
-        <RankedRow
+        <MosaicSection
           id="popular"
           title="Popular this week"
-          subline="Most time played in the last 7 days"
+          subline={totalLine(popular, 7)}
           games={popular}
+          now={now}
         />
       ) : null}
     </div>
