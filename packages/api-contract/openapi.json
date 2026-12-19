@@ -1131,6 +1131,37 @@
         ]
       }
     },
+    "/v1/reports/chat-reasons": {
+      "get": {
+        "operationId": "ReportsController_listChatReasons",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Every reason for reporting a message or member in a friend room",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatReportReasonListResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Reports"
+        ]
+      }
+    },
     "/v1/auth/email-link": {
       "post": {
         "operationId": "AuthController_requestEmailLink",
@@ -3067,6 +3098,199 @@
         ]
       }
     },
+    "/v1/admin/chat-reports": {
+      "get": {
+        "operationId": "AdminController_listChatReports",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "`meta.nextCursor` from the previous page",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Accounts with open chat reports, the newest open report first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminChatReportQueue"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_SETUP_REQUIRED, SECOND_FACTOR_REQUIRED, or FORBIDDEN_ORIGIN for a write from another site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND for an Account that is not an admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ADMIN_NOT_CONFIGURED when the server has no ADMIN_TOTP_KEY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/chat-reports/{memberId}": {
+      "get": {
+        "operationId": "AdminController_chatReportsAbout",
+        "parameters": [
+          {
+            "name": "memberId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "An Account's open chat reports with their evidence, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAccountChatReportsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_SETUP_REQUIRED, SECOND_FACTOR_REQUIRED, or FORBIDDEN_ORIGIN for a write from another site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND for an Account that is not an admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ADMIN_NOT_CONFIGURED when the server has no ADMIN_TOTP_KEY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
     "/v1/admin/games/{slug}/reports/resolve": {
       "post": {
         "operationId": "AdminController_resolveReports",
@@ -4160,6 +4384,99 @@
         ]
       }
     },
+    "/v1/rooms/{code}/reports": {
+      "post": {
+        "operationId": "RoomsController_report",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateChatReport"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The report is stored with a copy of the messages before it; a repeat of an open report changes nothing"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED, also for reporting yourself",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "NOT_ROOM_MEMBER for an Account that never joined the room",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ROOM_NOT_FOUND, or REPORT_TARGET_NOT_FOUND for a member or message not of this room",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: 10 reports an hour",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Rooms"
+        ]
+      }
+    },
     "/v1/me/chat-name": {
       "put": {
         "operationId": "RoomsController_setChatName",
@@ -4241,6 +4558,7 @@
           "NOT_ROOM_MEMBER",
           "CHAT_NAME_REQUIRED",
           "MESSAGE_BLOCKED",
+          "REPORT_TARGET_NOT_FOUND",
           "NOT_SIGNED_IN",
           "FORBIDDEN_ORIGIN",
           "AGE_REQUIRED",
@@ -5386,6 +5704,51 @@
           "data"
         ]
       },
+      "ChatReportReasonKey": {
+        "type": "string",
+        "enum": [
+          "bullying",
+          "sexual",
+          "personal-info",
+          "spam",
+          "under-13",
+          "other"
+        ]
+      },
+      "ChatReportReason": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChatReportReasonKey"
+              }
+            ]
+          },
+          "text": {
+            "type": "string",
+            "description": "The text shown for this reason"
+          }
+        },
+        "required": [
+          "key",
+          "text"
+        ]
+      },
+      "ChatReportReasonListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatReportReason"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "RequestEmailLink": {
         "type": "object",
         "properties": {
@@ -5915,6 +6278,195 @@
           "meta"
         ]
       },
+      "OpenChatReportCount": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChatReportReasonKey"
+              }
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "reason",
+          "count"
+        ]
+      },
+      "AdminReportedAccount": {
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "chatName": {
+            "type": "string",
+            "nullable": true,
+            "description": "The current chat name"
+          },
+          "openReports": {
+            "description": "Open reports per reason, in the order the report view lists them",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenChatReportCount"
+            }
+          },
+          "newestAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the newest open report arrived"
+          }
+        },
+        "required": [
+          "memberId",
+          "chatName",
+          "openReports",
+          "newestAt"
+        ]
+      },
+      "AdminChatReportQueue": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminReportedAccount"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "ChatReportEvidence": {
+        "type": "object",
+        "properties": {
+          "messageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "memberId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "chatName": {
+            "type": "string",
+            "description": "The chat name when the report was made"
+          },
+          "body": {
+            "type": "string"
+          },
+          "sentAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reported": {
+            "type": "boolean",
+            "description": "This is the reported message"
+          }
+        },
+        "required": [
+          "messageId",
+          "memberId",
+          "chatName",
+          "body",
+          "sentAt",
+          "reported"
+        ]
+      },
+      "AdminChatReport": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChatReportReasonKey"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "roomCode": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null once the room is deleted"
+          },
+          "messageId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Null for a report about the member rather than one message"
+          },
+          "evidence": {
+            "description": "Up to 20 messages of the room, oldest first, ending at the reported one",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatReportEvidence"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "reason",
+          "createdAt",
+          "roomCode",
+          "messageId",
+          "evidence"
+        ]
+      },
+      "AdminAccountChatReports": {
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "chatName": {
+            "type": "string",
+            "nullable": true,
+            "description": "The current chat name"
+          },
+          "reports": {
+            "description": "Open reports, newest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminChatReport"
+            }
+          }
+        },
+        "required": [
+          "memberId",
+          "chatName",
+          "reports"
+        ]
+      },
+      "AdminAccountChatReportsResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AdminAccountChatReports"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "ResolvedReports": {
         "type": "object",
         "properties": {
@@ -6222,6 +6774,32 @@
         },
         "required": [
           "data"
+        ]
+      },
+      "CreateChatReport": {
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The member being reported"
+          },
+          "messageId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The reported message, one of that member's in this room; leave out to report the member"
+          },
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChatReportReasonKey"
+              }
+            ]
+          }
+        },
+        "required": [
+          "memberId",
+          "reason"
         ]
       },
       "SetChatName": {

@@ -13,6 +13,7 @@ import {
   Res,
 } from '@nestjs/common';
 import {
+  ApiAcceptedResponse,
   ApiBadRequestResponse,
   ApiConflictResponse,
   ApiCreatedResponse,
@@ -34,6 +35,7 @@ import { signedInAccount } from '../auth/signed-in.js';
 import {
   type ChatMessageDto,
   ChatMessagePage,
+  CreateChatReportBody,
   ChatMessageResponse,
   CreateRoomBody,
   type CreatedRoomDto,
@@ -245,6 +247,38 @@ export class RoomsController {
   ): Promise<RealtimeTicketDto> {
     const { userId } = await signedInAccount(this.sessions, request, response);
     return this.rooms.ticket(userId, code);
+  }
+
+  @Post('rooms/:code/reports')
+  @HttpCode(202)
+  @Header('Cache-Control', 'private, no-store')
+  @ApiAcceptedResponse({
+    description:
+      'The report is stored with a copy of the messages before it; a repeat of an open report changes nothing',
+  })
+  @ApiBadRequestResponse({
+    description: 'VALIDATION_FAILED, also for reporting yourself',
+    type: ErrorResponse,
+  })
+  @ApiUnauthorizedResponse(notSignedIn)
+  @ApiForbiddenResponse({
+    description: 'NOT_ROOM_MEMBER for an Account that never joined the room',
+    type: ErrorResponse,
+  })
+  @ApiNotFoundResponse({
+    description:
+      'ROOM_NOT_FOUND, or REPORT_TARGET_NOT_FOUND for a member or message not of this room',
+    type: ErrorResponse,
+  })
+  @ApiTooManyRequestsResponse(rateLimited('10 reports an hour'))
+  async report(
+    @Param('code') code: string,
+    @Body() body: CreateChatReportBody,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<void> {
+    const { userId } = await signedInAccount(this.sessions, request, response);
+    await this.rooms.report(userId, code, body);
   }
 
   @Put('me/chat-name')

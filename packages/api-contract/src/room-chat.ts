@@ -7,6 +7,8 @@ type Schemas = components['schemas'];
 export type ChatMessage = Schemas['ChatMessage'];
 export type ChatMessagePage = Schemas['ChatMessagePage'];
 export type RealtimeTicket = Schemas['RealtimeTicket'];
+export type ChatReportReason = Schemas['ChatReportReason'];
+export type CreateChatReport = Schemas['CreateChatReport'];
 export type ListChatMessagesQuery = NonNullable<
   paths['/v1/rooms/{code}/messages']['get']['parameters']['query']
 >;
@@ -34,6 +36,17 @@ export function createRoomChatApiClient(options: ClientOptions) {
       expectOk(
         await client.DELETE('/v1/rooms/{code}/members/{memberId}', {
           params: { path: { code, memberId } },
+        }),
+      );
+    },
+    async listChatReportReasons(): Promise<ChatReportReason[]> {
+      return unwrap(await client.GET('/v1/reports/chat-reasons')).data;
+    },
+    async reportInRoom(code: string, report: CreateChatReport): Promise<void> {
+      expectOk(
+        await client.POST('/v1/rooms/{code}/reports', {
+          params: { path: { code } },
+          body: report,
         }),
       );
     },
