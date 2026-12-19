@@ -1,10 +1,16 @@
 import { ApiProperty, ApiPropertyOptional, ApiSchema, PickType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
 import { PageMeta } from '../../common/api-schemas.js';
 import { AdminGameDto } from '../catalog/admin-game.dto.js';
 import { type ChatReportReasonKey, chatReportReasonKeys } from '../reports/chat-report-reasons.js';
 import { type ReportReasonKey, reportReasonKeys } from '../reports/report-reasons.js';
+import type { ChatAccessState, NextStrike } from '../users/chat-access.service.js';
+
+const chatAccessStates: ChatAccessState[] = ['ok', 'paused', 'removed'];
+const nextStrikes: NextStrike[] = ['pause-24h', 'pause-7d', 'remove'];
+const chatAccessActions = ['remove', 'restore'] as const;
+export type ChatAccessAction = (typeof chatAccessActions)[number];
 
 export class ListAdminReportsQuery {
   @ApiPropertyOptional({ description: '`meta.nextCursor` from the previous page' })
@@ -88,6 +94,26 @@ export class OpenChatReportCountDto {
   count!: number;
 }
 
+@ApiSchema({ name: 'ChatAccess' })
+export class ChatAccessDto {
+  @ApiProperty({ enum: chatAccessStates, enumName: 'ChatAccessState' })
+  state!: ChatAccessState;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'When a pause ends; null unless paused',
+  })
+  until!: Date | null;
+}
+
+@ApiSchema({ name: 'ChatStrike' })
+export class ChatStrikeDto {
+  @ApiProperty({ type: String, format: 'date-time' })
+  createdAt!: Date;
+}
+
 @ApiSchema({ name: 'AdminReportedAccount' })
 export class AdminReportedAccountDto {
   @ApiProperty({ format: 'uuid' })
@@ -108,6 +134,12 @@ export class AdminReportedAccountDto {
     description: 'When the newest open report arrived',
   })
   newestAt!: Date;
+
+  @ApiProperty({ type: 'integer', minimum: 0, description: 'Strikes in the last 180 days' })
+  strikes!: number;
+
+  @ApiProperty()
+  chatAccess!: ChatAccessDto;
 }
 
 @ApiSchema({ name: 'AdminChatReportQueue' })
@@ -138,6 +170,8 @@ export class ChatReportEvidenceDto {
 
   @ApiProperty({ description: 'This is the reported message' })
   reported!: boolean;
+  @ApiProperty({ description: 'An admin has hidden this message for everyone' })
+  hidden!: boolean;
 }
 
 @ApiSchema({ name: 'AdminChatReport' })
@@ -179,10 +213,35 @@ export class AdminAccountChatReportsDto {
 
   @ApiProperty({ type: [AdminChatReportDto], description: 'Open reports, newest first' })
   reports!: AdminChatReportDto[];
+
+  @ApiProperty()
+  chatAccess!: ChatAccessDto;
+
+  @ApiProperty({ type: [ChatStrikeDto], description: 'Strikes in the last 180 days, newest first' })
+  strikes!: ChatStrikeDto[];
+
+  @ApiProperty({
+    enum: nextStrikes,
+    enumName: 'NextChatStrike',
+    description: 'What a strike given now would do',
+  })
+  nextStrike!: NextStrike;
 }
 
 @ApiSchema({ name: 'AdminAccountChatReportsResponse' })
 export class AdminAccountChatReportsResponse {
   @ApiProperty()
   data!: AdminAccountChatReportsDto;
+}
+
+export class AdminMessageParams {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID('all')
+  messageId!: string;
+}
+
+export class ChatAccessBody {
+  @ApiProperty({ enum: chatAccessActions, enumName: 'ChatAccessAction' })
+  @IsIn(chatAccessActions)
+  action!: ChatAccessAction;
 }

@@ -236,13 +236,14 @@ model RoomMember {
 }
 
 model ChatMessage {
-  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  roomId    String   @map("room_id") @db.Uuid
-  room      Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
-  userId    String   @map("user_id") @db.Uuid
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id        String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  roomId    String    @map("room_id") @db.Uuid
+  room      Room      @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  userId    String    @map("user_id") @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   body      String
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  hiddenAt  DateTime? @map("hidden_at") @db.Timestamptz
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
 
   @@index([roomId, id])
   @@index([userId])
@@ -317,6 +318,8 @@ model User {
   updatedAt        DateTime           @updatedAt @map("updated_at") @db.Timestamptz
   deletedAt        DateTime?          @map("deleted_at") @db.Timestamptz
   chatName         String?            @map("chat_name")
+  chatPausedUntil  DateTime?          @map("chat_paused_until") @db.Timestamptz
+  chatRemovedAt    DateTime?          @map("chat_removed_at") @db.Timestamptz
   identities       AuthIdentity[]
   sessions         Session[]
   favorites        Favorite[]
@@ -325,6 +328,9 @@ model User {
   challenges       Challenge[]
   secondFactor     AdminSecondFactor?
   adminActions     AdminAction[]
+  adminActionsOn   AdminAction[]      @relation("AdminActionTarget")
+  chatStrikes      ChatStrike[]       @relation("ChatStrikeUser")
+  chatStrikesGiven ChatStrike[]       @relation("ChatStrikeAdmin")
   ownedRooms       Room[]
   roomMemberships  RoomMember[]
   chatMessages     ChatMessage[]
@@ -333,6 +339,8 @@ model User {
   friendshipsAsA   Friendship[]       @relation("friendshipUserA")
   friendshipsAsB   Friendship[]       @relation("friendshipUserB")
   friendLinks      FriendLink[]
+  blocks           UserBlock[]        @relation("UserBlockBlocker")
+  blockedBy        UserBlock[]        @relation("UserBlockBlocked")
 
   @@map("users")
 }
@@ -417,6 +425,12 @@ enum AdminActionKind {
   clearText           @map("clear-text")
   resolveReports      @map("resolve-reports")
   secondFactorEnabled @map("second-factor-enabled")
+  dismissChatReports  @map("dismiss-chat-reports")
+  chatStrike          @map("chat-strike")
+  hideChatMessage     @map("hide-chat-message")
+  removeChatAccess    @map("remove-chat-access")
+  restoreChatAccess   @map("restore-chat-access")
+  clearChatName       @map("clear-chat-name")
 
   @@map("admin_action")
 }
@@ -434,18 +448,34 @@ model AdminSecondFactor {
 }
 
 model AdminAction {
-  id        String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  userId    String          @map("user_id") @db.Uuid
-  user      User            @relation(fields: [userId], references: [id], onDelete: Restrict)
-  action    AdminActionKind
-  gameId    String?         @map("game_id") @db.Uuid
-  game      Game?           @relation(fields: [gameId], references: [id], onDelete: Restrict)
-  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  id           String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId       String          @map("user_id") @db.Uuid
+  user         User            @relation(fields: [userId], references: [id], onDelete: Restrict)
+  action       AdminActionKind
+  gameId       String?         @map("game_id") @db.Uuid
+  game         Game?           @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  targetUserId String?         @map("target_user_id") @db.Uuid
+  targetUser   User?           @relation("AdminActionTarget", fields: [targetUserId], references: [id], onDelete: Restrict)
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz
 
   @@index([createdAt])
   @@index([userId])
   @@index([gameId])
+  @@index([targetUserId])
   @@map("admin_actions")
+}
+
+model ChatStrike {
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  user        User     @relation("ChatStrikeUser", fields: [userId], references: [id], onDelete: Restrict)
+  adminUserId String   @map("admin_user_id") @db.Uuid
+  admin       User     @relation("ChatStrikeAdmin", fields: [adminUserId], references: [id], onDelete: Restrict)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([userId, createdAt])
+  @@index([adminUserId])
+  @@map("chat_strikes")
 }
 
 model PlayEvent {
@@ -549,6 +579,18 @@ model ChatReport {
   @@index([reportedUserId, status, createdAt])
   @@index([roomId])
   @@map("chat_reports")
+}
+
+model UserBlock {
+  userId        String   @map("user_id") @db.Uuid
+  user          User     @relation("UserBlockBlocker", fields: [userId], references: [id], onDelete: Cascade)
+  blockedUserId String   @map("blocked_user_id") @db.Uuid
+  blockedUser   User     @relation("UserBlockBlocked", fields: [blockedUserId], references: [id], onDelete: Cascade)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@id([userId, blockedUserId])
+  @@index([blockedUserId])
+  @@map("user_blocks")
 }
 
 model Report {

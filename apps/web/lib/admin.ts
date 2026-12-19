@@ -3,6 +3,7 @@ import {
   type AdminApiClient,
   type ChatReportReasonKey,
   createAdminApiClient,
+  type NextChatStrike,
   type GameStatus,
   type HiddenReason,
   type ReportReasonKey,
@@ -61,6 +62,25 @@ const chatReasonLabels: Record<ChatReportReasonKey, string> = {
 };
 
 export const chatReasonLabel = (reason: ChatReportReasonKey): string => chatReasonLabels[reason];
+
+const strikeOutcomes: Record<NextChatStrike, string> = {
+  'pause-24h': 'chat paused for 24 hours',
+  'pause-7d': 'chat paused for 7 days',
+  remove: 'chat access removed until an admin restores it',
+};
+
+export const strikeOutcome = (next: NextChatStrike): string => strikeOutcomes[next];
+
+const ordinalSuffixes: Partial<Record<Intl.LDMLPluralRule, string>> = {
+  one: 'st',
+  two: 'nd',
+  few: 'rd',
+};
+
+export function ordinal(count: number): string {
+  const rule = new Intl.PluralRules('en-US', { type: 'ordinal' }).select(count);
+  return `${count}${ordinalSuffixes[rule] ?? 'th'}`;
+}
 
 const timeSteps: [Intl.RelativeTimeFormatUnit, number][] = [
   ['minute', 60],

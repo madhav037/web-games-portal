@@ -6,12 +6,13 @@ import { AuthModule } from '../auth/auth.module.js';
 import { CatalogModule } from '../catalog/catalog.module.js';
 import { ReportsModule } from '../reports/reports.module.js';
 import { UsersModule } from '../users/users.module.js';
+import { BlocksController } from './blocks.controller.js';
 import { RoomsController } from './rooms.controller.js';
 import { RoomsService } from './rooms.service.js';
 
 @Module({
   imports: [AuthModule, CatalogModule, ReportsModule, UsersModule],
-  controllers: [RoomsController],
+  controllers: [RoomsController, BlocksController],
   providers: [RoomsService, RateLimiter, prismaProvider, redisProvider],
 })
 export class RoomsModule {}

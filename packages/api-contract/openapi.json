@@ -3291,6 +3291,436 @@
         ]
       }
     },
+    "/v1/admin/chat-reports/{memberId}/dismiss": {
+      "post": {
+        "operationId": "AdminController_dismissChatReports",
+        "parameters": [
+          {
+            "name": "memberId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Every open report about the Account is dismissed; none open changes nothing"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_SETUP_REQUIRED, SECOND_FACTOR_REQUIRED, or FORBIDDEN_ORIGIN for a write from another site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND for an Account that is not an admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ADMIN_NOT_CONFIGURED when the server has no ADMIN_TOTP_KEY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/chat-reports/{memberId}/strike": {
+      "post": {
+        "operationId": "AdminController_strike",
+        "parameters": [
+          {
+            "name": "memberId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Every open report about the Account is upheld, its reported messages hidden, and one strike given on the ladder (1: chat paused 24 h, 2 in 180 days: 7 days, 3 or more: removed); none open changes nothing"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_SETUP_REQUIRED, SECOND_FACTOR_REQUIRED, or FORBIDDEN_ORIGIN for a write from another site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND for an Account that is not an admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ADMIN_NOT_CONFIGURED when the server has no ADMIN_TOTP_KEY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/chat-messages/{messageId}/hide": {
+      "post": {
+        "operationId": "AdminController_hideChatMessage",
+        "parameters": [
+          {
+            "name": "messageId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The message is hidden for everyone in its room; hidden already changes nothing"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_SETUP_REQUIRED, SECOND_FACTOR_REQUIRED, or FORBIDDEN_ORIGIN for a write from another site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND for an Account that is not an admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ADMIN_NOT_CONFIGURED when the server has no ADMIN_TOTP_KEY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/accounts/{memberId}/chat-access": {
+      "post": {
+        "operationId": "AdminController_setChatAccess",
+        "parameters": [
+          {
+            "name": "memberId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatAccessBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "remove: chat access removed now, with no strike; restore: pause and removal cleared, strikes kept. Already so changes nothing"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_SETUP_REQUIRED, SECOND_FACTOR_REQUIRED, or FORBIDDEN_ORIGIN for a write from another site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND for an Account that is not an admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ADMIN_NOT_CONFIGURED when the server has no ADMIN_TOTP_KEY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/accounts/{memberId}/chat-name": {
+      "delete": {
+        "operationId": "AdminController_clearChatName",
+        "parameters": [
+          {
+            "name": "memberId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The chat name is cleared; the Account picks a new one on its next join. No chat name changes nothing"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_SETUP_REQUIRED, SECOND_FACTOR_REQUIRED, or FORBIDDEN_ORIGIN for a write from another site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND for an Account that is not an admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ADMIN_NOT_CONFIGURED when the server has no ADMIN_TOTP_KEY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
     "/v1/admin/games/{slug}/reports/resolve": {
       "post": {
         "operationId": "AdminController_resolveReports",
@@ -4531,6 +4961,183 @@
         ]
       }
     },
+    "/v1/me/blocks": {
+      "get": {
+        "operationId": "BlocksController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The players the signed-in Account blocked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlockedPlayerList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Blocks"
+        ]
+      }
+    },
+    "/v1/me/blocks/{memberId}": {
+      "put": {
+        "operationId": "BlocksController_block",
+        "parameters": [
+          {
+            "name": "memberId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Neither Account sees the other's messages in any room; the blocked Account is not told. Blocking again changes nothing"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED, also for blocking yourself",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "REPORT_TARGET_NOT_FOUND for an Account never in a room with you",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "BLOCK_LIMIT_REACHED at 500 blocks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: 30 blocks an hour",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Blocks"
+        ]
+      },
+      "delete": {
+        "operationId": "BlocksController_unblock",
+        "parameters": [
+          {
+            "name": "memberId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Unblocked; unblocking again changes nothing"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Blocks"
+        ]
+      }
+    },
     "/v1/friend-links": {
       "post": {
         "operationId": "FriendsController_createLink",
@@ -4792,6 +5399,7 @@
           "FRIEND_LINK_NOT_FOUND",
           "MESSAGE_BLOCKED",
           "REPORT_TARGET_NOT_FOUND",
+          "BLOCK_LIMIT_REACHED",
           "NOT_SIGNED_IN",
           "FORBIDDEN_ORIGIN",
           "AGE_REQUIRED",
@@ -6531,6 +7139,36 @@
           "count"
         ]
       },
+      "ChatAccessState": {
+        "type": "string",
+        "enum": [
+          "ok",
+          "paused",
+          "removed"
+        ]
+      },
+      "ChatAccess": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChatAccessState"
+              }
+            ]
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When a pause ends; null unless paused"
+          }
+        },
+        "required": [
+          "state",
+          "until"
+        ]
+      },
       "AdminReportedAccount": {
         "type": "object",
         "properties": {
@@ -6554,13 +7192,23 @@
             "type": "string",
             "format": "date-time",
             "description": "When the newest open report arrived"
+          },
+          "strikes": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Strikes in the last 180 days"
+          },
+          "chatAccess": {
+            "$ref": "#/components/schemas/ChatAccess"
           }
         },
         "required": [
           "memberId",
           "chatName",
           "openReports",
-          "newestAt"
+          "newestAt",
+          "strikes",
+          "chatAccess"
         ]
       },
       "AdminChatReportQueue": {
@@ -6606,6 +7254,10 @@
           "reported": {
             "type": "boolean",
             "description": "This is the reported message"
+          },
+          "hidden": {
+            "type": "boolean",
+            "description": "An admin has hidden this message for everyone"
           }
         },
         "required": [
@@ -6614,7 +7266,8 @@
           "chatName",
           "body",
           "sentAt",
-          "reported"
+          "reported",
+          "hidden"
         ]
       },
       "AdminChatReport": {
@@ -6663,6 +7316,27 @@
           "evidence"
         ]
       },
+      "ChatStrike": {
+        "type": "object",
+        "properties": {
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "createdAt"
+        ]
+      },
+      "NextChatStrike": {
+        "type": "string",
+        "enum": [
+          "pause-24h",
+          "pause-7d",
+          "remove"
+        ],
+        "description": "What a strike given now would do"
+      },
       "AdminAccountChatReports": {
         "type": "object",
         "properties": {
@@ -6681,12 +7355,33 @@
             "items": {
               "$ref": "#/components/schemas/AdminChatReport"
             }
+          },
+          "chatAccess": {
+            "$ref": "#/components/schemas/ChatAccess"
+          },
+          "strikes": {
+            "description": "Strikes in the last 180 days, newest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatStrike"
+            }
+          },
+          "nextStrike": {
+            "description": "What a strike given now would do",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NextChatStrike"
+              }
+            ]
           }
         },
         "required": [
           "memberId",
           "chatName",
-          "reports"
+          "reports",
+          "chatAccess",
+          "strikes",
+          "nextStrike"
         ]
       },
       "AdminAccountChatReportsResponse": {
@@ -6698,6 +7393,28 @@
         },
         "required": [
           "data"
+        ]
+      },
+      "ChatAccessAction": {
+        "type": "string",
+        "enum": [
+          "remove",
+          "restore"
+        ]
+      },
+      "ChatAccessBody": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChatAccessAction"
+              }
+            ]
+          }
+        },
+        "required": [
+          "action"
         ]
       },
       "ResolvedReports": {
@@ -6833,13 +7550,18 @@
           "you": {
             "type": "boolean",
             "description": "This member is the signed-in Account"
+          },
+          "blocked": {
+            "type": "boolean",
+            "description": "The signed-in Account blocked this member"
           }
         },
         "required": [
           "memberId",
           "chatName",
           "owner",
-          "you"
+          "you",
+          "blocked"
         ]
       },
       "RoomStatus": {
@@ -7046,6 +7768,39 @@
         },
         "required": [
           "chatName"
+        ]
+      },
+      "BlockedPlayer": {
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "chatName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null after an admin reset it"
+          }
+        },
+        "required": [
+          "memberId",
+          "chatName"
+        ]
+      },
+      "BlockedPlayerList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Newest block first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BlockedPlayer"
+            }
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "CreatedFriendLink": {

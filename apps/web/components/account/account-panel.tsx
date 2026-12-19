@@ -11,6 +11,7 @@ import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Icon } from '../ui/icon';
 import { closeSheet, Sheet } from '../ui/sheet';
+import { BlockedPlayers } from './blocked-players';
 import { failureMessage } from './email-link-form';
 
 type State =
@@ -20,7 +21,7 @@ type State =
   | { name: 'deleted' }
   | { name: 'failed'; message: string };
 
-export function AccountPanel({ friends }: { friends: boolean }) {
+export function AccountPanel({ friendRooms }: { friendRooms: boolean }) {
   const router = useRouter();
   const [state, setState] = useState<State>({ name: 'loading' });
   const [failure, setFailure] = useState<string>();
@@ -115,7 +116,7 @@ export function AccountPanel({ friends }: { friends: boolean }) {
           <p className="font-extrabold break-all">{state.email}</p>
         </div>
       </Card>
-      {friends ? (
+      {friendRooms ? (
         <Card>
           <h2 className="text-display-sm">Friends</h2>
           <p className="text-soft">People you added with a friend link.</p>
@@ -144,6 +145,7 @@ export function AccountPanel({ friends }: { friends: boolean }) {
           </Button>
         </div>
       </Card>
+      {friendRooms ? <BlockedPlayers /> : null}
       <Card>
         <h2 className="text-display-sm">Delete account</h2>
         <p className="text-soft">

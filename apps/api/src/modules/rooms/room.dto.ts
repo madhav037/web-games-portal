@@ -83,6 +83,9 @@ export class RoomMemberDto {
 
   @ApiProperty({ description: 'This member is the signed-in Account' })
   you!: boolean;
+
+  @ApiProperty({ description: 'The signed-in Account blocked this member' })
+  blocked!: boolean;
 }
 
 @ApiSchema({ name: 'RoomStatus' })
@@ -237,4 +240,25 @@ export class CreateChatReportBody {
   @ApiProperty({ enum: chatReportReasonKeys, enumName: 'ChatReportReasonKey' })
   @IsIn(chatReportReasonKeys)
   reason!: ChatReportReasonKey;
+}
+
+export class BlockParams {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID('all')
+  memberId!: string;
+}
+
+@ApiSchema({ name: 'BlockedPlayer' })
+export class BlockedPlayerDto {
+  @ApiProperty({ format: 'uuid' })
+  memberId!: string;
+
+  @ApiProperty({ type: String, nullable: true, description: 'Null after an admin reset it' })
+  chatName!: string | null;
+}
+
+@ApiSchema({ name: 'BlockedPlayerList' })
+export class BlockedPlayerList {
+  @ApiProperty({ type: [BlockedPlayerDto], description: 'Newest block first' })
+  data!: BlockedPlayerDto[];
 }

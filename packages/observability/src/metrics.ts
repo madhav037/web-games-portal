@@ -13,6 +13,7 @@ export const metricNames = {
   realtimeTicketsRefused: 'wgp_realtime_tickets_refused_total',
   realtimeEvents: 'wgp_realtime_events_total',
   friendActions: 'wgp_friend_actions_total',
+  chatReportsOldestOpen: 'wgp_chat_reports_oldest_open_seconds',
 } as const;
 
 export interface MetricsServer {
