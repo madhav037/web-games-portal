@@ -2,6 +2,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import type { SwipeGame } from '@wgp/api-contract';
 import { swipeFeedMarker } from '../components/swipe/swipe-feed-marker';
 import { gameHosts } from './block-game-hosts';
+import { signInFromHeader, uniqueEmail, useFreshClientIp } from './sign-in-steps';
 import { apiBaseUrl } from './site';
 
 interface SentEvent {
@@ -232,6 +233,164 @@ test('/swipe is noindex and its HTML carries no personal data', async ({ page })
   expect(response?.status()).toBe(200);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
   expect(response?.headers()['set-cookie']).toBeUndefined();
+});
+
+const gameRatedByThisTestOnly = 'find-the-frog-hidden-objects';
+
+test.describe('card actions', () => {
+  test.beforeEach(async ({ page }, testInfo) => {
+    await fakeGameHost(page);
+    await useFreshClientIp(page, testInfo, '100.64.79');
+  });
+
+  const actions = (page: Page, title: string) =>
+    card(page, title).getByRole('group', { name: `Actions for ${title}` });
+  const ratingButton = (page: Page, name: 'Like' | 'Dislike') =>
+    page.getByRole('group', { name: 'Rate this game' }).getByRole('button', { name, exact: true });
+  const heart = (page: Page) => page.getByRole('button', { name: /Favorites$/ });
+
+  async function playCard(page: Page, slug?: string): Promise<SwipeGame> {
+    const games = await swipeFeedGames();
+    const game = slug ? games.find((listed) => listed.slug === slug) : games[0];
+    if (!game) throw new Error(`${slug ?? 'No Game'} is not in the swipe feed`);
+    await page.goto('/swipe');
+    await card(page, game.title).scrollIntoViewIfNeeded();
+    await expect(
+      card(page, game.title).getByRole('button', { name: `Play ${game.title}` }),
+    ).toBeInViewport();
+    await play(page, game.title);
+    return game;
+  }
+
+  test('the actions sit outside the Game frame and stay reachable while it runs', async ({
+    page,
+  }) => {
+    const first = await playCard(page);
+    const buttons = actions(page, first.title).locator('button, a').filter({ visible: true });
+
+    await expect(buttons).toHaveCount(6);
+    const frame = await gameFrame(page).boundingBox();
+    for (const button of await buttons.all()) {
+      await expect(button).toBeInViewport();
+      const box = await button.boundingBox();
+      expect(box && frame && box.y >= frame.y + frame.height).toBe(true);
+    }
+  });
+
+  test('signed in, Like on a card is the Rating the Game page shows', async ({ page, request }) => {
+    await page.goto('/');
+    await signInFromHeader(page, request, uniqueEmail('swipe-rater'));
+    const game = await playCard(page, gameRatedByThisTestOnly);
+
+    await ratingButton(page, 'Like').click();
+    await expect(ratingButton(page, 'Like')).toHaveAttribute('aria-pressed', 'true');
+
+    await page.goto(`/game/${game.slug}`);
+    await expect(ratingButton(page, 'Like')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test("a Guest's Like on a card waits on the device, as on the Game page", async ({ page }) => {
+    const first = await playCard(page);
+
+    await ratingButton(page, 'Like').click();
+    await expect(ratingButton(page, 'Like')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('status').filter({ hasText: 'so your vote counts' })).toBeVisible();
+
+    await page.goto(`/game/${first.slug}`);
+    await expect(ratingButton(page, 'Like')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('signed in, Favorite on a card adds the Game to the Library', async ({ page, request }) => {
+    await page.goto('/');
+    await signInFromHeader(page, request, uniqueEmail('swipe-saver'));
+    const first = await playCard(page);
+
+    await heart(page).click();
+    await expect(heart(page)).toHaveAttribute('aria-pressed', 'true');
+
+    await page.goto('/library');
+    await expect(page.getByRole('region', { name: 'Favorites' }).getByRole('listitem')).toHaveText([
+      first.title,
+    ]);
+  });
+
+  test("a Guest's Favorite on a card opens sign-in", async ({ page }) => {
+    await playCard(page);
+
+    await heart(page).click();
+
+    await expect(
+      page.getByRole('dialog').getByRole('heading', { name: 'What year were you born?' }),
+    ).toBeVisible();
+  });
+
+  test('Report on a card sends a report and thanks the Player', async ({ page }) => {
+    const sent: unknown[] = [];
+    page.on('request', (request) => {
+      if (request.method() === 'POST' && new URL(request.url()).pathname === '/v1/reports') {
+        sent.push(request.postDataJSON());
+      }
+    });
+    const first = await playCard(page);
+
+    await page.getByRole('button', { name: 'Report a problem', exact: true }).click();
+    await page
+      .getByRole('group', { name: 'What’s wrong with this game?' })
+      .getByRole('button', { name: 'It freezes or gets stuck' })
+      .click();
+
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Thanks for telling us' }),
+    ).toBeVisible();
+    await expect(page.getByText('Reported, thanks')).toBeVisible();
+    expect(sent).toEqual([{ gameSlug: first.slug, reason: 'stuck' }]);
+    await expect(gameFrame(page)).toHaveCount(1);
+  });
+
+  test('"Open full page" opens the Game page', async ({ page }) => {
+    const first = await playCard(page);
+
+    await actions(page, first.title).getByRole('link', { name: 'Open full page' }).click();
+
+    await expect(page).toHaveURL(new RegExp(`/game/${first.slug}$`));
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(first.title);
+  });
+
+  test.describe('sharing on desktop', () => {
+    test.skip(({ isMobile }) => isMobile, 'desktop copies the link; phones open the share sheet');
+    test.beforeEach(({ context }) =>
+      context.grantPermissions(['clipboard-read', 'clipboard-write']),
+    );
+
+    test('Share on a card copies a Challenge link', async ({ page }) => {
+      await playCard(page);
+
+      await page.getByRole('button', { name: 'Share this game' }).click();
+
+      await expect(
+        page.getByRole('status').filter({ hasText: 'Link copied' }).first(),
+      ).toBeAttached();
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(
+        /\/c\/[a-hjkmnp-z2-9]{8}$/,
+      );
+    });
+
+    test('Share on a card copies the Game link when a Challenge link cannot be made', async ({
+      page,
+    }) => {
+      await page.route('**/v1/challenges', (route) => route.fulfill({ status: 503 }));
+      const first = await playCard(page);
+
+      await page.getByRole('button', { name: 'Share this game' }).click();
+
+      await expect(
+        page.getByRole('status').filter({ hasText: 'Link copied' }).first(),
+      ).toBeAttached();
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(
+        new RegExp(`/game/${first.slug}$`),
+      );
+    });
+  });
 });
 
 async function firstLoadScripts(page: Page, path: string): Promise<string[]> {

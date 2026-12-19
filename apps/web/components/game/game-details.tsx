@@ -6,6 +6,7 @@ import { devicesOf } from '../../lib/plays-on';
 import { Chip } from '../ui/chip';
 import { ClampedText } from '../ui/clamped-text';
 import { Icon } from '../ui/icon';
+import { actionIcons } from './action-icons';
 import { RatingButtons } from './rating-buttons';
 import { ReportProblem } from './report-problem';
 import { PlayWithMeButton } from './share-button';
@@ -44,8 +45,8 @@ export async function GameHeading({
         <RatingButtons
           slug={game.slug}
           likedPercent={game.likedPercent}
-          likeIcon={<Icon name="like" size={20} className="in-aria-pressed:fill-current" />}
-          dislikeIcon={<Icon name="dislike" size={20} className="in-aria-pressed:fill-current" />}
+          likeIcon={actionIcons.like}
+          dislikeIcon={actionIcons.dislike}
         />
         {friendsAction}
         <PlayWithMeButton
@@ -67,9 +68,9 @@ export async function ReportControl({ picks }: { picks: SimilarGame[] }) {
     <ReportProblem
       reasons={await listReportReasonsOrNone()}
       picks={picks}
-      icon={<Icon name="report" size={20} />}
-      reasonIcon={<Icon name="chevron" size={20} className="shrink-0 -rotate-90" />}
-      thanksIcon={<Icon name="check" size={24} className="shrink-0 text-safe" />}
+      icon={actionIcons.report}
+      reasonIcon={actionIcons.reason}
+      thanksIcon={actionIcons.thanks}
     />
   );
 }

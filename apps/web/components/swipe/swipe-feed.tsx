@@ -1,19 +1,26 @@
 'use client';
 
-import type { SwipeGame } from '@wgp/api-contract';
+import type { ReportReason, SwipeGame } from '@wgp/api-contract';
 import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { firstSentence } from '../../lib/first-sentence';
 import { gameFrameAllow, gameFrameSandbox } from '../../lib/game-frame';
+import { lazyComponent } from '../../lib/lazy-component';
 import { recentGame } from '../../lib/recent-games';
 import { gameArt } from '../../lib/thumbnails';
+import type { ActionIcons } from '../game/action-icons';
 import { RememberGame } from '../game/remember-game';
 import { usePlayEvents } from '../game/use-play-events';
 import { Button } from '../ui/button';
 import { swipeFeedMarker } from './swipe-feed-marker';
 
-export type SwipeIcons = Record<'back' | 'home' | 'play' | 'next' | 'swipe', ReactNode>;
+export type SwipeIcons = Record<'back' | 'home' | 'play' | 'next' | 'swipe', ReactNode> &
+  ActionIcons;
 
 type Place = { current: number; playing: boolean };
+
+const CardActions = lazyComponent(() =>
+  import('./card-actions').then(({ CardActions }) => CardActions),
+);
 
 const posterSizes = '(min-width: 768px) 448px, 100vw';
 
@@ -129,17 +136,20 @@ function Poster({
 function Playing({
   game,
   next,
+  reportReasons,
   onNext,
   icons,
 }: {
   game: SwipeGame;
   next: SwipeGame | undefined;
+  reportReasons: ReportReason[];
   onNext: () => void;
   icons: SwipeIcons;
 }) {
   return (
     <div className="flex h-full flex-col">
       <LiveFrame game={game} />
+      <CardActions game={game} reportReasons={reportReasons} icons={icons} />
       <div className="relative flex min-h-18 shrink-0 touch-pan-y items-center gap-3 border-t border-white/20 bg-bar px-3 py-2.5">
         <span
           aria-hidden="true"
@@ -155,7 +165,15 @@ function Playing({
   );
 }
 
-export function SwipeFeed({ games, icons }: { games: SwipeGame[]; icons: SwipeIcons }) {
+export function SwipeFeed({
+  games,
+  reportReasons,
+  icons,
+}: {
+  games: SwipeGame[];
+  reportReasons: ReportReason[];
+  icons: SwipeIcons;
+}) {
   const list = useRef<HTMLOListElement>(null);
   const [place, setPlace] = useState<Place>({ current: 0, playing: false });
 
@@ -219,7 +237,13 @@ export function SwipeFeed({ games, icons }: { games: SwipeGame[]; icons: SwipeIc
               <li key={game.slug} data-index={index} className="h-full snap-start snap-always">
                 <article aria-label={game.title} className="h-full">
                   {place.playing && place.current === index ? (
-                    <Playing game={game} next={next} onNext={onNext} icons={icons} />
+                    <Playing
+                      game={game}
+                      next={next}
+                      reportReasons={reportReasons}
+                      onNext={onNext}
+                      icons={icons}
+                    />
                   ) : (
                     <Poster
                       game={game}
