@@ -83,6 +83,11 @@ export class FriendPresence implements OnModuleDestroy {
     return rows.map((row) => (row.userAId === userId ? row.userBId : row.userAId));
   }
 
+  async areFriends(one: string, other: string): Promise<boolean> {
+    const [userAId, userBId] = [one, other].sort();
+    return (await this.prisma.friendship.count({ where: { userAId, userBId } })) > 0;
+  }
+
   async onModuleDestroy(): Promise<void> {
     await this.prisma.$disconnect();
   }

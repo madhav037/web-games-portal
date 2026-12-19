@@ -99,7 +99,8 @@ export class FriendsService implements OnModuleDestroy {
     return {
       fromChatName,
       own: link.userId === userId,
-      alreadyFriends: link.userId !== userId && (await this.areFriends(userId, link.userId)),
+      alreadyFriends:
+        link.userId !== userId && (await this.presence.areFriends(userId, link.userId)),
       expiresAt: link.expiresAt,
     };
   }
@@ -110,7 +111,7 @@ export class FriendsService implements OnModuleDestroy {
     if (link.userId === userId) throw ownLink();
     if (!(await this.users.chatName(userId))) throw chatNameRequired();
     const sender = friend(link.userId, fromChatName);
-    if (await this.areFriends(userId, link.userId)) return { friend: sender };
+    if (await this.presence.areFriends(userId, link.userId)) return { friend: sender };
     await this.prisma.$transaction(async (tx) => {
       const used = await tx.friendLink.deleteMany({
         where: { id: link.id, expiresAt: { gt: this.clock.now() } },
@@ -235,10 +236,6 @@ export class FriendsService implements OnModuleDestroy {
 
   private linkUrl(code: string): string {
     return new URL(`/f/${code}`, this.env.WEB_ORIGIN).href;
-  }
-
-  private async areFriends(one: string, other: string): Promise<boolean> {
-    return (await this.prisma.friendship.count({ where: pair(one, other) })) > 0;
   }
 
   private record(userId: string, action: FriendAction): void {
