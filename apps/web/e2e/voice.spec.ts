@@ -16,6 +16,7 @@ import {
   friendPage,
   joinAsFriend,
   makeRoom,
+  memberMenu,
   openChatOnPhones,
   panel,
   pickChatName,
@@ -181,6 +182,7 @@ async function joinNamed(
 
 async function setBlock(page: Page, chatName: string, block: boolean) {
   await showMembers(page);
+  if (block) await memberMenu(page, chatName);
   await panel(page)
     .getByRole('button', { name: `${block ? 'Block' : 'Unblock'} ${chatName}` })
     .click();
