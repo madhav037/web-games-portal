@@ -749,6 +749,60 @@ describe('Friend rooms over HTTP', () => {
     expect((await view(owner, code)).members).toHaveLength(2);
   });
 
+  it('erases a deleted Account from chat: messages and memberships go, owned rooms pass on or close, and sockets hear at once', async () => {
+    const { owner, friend, code } = await roomWithFriend();
+    const alone = await makeRoom(owner);
+    const host = await signInNamed('Ava');
+    const hosted = await makeRoom(host);
+    expect((await join(owner, hosted)).status).toBe(200);
+    const removedFrom = await makeRoom(host);
+    expect((await join(owner, removedFrom)).status).toBe(200);
+    const [ownerId, friendId] = [await memberIdOf(owner, code), await memberIdOf(friend, code)];
+    expect((await remove(host, removedFrom, ownerId)).status).toBe(204);
+    expect((await send(owner, code, 'bye soon')).status).toBe(201);
+    expect((await send(owner, hosted, 'hi Ava')).status).toBe(201);
+    expect((await send(friend, code, 'see you')).status).toBe(201);
+    const [shared, single, other] = await Promise.all(
+      [code, alone, hosted].map((roomCode) =>
+        prisma.room.findUniqueOrThrow({ where: { code: roomCode } }),
+      ),
+    );
+
+    const events = await published(async () => {
+      expect((await call('DELETE', '/v1/me', owner)).status).toBe(204);
+    }, 5);
+
+    expect(events).toHaveLength(5);
+    expect(events).toEqual(
+      expect.arrayContaining([
+        { v: 1, type: 'member-left', roomId: shared?.id, memberId: ownerId },
+        { v: 1, type: 'owner-changed', roomId: shared?.id, ownerId: friendId },
+        { v: 1, type: 'member-left', roomId: single?.id, memberId: ownerId },
+        { v: 1, type: 'room-closed', roomId: single?.id },
+        { v: 1, type: 'member-left', roomId: other?.id, memberId: ownerId },
+      ]),
+    );
+    expect(await prisma.chatMessage.count({ where: { userId: ownerId } })).toBe(0);
+    expect(await prisma.roomMember.count({ where: { userId: ownerId } })).toBe(0);
+    expect(await prisma.user.findUniqueOrThrow({ where: { id: ownerId } })).toMatchObject({
+      chatName: null,
+      deletedAt: expect.any(Date),
+    });
+    expect(await view(friend, code)).toMatchObject({
+      status: 'open',
+      owner: true,
+      members: [{ memberId: friendId, chatName: 'Leo', owner: true, you: true }],
+    });
+    expect((await list(friend, code)).data.map((message) => message.body)).toEqual(['see you']);
+    expect(await view(host, hosted)).toMatchObject({
+      owner: true,
+      members: [{ chatName: 'Ava', owner: true, you: true }],
+    });
+    expect(
+      (await prisma.room.findUniqueOrThrow({ where: { code: alone } })).closedAt,
+    ).not.toBeNull();
+  });
+
   it('answers 404 NOT_FOUND on every room route while FRIEND_ROOMS is off', async () => {
     const code = await makeRoom(await signIn());
     const cookie = await signIn();

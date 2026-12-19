@@ -249,6 +249,33 @@ test('the owner removes the friend, whose panel shows the removed state at once 
   await friend.context().close();
 });
 
+test('when the owner deletes their Account, the friend sees them leave and becomes owner without a reload', async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  const { friend } = await roomWithFriend(page, browser, testInfo, request);
+  await say(page, 'deleting myself');
+  await expect(messages(friend)).toContainText('deleting myself');
+  await showMembers(friend);
+  await expect(panel(friend).getByRole('listitem')).toHaveCount(2);
+
+  await page.goto('/account');
+  await page.getByRole('button', { name: 'Delete account…' }).click();
+  await page
+    .getByRole('alertdialog', { name: 'Delete your account?' })
+    .getByRole('button', { name: 'Delete my account' })
+    .click();
+  await expect(page.getByRole('heading', { name: 'Your account is deleted' })).toBeVisible();
+
+  await expect(panel(friend).getByRole('listitem')).toHaveText([/^Leo\s*You\s*Owner$/]);
+  await expect(panel(friend)).toContainText('1 of 8 in this room');
+  await friend.reload();
+  await showMembers(friend, false);
+  await expect(messages(friend)).not.toContainText('deleting myself');
+  await friend.context().close();
+});
+
 test("mute hides a member's messages for me after a reload, and unmute shows them again", async ({
   page,
   request,

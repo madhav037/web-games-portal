@@ -5,13 +5,12 @@ import { redisProvider } from '../../common/redis.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { CatalogModule } from '../catalog/catalog.module.js';
 import { UsersModule } from '../users/users.module.js';
-import { RealtimeChannel } from './realtime-channel.js';
 import { RoomsController } from './rooms.controller.js';
 import { RoomsService } from './rooms.service.js';
 
 @Module({
   imports: [AuthModule, CatalogModule, UsersModule],
   controllers: [RoomsController],
-  providers: [RoomsService, RealtimeChannel, RateLimiter, prismaProvider, redisProvider],
+  providers: [RoomsService, RateLimiter, prismaProvider, redisProvider],
 })
 export class RoomsModule {}

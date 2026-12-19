@@ -37,6 +37,10 @@ export interface PlayEventsRetentionPayloadV1 {
   version: 1;
 }
 
+export interface ChatRetentionPayloadV1 {
+  version: 1;
+}
+
 export interface ReportedGamesCheckPayloadV1 {
   version: 1;
 }
@@ -52,6 +56,7 @@ export interface JobPayloads {
   'play-events': PlayEventsPayloadV1;
   'stats-rollup': StatsRollupPayloadV1;
   'play-events-retention': PlayEventsRetentionPayloadV1;
+  'chat-retention': ChatRetentionPayloadV1;
   'health-check': HealthCheckPayloadV1;
   'reported-games-check': ReportedGamesCheckPayloadV1;
   thumbnails: ThumbnailsPayloadV1;
@@ -65,6 +70,7 @@ export const jobNames = Object.keys({
   'play-events': true,
   'stats-rollup': true,
   'play-events-retention': true,
+  'chat-retention': true,
   'health-check': true,
   'reported-games-check': true,
   thumbnails: true,

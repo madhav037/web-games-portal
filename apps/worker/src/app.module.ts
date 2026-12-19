@@ -9,6 +9,7 @@ import { createPrismaClient, PrismaClient } from '@wgp/db';
 import { BullMqJobQueue, type JobQueue } from '@wgp/jobs';
 import { captureError, MetricsEndpoint, runWithRequestId } from '@wgp/observability';
 import { CachePurgeJob } from './cache-purge/cache-purge.job.js';
+import { ChatRetentionJob } from './chat-retention/chat-retention.job.js';
 import { Env } from './common/env.js';
 import { WorkerMetrics } from './common/metrics.js';
 import { FEEDS, JOB_QUEUE } from './common/tokens.js';
@@ -62,6 +63,7 @@ export class AppModule implements OnApplicationShutdown {
         PlayEventsJob,
         StatsRollupJob,
         PlayEventsRetentionJob,
+        ChatRetentionJob,
         HealthCheckJob,
         ReportedGamesCheckJob,
         ThumbnailsJob,

@@ -59,6 +59,8 @@ test('the privacy policy says what friend-room chat stores, who sees it and for 
   await expect(rooms.getByText(/Only the people in the room see its messages/)).toBeVisible();
   await expect(rooms.getByText(/Messages are deleted 30 days after they are sent/)).toBeVisible();
   await expect(rooms.getByText(/When you delete your Account, your messages/)).toBeVisible();
+  await expect(rooms.getByText(/A room with no message for\s+30 days closes/)).toBeVisible();
+  await expect(rooms.getByText(/a room you own passes to the friend who joined it/)).toBeVisible();
   await expect(page.getByText('Chat messages: 30 days.', { exact: false })).toBeVisible();
 });
 

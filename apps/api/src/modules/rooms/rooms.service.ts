@@ -11,6 +11,7 @@ import { CatalogService } from '../catalog/catalog.service.js';
 import { UsersService } from '../users/users.service.js';
 import { checkMessage, isSafeChatName } from './message-safety.js';
 import { RealtimeChannel } from './realtime-channel.js';
+import { activeMember, RoomDepartures } from './room-departures.js';
 import type {
   ChatMessageDto,
   CreatedRoomDto,
@@ -30,7 +31,6 @@ type RoomAction = 'create' | 'join' | 'message' | 'leave' | 'remove';
 
 const roomNotFound = () => new AppError('ROOM_NOT_FOUND', 'Room not found');
 const roomClosed = () => new AppError('ROOM_CLOSED', 'This room has closed');
-const activeMember = { leftAt: null, removedAt: null };
 
 @Injectable()
 export class RoomsService implements OnModuleDestroy {
@@ -44,6 +44,7 @@ export class RoomsService implements OnModuleDestroy {
     private readonly clock: Clock,
     private readonly realtime: RealtimeChannel,
     private readonly rateLimiter: RateLimiter,
+    private readonly departures: RoomDepartures,
   ) {}
 
   async create(userId: string, gameSlug: string): Promise<CreatedRoomDto> {
@@ -209,37 +210,10 @@ export class RoomsService implements OnModuleDestroy {
 
   async leave(userId: string, typedCode: string): Promise<void> {
     const room = await this.memberRoom(userId, typedCode);
-    const after = await this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM rooms WHERE id = ${room.id}::uuid FOR UPDATE`;
-      const left = await tx.roomMember.updateMany({
-        where: { roomId: room.id, userId, ...activeMember },
-        data: { leftAt: this.clock.now() },
-      });
-      if (left.count === 0) throw new AppError('NOT_ROOM_MEMBER', 'Join the room first');
-      const { ownerUserId, closedAt } = await tx.room.findUniqueOrThrow({
-        where: { id: room.id },
-        select: { ownerUserId: true, closedAt: true },
-      });
-      if (ownerUserId !== userId || closedAt) return null;
-      const heir = await tx.roomMember.findFirst({
-        where: { roomId: room.id, ...activeMember },
-        orderBy: [{ joinedAt: 'asc' }, { userId: 'asc' }],
-        select: { userId: true },
-      });
-      await tx.room.update({
-        where: { id: room.id },
-        data: heir ? { ownerUserId: heir.userId } : { closedAt: this.clock.now() },
-        select: { id: true },
-      });
-      return heir ? heir.userId : 'closed';
-    });
-    this.logAction(userId, room.id, 'leave');
-    await this.realtime.publish({ v: 1, type: 'member-left', roomId: room.id, memberId: userId });
-    if (after === 'closed') {
-      await this.realtime.publish({ v: 1, type: 'room-closed', roomId: room.id });
-    } else if (after) {
-      await this.realtime.publish({ v: 1, type: 'owner-changed', roomId: room.id, ownerId: after });
+    if (!(await this.departures.leave(room.id, userId))) {
+      throw new AppError('NOT_ROOM_MEMBER', 'Join the room first');
     }
+    this.logAction(userId, room.id, 'leave');
   }
 
   async remove(userId: string, typedCode: string, memberId: string): Promise<void> {
