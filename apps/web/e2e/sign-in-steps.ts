@@ -1,7 +1,7 @@
 import { type APIRequestContext, expect, type Page, type TestInfo } from '@playwright/test';
 import { fakeResendUrl } from './site';
 
-let nextIp = 1;
+let nextIp = Math.floor(Math.random() * 250);
 
 export async function useFreshClientIp(page: Page, testInfo: TestInfo, subnet: string) {
   await page.setExtraHTTPHeaders({
