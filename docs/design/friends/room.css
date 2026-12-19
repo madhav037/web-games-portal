@@ -1,0 +1,46 @@
+@import url('../room-safety/room.css');
+@import url('shared.css');
+
+.invite-card {
+  margin: 0;
+}
+.invite-card .t {
+  font-size: 1rem;
+}
+.sheet {
+  max-height: 92vh;
+  overflow-y: auto;
+}
+.friend-list.compact > li {
+  padding: 8px 0;
+}
+.friend-list.compact .n {
+  font-size: 1rem;
+}
+.sent {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  font: 800 0.875rem/1 var(--font-sans);
+  color: var(--color-safe);
+}
+.inv-line.strip {
+  border-radius: 0;
+  border-left: 0;
+  border-bottom: var(--line) solid var(--color-skeleton);
+  background: var(--color-sun);
+  color: var(--color-on-brand);
+  padding: 8px 12px 8px 16px;
+}
+.inv-line.strip .t {
+  min-width: 0;
+  font-size: 0.9375rem;
+}
+.inv-line.strip .btn-text {
+  color: var(--color-on-brand);
+}
+.text-link {
+  color: var(--color-cobalt);
+  font-weight: 800;
+}

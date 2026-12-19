@@ -1,0 +1,171 @@
+@import url('../room-safety/pages.css');
+@import url('shared.css');
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  font: 600 0.8125rem/1.1 var(--font-display);
+  background: var(--color-sun);
+  color: var(--color-on-brand);
+}
+.tag.quiet {
+  background: var(--color-skeleton);
+  color: var(--color-ink);
+}
+.menu-pop {
+  position: absolute;
+  z-index: 5;
+  right: 0;
+  top: calc(100% - 6px);
+  min-width: 200px;
+  display: grid;
+  padding: 6px;
+  background: var(--color-panel);
+  border: var(--line) solid var(--color-ink);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lift);
+}
+.menu-pop button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  font: 700 1rem/1 var(--font-display);
+  text-align: left;
+}
+.open-links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.open-links li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-skeleton);
+}
+.open-links li:last-child {
+  border-bottom: 0;
+}
+.open-links .code {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+.open-links .code b {
+  font: 800 1rem/1.3 var(--font-sans);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.group-h {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 18px 0 4px;
+  font: 700 var(--text-display-sm) / 1.1 var(--font-display);
+}
+.group-h .soft {
+  font: 700 0.9375rem/1 var(--font-sans);
+}
+.hint {
+  font: 700 0.8125rem/1.35 var(--font-sans);
+  color: var(--color-soft);
+}
+.lede {
+  font: 700 var(--text-display-lg) / 1.1 var(--font-display);
+}
+.center-card {
+  max-width: 520px;
+  margin: 24px auto 0;
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+}
+.center-card .avatar {
+  width: 64px;
+  height: 64px;
+  font-size: 1.75rem;
+}
+.row {
+  align-items: center;
+}
+.row,
+.center-card .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.choice {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: var(--line) solid var(--color-ink);
+  background: var(--color-ground);
+}
+.choice .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.band-head {
+  margin: 0 -16px 20px;
+  padding: 28px 16px;
+  background: var(--color-sun);
+  color: var(--color-on-brand);
+  display: grid;
+  gap: 8px;
+}
+@media (min-width: 768px) {
+  .band-head {
+    margin: 0 0 24px;
+    padding: 40px;
+    border-radius: var(--radius-xl);
+    border: var(--heavy) solid var(--color-on-brand);
+  }
+}
+.band-head .soft {
+  color: var(--color-on-brand);
+}
+.knows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.knows li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.knows svg.i {
+  flex: none;
+  margin-top: 2px;
+}
+.head-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+  margin: 8px 0 16px;
+}
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.aside-grid > *,
+.stack > * {
+  min-width: 0;
+}
