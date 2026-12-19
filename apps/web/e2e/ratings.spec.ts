@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
 import { blockGameHosts } from './block-game-hosts';
 import { holdFirstAnswer } from './held-answer';
@@ -96,6 +97,7 @@ test('a Game with 20 Ratings shows "N% liked", and its HTML is the same signed i
     await page.goto(`/game/${slug}`);
     await expect(page.getByText('75% liked', { exact: true })).toBeVisible({ timeout: 1_000 });
   }).toPass({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { level: 1 }).locator('..')).toContainText('75% liked');
 
   const signedOut = await playwright.request.newContext({ baseURL: site });
   const path = `/game/${slug}`;
@@ -124,6 +126,9 @@ test("a Guest's Like waits on the device, shows the line once, and counts after 
   await ratingButton(page, 'Like').click();
   await expect(ratingButton(page, 'Like')).toHaveAttribute('aria-pressed', 'true');
   await expect(guestLine(page)).toBeVisible();
+  await guestLine(page).getByRole('button', { name: 'Close' }).click();
+  await expect(guestLine(page)).toHaveCount(0);
+  await expect(ratingButton(page, 'Like')).toHaveAttribute('aria-pressed', 'true');
 
   await page.reload();
   await expect(ratingButton(page, 'Like')).toHaveAttribute('aria-pressed', 'true');
@@ -207,4 +212,16 @@ test("a Guest vote never changes the Account's own Rating, and sign-out clears G
   await page.goto('/game/word-finder');
   await expect(ratingButton(page, 'Dislike')).toHaveAttribute('aria-pressed', 'true');
   await expect(ratingButton(page, 'Like')).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('the round Like and Dislike buttons and the Guest bar pass axe', async ({ page }) => {
+  await page.goto('/game/word-finder');
+  await ratingButton(page, 'Like').click();
+  await expect(guestLine(page)).toBeVisible();
+
+  const { violations } = await new AxeBuilder({ page })
+    .include('[role="group"][aria-label="Rate this game"]')
+    .include('[role="status"]:has(> p)')
+    .analyze();
+  expect(violations).toEqual([]);
 });

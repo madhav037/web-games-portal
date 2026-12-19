@@ -6,13 +6,13 @@ Ticket #64, part of spec 8 (#61). Three screens, three variants each, for phone 
 
 Open `index.html` in a browser: every variant is shown side by side at phone width and at desktop width (scaled down). Open a single variant file (for example `ribbon-a.html`) to resize it yourself; the layout switches at 768 px as the real app does. Screenshots are in `shots/` (`<screen>-<variant>-phone.jpg` and `-desktop.jpg`), taken without the web fonts, so the text there is in the system fallback face.
 
-## Provisional pick
+## Picks
 
-The owner is away, so the autonomous run chose a **provisional** pick so the build tickets (#66, #67, #68) can proceed. Each is logged in the spec 8 run log as "owner: keep / change"; changing one later only changes the build ticket that uses it.
+The autonomous run first chose **provisional** picks so the build tickets (#66, #67, #68) could proceed. The owner reviewed them on 2026-12-20: the challenge ribbon changed from A to **B**, built in #222 (spec #221); the preset-line picker and the `/two-player` page were confirmed as built.
 
 | Screen | Pick | Why |
 | --- | --- | --- |
-| Challenge ribbon | **A · Strip** | It never covers the Game, before or during play, so it passes "nothing during play" without any extra state. It is one line of text, so it adds no image or LCP cost to the page, and it is the smallest thing to build. |
+| Challenge ribbon | **B · Stage card** (owner, 2026-12-20) | The owner's pick. The tilted tomato card on the stage is the loudest welcome for a friend's link, and it leaves the page layout exactly as on `/game/<slug>`. It goes away for good once the Player presses into the Game or opens fullscreen, so nothing covers a running Game. |
 | Preset-line picker | **C · Split button** | Sharing stays one tap with the default line (user story 5), and the other lines are one tap away. On phones the list opens in the existing Sheet pattern, so no new popover primitive is needed on the screen where most sharing happens. |
 | `/two-player` page | **C · Panel hero** | It reuses the home page's `TwoPlayerPanel` and `GameGrid`, gives the page one big element against many small tiles (research §6c, scale contrast), and the home panel's "See all" leads to a page that starts with the same panel. |
 | Category chip | **No chip** | The desktop chip row lists the 17 Categories, and `/two-player` is not a Category; a chip that is not a Category would break that row's meaning. `/two-player` is reached from the home panel's link and from a link on the "2 Player & Multiplayer" Category page. |
@@ -54,6 +54,6 @@ The mockups use four lines: "Play this with me" (the default), "You have to try 
 
 ## Notes for the build tickets
 
-1. **Ribbon A (#67):** a server-rendered strip above `GameTopBar` on `/c/<code>` only, with the line from the Challenge link read, so the HTML stays the same for everyone. The close button is the only client part; it hides the strip for that page view and remembers nothing.
+1. **Ribbon B (#222, replacing #67's strip):** `ChallengeRibbon` renders inside `GameStage` on `/c/<code>` only, positioned over the stage's top left, so it takes no layout space and adds no image. Its text is in the server HTML, so the HTML is the same for everyone. It closes with its close button, the first time focus moves into the Game frame (the Player's first press), or when fullscreen starts, and stays closed for that page view; it remembers nothing. Taps on the card itself pass through to the Game.
 2. **Picker C (#68):** `PlayWithMeButton` gains the chevron and a menu; on phones the menu reuses the Sheet pattern of the What next sheet. `ShareIconButton` keeps one tap with the default line.
 3. **`/two-player` C (#66):** `TwoPlayerPanel` needs its heading to be optional (the page has its own `h1`) and a "See all" link for the home page; the grid is the existing `GameGrid` with the Category page's paging.
