@@ -12,6 +12,18 @@ export function firstLoadScripts(html) {
   return [...scripts];
 }
 
+export function pageArguments(args) {
+  const reportOnlyAt = args.indexOf('--report-only');
+  return args
+    .filter((arg) => arg !== '--report-only')
+    .map((path, index) => ({ path, gated: reportOnlyAt === -1 || index < reportOnlyAt }));
+}
+
+export function firstLoadVerdict({ total, limit, gated }) {
+  if (total <= limit) return 'ok';
+  return gated ? 'OVER' : 'over (report only)';
+}
+
 function get(url, headers) {
   const client = url.protocol === 'https:' ? https : http;
   return new Promise((resolve, reject) => {
@@ -42,17 +54,20 @@ async function measure(baseUrl, path) {
   return { path, total: scripts.reduce((sum, script) => sum + script.bytes, 0), scripts };
 }
 
-async function main([baseUrl, limitArgument, ...paths]) {
+async function main([baseUrl, limitArgument, ...rest]) {
   const limit = Number(limitArgument);
-  if (!baseUrl || !Number.isInteger(limit) || paths.length === 0) {
-    console.error('usage: node infra/ci/first-load-js.mjs <base-url> <byte-limit> <path>...');
+  const pages = pageArguments(rest);
+  if (!baseUrl || !Number.isInteger(limit) || pages.length === 0) {
+    console.error(
+      'usage: node infra/ci/first-load-js.mjs <base-url> <byte-limit> <path>... [--report-only <path>...]',
+    );
     return 2;
   }
   let over = false;
-  for (const path of paths) {
+  for (const { path, gated } of pages) {
     const { total, scripts } = await measure(baseUrl, path);
-    const verdict = total > limit ? 'OVER' : 'ok';
-    over ||= total > limit;
+    const verdict = firstLoadVerdict({ total, limit, gated });
+    over ||= verdict === 'OVER';
     console.log(
       `${path}: ${total} bytes gzipped first-load JavaScript (limit ${limit}) ${verdict}`,
     );

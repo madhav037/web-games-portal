@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { firstLoadScripts } from '../../../infra/ci/first-load-js.mjs';
+import {
+  firstLoadScripts,
+  firstLoadVerdict,
+  pageArguments,
+} from '../../../infra/ci/first-load-js.mjs';
 
 const app = '<script src="/_next/static/chunks/main-app.js" async=""></script>';
 
@@ -33,5 +37,37 @@ describe('firstLoadScripts', () => {
     const html = `<script>self.__next_f.push([1,"src=\\"/_next/static/chunks/inline.js\\""])</script>${app}`;
 
     expect(firstLoadScripts(html)).toEqual(['/_next/static/chunks/main-app.js']);
+  });
+});
+
+describe('pageArguments', () => {
+  it('gates the paths before --report-only and only reports the ones after it', () => {
+    expect(pageArguments(['/', '--report-only', '/game/master-chess'])).toEqual([
+      { path: '/', gated: true },
+      { path: '/game/master-chess', gated: false },
+    ]);
+  });
+
+  it('gates every path when no --report-only is given', () => {
+    expect(pageArguments(['/', '/game/master-chess'])).toEqual([
+      { path: '/', gated: true },
+      { path: '/game/master-chess', gated: true },
+    ]);
+  });
+});
+
+describe('firstLoadVerdict', () => {
+  it('passes a page at the limit', () => {
+    expect(firstLoadVerdict({ total: 150000, limit: 150000, gated: true })).toBe('ok');
+  });
+
+  it('fails a gated page above the limit', () => {
+    expect(firstLoadVerdict({ total: 150001, limit: 150000, gated: true })).toBe('OVER');
+  });
+
+  it('reports a report-only page above the limit without failing it', () => {
+    expect(firstLoadVerdict({ total: 153137, limit: 150000, gated: false })).toBe(
+      'over (report only)',
+    );
   });
 });
