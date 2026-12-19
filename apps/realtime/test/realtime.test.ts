@@ -140,6 +140,29 @@ describe('realtime over a real socket', () => {
     expect(leoElsewhere.connected).toBe(true);
   });
 
+  it('skips the sockets of Accounts in hiddenFrom for a message, reaches the others, and never relays the list', async () => {
+    const [roomId, otherRoom] = [randomUUID(), randomUUID()];
+    const [leo, mia, ada] = [randomUUID(), randomUUID(), randomUUID()];
+    const leoSaw = received(await connect(await grant(roomId, leo)));
+    const leoOtherTabSaw = received(await connect(await grant(roomId, leo)));
+    const miaSaw = received(await connect(await grant(roomId, mia)));
+    const adaSaw = received(await connect(await grant(roomId, ada)));
+    const leoElsewhereSaw = received(await connect(await grant(otherRoom, leo)));
+    const message = { id: randomUUID(), memberId: mia, body: 'hi' };
+
+    await publish({ v: 1, type: 'message', roomId, message, hiddenFrom: [leo] });
+    await publish({ v: 1, type: 'message', roomId: otherRoom, message, hiddenFrom: [] });
+
+    const relayed = { v: 1, type: 'message', roomId, message };
+    await expect.poll(() => adaSaw).toEqual([relayed]);
+    expect(miaSaw).toEqual([relayed]);
+    await expect
+      .poll(() => leoElsewhereSaw)
+      .toEqual([{ v: 1, type: 'message', roomId: otherRoom, message }]);
+    expect(leoSaw).toEqual([]);
+    expect(leoOtherTabSaw).toEqual([]);
+  });
+
   it('logs a join with the Account and room IDs, never the ticket', async () => {
     const roomId = randomUUID();
     const userId = randomUUID();

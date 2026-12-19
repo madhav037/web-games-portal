@@ -306,6 +306,8 @@ model User {
   chatMessages     ChatMessage[]
   chatReportsMade  ChatReport[]       @relation("ChatReportReporter")
   chatReportsAbout ChatReport[]       @relation("ChatReportReported")
+  blocks           UserBlock[]        @relation("UserBlockBlocker")
+  blockedBy        UserBlock[]        @relation("UserBlockBlocked")
 
   @@map("users")
 }
@@ -522,6 +524,18 @@ model ChatReport {
   @@index([reportedUserId, status, createdAt])
   @@index([roomId])
   @@map("chat_reports")
+}
+
+model UserBlock {
+  userId        String   @map("user_id") @db.Uuid
+  user          User     @relation("UserBlockBlocker", fields: [userId], references: [id], onDelete: Cascade)
+  blockedUserId String   @map("blocked_user_id") @db.Uuid
+  blockedUser   User     @relation("UserBlockBlocked", fields: [blockedUserId], references: [id], onDelete: Cascade)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@id([userId, blockedUserId])
+  @@index([blockedUserId])
+  @@map("user_blocks")
 }
 
 model Report {

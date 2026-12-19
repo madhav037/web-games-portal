@@ -980,12 +980,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BlocksController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/blocks/{memberId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["BlocksController_block"];
+        post?: never;
+        delete: operations["BlocksController_unblock"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
-        ErrorCode: "VALIDATION_FAILED" | "NOT_FOUND" | "GAME_NOT_FOUND" | "TAG_NOT_FOUND" | "CHALLENGE_NOT_FOUND" | "ROOM_NOT_FOUND" | "ROOM_FULL" | "ROOM_CLOSED" | "REMOVED_FROM_ROOM" | "NOT_ROOM_OWNER" | "NOT_ROOM_MEMBER" | "CHAT_NAME_REQUIRED" | "MESSAGE_BLOCKED" | "REPORT_TARGET_NOT_FOUND" | "NOT_SIGNED_IN" | "FORBIDDEN_ORIGIN" | "AGE_REQUIRED" | "LINK_EXPIRED" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE" | "EMAIL_NOT_SENT" | "SECOND_FACTOR_SETUP_REQUIRED" | "SECOND_FACTOR_REQUIRED" | "SECOND_FACTOR_INVALID" | "ADMIN_NOT_CONFIGURED" | "GAME_STATUS_LOCKED";
+        ErrorCode: "VALIDATION_FAILED" | "NOT_FOUND" | "GAME_NOT_FOUND" | "TAG_NOT_FOUND" | "CHALLENGE_NOT_FOUND" | "ROOM_NOT_FOUND" | "ROOM_FULL" | "ROOM_CLOSED" | "REMOVED_FROM_ROOM" | "NOT_ROOM_OWNER" | "NOT_ROOM_MEMBER" | "CHAT_NAME_REQUIRED" | "MESSAGE_BLOCKED" | "REPORT_TARGET_NOT_FOUND" | "BLOCK_LIMIT_REACHED" | "NOT_SIGNED_IN" | "FORBIDDEN_ORIGIN" | "AGE_REQUIRED" | "LINK_EXPIRED" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE" | "EMAIL_NOT_SENT" | "SECOND_FACTOR_SETUP_REQUIRED" | "SECOND_FACTOR_REQUIRED" | "SECOND_FACTOR_INVALID" | "ADMIN_NOT_CONFIGURED" | "GAME_STATUS_LOCKED";
         ErrorDetail: {
             field: string;
             message: string;
@@ -1608,6 +1640,8 @@ export interface components {
             owner: boolean;
             /** @description This member is the signed-in Account */
             you: boolean;
+            /** @description The signed-in Account blocked this member */
+            blocked: boolean;
         };
         RoomStatus: {
             code: string;
@@ -1680,6 +1714,16 @@ export interface components {
         SetChatName: {
             /** @description 2 to 20 letters, digits, spaces, - or _, trimmed */
             chatName: string;
+        };
+        BlockedPlayer: {
+            /** Format: uuid */
+            memberId: string;
+            /** @description Null after an admin reset it */
+            chatName: string | null;
+        };
+        BlockedPlayerList: {
+            /** @description Newest block first */
+            data: components["schemas"]["BlockedPlayer"][];
         };
     };
     responses: never;
@@ -5425,6 +5469,165 @@ export interface operations {
                 content?: never;
             };
             /** @description VALIDATION_FAILED, also for a swear word or contact details */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_SIGNED_IN */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    BlocksController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The players the signed-in Account blocked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockedPlayerList"];
+                };
+            };
+            /** @description NOT_SIGNED_IN */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    BlocksController_block: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Neither Account sees the other's messages in any room; the blocked Account is not told. Blocking again changes nothing */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VALIDATION_FAILED, also for blocking yourself */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_SIGNED_IN */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description REPORT_TARGET_NOT_FOUND for an Account never in a room with you */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description BLOCK_LIMIT_REACHED at 500 blocks */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED: 30 blocks an hour */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    BlocksController_unblock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unblocked; unblocking again changes nothing */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VALIDATION_FAILED */
             400: {
                 headers: {
                     [name: string]: unknown;

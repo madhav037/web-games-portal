@@ -9,6 +9,7 @@ import { type RateLimit, RateLimiter } from '../../common/rate-limiter.js';
 import { insertWithFreshCode, normaliseShortCode } from '../../common/short-code.js';
 import { CatalogService } from '../catalog/catalog.service.js';
 import { type ChatReportEvidence, ReportsService } from '../reports/reports.service.js';
+import { blockedEitherWay, notBlockedEitherWay, UserBlocks } from '../users/user-blocks.service.js';
 import { UsersService } from '../users/users.service.js';
 import { checkMessage, isSafeChatName } from './message-safety.js';
 import { RealtimeChannel } from './realtime-channel.js';
@@ -50,6 +51,7 @@ export class RoomsService implements OnModuleDestroy {
     private readonly rateLimiter: RateLimiter,
     private readonly departures: RoomDepartures,
     private readonly reports: ReportsService,
+    private readonly blocks: UserBlocks,
   ) {}
 
   async create(userId: string, gameSlug: string): Promise<CreatedRoomDto> {
@@ -86,7 +88,10 @@ export class RoomsService implements OnModuleDestroy {
       this.catalog.gameSlug(room.gameId),
     ]);
     const member = own !== null && own.leftAt === null && own.removedAt === null;
-    const names = member ? await this.users.chatNames(active.map((row) => row.userId)) : new Map();
+    const ids = active.map((row) => row.userId);
+    const [names, blocked] = member
+      ? await Promise.all([this.users.chatNames(ids), this.blocks.blockedAmong(userId, ids)])
+      : [new Map<string, string>(), new Set<string>()];
     return {
       code: room.code,
       gameSlug,
@@ -104,6 +109,7 @@ export class RoomsService implements OnModuleDestroy {
                 chatName: name,
                 owner: memberId === room.ownerUserId,
                 you: memberId === userId,
+                blocked: blocked.has(memberId),
               },
             ]
           : [];
@@ -174,7 +180,17 @@ export class RoomsService implements OnModuleDestroy {
     ]);
     const message = { id: stored.id, memberId: userId, chatName, body, sentAt: stored.createdAt };
     this.logAction(userId, room.id, 'message');
-    await this.realtime.publish({ v: 1, type: 'message', roomId: room.id, message });
+    const hiddenFrom = await this.prisma.roomMember.findMany({
+      where: { roomId: room.id, ...activeMember, user: blockedEitherWay(userId) },
+      select: { userId: true },
+    });
+    await this.realtime.publish({
+      v: 1,
+      type: 'message',
+      roomId: room.id,
+      message,
+      hiddenFrom: hiddenFrom.map((member) => member.userId),
+    });
     return message;
   }
 
@@ -185,7 +201,7 @@ export class RoomsService implements OnModuleDestroy {
   ): Promise<Page<ChatMessageDto>> {
     const room = await this.memberRoom(userId, typedCode);
     const rows = await this.prisma.chatMessage.findMany({
-      where: { roomId: room.id, id: { lt: before, gt: after } },
+      where: { roomId: room.id, id: { lt: before, gt: after }, user: notBlockedEitherWay(userId) },
       orderBy: { id: 'desc' },
       take: limit + 1,
       select: { id: true, userId: true, body: true, createdAt: true },

@@ -4530,6 +4530,183 @@
           "Rooms"
         ]
       }
+    },
+    "/v1/me/blocks": {
+      "get": {
+        "operationId": "BlocksController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The players the signed-in Account blocked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlockedPlayerList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Blocks"
+        ]
+      }
+    },
+    "/v1/me/blocks/{memberId}": {
+      "put": {
+        "operationId": "BlocksController_block",
+        "parameters": [
+          {
+            "name": "memberId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Neither Account sees the other's messages in any room; the blocked Account is not told. Blocking again changes nothing"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED, also for blocking yourself",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "REPORT_TARGET_NOT_FOUND for an Account never in a room with you",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "BLOCK_LIMIT_REACHED at 500 blocks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: 30 blocks an hour",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Blocks"
+        ]
+      },
+      "delete": {
+        "operationId": "BlocksController_unblock",
+        "parameters": [
+          {
+            "name": "memberId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Unblocked; unblocking again changes nothing"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Blocks"
+        ]
+      }
     }
   },
   "info": {
@@ -4559,6 +4736,7 @@
           "CHAT_NAME_REQUIRED",
           "MESSAGE_BLOCKED",
           "REPORT_TARGET_NOT_FOUND",
+          "BLOCK_LIMIT_REACHED",
           "NOT_SIGNED_IN",
           "FORBIDDEN_ORIGIN",
           "AGE_REQUIRED",
@@ -6600,13 +6778,18 @@
           "you": {
             "type": "boolean",
             "description": "This member is the signed-in Account"
+          },
+          "blocked": {
+            "type": "boolean",
+            "description": "The signed-in Account blocked this member"
           }
         },
         "required": [
           "memberId",
           "chatName",
           "owner",
-          "you"
+          "you",
+          "blocked"
         ]
       },
       "RoomStatus": {
@@ -6813,6 +6996,39 @@
         },
         "required": [
           "chatName"
+        ]
+      },
+      "BlockedPlayer": {
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "chatName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null after an admin reset it"
+          }
+        },
+        "required": [
+          "memberId",
+          "chatName"
+        ]
+      },
+      "BlockedPlayerList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Newest block first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BlockedPlayer"
+            }
+          }
+        },
+        "required": [
+          "data"
         ]
       }
     }

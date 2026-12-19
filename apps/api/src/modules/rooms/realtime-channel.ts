@@ -6,7 +6,7 @@ export const roomEventsChannel = 'rooms:v1';
 export const ticketSeconds = 60;
 
 export type RoomEvent =
-  | { v: 1; type: 'message'; roomId: string; message: ChatMessageDto }
+  | { v: 1; type: 'message'; roomId: string; message: ChatMessageDto; hiddenFrom: string[] }
   | {
       v: 1;
       type: 'member-joined' | 'member-left' | 'member-removed';
