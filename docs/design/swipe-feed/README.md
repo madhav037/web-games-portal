@@ -1,6 +1,26 @@
 # Spec 25 design variants: Swipe feed
 
-Ticket #210, part of spec 25 (#209). Three variants of every Swipe feed screen and state, for phone (390 px) and desktop (1440 px), plus three variants of the admin approval controls. They are static pages that use only the token values from `apps/web/app/globals.css` (copied into `swipe.css`, since a static page cannot run Tailwind; the copy is the one from `../friend-rooms/rooms.css`), the primitives in `apps/web/DESIGN.md` (Button `sun`, `ink`, `outline` and `icon`, Chip, Tag, Skeleton, the tab bar) and, for the admin pages, the admin design's own stylesheet `../admin/base.css` (admin bar, card, switch row, pill, toggle chip, table and phone rows). The art is our Thumbnail copies in `../canvas/assets/`; titles other than the poster's are placeholders. Every rule here follows ADR 0034 and the glossary terms Swipe feed, Swipe-feed Game, Swipe suggestion and Swipe strip. Nothing borrows the name, look, wording or layout of any existing feed app: there is no right-hand column of round action buttons over the content, no progress bars across the top, no "For you" wording and no counters on the actions.
+## The Player screens were redesigned on 2026-12-20 (#225)
+
+The owner turned down the provisional pick below for the Player screens (card before Play, card while a Game runs, top bar) after trying a working prototype; its code is in the first comment on #225 and is the reference for layout, sizes and gesture handling. The variants `feed-a/b/c.html` and the rows of the research checklist that mention the Swipe strip, the top bar or Next describe the first build and are kept only as history. The admin pages are unchanged, except that the owner picked **C** for the admin Games list (filter buttons as in A, rows marked "Review"), to be built in #217. ADR 0034 §3 and §7 record the design; this is how it is built in `apps/web/components/swipe/`.
+
+**Browse mode** (one card on screen):
+
+- The picture fills the screen edge to edge: the Feed's muted, looping gameplay clip on the card on screen when it has one (not under reduced motion or Save-Data), otherwise our wide Thumbnail copy centred over a blurred copy of itself, with a soft `stage` shade at the bottom.
+- One floating info card, 12 px from each side and 92 px from the bottom (plus the safe area), `rounded-lg`, `panel` with `ink` text and `shadow-float`, so it is white in light and dark in dark: the title (a link to the Game page), "Category · N% liked" in `soft`, a `sun` Play button (48 px), and a row of five 44 px icon buttons, Like, Dislike, Favorite, Share and Report, spaced evenly. Report's reasons and the Guest's "Sign in so your vote counts" open above the card.
+- The site menu floats 18 px from the bottom in the same `panel` surface: Home, Browse, **Swipe** (current page, `sun`), Search and Library. There is no top bar.
+- A swipe anywhere moves the feed; a tap on the picture or Play starts the Game.
+
+**Play mode** (after the tap):
+
+- The Game's frame fills the card; the info card and the menu slide 170 px down and fade out (`ease-sheet`, 300 ms; none under reduced motion).
+- The **Menu button**: a 34 px `bar` circle with a thin white ring and a double chevron, inside a 44 px touch target, 4 px from the bottom (plus the safe area). It fades to 40 % 1.5 s after it was last used (4.2 s the first time, while the hint shows) and shows fully on touch and keyboard focus. Dragging it sideways snaps it to the left (30 px), middle or right for the rest of the visit. A tap brings the card and menu back with "Keep playing"; a swipe up moves on and removes the frame.
+- A one-time hint above it, once per device: "Tap the button for the menu, swipe up on it for the next game".
+
+**Unchanged from the first build:** the order, the end card, the empty and offline cards, the keyboard (arrow keys, plus Escape back to the card), the live region, and the desktop phone-width column with round Previous / Next beside it (on phones these stay reachable by screen readers and show when focused).
+
+
+Ticket #210, part of spec 25 (#209). Three variants of every Swipe feed screen and state, for phone (390 px) and desktop (1440 px), plus three variants of the admin approval controls. They are static pages that use only the token values from `apps/web/app/globals.css` (copied into `swipe.css`, since a static page cannot run Tailwind; the copy is the one from `../friend-rooms/rooms.css`), the primitives in `apps/web/DESIGN.md` (Button `sun`, `ink`, `outline` and `icon`, Chip, Tag, Skeleton, the tab bar) and, for the admin pages, the admin design's own stylesheet `../admin/base.css` (admin bar, card, switch row, pill, toggle chip, table and phone rows). The art is our Thumbnail copies in `../canvas/assets/`; titles other than the poster's are placeholders. Every rule here follows ADR 0034 and the glossary terms Swipe feed, Swipe-feed Game, Swipe suggestion and Swipe strip (now Play mode). Nothing borrows the name, look, wording or layout of any existing feed app: there is no right-hand column of round action buttons over the content, no progress bars across the top, no "For you" wording and no counters on the actions.
 
 ## How to view
 

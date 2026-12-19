@@ -1,6 +1,8 @@
-# The Swipe feed holds only Games an Admin approved, runs one Game frame at a time, and moves on from a Swipe strip outside the frame
+# The Swipe feed holds only Games an Admin approved, runs one Game frame at a time, and hides everything but one Menu button while a Game runs
 
 Status: provisional, pending the owner (spec #209, spec 25, phase 2, planned 2026-12-19 without a grilling). The owner decided on 2026-12-19 to build a phone-first Swipe feed of Games from our own Catalog, limited to Games whose controls cannot clash with swiping, behind a switch that stays off. Every choice below that the owner did not make is listed under **Provisional decisions** on #209 and stays provisional until the owner keeps or changes it.
+
+Revised 2026-12-20 (#225): the owner turned down the Swipe strip after trying a working prototype and chose a full-screen card with a browse mode and a play mode (§3, §7). The file name keeps its original slug so links stay valid.
 
 The Swipe feed is a screen, `/swipe`, where a Player moves up through Games one at a time, like a short video feed, and can play each one in place. The owner set its limits: only Games already in our Catalog from our own Feeds, unmodified from the Feed's own URL; only Games played on a phone held upright with taps only; Like, Favorite, Share and Report reused; a finite session with a natural stopping point (`docs/research/engagement-psychology.md` §4); and no swipe-feed code in the first load of the home page or the Game page. Neither Feed tells us how a Game is controlled, a cross-origin Game frame swallows every touch that starts on it, and the Feeds can withhold pay for invalid ad traffic. The choices below follow from those facts.
 
@@ -21,15 +23,20 @@ The sync suggests a Game when it plays on phones, its orientation is `portrait` 
 
 ## 2. One live Game frame at a time, and only after a tap
 
-The Swipe feed creates a Game frame only for the card on screen, and only after the Player taps its Play button. The next card shows our Thumbnail copy (ADR 0025), loaded as an image. Nothing loads a Game early: no hidden frame, no frame kept running off screen, no `preconnect` or prefetch to a Feed host. When the card leaves the screen, or the Player taps Next, its frame is removed, which ends the Play.
+The Swipe feed creates a Game frame only for the card on screen, and only after the Player taps its picture or its Play button. The next card shows our Thumbnail copy (ADR 0025), loaded as an image. Nothing loads a Game early: no hidden frame, no frame kept running off screen, no `preconnect` or prefetch to a Feed host. When the card leaves the screen its frame is removed, which ends the Play. Going back to browse mode from the Menu button (§3) keeps the frame: the Player is still playing that Game.
 
 A frame that is created without a visible card and a tap would open the Feed's ads where no person is looking, which every Feed treats as invalid traffic and can withhold or claw back (business plan §6.3). A tap also means a Game never starts making sound by itself: our page plays none, and a Game's own sound starts only after the Player chose it. Loading a Game as soon as its card settles would be one tap quicker, and it is recorded below as the option the owner may choose later with real data.
 
-## 3. A Swipe strip outside the frame, and a Next button, always move on
+## 3. Browse mode and play mode, with one Menu button while a Game runs
 
-A touch that starts on a running cross-origin frame goes to the Game's document, never to our page, so a swipe there cannot move the feed even for a tap-only Game. Every card therefore keeps a **Swipe strip**, a band of our own page beside or below the Game's frame, where a swipe always reaches the feed, and a **Next** button in it that works with a tap, the keyboard and a screen reader. Before Play, the whole card is ours and swipes anywhere.
+A touch that starts on a running cross-origin frame goes to the Game's document, never to our page, so a swipe there cannot move the feed even for a tap-only Game. The first build answered this with a Swipe strip, a band of our page below the frame. The owner turned it down on 2026-12-20 for a card that works like the swipe-feed apps, and made two choices after trying a prototype:
 
-The feed itself is a vertical CSS scroll-snap list (`scroll-snap-type: y mandatory`, `scroll-snap-stop: always`), with no gesture library. Next scrolls the following card into view; on desktop the up and down arrow keys do the same when the focus is on our page, and a polite live region announces "Game 3 of 20: <title>". Under reduced motion the scroll jumps instead of gliding. These are tested in Playwright with touch emulation (`hasTouch`) and a fake Game frame that takes the touches, as a real one does.
+- **Browse mode.** The Game's picture fills the screen edge to edge (§7). Over it float one info card (title, Category and "N% liked", a `sun` Play button, then Like, Dislike, Favorite, Share and Report) and the site menu with a Swipe item marked as the current page. There is no top bar. The card and the menu use the theme tokens, so they are white (`panel`) in light and dark in dark, following `prefers-color-scheme` like the rest of the site. A swipe anywhere on the screen moves the feed; a tap on the picture, or Play, starts the Game.
+- **Play mode.** The tap creates the Game's frame, and the card and the menu slide away. Only the **Menu button** stays: 34 px to the eye inside a 44 px touch target, 4 px from the bottom edge plus the safe area, fading to 40 % about 1.5 s after it was last used and showing fully on touch and on keyboard focus. Dragging it sideways moves it to the left, middle or right for the rest of the visit. A tap on it returns to browse mode and keeps the Game ("Keep playing" on the card); a swipe up on it goes to the next Game and removes the frame. A one-time hint (once per device) explains both. There is no bar under the Game.
+
+The feed moves by pointer events on our own page (`touch-action: none`), with no gesture library: a vertical drag moves the list with the finger and settles on the next card past 20 % of the height or on a flick. Taps on our buttons are handled on `pointerup` for touch, because a `click` can be missing right after a swipe. Because nothing of ours lies over the frame while a Game runs, except the Menu button, the feed never takes the Game's taps; that was the reason the transparent layer was rejected below.
+
+The keyboard and screen readers have the same actions: Play and the Menu button are real buttons, focus moves to the Menu button when a Game starts and back to Keep playing when it ends, Escape returns to the card, the up and down arrow keys move between Games, Previous and Next sit beside the column on desktop (and are reachable by screen readers on phones), and a polite live region announces "Game 3 of 20: <title>". Under reduced motion the list jumps instead of gliding. Playwright tests these with touch emulation (`hasTouch`) and a fake Game frame that takes the touches, as a real one does. On a computer the feed stays a phone-width column, and the mouse wheel also moves it.
 
 ## 4. Plays are counted by the existing pipeline, one view per card
 
@@ -49,6 +56,12 @@ After the last card comes an **end card**: "That's all for now", with Browse all
 
 The feed is its own route, so its client code is its own chunk. Links to it are plain markup with `prefetch={false}`, so the home page and the Game page never fetch it. The feed's client module exports the marker `wgp-swipe-feed-v1`, and a Playwright test fails if a first-load script of `/` or `/game/<slug>` contains it with `SWIPE_FEED=on`, the same way the room panel's marker is checked. The first-load totals of both pages, measured with `infra/ci/first-load-js.mjs` (ADR 0027), do not grow. `/swipe` is `noindex, follow`, out of the sitemap, and its server HTML is the same for everyone (ADR 0011).
 
+## 7. The picture is the Feed's own gameplay clip, or our Thumbnail copy
+
+Where a Game has one, the card's picture is the Feed's own gameplay video, muted, looping and inline, on the card on screen only: never under reduced motion or Save-Data, never for the next card, and never once the Game's frame exists. Otherwise, or when the clip fails to load, the picture is our Thumbnail copy over a blurred copy of itself. The clip's address is a new nullable column, `games.preview_video_url` (add-only, ADR 0006), returned as `previewVideoUrl` on each `SwipeGame` together with the Game's most specific `category`.
+
+Nothing fills the column yet. Playgama's export names each video only by a `playgama_id` (8 of the 10 Games in our sample have one), with no address, and showing its videos as previews needs Playgama's written OK. Until both are settled, only CI's fake data sets it, and every real card shows the Thumbnail copy.
+
 ## Consequences
 
 - No package, no vendor, no new service, and no change to the play-events pipeline.
@@ -63,7 +76,8 @@ The Swipe feed stays off (`SWIPE_FEED=off`, the default) until every item is don
 2. [ ] GamePix confirms the same, or no GamePix Game is approved.
 3. [ ] The provisional decisions on #209 are answered (keep or change), and this ADR's status is updated from the answers.
 4. [ ] The owner approves the first list of Swipe-feed Games in the admin panel, after trying each on a phone.
-5. [ ] `SWIPE_FEED=on` in the API and in the web app, together, then a smoke test on a real phone: swipe from the strip while a Game runs, tap Next, reach the end card.
+5. [ ] `SWIPE_FEED=on` in the API and in the web app, together, then a smoke test on a real phone: tap a picture to play, tap the Menu button and come back, swipe up on it to move on, reach the end card.
+6. [ ] Before any gameplay clip shows, Playgama's written OK also covers its gameplay videos as previews, and how to load them is known (§7).
 
 Switching off again is `SWIPE_FEED=off` in both; approvals stay stored.
 
@@ -74,5 +88,7 @@ Switching off again is `SWIPE_FEED=off` in both; approvals stay stored.
 - **Load the next Game in a hidden frame for an instant start.** Rejected: it creates ad traffic nobody sees, which the Feeds can withhold pay for, and it costs data.
 - **Start a Game as soon as its card settles** (no Play tap). One tap quicker, but it fires the Feed's preroll before intent, may start sound by itself, and makes a quick swipe-through look like many short Plays. Kept as the first option to test once Plays per card can be measured.
 - **A transparent layer over the running frame that catches swipes.** Rejected: it also catches the taps the Game needs.
-- **A gesture or carousel library.** Rejected: CSS scroll snap does the job with no JavaScript cost.
+- **A Swipe strip outside the frame, with a Next button** (built first, 2026-12-19). Replaced on 2026-12-20 by the owner: it took about 136 px of the Game's screen on every card and did not feel like a feed.
+- **A bar under the running Game** instead of the floating Menu button. Not built, by the owner's choice: the floating button takes less room.
+- **A gesture or carousel library.** Rejected: a few pointer-event handlers do the job. CSS scroll snap was used first and dropped with the strip, because a full-screen card needs the drag to follow the finger and a tap and a swipe to be told apart on one surface.
 - **An endless feed.** Rejected by research §4: continuous scrolling with no stopping cue is a named sticky pattern.

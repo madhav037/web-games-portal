@@ -80,9 +80,9 @@ _Avoid_: Tap game, hyper-casual, swipe game
 The Feed sync's guess, from orientation, phone support, Tags and how-to-play text, that a Game might be a Swipe-feed Game. It is a review queue for Admins and is never shown to Players.
 _Avoid_: Candidate flag, auto-approval
 
-**Swipe strip**:
-The band of our own page beside or below a running Game's frame where a swipe always moves the Swipe feed, with a Next button that also works from the keyboard and a screen reader. It exists because a Game's frame keeps every touch that starts on it.
-_Avoid_: Gutter, handle, drag bar
+**Play mode**:
+The Swipe feed's state while a Game runs: the Game's frame fills the screen and only the **Menu button** stays over it, one small floating button at the bottom that a Player can drag to the left, middle or right. A tap on it returns to **browse mode** (the Game's picture, the info card and the site menu) and keeps the Game; a swipe up on it moves to the next Game. It replaced the Swipe strip on 2026-12-20 (ADR 0034 §3), because a Game's frame keeps every touch that starts on it.
+_Avoid_: Fullscreen, Swipe strip (retired), handle, drag bar
 
 ### Keeping the Catalog healthy
 
