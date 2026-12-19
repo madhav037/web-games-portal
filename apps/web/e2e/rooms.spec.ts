@@ -233,8 +233,8 @@ test('when the owner deletes their Account, the friend sees them leave and becom
   await expect(panel(friend).getByRole('listitem')).toHaveCount(2);
 
   await page.goto('/account');
-  await page.getByRole('button', { name: 'Delete account…' }).click();
-  const confirm = page.getByRole('alertdialog', { name: 'Delete your account?' });
+  await page.getByRole('button', { name: 'Delete my account' }).click();
+  const confirm = page.getByRole('group', { name: 'Delete your account?' });
   await expect(confirm.getByText('Your chat name, chat messages and blocks')).toBeVisible();
   await confirm.getByRole('button', { name: 'Delete my account' }).click();
   await expect(page.getByRole('heading', { name: 'Your account is deleted' })).toBeVisible();
@@ -572,6 +572,14 @@ test('axe finds nothing on the room page that the Game page does not already hav
 
   await openChatOnPhones(page);
   await expect(messages(page)).toContainText('hello');
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+        .map((animation) => animation.finished),
+    ),
+  );
   expect((await violationsOn()).filter((id) => !gamePage.has(id))).toEqual([]);
 
   await roomTab(page, 'Chat').focus();

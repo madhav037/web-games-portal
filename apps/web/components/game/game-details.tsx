@@ -37,15 +37,21 @@ export async function GameHeading({
               {category.name}
             </Chip>
           ) : null}
+          {game.likedPercent === null ? null : (
+            <span className="inline-flex items-center gap-1.5 text-sm font-extrabold">
+              <Icon name="like" size={16} />
+              {`${game.likedPercent}% liked`}
+            </span>
+          )}
           <span className="text-sm font-bold text-soft">{platformLine(game)}</span>
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <RatingButtons
           slug={game.slug}
-          likedPercent={game.likedPercent}
           likeIcon={<Icon name="like" size={20} className="in-aria-pressed:fill-current" />}
           dislikeIcon={<Icon name="dislike" size={20} className="in-aria-pressed:fill-current" />}
+          closeIcon={<Icon name="close" size={20} className="text-white" />}
         />
         {friendsAction}
         <PlayWithMeButton

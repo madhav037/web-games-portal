@@ -18,13 +18,24 @@ test('deleting the Account after confirming signs out and empties the device lis
   await playOnThisDevice(page, 'golf-orbit');
 
   await page.goto('/account');
-  await page.getByRole('button', { name: 'Delete account…' }).click();
-  const confirm = page.getByRole('alertdialog', { name: 'Delete your account?' });
+  const library = page.getByRole('region', { name: 'Your Library' });
+  await expect(library).toContainText('0 Favorites · 1 Recently played');
+  await expect(library.getByRole('link', { name: 'Open your Library' })).toHaveAttribute(
+    'href',
+    '/library',
+  );
+
+  const deleteLink = page.getByRole('button', { name: 'Delete my account' });
+  await deleteLink.click();
+  const confirm = page.getByRole('group', { name: 'Delete your account?' });
+  await expect(confirm.getByRole('heading', { name: 'Delete your account?' })).toBeFocused();
   await expect(confirm.getByText('Your Favorites and Recently played')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign out everywhere' })).toBeHidden();
   await confirm.getByRole('button', { name: 'Keep my account' }).click();
   await expect(confirm).toBeHidden();
+  await expect(deleteLink).toBeFocused();
 
-  await page.getByRole('button', { name: 'Delete account…' }).click();
+  await deleteLink.click();
   await confirm.getByRole('button', { name: 'Delete my account' }).click();
 
   await expect(page.getByRole('heading', { name: 'Your account is deleted' })).toBeVisible();

@@ -16,17 +16,11 @@ Open `index.html` in a browser: each variant is shown at phone width and at desk
 
 Screenshots are in `shots/`, named `home-<variant>-<state>-<phone|desktop>.jpg`, full page. They were taken without the web fonts, so the text is in the system fallback face. The empty state is the same in every variant, so only A's is kept.
 
-## Provisional pick
+## Owner's pick (2026-12-20)
 
-The owner is away, so the run chose a **provisional** pick so the build ticket (#87) can proceed once the rankings API (#86) lands. It is logged as "owner: keep / change"; changing it later only changes #87.
+**B · Mosaics under New this week, count in the heading.** The owner reviewed the variants on 2026-12-20 and chose B over the provisional pick A, which the autonomous run had built in #87. Ticket #223 (spec #221) replaced A with B: "Trending" and "Popular this week" are two `MosaicSection`s straight after the New this week band and before "Two players" and "Our picks", side by side when two 520 px rows fit (desktop) and stacked on phone, one at full width when the other is absent. Tiles carry no number; each heading's subline holds one real total for the Games shown ("These games: 4,792 plays in the last 2 days" for Trending, "… in the last 7 days" for Popular this week). The rankings API, the 9-Game cap, the 4-Game minimum, de-duplication and the empty states are unchanged.
 
-**A · Paired rails with counts on tiles.** Reasons:
-
-- **It shows the real number, which is the point of the row.** Research move 13 is "Popular row with real counts": a plain number, never animated. A puts the Game's own play count under its title ("1,380 plays"), plain text, no odometer and no "live" word. C shows no number at all, so it gives up the social proof the row exists for; B's single total for the row ("These games: 20,052 plays") is a real number but says little about any one Game.
-- **Editorial rows come first.** The rows sit after "New this week" and "Our picks", so the two editorial rows a Player sees first are untouched, and popularity is offered next to them rather than ahead of them. That limits the "early luck" effect research §3.8 warns about (MusicLab). B puts the rows above "Our picks", which is still "next to" but leads with popularity.
-- **Cheapest on phones.** Sideways rails add about 530 px to the phone page. B's two mosaics add about 1,100 px and C's two six-item lists about 1,150 px, pushing Brain teasers and Categories much further down a page that DESIGN.md wants finite.
-- **A new shape, not a fifth mosaic.** The home page already has three mosaics; DESIGN.md asks each section to have its own shape. Two rails side by side on desktop is a shape the page does not have yet (Keep playing is a single rail at the top, shown only with history).
-- **Smallest build.** It reuses `Rail`, `RailTile`, `SectionHeading` and the subline style of "Two players, one screen". The one addition is an optional count line on the `square` GameTile. C needs a new ranked-list component.
+The provisional run had preferred A because it put a real number on each Game, kept the editorial rows first and added the least height on phones; B trades those for keeping the three "what's happening" rows together and reusing `MosaicSection` unchanged plus a subline.
 
 ## The variants
 
@@ -48,6 +42,8 @@ Every variant passes:
 
 ## Decisions the docs did not settle (owner: keep / change)
 
+These were logged when A was the provisional pick. 1 and 5 to 10 still hold for B (read "rail" as "mosaic"), and 4 holds for the total in the subline. 2 and 3 do not: B places the rows right after New this week, and shows one total of plays in the row's window for the Games shown instead of a count on each tile.
+
 1. **Titles and sublines.** "Trending" with "Catching on in the last 2 days", and "Popular this week" with "Most time played in the last 7 days". The sublines say what the row means in plain words, so the ranking is honest about its window. **Owner: keep / change.**
 2. **Placement.** After the "Two players" / "Our picks" row and before "Brain teasers", both rows in one band, side by side from 768 px. **Owner: keep / change.**
 3. **The count is plays in the row's window, on the tile.** Trending shows plays in the last 2 days; Popular shows plays in the last 7 days. Popular is ranked by minutes played, so its play counts are not always in falling order; with no rank numbers on the tiles this reads fine. The other honest option is hours played for Popular ("38 hours"), which matches its ranking but mixes two units on one page. **Owner: keep / change.**
@@ -60,6 +56,8 @@ Every variant passes:
 10. **No rank numbers.** A rail is a set to browse, not a chart; rank numbers would invite comparing counts that use different windows. **Owner: keep / change.**
 
 ## Notes for the build ticket (#87)
+
+These describe the build of A. #223 replaced it with B: `TrendingAndPopular` now renders two `MosaicSection`s with a `subline`, and the play count on the square tile is gone.
 
 1. **Where:** one server component in `apps/web/components/home/` (for example `trending-and-popular.tsx`) rendered in `app/page.tsx` right after the `TwoPlayerPanel` / "Our picks" row, inside the same `mt-12 flex flex-wrap gap-10 md:mt-14` wrapper shape, each row `min-w-0 flex-[999_1_520px]`. It returns `null` when both lists are empty.
 2. **Data:** both lists through `loadOptional` and the cached `apiClient`, like "Our picks", so a failed read just drops the row.

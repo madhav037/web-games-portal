@@ -32,14 +32,14 @@ const pickCount = 3;
 export function GameView({
   game,
   similar,
-  banner,
+  stageCard,
   friendsAction,
   side,
   underStage,
 }: {
   game: GameDetail;
   similar: SimilarGame[];
-  banner?: ReactNode;
+  stageCard?: ReactNode;
   friendsAction?: ReactNode;
   side?: ReactNode;
   underStage?: ReactNode;
@@ -60,7 +60,6 @@ export function GameView({
       >
         <main className={`page-container pb-12 ${soundFontVariable}`}>
           <JsonLd items={gamePageGraph(game)} />
-          {banner}
           <GameTopBar>
             <FavoriteButton
               slug={game.slug}
@@ -90,6 +89,7 @@ export function GameView({
                 game={game}
                 look={lookOf(game.categories[0]?.slug)}
                 picks={picks}
+                card={stageCard}
                 sidewaysIcon={<Icon name="phone" size={22} className="shrink-0 rotate-90" />}
                 exitFullscreenIcon={<Icon name="exitFullscreen" size={20} />}
               />

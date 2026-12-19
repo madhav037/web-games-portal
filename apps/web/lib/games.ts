@@ -16,6 +16,7 @@ import { unstable_cache } from 'next/cache';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { readCatalogRevalidateSeconds } from './env';
+import { picksOrNewest } from './picks';
 import { createRoomsApiClient, type Room } from '@wgp/api-contract/rooms';
 import {
   apiClient,
@@ -125,12 +126,8 @@ export function listSimilarGamesOrNone(slug: string, limit: number): Promise<Sim
   );
 }
 
-export async function listPicksOrNone(limit: number): Promise<Game[]> {
-  const [featured, newest] = await Promise.all([
-    loadOptional('Our picks', async (api) => (await api.listGames({ featured: true, limit })).data),
-    loadOptional('The newest Games', async (api) => (await api.listGames({ limit })).data),
-  ]);
-  return featured.length > 0 ? featured : newest;
+export function listPicksOrNone(limit: number): Promise<Game[]> {
+  return loadOptional('Our picks', (api) => picksOrNewest(api, limit));
 }
 
 export function searchGamesOrNone(words: string, limit: number): Promise<Game[]> {
