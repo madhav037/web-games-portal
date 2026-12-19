@@ -4824,6 +4824,193 @@
         ]
       }
     },
+    "/v1/rooms/{code}/invites": {
+      "post": {
+        "operationId": "RoomsController_invite",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteFriend"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Invites a Friend for 10 minutes; answers the same and delivers nothing to a non-Friend, a removed or current Member, or the same Friend again within 10 minutes"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "NOT_ROOM_MEMBER, or REMOVED_FROM_ROOM for a removed member",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ROOM_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "ROOM_CLOSED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: 30 invites an hour",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Rooms"
+        ]
+      }
+    },
+    "/v1/me/room-invites": {
+      "get": {
+        "operationId": "RoomsController_invites",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The signed-in Account's open Room invites",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomInviteList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Rooms"
+        ]
+      }
+    },
+    "/v1/me/room-invites/{code}": {
+      "delete": {
+        "operationId": "RoomsController_dismissInvite",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The Room invite is gone; an unknown one changes nothing"
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Rooms"
+        ]
+      }
+    },
     "/v1/rooms/{code}/reports": {
       "post": {
         "operationId": "RoomsController_report",
@@ -8146,6 +8333,64 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/RealtimeTicket"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "InviteFriend": {
+        "type": "object",
+        "properties": {
+          "friendId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The Friend to invite into this room"
+          }
+        },
+        "required": [
+          "friendId"
+        ]
+      },
+      "RoomInvite": {
+        "type": "object",
+        "properties": {
+          "roomCode": {
+            "type": "string",
+            "description": "Join through /r/<roomCode>"
+          },
+          "gameSlug": {
+            "type": "string"
+          },
+          "gameTitle": {
+            "type": "string"
+          },
+          "fromChatName": {
+            "type": "string",
+            "description": "The inviting Friend's chat name"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "roomCode",
+          "gameSlug",
+          "gameTitle",
+          "fromChatName",
+          "expiresAt"
+        ]
+      },
+      "RoomInviteList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Open Room invites, newest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoomInvite"
+            }
           }
         },
         "required": [

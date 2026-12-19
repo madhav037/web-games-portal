@@ -17,6 +17,7 @@ import {
 import { friendsApi } from '../../lib/friends-api';
 import { openRealtimeSocket } from '../../lib/realtime-socket';
 import { useRenewedPresence } from '../../lib/use-renewed-presence';
+import { useRoomInvites } from '../../lib/use-room-invites';
 import { copyLink, shareOrCopy, type ShareState } from '../../lib/share-link';
 import { siteName } from '../../lib/site';
 import { useSignedIn } from '../../lib/use-signed-in';
@@ -29,6 +30,7 @@ import { ChatNameSheet } from './chat-name-sheet';
 import { FriendRow } from './friend-row';
 import { friendsMarker } from './friends-marker';
 import { FriendsSignIn } from './friends-sign-in';
+import { RoomInviteCards } from './room-invite-card';
 import { untilDate } from './until-date';
 
 type View =
@@ -63,6 +65,8 @@ export function FriendsScreen() {
   const [now, setNow] = useState(() => Date.now());
   const live = view.name === 'list';
   const shownFriends = useRef<Friend[]>([]);
+  const roomInvites = useRoomInvites();
+  const { refetch: refetchInvites, apply: applyInviteEvent } = roomInvites;
 
   useEffect(() => {
     if (view.name === 'list') shownFriends.current = view.friends;
@@ -112,9 +116,13 @@ export function FriendsScreen() {
         })
         .catch(() => undefined);
     openRealtimeSocket<UserEvent>(() => friendsApi().getRealtimeTicket(), 'user-event', {
-      onConnect: () => void refetch(),
+      onConnect: () => {
+        void refetch();
+        refetchInvites();
+      },
       onDisconnect: () => undefined,
       onEvent: (event) => {
+        applyInviteEvent(event);
         const said = announcementFor(shownFriends.current, event);
         if (said) setAnnouncement(said);
         setNow(Date.now());
@@ -128,7 +136,7 @@ export function FriendsScreen() {
       closed = true;
       close?.();
     };
-  }, [live, updateList]);
+  }, [live, updateList, refetchInvites, applyInviteEvent]);
 
   const expiry = view.name === 'list' ? nextExpiry(view.friends, now) : undefined;
   useEffect(() => {
@@ -216,6 +224,9 @@ export function FriendsScreen() {
           ) : null}
         </div>
       ) : null}
+      {view.name === 'list' ? (
+        <RoomInviteCards invites={roomInvites.invites} onDismiss={roomInvites.dismiss} />
+      ) : null}
       <FriendsBody
         view={view}
         now={now}
@@ -225,6 +236,9 @@ export function FriendsScreen() {
       />
       <p role="status" className="sr-only">
         {announcement}
+      </p>
+      <p role="status" className="sr-only">
+        {roomInvites.announcement}
       </p>
       {view.name === 'list' && view.links.length > 0 ? (
         <OpenLinks links={view.links} busy={busy} onCancel={(code) => void cancel(code)} />

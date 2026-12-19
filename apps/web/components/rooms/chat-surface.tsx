@@ -27,6 +27,7 @@ type ChatSurface = {
   inDrawer: boolean;
   closeControl: ReactNode;
   noteArrived: (messages: ChatMessage[]) => void;
+  announce: (text: string) => void;
 };
 
 const ChatSurfaceContext = createContext<ChatSurface | null>(null);
@@ -139,6 +140,10 @@ export function ChatSurface({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const announce = useCallback((text: string) => {
+    setAnnouncement((held) => ({ text, key: held.key + 1 }));
+  }, []);
+
   const openChat = () => {
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setOpenIn(placement);
@@ -165,7 +170,9 @@ export function ChatSurface({ children }: { children: ReactNode }) {
     );
 
   return (
-    <ChatSurfaceContext value={{ inDrawer: placement !== 'column', closeControl, noteArrived }}>
+    <ChatSurfaceContext
+      value={{ inDrawer: placement !== 'column', closeControl, noteArrived, announce }}
+    >
       {placement === 'drawer' ? (
         <button
           type="button"

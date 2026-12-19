@@ -14,13 +14,15 @@ import { deviceStorage } from '../../lib/device-list';
 import { roomPath } from '../../lib/room-path';
 import { useDeviceList } from '../../lib/use-device-list';
 import { useRenewedPresence } from '../../lib/use-renewed-presence';
+import { useRoomInvites } from '../../lib/use-room-invites';
 import { useSignedIn } from '../../lib/use-signed-in';
 import { useSignInSheet } from '../account/use-sign-in-sheet';
+import { RoomInviteCards } from '../friends/room-invite-card';
 import { Button } from '../ui/button';
 import { InlineConfirm } from '../ui/inline-confirm';
 import { ChatAccessNotice, chatAccessTitle } from './chat-access-notice';
 import { ChatNameForm } from './chat-name-form';
-import { ChatSurface } from './chat-surface';
+import { ChatSurface, useChatSurface } from './chat-surface';
 import { InviteSheet } from './invite-sheet';
 import { OpeningRoom, PanelFrame } from './panel-frame';
 import { PlayWithFriendsButton } from './play-with-friends-button';
@@ -160,7 +162,12 @@ export function RoomPanel({ code, gameSlug }: { code: string; gameSlug: string }
           onDeparted={(how) => void depart(how)}
         />
       </ChatSurface>
-      <InviteSheet code={code} />
+      <InviteSheet
+        code={code}
+        memberIds={
+          view.name === 'room' ? view.room.members.map((member) => member.memberId) : undefined
+        }
+      />
     </>
   );
 }
@@ -273,6 +280,15 @@ function Room({
   const [tab, setTab] = useState<RoomTab>('chat');
   const [reporting, setReporting] = useState<ReportTarget>();
   useRenewedPresence({ roomCode: code });
+  const roomInvites = useRoomInvites(code);
+  const announce = useChatSurface()?.announce;
+  useEffect(() => {
+    if (roomInvites.announcement) announce?.(roomInvites.announcement);
+  }, [roomInvites.announcement, announce]);
+  const account = useMemo(
+    () => ({ onConnect: roomInvites.refetch, onEvent: roomInvites.apply }),
+    [roomInvites.refetch, roomInvites.apply],
+  );
   const muted = mutedIn(useDeviceList(roomMutes) ?? [], code);
   const blocked = useMemo(
     () => new Set(room.members.filter((member) => member.blocked).map((member) => member.memberId)),
@@ -353,7 +369,9 @@ function Room({
         hidden={tab !== 'chat' || reporting !== undefined}
         className="grid gap-3.5"
       >
+        <RoomInviteCards invites={roomInvites.invites} onDismiss={roomInvites.dismiss} />
         <RoomChat
+          account={account}
           code={code}
           me={room.members.find((member) => member.you)?.memberId}
           muted={hidden}

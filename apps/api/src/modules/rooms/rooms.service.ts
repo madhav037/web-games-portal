@@ -14,6 +14,7 @@ import { UsersService } from '../users/users.service.js';
 import { checkMessage, isSafeChatName } from './message-safety.js';
 import { RealtimeChannel } from './realtime-channel.js';
 import { activeMember, RoomDepartures } from './room-departures.js';
+import { RoomInvites } from './room-invites.js';
 import type {
   ChatMessageDto,
   CreateChatReportBody,
@@ -21,6 +22,7 @@ import type {
   ListChatMessagesQuery,
   RealtimeTicketDto,
   RoomDto,
+  RoomInviteDto,
   RoomStatusDto,
 } from './room.dto.js';
 
@@ -32,7 +34,7 @@ const joinLimit: RateLimit = { name: 'room-join', max: 30, windowSeconds: 3600 }
 const reportLimit: RateLimit = { name: 'chat-report', max: 10, windowSeconds: 3600 };
 const evidenceLength = 20;
 
-type RoomAction = 'create' | 'join' | 'message' | 'leave' | 'remove';
+type RoomAction = 'create' | 'join' | 'message' | 'leave' | 'remove' | 'invite';
 
 const roomNotFound = () => new AppError('ROOM_NOT_FOUND', 'Room not found');
 const roomClosed = () => new AppError('ROOM_CLOSED', 'This room has closed');
@@ -53,6 +55,7 @@ export class RoomsService implements OnModuleDestroy {
     private readonly reports: ReportsService,
     private readonly blocks: UserBlocks,
     private readonly chatAccess: ChatAccessService,
+    private readonly roomInvites: RoomInvites,
   ) {}
 
   async create(userId: string, gameSlug: string): Promise<CreatedRoomDto> {
@@ -157,6 +160,7 @@ export class RoomsService implements OnModuleDestroy {
         memberId: userId,
       });
     }
+    await this.roomInvites.drop(userId, room);
     return this.status(userId, room.code);
   }
 
@@ -331,6 +335,21 @@ export class RoomsService implements OnModuleDestroy {
     const room = await this.openMemberRoom(userId, typedCode);
     const ticket = await this.realtime.issueTicket({ roomId: room.id, userId });
     return { ticket, url: this.env.REALTIME_PUBLIC_URL };
+  }
+
+  async invite(userId: string, typedCode: string, friendId: string): Promise<void> {
+    const room = await this.openMemberRoom(userId, typedCode);
+    if (await this.roomInvites.send(userId, room, friendId)) {
+      this.logAction(userId, room.id, 'invite');
+    }
+  }
+
+  invites(userId: string): Promise<RoomInviteDto[]> {
+    return this.roomInvites.list(userId);
+  }
+
+  dismissInvite(userId: string, typedCode: string): Promise<void> {
+    return this.roomInvites.dismiss(userId, typedCode);
   }
 
   async memberGameId(userId: string, typedCode: string): Promise<string | null> {
