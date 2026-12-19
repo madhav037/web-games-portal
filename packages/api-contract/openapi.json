@@ -4849,7 +4849,7 @@
         },
         "responses": {
           "204": {
-            "description": "Invites a Friend for 10 minutes; answers the same and delivers nothing to a non-Friend, a removed or current Member, or the same Friend again within 10 minutes"
+            "description": "Invites a Friend for 10 minutes; answers the same and delivers nothing to a non-Friend, a removed or current Member, a Friend without Chat access, or the same Friend again within 10 minutes"
           },
           "400": {
             "description": "VALIDATION_FAILED",
@@ -4872,7 +4872,7 @@
             }
           },
           "403": {
-            "description": "NOT_ROOM_MEMBER, or REMOVED_FROM_ROOM for a removed member",
+            "description": "NOT_ROOM_MEMBER, or REMOVED_FROM_ROOM for a removed member, or CHAT_SUSPENDED while chat is paused or removed for the Account; `details` holds `until` with the end of a pause",
             "content": {
               "application/json": {
                 "schema": {
@@ -5215,7 +5215,7 @@
         ],
         "responses": {
           "204": {
-            "description": "Neither Account sees the other's messages in any room; the blocked Account is not told. Blocking again changes nothing"
+            "description": "Neither Account sees the other's messages in any room, a friendship between them ends as if removed, and Room invites between them are dropped; the blocked Account is not told. Blocking again changes nothing"
           },
           "400": {
             "description": "VALIDATION_FAILED, also for blocking yourself",
@@ -5238,7 +5238,7 @@
             }
           },
           "404": {
-            "description": "REPORT_TARGET_NOT_FOUND for an Account never in a room with you",
+            "description": "REPORT_TARGET_NOT_FOUND for an Account that is not a Friend and was never in a room with you",
             "content": {
               "application/json": {
                 "schema": {
@@ -5360,6 +5360,16 @@
               }
             }
           },
+          "403": {
+            "description": "CHAT_SUSPENDED while chat is paused or removed for the Account; `details` holds `until` with the end of a pause",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "409": {
             "description": "CHAT_NAME_REQUIRED",
             "content": {
@@ -5431,7 +5441,7 @@
             }
           },
           "404": {
-            "description": "FRIEND_LINK_NOT_FOUND for an unknown, used or expired link",
+            "description": "FRIEND_LINK_NOT_FOUND for an unknown, used or expired link, or when either Account blocked the other",
             "content": {
               "application/json": {
                 "schema": {
@@ -5510,8 +5520,18 @@
               }
             }
           },
+          "403": {
+            "description": "CHAT_SUSPENDED while chat is paused or removed for the Account; `details` holds `until` with the end of a pause",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "404": {
-            "description": "FRIEND_LINK_NOT_FOUND for an unknown, used or expired link",
+            "description": "FRIEND_LINK_NOT_FOUND for an unknown, used or expired link, or when either Account blocked the other",
             "content": {
               "application/json": {
                 "schema": {
@@ -5569,9 +5589,19 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeclineFriendLink"
+              }
+            }
+          }
+        },
         "responses": {
           "204": {
-            "description": "The link is deleted; the sender is not told"
+            "description": "The link is deleted, and with `block` the sender is blocked; the sender is not told"
           },
           "400": {
             "description": "VALIDATION_FAILED for your own link",
@@ -5594,7 +5624,17 @@
             }
           },
           "404": {
-            "description": "FRIEND_LINK_NOT_FOUND for an unknown, used or expired link",
+            "description": "FRIEND_LINK_NOT_FOUND for an unknown, used or expired link, or when either Account blocked the other",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "BLOCK_LIMIT_REACHED with `block`",
             "content": {
               "application/json": {
                 "schema": {
@@ -8618,6 +8658,15 @@
         "required": [
           "data"
         ]
+      },
+      "DeclineFriendLink": {
+        "type": "object",
+        "properties": {
+          "block": {
+            "type": "boolean",
+            "description": "Also block the sender"
+          }
+        }
       },
       "OpenFriendLinksResponse": {
         "type": "object",

@@ -3,6 +3,7 @@
 import { ApiError } from '@wgp/api-contract/api-error';
 import type { Friend } from '@wgp/api-contract/friends';
 import { useEffect, useState } from 'react';
+import { chatOffLine, suspendedAccess } from '../../lib/chat-access';
 import { friendsPath } from '../../lib/friend-path';
 import { shownPresence } from '../../lib/friend-presence';
 import { friendsApi } from '../../lib/friends-api';
@@ -45,10 +46,13 @@ export function FriendsPanel({ code, memberIds }: { code: string; memberIds: str
       setInvited((sent) => new Set(sent).add(friendId));
       setLastInvited(chatName);
     } catch (error) {
+      const suspended = suspendedAccess(error);
       setFailure(
-        error instanceof ApiError && error.code === 'RATE_LIMITED'
-          ? 'Slow down: try again in a while.'
-          : `Couldn't invite ${chatName}, try again.`,
+        suspended
+          ? chatOffLine(suspended, 'invite friends')
+          : error instanceof ApiError && error.code === 'RATE_LIMITED'
+            ? 'Slow down: try again in a while.'
+            : `Couldn't invite ${chatName}, try again.`,
       );
     } finally {
       setSending(undefined);
