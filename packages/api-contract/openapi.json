@@ -3404,6 +3404,331 @@
           "Admin"
         ]
       }
+    },
+    "/v1/rooms": {
+      "post": {
+        "operationId": "RoomsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRoom"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "A new friend room for this Game, owned by the signed-in Account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedRoomResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "GAME_NOT_FOUND for an unknown or Hidden Game",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Rooms"
+        ]
+      }
+    },
+    "/v1/rooms/{code}": {
+      "get": {
+        "operationId": "RoomsController_read",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The room's Game, the same for everyone",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ROOM_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Rooms"
+        ]
+      }
+    },
+    "/v1/rooms/{code}/me": {
+      "get": {
+        "operationId": "RoomsController_status",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The room as the signed-in Account sees it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomStatusResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ROOM_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Rooms"
+        ]
+      }
+    },
+    "/v1/rooms/{code}/members": {
+      "post": {
+        "operationId": "RoomsController_join",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The signed-in Account is in the room; joining again changes nothing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomStatusResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "REMOVED_FROM_ROOM",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ROOM_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CHAT_NAME_REQUIRED or ROOM_FULL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "ROOM_CLOSED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Rooms"
+        ]
+      }
+    },
+    "/v1/me/chat-name": {
+      "put": {
+        "operationId": "RoomsController_setChatName",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetChatName"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The chat name friends in rooms see"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Rooms"
+        ]
+      }
     }
   },
   "info": {
@@ -3424,6 +3749,13 @@
           "GAME_NOT_FOUND",
           "TAG_NOT_FOUND",
           "CHALLENGE_NOT_FOUND",
+          "ROOM_NOT_FOUND",
+          "ROOM_FULL",
+          "ROOM_CLOSED",
+          "REMOVED_FROM_ROOM",
+          "NOT_ROOM_OWNER",
+          "CHAT_NAME_REQUIRED",
+          "MESSAGE_BLOCKED",
           "NOT_SIGNED_IN",
           "FORBIDDEN_ORIGIN",
           "AGE_REQUIRED",
@@ -5140,6 +5472,175 @@
         "required": [
           "description",
           "howToPlay"
+        ]
+      },
+      "CreateRoom": {
+        "type": "object",
+        "properties": {
+          "gameSlug": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "gameSlug"
+        ]
+      },
+      "CreatedRoom": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "8 lowercase characters without lookalikes"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "The invite link to share"
+          }
+        },
+        "required": [
+          "code",
+          "url"
+        ]
+      },
+      "CreatedRoomResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CreatedRoom"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "Room": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "gameSlug": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "gameSlug"
+        ]
+      },
+      "RoomResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Room"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "RoomState": {
+        "type": "string",
+        "enum": [
+          "open",
+          "closed"
+        ]
+      },
+      "RoomMember": {
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "chatName": {
+            "type": "string"
+          },
+          "owner": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "memberId",
+          "chatName",
+          "owner"
+        ]
+      },
+      "RoomStatus": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "gameSlug": {
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RoomState"
+              }
+            ]
+          },
+          "member": {
+            "type": "boolean",
+            "description": "The signed-in Account is in the room"
+          },
+          "owner": {
+            "type": "boolean",
+            "description": "The signed-in Account owns the room"
+          },
+          "removed": {
+            "type": "boolean",
+            "description": "The room owner removed the signed-in Account"
+          },
+          "chatName": {
+            "type": "string",
+            "nullable": true,
+            "description": "The signed-in Account's chat name"
+          },
+          "members": {
+            "description": "Members with a chat name, earliest first; empty unless the Account is a member",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoomMember"
+            }
+          }
+        },
+        "required": [
+          "code",
+          "gameSlug",
+          "status",
+          "member",
+          "owner",
+          "removed",
+          "chatName",
+          "members"
+        ]
+      },
+      "RoomStatusResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RoomStatus"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "SetChatName": {
+        "type": "object",
+        "properties": {
+          "chatName": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]([A-Za-z0-9 _-]{0,18}[A-Za-z0-9_-])$",
+            "description": "2 to 20 letters, digits, spaces, - or _, trimmed"
+          }
+        },
+        "required": [
+          "chatName"
         ]
       }
     }

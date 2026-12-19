@@ -15,6 +15,7 @@ import { HealthModule } from './modules/health/health.module.js';
 import { LibraryModule } from './modules/library/library.module.js';
 import { RatingsModule } from './modules/ratings/ratings.module.js';
 import { ReportsModule } from './modules/reports/reports.module.js';
+import { RoomsModule } from './modules/rooms/rooms.module.js';
 
 @Module({})
 export class AppModule {
@@ -36,6 +37,7 @@ export class AppModule {
         LibraryModule,
         RatingsModule,
         AdminModule,
+        ...(env.FRIEND_ROOMS === 'on' ? [RoomsModule] : []),
         ...imports,
       ],
       providers: [

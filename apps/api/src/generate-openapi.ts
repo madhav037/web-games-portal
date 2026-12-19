@@ -9,6 +9,7 @@ const app = await createApp(
     DATABASE_URL: 'postgres://openapi.invalid/unused',
     REDIS_URL: 'redis://openapi.invalid',
     WEB_ORIGIN: 'http://openapi.invalid',
+    FRIEND_ROOMS: 'on',
   }),
   [],
   { preview: true },

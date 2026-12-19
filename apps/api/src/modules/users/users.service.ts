@@ -28,6 +28,23 @@ export class UsersService implements OnModuleDestroy {
     return user?.email ?? null;
   }
 
+  async chatName(id: string): Promise<string | null> {
+    const user = await this.prisma.user.findUnique({ where: { id }, select: { chatName: true } });
+    return user?.chatName ?? null;
+  }
+
+  async chatNames(ids: string[]): Promise<Map<string, string>> {
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: ids }, chatName: { not: null } },
+      select: { id: true, chatName: true },
+    });
+    return new Map(users.flatMap(({ id, chatName }) => (chatName ? [[id, chatName]] : [])));
+  }
+
+  async setChatName(id: string, chatName: string): Promise<void> {
+    await this.prisma.user.update({ where: { id }, data: { chatName } });
+  }
+
   async isAdmin(id: string): Promise<boolean> {
     return (await this.prisma.user.count({ where: { id, role: 'admin', deletedAt: null } })) > 0;
   }

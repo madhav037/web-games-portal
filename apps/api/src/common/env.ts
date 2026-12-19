@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { SentryEnv } from '@wgp/observability';
 import { Expose, plainToInstance, Transform, Type } from 'class-transformer';
 import {
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -37,6 +38,10 @@ export class Env extends SentryEnv {
   @IsOptional()
   @IsUrl({ protocols: ['http', 'https'], require_protocol: true, require_tld: false })
   THUMBNAIL_PUBLIC_URL?: string;
+
+  @Expose()
+  @IsIn(['on', 'off'], { message: 'FRIEND_ROOMS must be on or off' })
+  FRIEND_ROOMS: 'on' | 'off' = 'off';
 
   @Expose()
   @Transform(({ value }: { value: unknown }) => (value ? Number(value) : undefined))
