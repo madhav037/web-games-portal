@@ -9,24 +9,31 @@ import { openRoomSocket } from '../../lib/room-socket';
 import { Button } from '../ui/button';
 import { fieldClassName } from '../ui/field';
 
+export type Departure = 'member-left' | 'member-removed';
+
 export function RoomChat({
   code,
   me,
+  muted,
   onMembersChanged,
+  onDeparted,
 }: {
   code: string;
   me: string | undefined;
+  muted: ReadonlySet<string>;
   onMembersChanged: () => void;
+  onDeparted: (how: Departure) => void;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [reconnecting, setReconnecting] = useState(false);
   const newest = useRef<string>(undefined);
-  const membersChanged = useRef(onMembersChanged);
+  const handlers = useRef({ me, onMembersChanged, onDeparted });
   const log = useRef<HTMLDivElement>(null);
+  const shown = messages.filter((message) => !muted.has(message.memberId));
 
   useEffect(() => {
-    membersChanged.current = onMembersChanged;
-  }, [onMembersChanged]);
+    handlers.current = { me, onMembersChanged, onDeparted };
+  }, [me, onMembersChanged, onDeparted]);
 
   useEffect(() => {
     newest.current = messages.at(-1)?.id;
@@ -49,8 +56,15 @@ export function RoomChat({
       },
       onDisconnect: () => setReconnecting(connectedOnce),
       onEvent: (event) => {
-        if (event.type === 'message') take([event.message]);
-        else membersChanged.current();
+        if (event.type === 'message') return take([event.message]);
+        const { me: self, onMembersChanged: refresh, onDeparted: depart } = handlers.current;
+        if (
+          (event.type === 'member-left' || event.type === 'member-removed') &&
+          event.memberId === self
+        ) {
+          return depart(event.type);
+        }
+        refresh();
       },
     }).then(
       (opened) => (closed ? opened() : (close = opened)),
@@ -75,10 +89,10 @@ export function RoomChat({
         aria-label="Messages"
         className="grid max-h-96 min-h-40 content-start gap-2.5 overflow-y-auto"
       >
-        {messages.length === 0 ? (
+        {shown.length === 0 ? (
           <p className="text-sm font-bold text-soft">No messages yet. Say hi to your friends.</p>
         ) : (
-          messages.map((message) => (
+          shown.map((message) => (
             <ChatLine key={message.id} message={message} mine={message.memberId === me} />
           ))
         )}

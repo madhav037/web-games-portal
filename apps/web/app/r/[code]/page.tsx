@@ -38,7 +38,7 @@ export default async function RoomPage({ params }: Params) {
       game={game}
       similar={similar}
       friendsAction={<InviteFriendsButton />}
-      side={<RoomPanelSlot code={room.code} />}
+      side={<RoomPanelSlot code={room.code} gameSlug={game.slug} />}
     />
   );
 }
