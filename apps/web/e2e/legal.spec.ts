@@ -67,6 +67,11 @@ test('the privacy policy says what friend-room chat stores, who sees it and for 
   ).toBeVisible();
   await expect(rooms.getByText(/Only our admins see a report/)).toBeVisible();
   await expect(rooms.getByText(/for 30\s+days after an admin decides it/)).toBeVisible();
+  await expect(rooms.getByText(/neither of you sees the other's messages/)).toBeVisible();
+  await expect(rooms.getByText(/A block is kept until you unblock them/)).toBeVisible();
+  await expect(
+    page.getByText('Blocks: until you unblock or delete', { exact: false }),
+  ).toBeVisible();
 });
 
 test('the privacy policy says how to withdraw through Cookie settings and that Global Privacy Control is honoured', async ({

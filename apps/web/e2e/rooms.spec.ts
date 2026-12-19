@@ -124,7 +124,7 @@ test('two Accounts: one makes a room, the other joins from the link, and both se
 
   await showMembers(friend);
   await expect(panel(friend).getByRole('listitem')).toHaveText([
-    /^Mia\s*Owner\s*Mute\s*Mia$/,
+    /^Mia\s*Owner\s*Mute\s*Mia\s*Report\s*Mia\s*Block\s*Mia$/,
     /^Leo\s*You$/,
   ]);
   await expect(panel(friend)).toContainText('2 of 8 in this room');
@@ -132,7 +132,7 @@ test('two Accounts: one makes a room, the other joins from the link, and both se
   await showMembers(page);
   await expect(panel(page).getByRole('listitem')).toHaveText([
     /^Mia\s*You\s*Owner$/,
-    /^Leo\s*Mute\s*Leo\s*Remove$/,
+    /^Leo\s*Mute\s*Leo\s*Report\s*Leo\s*Block\s*Leo\s*Remove$/,
   ]);
 
   await friend.goto(`/r/${code}`);
@@ -683,5 +683,105 @@ test('a member reports a message, and an admin sees the reported Account with th
   await expect(evidence.getByRole('listitem').last()).toContainText(`Reported message: ${rude}`);
   await expect(evidence.getByRole('listitem').last()).toContainText('you are so bad at this game');
   await expect(evidence.getByRole('listitem').last()).toHaveClass(/sun-surface/);
+  await admin.context().close();
+});
+
+test('three Accounts: A blocks B, so neither sees the other while C sees both, and A unblocks B from the account page', async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  const { code, friend: leo } = await roomWithFriend(page, browser, testInfo, request);
+  const ada = await friendPage(browser, testInfo);
+  await ada.goto('/');
+  await signInFromHeader(ada, request, uniqueEmail('third'));
+  await ada.goto(`/r/${code}`);
+  await pickChatName(ada, 'Ada');
+  await expect(panel(page)).toContainText('3 of 8 in this room');
+  await say(leo, 'leo before the block');
+  await expect(messages(page)).toContainText('leo before the block');
+
+  await showMembers(page);
+  await panel(page).getByRole('button', { name: 'Block Leo' }).click();
+  const members = panel(page).getByRole('list', { name: 'Members' });
+  await expect(members.getByRole('listitem').filter({ hasText: 'Leo' })).toContainText('Blocked');
+  await expect(panel(page).getByRole('button', { name: 'Unblock Leo' })).toBeVisible();
+  await expect(panel(page)).toContainText("Leo's messages are hidden because you blocked Leo.");
+  await showMembers(page, false);
+  await expect(messages(page)).not.toContainText('leo before the block');
+
+  await say(leo, 'leo after the block');
+  await say(page, 'mia after the block');
+  await expect(messages(ada)).toContainText('leo after the block');
+  await expect(messages(ada)).toContainText('mia after the block');
+  await say(ada, 'ada sees everyone');
+  await expect(messages(page)).toContainText('ada sees everyone');
+  await expect(messages(leo)).toContainText('ada sees everyone');
+  await expect(messages(page)).not.toContainText('leo after the block');
+  await expect(messages(leo)).not.toContainText('mia after the block');
+  await showMembers(leo);
+  await expect(panel(leo).getByRole('list', { name: 'Members' })).not.toContainText('Blocked');
+  await showMembers(leo, false);
+  await page.reload();
+  await openChatOnPhones(page);
+  await expect(messages(page)).toContainText('ada sees everyone');
+  await expect(messages(page)).not.toContainText(/leo (before|after) the block/);
+
+  await page.goto('/account');
+  const blocked = page.getByRole('list', { name: 'Blocked players' });
+  await expect(blocked).toHaveText(/Leo/);
+  await blocked.getByRole('button', { name: 'Unblock Leo' }).click();
+  await expect(page.getByText('Leo unblocked.')).toBeVisible();
+  await expect(page.getByText("You haven't blocked anyone.")).toBeVisible();
+
+  await page.goto(`/r/${code}`);
+  await openChatOnPhones(page);
+  await expect(messages(page)).toContainText('leo after the block');
+  await say(leo, 'leo after the unblock');
+  await expect(messages(page)).toContainText('leo after the unblock');
+  await leo.context().close();
+  await ada.context().close();
+});
+
+test('a member reports another from the member list, blocks them from the thank-you, and the report reaches the admin queue', async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  const pest = `Pest${Date.now().toString(36)}`;
+  const code = await makeRoom(page, request);
+  await pickChatName(page, 'Mia');
+  const friend = await friendPage(browser, testInfo);
+  await friend.goto('/');
+  await signInFromHeader(friend, request, uniqueEmail('friend'));
+  await friend.goto(`/r/${code}`);
+  await pickChatName(friend, pest);
+  await say(friend, 'spam spam spam');
+  await expect(messages(page)).toContainText('spam spam spam');
+
+  await showMembers(page);
+  await panel(page)
+    .getByRole('button', { name: `Report ${pest}` })
+    .click();
+  const report = page.getByRole('region', { name: `Report ${pest}` });
+  await expect(report).toContainText(`Why are you reporting ${pest}?`);
+  await expect(report).toContainText('the latest messages in this room');
+  await report.getByRole('button', { name: 'Spam' }).click();
+  await expect(report.getByRole('status')).toHaveText('Thanks for telling us');
+  await report.getByRole('button', { name: `Block ${pest}` }).click();
+  await expect(report.getByText(`${pest} is blocked.`)).toBeVisible();
+  await report.getByRole('button', { name: 'Back to chat' }).last().click();
+  await expect(messages(page)).not.toContainText('spam spam spam');
+  await friend.context().close();
+
+  const admin = await friendPage(browser, testInfo);
+  await signInAsAdmin(admin, request);
+  await admin.goto('/admin/chat-reports');
+  const row = admin.getByRole('row').filter({ hasText: pest });
+  await expect(row.getByRole('list', { name: 'Open reports' })).toHaveText('1 Spam');
+  await row.getByRole('link', { name: pest }).click();
+  const evidence = admin.getByRole('list', { name: 'Evidence, oldest first' });
+  await expect(evidence.getByRole('listitem')).toHaveCount(1);
+  await expect(evidence).toContainText('spam spam spam');
   await admin.context().close();
 });
