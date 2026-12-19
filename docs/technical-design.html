@@ -662,7 +662,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
         <tr><td><code>reported-games-check</code></td><td>Every 15 min; by hand</td><td>Re-check up to 20 Games with a not-loading or stuck report; 2 failures 30 s apart mark <code>broken</code></td><td>3 attempts, dead-letter queue</td></tr>
         <tr><td><code>stats-rollup</code></td><td>Every minute</td><td>Recompute today's <code>game_stats_daily</code> from raw events (and yesterday just after midnight UTC)</td><td>Idempotent; dead-letter queue</td></tr>
         <tr><td><code>play-events-retention</code></td><td>Nightly 03:30 UTC</td><td>Delete raw events older than 30 days in batches; keep daily stats</td><td>Idempotent; dead-letter queue</td></tr>
-        <tr><td><code>cache-purge</code></td><td>Feed sync, health check, <code>thumbnails</code> job or an admin changed a Game</td><td>Mark <code>web</code>'s catalog data stale and expire the reads of the Games that are no longer <code>active</code> (<code>{ leftGameSlugs }</code>, ADR 0027 §2); IndexNow when indexing is on (changed Games, home, <code>/browse</code>, their Category and indexable Tag pages, and the changed Games' own indexable <code>/games-like/&lt;slug&gt;</code> pages); later purge Cloudflare URLs</td><td>3 retries, dead-letter queue</td></tr>
+        <tr><td><code>cache-purge</code></td><td>Feed sync, health check, re-check, <code>thumbnails</code> job or an admin changed a Game</td><td>Mark <code>web</code>'s catalog data stale and expire the reads of the Games that are no longer <code>active</code> (<code>{ leftGameSlugs }</code>, ADR 0027 §2); IndexNow when indexing is on (changed Games, home, <code>/browse</code>, their Category and indexable Tag pages, and the changed Games' own indexable <code>/games-like/&lt;slug&gt;</code> pages); later purge Cloudflare URLs</td><td>3 retries, dead-letter queue</td></tr>
       </tbody>
     </table>
   </div>
@@ -909,7 +909,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
   <div class="grid3">
     <div class="panel"><h3>Unit</h3><p class="small">Vitest (all packages): business logic and helpers, test-first for api/worker</p></div>
     <div class="panel"><h3>API integration</h3><p class="small">Real Postgres + Redis (Testcontainers); every endpoint checked against the OpenAPI contract</p></div>
-    <div class="panel"><h3>End-to-end</h3><p class="small">Playwright: home → search → play, login (fake Google and Resend), favorite, challenge link, PWA install; public HTML identical signed in and out; nothing under <code>/v1</code> cached by the service worker</p></div>
+    <div class="panel"><h3>End-to-end</h3><p class="small">Playwright: home → search → play, login (fake Google and Resend), favorite, challenge link, PWA install; public HTML identical signed in and out and between visits (ADR 0027 §1); nothing under <code>/v1</code> cached by the service worker</p></div>
     <div class="panel"><h3>Load test (pre-launch)</h3><p class="small">k6: API 200 req/s, events 500/s sustained, cached pages 2,000 req/s</p></div>
     <div class="panel"><h3>Lighthouse CI</h3><p class="small">Performance budget and Core Web Vitals on every pull request; the job first runs the first-load JavaScript check (fails above 150,000 bytes on home; the Game page is printed only, until the owner decides)</p></div>
   </div>

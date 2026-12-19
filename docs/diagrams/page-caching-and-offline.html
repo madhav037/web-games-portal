@@ -8,11 +8,12 @@
   </head>
   <body>
     <main>
-      <h1>Page caching, outages and offline (spec 6)</h1>
+      <h1>Page caching, outages and offline (specs 6 and 19)</h1>
       <p class="meta">
-        UML sequence and activity diagrams · updated 2026-12-09 · source:
-        <code>docs/adr/0011-cache-api-reads-not-pages.md</code>, <code>docs/technical-design.md</code>
-        §8, §11, §12, §21
+        UML sequence and activity diagrams · updated 2026-12-19 · source:
+        <code>docs/adr/0011-cache-api-reads-not-pages.md</code>,
+        <code>docs/adr/0027-same-html-every-visit-left-games-expire-at-once-and-a-first-load-js-check.md</code>,
+        <code>docs/technical-design.md</code> §8, §11, §12, §21
       </p>
 
       <p>
@@ -20,7 +21,9 @@
         build time. The first figure follows one page view through the data cache, the refresh that
         runs after a Feed sync, and the one case that still fails. The second shows who answers a
         navigation: the service worker when the device is offline, <code>web</code> when it is
-        online. Press <b>Play</b> to walk each figure, or click any step below.
+        online. The third shows how "Surprise me" picks a Game on the press, so no public page
+        carries a random pick and every page gives the same HTML on every visit (spec 19). Press
+        <b>Play</b> to walk each figure, or click any step below.
       </p>
 
       <h2>1. A page view, the refresh after a Feed sync, and a cold outage</h2>
@@ -329,6 +332,98 @@
           <li>
             <b>The error page retries by itself</b> on a timer, when the device comes back online
             and when the tab is shown again, and the page renders as soon as the API answers.
+          </li>
+        </ol>
+      </figure>
+      <h2>3. Surprise me picks on the press</h2>
+      <figure class="diagram" data-animated>
+        <svg
+          viewBox="0 0 520 334"
+          role="img"
+          aria-label="Sequence diagram: the Browser follows the Surprise me link to /surprise; web reads a random active Game from the API without the data cache and answers 307 to that Game's page with no-store and noindex; if the API fails, web answers 307 to /browse; the Browser then loads the page it was sent to."
+        >
+          <defs>
+            <marker id="arrow-sm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="currentColor" />
+            </marker>
+          </defs>
+
+          <g class="participants">
+            <rect class="object" x="10" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="80" y="29" text-anchor="middle">Browser</text>
+            <text class="sub" x="80" y="45" text-anchor="middle">not-found page</text>
+            <rect class="object" x="190" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="260" y="29" text-anchor="middle">web</text>
+            <text class="sub" x="260" y="45" text-anchor="middle">app/surprise</text>
+            <rect class="object" x="370" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="440" y="29" text-anchor="middle">api</text>
+            <text class="sub" x="440" y="45" text-anchor="middle">NestJS /v1</text>
+            <line class="lane" x1="80" y1="54" x2="80" y2="322" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="260" y1="54" x2="260" y2="322" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="440" y1="54" x2="440" y2="322" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <rect class="lane" x="30" y="148" width="460" height="136" fill="none" stroke="#d6d3cb" />
+            <text class="label" x="38" y="164">alt [the API answered]</text>
+            <line class="lane" x1="30" y1="228" x2="490" y2="228" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <text class="label" x="38" y="244">[it failed or timed out]</text>
+          </g>
+
+          <g data-step="1">
+            <path class="flow" d="M80 90 H258" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-sm)" />
+            <text class="label" x="170" y="83" text-anchor="middle">GET /surprise</text>
+          </g>
+          <g data-step="2">
+            <path class="flow" d="M260 130 H438" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-sm)" />
+            <text class="label" x="350" y="123" text-anchor="middle">GET /v1/random-game</text>
+          </g>
+          <g data-step="3">
+            <path class="flow dashed" d="M440 186 H262" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-sm)" />
+            <text class="label" x="350" y="179" text-anchor="middle">200 one active Game</text>
+          </g>
+          <g data-step="4">
+            <path class="flow dashed" d="M260 216 H82" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-sm)" />
+            <text class="label" x="170" y="209" text-anchor="middle">307 /game/&lt;slug&gt;</text>
+          </g>
+          <g data-step="5">
+            <path class="flow dashed" d="M260 274 H82" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-sm)" />
+            <text class="label" x="170" y="267" text-anchor="middle">307 /browse</text>
+          </g>
+          <g data-step="6">
+            <path class="flow" d="M80 308 H258" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-sm)" />
+            <text class="label" x="170" y="301" text-anchor="middle">GET the page (figure 1)</text>
+          </g>
+        </svg>
+        <figcaption>
+          Same notation as figure 1. The <code>alt</code> frame holds the two outcomes, split by
+          the dashed line: the top one when the API answers, the bottom one when it does not.
+        </figcaption>
+        <ol class="steps">
+          <li>
+            <b>The player presses "Surprise me"</b> on the Game not-found page, the Games-like
+            not-found page or the wrong-turn page. It is a plain link to <code>/surprise</code> with
+            <code>rel="nofollow"</code>, and Next never prefetches it, so nothing is picked until the
+            press. The pages themselves carry no pick, so their HTML is the same on every visit and
+            a CDN could cache it (ADR 0027 §1).
+          </li>
+          <li>
+            <b><code>web</code>'s <code>/surprise</code> route asks the API for one random active
+            Game</b> through the uncached client, so every press is a fresh pick and the data cache
+            never stores one.
+          </li>
+          <li><b>The API answers with one active Game.</b></li>
+          <li>
+            <b><code>web</code> answers 307 to that Game's page</b> with
+            <code>Cache-Control: no-store</code> and <code>X-Robots-Tag: noindex</code>, so no cache
+            keeps the redirect and no search engine indexes it; <code>robots.txt</code> also
+            disallows <code>/surprise</code> when indexing is on.
+          </li>
+          <li>
+            <b>If the API fails or times out, <code>web</code> answers 307 to <code>/browse</code></b>
+            instead of an error, with the same headers. That is why the button shows even during an
+            outage: the press always lands on a playable page.
+          </li>
+          <li>
+            <b>The browser follows the redirect</b> and loads the Game page or All games like any
+            other page view (figure 1).
           </li>
         </ol>
       </figure>
