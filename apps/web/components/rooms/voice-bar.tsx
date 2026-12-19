@@ -3,9 +3,11 @@
 import type { RoomStatus } from '@wgp/api-contract/rooms';
 import { Lock, Mic, MicOff, Users } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { RoomLink } from '../../lib/room-link';
 import { Button } from '../ui/button';
 import { useChatSurface } from './chat-surface';
+import { barButtonClassName, Face, voiceBarSlot } from './voice-parts';
 import type { VoiceEnd } from './voice/voice-call';
 
 type VoiceModule = typeof import('./voice');
@@ -17,7 +19,21 @@ export const voiceCapacity = 4;
 const join = (names: string[]) =>
   names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 
-export function VoiceBlock({
+export function VoiceBar(props: Parameters<typeof VoiceBarContent>[0]) {
+  const [slot] = useState(() => document.getElementById(voiceBarSlot));
+  if (!slot) return null;
+  return createPortal(
+    <section
+      aria-label="Voice"
+      className="grid gap-2.5 bg-bar px-4 pt-2.5 pb-3 text-white max-md:-mx-4 md:mt-2.5 md:rounded-lg"
+    >
+      <VoiceBarContent {...props} />
+    </section>,
+    slot,
+  );
+}
+
+function VoiceBarContent({
   code,
   room,
   link,
@@ -55,6 +71,12 @@ export function VoiceBlock({
     setStep((held) => (held === 'full' ? 'idle' : held));
   }, [room.voice]);
 
+  useEffect(() => {
+    showVoice?.(call ? { micOff, toggleMic: () => setMicOff((off) => !off) } : undefined);
+  }, [showVoice, call, micOff]);
+
+  useEffect(() => () => showVoice?.(undefined), [showVoice]);
+
   const start = async () => {
     const attempt = ++asking.current;
     setStep('asking');
@@ -68,23 +90,6 @@ export function VoiceBlock({
     setStep('idle');
     setCall({ VoiceCall: voice.VoiceCall, stream: microphone.stream });
   };
-  const startNow = useRef(start);
-
-  useEffect(() => {
-    startNow.current = start;
-  });
-
-  useEffect(() => {
-    showVoice?.(
-      call
-        ? { state: 'in', micOff, toggleMic: () => setMicOff((off) => !off) }
-        : full
-          ? { state: 'full' }
-          : { state: 'join', join: () => void startNow.current() },
-    );
-  }, [showVoice, call, micOff, full]);
-
-  useEffect(() => () => showVoice?.(undefined), [showVoice]);
 
   const notNow = () => {
     asking.current += 1;
@@ -124,21 +129,33 @@ export function VoiceBlock({
 
   const seated = room.voice.flatMap((memberId) => names.get(memberId) ?? []);
   return (
-    <div className="grid gap-3 border-b-line border-skeleton pb-3.5">
-      <div className="flex flex-wrap items-center gap-3">
-        <p className="mr-auto grid">
+    <>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        {seated.length > 0 ? (
+          <span className="flex pl-0.5">
+            {seated.map((name, index) => (
+              <Face key={index} name={name} size="stack" />
+            ))}
+          </span>
+        ) : null}
+        <p className="mr-auto grid min-w-0">
           <span className="font-display text-lg font-bold">Voice</span>
-          <span className="text-sm font-bold text-soft">
+          <span className="text-sm font-bold opacity-85">
             {seated.length === 0
               ? 'Nobody is in Voice yet'
               : `${join(seated)} ${seated.length === 1 ? 'is' : 'are'} in Voice`}
           </span>
         </p>
         {full ? null : (
-          <Button variant="ink" size="sm" disabled={step === 'asking'} onClick={() => void start()}>
+          <button
+            type="button"
+            className={barButtonClassName}
+            disabled={step === 'asking'}
+            onClick={() => void start()}
+          >
             <Mic size={18} strokeWidth={2.5} aria-hidden="true" />
             Join voice
-          </Button>
+          </button>
         )}
       </div>
       {full ? (
@@ -179,11 +196,13 @@ export function VoiceBlock({
           <Retry onRetry={() => void start()} onNotNow={notNow} />
         </MicCard>
       ) : null}
-      <p className="flex items-center gap-1.5 text-sm font-bold text-soft">
-        <Lock size={16} strokeWidth={2.5} aria-hidden="true" />
-        Voice is never recorded.
-      </p>
-    </div>
+      {full ? null : (
+        <p className="flex items-center gap-1.5 text-sm font-bold opacity-85">
+          <Lock size={16} strokeWidth={2.5} aria-hidden="true" />
+          Voice is never recorded.
+        </p>
+      )}
+    </>
   );
 }
 
@@ -200,7 +219,7 @@ function MicCard({
   return (
     <div
       role={tone === 'stop' ? 'alert' : 'status'}
-      className={`grid gap-2 rounded-md border-l-heavy bg-ground px-3 py-2 text-sm ${tone === 'stop' ? 'border-tomato' : 'border-sun'}`}
+      className={`grid gap-2 rounded-md border-l-heavy bg-panel px-3 py-2 text-sm text-ink ${tone === 'stop' ? 'border-tomato' : 'border-sun'}`}
     >
       <h3 className="flex items-center gap-2 font-display text-base font-bold">
         <Icon size={18} strokeWidth={2.5} aria-hidden="true" />

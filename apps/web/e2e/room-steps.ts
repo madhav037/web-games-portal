@@ -25,6 +25,14 @@ export async function openChatOnPhones(page: Page) {
   await expect(chatDrawer(page)).toBeVisible();
 }
 
+export async function closeChatOnPhones(page: Page) {
+  if (!(await chatDrawer(page).isVisible())) return;
+  await chatDrawer(page).getByRole('button', { name: 'Close room chat' }).click();
+  await expect(chatDrawer(page)).toBeHidden();
+}
+
+export const voiceBar = (page: Page) => page.getByRole('region', { name: 'Voice', exact: true });
+
 export const messages = (page: Page) => panel(page).getByRole('log', { name: 'Messages' });
 
 export async function say(page: Page, text: string) {

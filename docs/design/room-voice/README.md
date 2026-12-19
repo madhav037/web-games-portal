@@ -54,24 +54,24 @@ Open `index.html` in a browser and pick a screen or state: all three variants sh
 | **The Game stays visible and playable.** Voice never covers the Game on desktop; on phones the drawer still stops at the Game's bottom edge | Pass | Pass, though the bar pushes Play next down by its height while you are in Voice | Pass |
 | **Stopping and exits.** Back, fullscreen exit and the drawer's close stay visible; Leave voice is always next to Mic off; leaving the room ends Voice | Pass | Pass | Pass |
 
-## Provisional pick
+## Owner's picks (2026-12-20)
 
-The owner is away, so the autonomous run chose a **provisional** pick per screen so the build tickets can proceed. Each is logged as "owner: keep / change"; changing one later only changes the ticket that builds it.
+The autonomous run first chose A as a **provisional** pick for Voice. The owner reviewed the screens on 2026-12-20 (#172) and chose **B** for Join voice, Voice in progress and fullscreen; every other pick below is confirmed. Every Voice state moves with the bar (#219).
 
 | Screen | Pick | Why |
 | --- | --- | --- |
-| Join voice, who is in Voice, "never recorded" | **A · Voice block at the top of the panel; Join voice on the phone dock** | It adds Voice to the panel spec 21 already builds rather than a new surface, so the chat, the member list and the report view stay one component. On phones Join voice is one tap from the Game without opening anything (story 20). B adds a second dark band under every room's Game; C needs a tab bar spec 21 deliberately did not build. |
-| Microphone states (asking, blocked, none) | **The shared cards, in A's Voice block** | One card per state, inside the panel or drawer where the Player just tapped, never over the Game; each says what to do and that the chat still works. |
-| Voice in progress: tiles, Mic off, Leave voice | **A · Row of 4 tiles in the panel; Mic off on the phone dock** | The phone dock keeps Mic off and the live dot under the Game while the drawer is shut, so a Player can switch the mic off mid-game in one tap, and the mic state is always visible (research §4). On desktop the row of 4 fits the panel's width above the chat. C hides Mic off behind a tap on phones; B pushes the page down for the whole call. |
-| Voice full, unavailable, reconnecting | **The shared cards and status line, in A's block** | "Voice is full" names the 4 people and says when Join voice returns; chat paused reuses spec 22's card word for word with one added line; reconnecting is spec 21's quiet status line. |
-| Fullscreen | **A · Mic off joined to the "Chat" pill** | All our fullscreen chrome stays in the one corner spec 21 chose, as one control group, away from the bottom corners and left edge where games put touch controls; the label and live dot read at a glance. B's second pill takes more of the top edge; C's icon-only button hides the word. |
-| Report from a Voice tile | **⋯ on the tile, then spec 22's reasons view** | Two taps after the ⋯ (Report Leo, then a reason), the same view spec 22 builds for member reports, so nothing new is built. |
+| Join voice, who is in Voice, "never recorded" | **B · Voice bar under the Game** (owner) | Voice has its own dark bar right under the Game on phones and desktop, so it is in the same place on every screen; the chat panel, the dock and the drawer stay exactly as specs 21 and 22 built them. On phones the bar sits between the Game and the Chat dock. |
+| Microphone states (asking, blocked, none) | **The shared cards, in B's bar** (owner) | One card per state, inside the bar where the Player just tapped, never over the Game; each says what to do and that the chat still works. |
+| Voice in progress: tiles, Mic off, Leave voice | **B · Round chip tiles with Mic off and Leave voice in the bar** (owner) | Mic off and the mic state stay on screen under the Game while you play, on phones without opening the drawer. The bar pushes the page below it down by its height while you are in Voice. |
+| Voice full, unavailable, reconnecting | **The shared cards and status line, in B's bar** | "Voice is full" names the 4 people and says when Join voice returns; chat paused reuses spec 22's card word for word with one added line, and the bar is not shown; reconnecting is a quiet status line over the tiles. |
+| Fullscreen | **B · A separate "Mic off" pill left of the "Chat" pill** (owner) | Two pills, each with its own word, beside the exit button. |
+| Report from a Voice tile | **⋯ on the tile, then spec 22's reasons view** | The ⋯ opens a small menu under the tiles; Report opens the reasons view in the panel (the drawer on phones), the same view spec 22 builds for member reports. |
 | Member list | **A · "In Voice" tag on the row** | A labelled tag reads without colour or icon knowledge and needs no regrouping; B's groups reorder the list as people join and leave; C's icon alone depends on the screen reader text. |
 
 ## Notes for the build tickets
 
-1. The Voice block is part of the room panel (already loaded only on `/r/`); Join voice and the dock button are its only parts present before the tap. The tiles, mic cards, speaking ring and controls are in `components/rooms/voice/`, loaded with `import()` from Join voice's click handler, so this design does not add first-load code (spec 23 hard rule).
-2. The phone dock becomes two controls side by side (the existing Chat dock button and one Voice button), not a button inside a button.
+1. The Voice bar is part of the room panel's code (already loaded only on `/r/`) and is drawn into a slot under the Game; who is in Voice, Join voice and the mic cards are its only parts present before the tap. The tiles, speaking ring and controls are in `components/rooms/voice/`, loaded with `import()` from Join voice's click handler, so this design does not add first-load code (spec 23 hard rule).
+2. The phone dock stays the single Chat dock button of spec 21.
 3. Mic off is a toggle with `aria-pressed`; your own tile writes "Mic on" / "Mic off" so the state is never only an icon or colour. The speaking ring is also written as "Talking", so it never relies on colour alone.
 4. The tile list is `aria-live="polite"`; joins and leaves also add a system line in the chat.
 5. Copy here is a draft; the browser steps in "Your microphone is blocked" stay generic (a lock or sliders icon) because each browser words it differently.

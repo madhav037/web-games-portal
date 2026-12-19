@@ -1,13 +1,13 @@
 'use client';
 
 import { ApiError } from '@wgp/api-contract/api-error';
-import { LogOut, Mic, MicOff } from 'lucide-react';
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { Ellipsis, LogOut, Mic, MicOff } from 'lucide-react';
+import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { suspendedAccess } from '../../../lib/chat-access';
 import type { RoomLink } from '../../../lib/room-link';
 import { roomVoiceApi } from '../../../lib/room-voice-api';
-import { Button } from '../../ui/button';
-import { TileOptions } from './tile-options';
+import { barIconClassName, barTextClassName, barToggleClassName, Face } from '../voice-parts';
+import { TileMenu } from './tile-menu';
 import { useSpeaking } from './use-speaking';
 import { type PeerView, VoiceMesh } from './voice-mesh';
 import { voiceMarker } from './voice-marker';
@@ -44,6 +44,8 @@ export function VoiceCall({
   const [seated, setSeated] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
   const [announcement, setAnnouncement] = useState('');
+  const [options, setOptions] = useState<string>();
+  const menuId = useId();
   const mesh = useRef<VoiceMesh>(undefined);
   const micOffNow = useRef(micOff);
   const endNow = useRef(onEnd);
@@ -152,26 +154,38 @@ export function VoiceCall({
   );
   const speaking = useSpeaking(streams);
 
+  const optionsFor = peers.find((peer) => peer.memberId === options);
+  const optionsName = optionsFor ? (names.get(optionsFor.memberId) ?? 'Friend') : '';
+
   return (
-    <div data-voice={voiceMarker} className="grid gap-3 border-b-line border-skeleton pb-3.5">
+    <div data-voice={voiceMarker} className="grid gap-2.5">
       {failed ? (
         <p
           role="alert"
-          className="rounded-md border-l-heavy border-tomato bg-ground px-3 py-2 text-sm font-bold"
+          className="rounded-md border-l-heavy border-tomato bg-panel px-3 py-2 text-sm font-bold text-ink"
         >
           Couldn&apos;t join Voice. Leave voice and try again.
         </p>
       ) : null}
       {reconnecting ? (
-        <p role="status" className="rounded-md bg-skeleton px-4 py-2 text-sm font-bold">
+        <p role="status" className="text-sm font-bold opacity-85">
           Reconnecting Voice… Your mic stays as you set it.
         </p>
       ) : null}
-      <ul aria-label="In Voice" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <ul aria-label="In Voice" className="-mx-1.5 flex gap-2 overflow-x-auto p-1.5">
         <Tile
           name="You"
           label={`You, mic ${micOff ? 'off' : 'on'}`}
-          status={micOff ? 'Mic off' : 'Mic on'}
+          status={
+            <>
+              {micOff ? (
+                <MicOff size={14} strokeWidth={2.5} aria-hidden="true" />
+              ) : (
+                <Mic size={14} strokeWidth={2.5} aria-hidden="true" />
+              )}
+              {micOff ? 'Mic off' : 'Mic on'}
+            </>
+          }
           me
         />
         {peers.map((peer) => {
@@ -196,19 +210,43 @@ export function VoiceCall({
               audio={peer.audio}
               muted={isMuted}
               micOff={peer.micOff}
-              options={<TileOptions name={name} onReport={() => onReport(peer.memberId, name)} />}
+              options={
+                <button
+                  type="button"
+                  className={barIconClassName}
+                  aria-label={`Options for ${name}`}
+                  aria-expanded={options === peer.memberId}
+                  aria-controls={menuId}
+                  onClick={() =>
+                    setOptions((shown) => (shown === peer.memberId ? undefined : peer.memberId))
+                  }
+                >
+                  <Ellipsis size={20} strokeWidth={2.5} aria-hidden="true" />
+                </button>
+              }
               talking={status === 'Talking'}
             />
           );
         })}
       </ul>
+      <div id={menuId} hidden={!optionsFor}>
+        {optionsFor ? (
+          <TileMenu
+            name={optionsName}
+            onReport={() => {
+              setOptions(undefined);
+              onReport(optionsFor.memberId, optionsName);
+            }}
+          />
+        ) : null}
+      </div>
       <p aria-live="polite" className="sr-only">
         {announcement}
       </p>
       <span className="flex flex-wrap items-center gap-2">
-        <Button
-          variant="outline"
-          size="sm"
+        <button
+          type="button"
+          className={barToggleClassName}
           aria-pressed={micOff}
           disabled={!seated}
           onClick={() => onMicOff(!micOff)}
@@ -219,11 +257,11 @@ export function VoiceCall({
             <Mic size={18} strokeWidth={2.5} aria-hidden="true" />
           )}
           Mic off
-        </Button>
-        <Button variant="text" onClick={() => onEnd('left')}>
+        </button>
+        <button type="button" className={barTextClassName} onClick={() => onEnd('left')}>
           <LogOut size={18} strokeWidth={2.5} aria-hidden="true" />
           Leave voice
-        </Button>
+        </button>
       </span>
     </div>
   );
@@ -243,7 +281,7 @@ function Tile({
 }: {
   name: string;
   label: string;
-  status: string;
+  status: ReactNode;
   me?: boolean;
   state?: 'connecting' | 'connected';
   audio?: MediaStream;
@@ -267,20 +305,23 @@ function Tile({
       tabIndex={0}
       aria-label={label}
       data-voice-state={state}
-      className={`flex min-h-14 flex-wrap items-center gap-2 rounded-md bg-ground p-2 ${me ? 'border-line border-ink' : 'border-line border-skeleton'}`}
+      className={`flex flex-none items-center gap-2 rounded-full border-line py-1 pl-1 ${options ? 'pr-0.5' : 'pr-3.5'} ${me ? 'border-white' : 'border-soft'}`}
     >
-      <span
-        aria-hidden="true"
-        className={`grid size-9 flex-none place-items-center rounded-full font-display font-bold ${me ? 'sun-surface' : 'bg-skeleton'} ${state === 'connecting' ? 'opacity-60' : ''} ${talking ? 'ring-3 ring-safe ring-offset-2 ring-offset-ground' : ''}`}
-      >
-        {name.charAt(0).toUpperCase()}
-      </span>
-      <span className="grid min-w-0 grow">
-        <span className="truncate font-display font-bold">{name}</span>
-        {status ? <span className="text-xs font-bold text-soft">{status}</span> : null}
+      <Face
+        name={name}
+        me={me}
+        look={state === 'connecting' ? 'connecting' : talking ? 'talking' : undefined}
+      />
+      <span className="grid">
+        <span className="max-w-28 truncate font-display font-bold">{name}</span>
+        <span className="flex min-h-4 items-center gap-1 text-xs font-bold opacity-85">
+          {status}
+        </span>
       </span>
       {micOff ? (
-        <MicOff size={16} strokeWidth={2.5} aria-hidden="true" className="ml-auto flex-none" />
+        <span className="grid size-6 flex-none place-items-center rounded-full bg-white text-on-brand">
+          <MicOff size={14} strokeWidth={2.5} aria-hidden="true" />
+        </span>
       ) : null}
       {options}
       {audio ? <audio ref={player} autoPlay muted={muted} /> : null}

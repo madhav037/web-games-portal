@@ -19,20 +19,18 @@ import {
 import { createPortal } from 'react-dom';
 import { announcementFor } from '../../lib/chat-messages';
 import { useGameSession } from '../game/game-session';
-import { Button } from '../ui/button';
+import { Button, buttonClassName } from '../ui/button';
 import { Icon } from '../ui/icon';
 
 type Placement = 'column' | 'drawer' | 'fullscreen';
 
-export type VoiceControl =
-  | { state: 'join'; join: () => void }
-  | { state: 'full' }
-  | { state: 'in'; micOff: boolean; toggleMic: () => void };
+export type VoiceControl = { micOff: boolean; toggleMic: () => void };
 
 type ChatSurface = {
   inDrawer: boolean;
   closeControl: ReactNode;
   noteArrived: (messages: ChatMessage[]) => void;
+  openChat: () => void;
   showVoice: (control: VoiceControl | undefined) => void;
 };
 
@@ -90,44 +88,6 @@ function useUnderStage(
   }, [active, stage]);
 
   return box;
-}
-
-function LiveDot() {
-  return <span aria-hidden="true" className="size-2.5 flex-none rounded-full bg-safe" />;
-}
-
-function DockVoice({ control, onJoin }: { control: VoiceControl; onJoin: () => void }) {
-  const className =
-    'my-1.5 mr-2.5 inline-flex min-h-11 flex-none items-center gap-1.5 rounded-full border-line border-white px-3.5 font-display font-bold whitespace-nowrap text-white disabled:opacity-60 md:mr-1.5';
-  if (control.state === 'in') {
-    return (
-      <button
-        type="button"
-        aria-pressed={control.micOff}
-        onClick={control.toggleMic}
-        className={`${className} ${control.micOff ? '' : 'bg-white text-on-brand'}`}
-      >
-        {control.micOff ? null : <LiveDot />}
-        {control.micOff ? (
-          <MicOff size={18} strokeWidth={2.5} aria-hidden="true" />
-        ) : (
-          <Mic size={18} strokeWidth={2.5} aria-hidden="true" />
-        )}
-        Mic off
-      </button>
-    );
-  }
-  return (
-    <button
-      type="button"
-      disabled={control.state === 'full'}
-      onClick={onJoin}
-      className={className}
-    >
-      <Mic size={18} strokeWidth={2.5} aria-hidden="true" />
-      {control.state === 'full' ? 'Voice full' : 'Join voice'}
-    </button>
-  );
 }
 
 function UnreadBadge({ count }: { count: number }) {
@@ -226,7 +186,15 @@ export function ChatSurface({ children }: { children: ReactNode }) {
 
   return (
     <ChatSurfaceContext
-      value={{ inDrawer: placement !== 'column', closeControl, noteArrived, showVoice }}
+      value={{
+        inDrawer: placement !== 'column',
+        closeControl,
+        noteArrived,
+        openChat: () => {
+          if (!open) openChat();
+        },
+        showVoice,
+      }}
     >
       {placement === 'drawer' ? (
         <div className="flex items-stretch bg-bar text-white max-md:-mx-4 max-md:w-[calc(100%+2rem)] md:mt-2.5 md:rounded-lg">
@@ -245,46 +213,37 @@ export function ChatSurface({ children }: { children: ReactNode }) {
             </span>
             <UnreadBadge count={unread.count} />
           </button>
-          {voice ? (
-            <DockVoice
-              control={voice}
-              onJoin={() => {
-                if (voice.state !== 'join') return;
-                openChat();
-                voice.join();
-              }}
-            />
-          ) : null}
         </div>
       ) : null}
       {placement === 'fullscreen' && fullscreenTools
         ? createPortal(
-            <span role="group" aria-label="Room" className="inline-flex">
-              <Button
-                variant="ink"
-                segment={voice?.state === 'in' ? 'start' : undefined}
-                {...toggle}
-              >
+            <span role="group" aria-label="Room" className="inline-flex gap-2">
+              {voice ? (
+                <button
+                  type="button"
+                  aria-pressed={voice.micOff}
+                  onClick={voice.toggleMic}
+                  className={`${buttonClassName({ variant: 'ink' })} px-4! aria-pressed:bg-white aria-pressed:text-on-brand`}
+                >
+                  {voice.micOff ? (
+                    <MicOff size={20} strokeWidth={2.5} aria-hidden="true" />
+                  ) : (
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className="size-2.5 flex-none rounded-full bg-safe"
+                      />
+                      <Mic size={20} strokeWidth={2.5} aria-hidden="true" />
+                    </>
+                  )}
+                  Mic off
+                </button>
+              ) : null}
+              <Button variant="ink" {...toggle}>
                 <MessageCircle size={20} strokeWidth={2.5} aria-hidden="true" />
                 Chat
                 <UnreadBadge count={unread.count} />
               </Button>
-              {voice?.state === 'in' ? (
-                <Button
-                  variant="ink"
-                  segment="end"
-                  aria-pressed={voice.micOff}
-                  onClick={voice.toggleMic}
-                >
-                  {voice.micOff ? null : <LiveDot />}
-                  {voice.micOff ? (
-                    <MicOff size={20} strokeWidth={2.5} aria-hidden="true" />
-                  ) : (
-                    <Mic size={20} strokeWidth={2.5} aria-hidden="true" />
-                  )}
-                  Mic off
-                </Button>
-              ) : null}
             </span>,
             fullscreenTools,
           )
