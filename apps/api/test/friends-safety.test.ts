@@ -106,14 +106,18 @@ describe('Friends safety over HTTP', () => {
 
   const stored = (account: Account) => redis.zcard(`room-invites:${account.id}`);
 
-  async function published(during: () => Promise<void>, count: number): Promise<UserEvent[]> {
+  async function published(
+    during: () => Promise<void>,
+    count: number,
+    channel = 'users:v1',
+  ): Promise<UserEvent[]> {
     const subscriber = new Redis(api.redis.getConnectionUrl());
     const events: UserEvent[] = [];
     try {
       subscriber.on('message', (_channel: string, raw: string) => {
         events.push(JSON.parse(raw) as UserEvent);
       });
-      await subscriber.subscribe('users:v1');
+      await subscriber.subscribe(channel);
       await during();
       await expect.poll(() => events.length).toBeGreaterThanOrEqual(count);
       await new Promise((resolve) => setTimeout(resolve, 100));
@@ -159,6 +163,7 @@ describe('Friends safety over HTTP', () => {
       clock,
       env: {
         FRIEND_ROOMS: 'on',
+        ROOM_VOICE: 'on',
         RESEND_BASE_URL: resend.url,
         RESEND_API_KEY: 're_test_fake',
         RESEND_FROM: 'playnest <sign-in@example.com>',
@@ -261,6 +266,39 @@ describe('Friends safety over HTTP', () => {
         await decline(leo, await makeLink(ada), { block: 'yes' }),
         400,
         'VALIDATION_FAILED',
+      );
+    });
+
+    it('publishes voice-peers-changed for both when Decline and block lands while the pair sit in Voice together', async () => {
+      const mia = await signInNamed('Mia');
+      const leo = await signInNamed('Leo');
+      const ada = await signInNamed('Ada');
+      const code = await makeRoom(mia);
+      for (const account of [leo, ada]) {
+        expect((await call('POST', `/v1/rooms/${code}/members`, account.cookie)).status).toBe(200);
+      }
+      for (const account of [mia, leo, ada]) {
+        expect((await call('POST', `/v1/rooms/${code}/voice`, account.cookie)).status).toBe(200);
+      }
+      const miasLink = await makeLink(mia);
+
+      const events = await published(
+        async () => {
+          expect((await decline(leo, miasLink, { block: true })).status).toBe(204);
+        },
+        2,
+        'rooms:v1',
+      );
+
+      const changes = events
+        .filter((event) => event.type === 'voice-peers-changed')
+        .map((event) => ({ memberId: event.memberId, peers: event.peers }))
+        .sort((one, other) => String(one.memberId).localeCompare(String(other.memberId)));
+      expect(changes).toEqual(
+        [
+          { memberId: mia.id, peers: [ada.id] },
+          { memberId: leo.id, peers: [ada.id] },
+        ].sort((one, other) => one.memberId.localeCompare(other.memberId)),
       );
     });
 

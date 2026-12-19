@@ -32,6 +32,6 @@ import { VoicePeers } from './voice-peers.js';
       inject: [Env, Clock],
     },
   ],
-  exports: [RoomsService],
+  exports: [RoomsService, VoicePeers],
 })
 export class RoomsModule {}

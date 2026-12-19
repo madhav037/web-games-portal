@@ -9,6 +9,7 @@ import { insertWithFreshCode, normaliseShortCode } from '../../common/short-code
 import { RealtimeChannel } from '../rooms/realtime-channel.js';
 import type { RealtimeTicketDto } from '../rooms/room.dto.js';
 import { RoomsService } from '../rooms/rooms.service.js';
+import { VoicePeers } from '../rooms/voice-peers.js';
 import { ChatAccessService } from '../users/chat-access.service.js';
 import { UserBlocks } from '../users/user-blocks.service.js';
 import { UsersService } from '../users/users.service.js';
@@ -58,6 +59,7 @@ export class FriendsService implements OnModuleDestroy {
     private readonly realtime: RealtimeChannel,
     private readonly blocks: UserBlocks,
     private readonly chatAccess: ChatAccessService,
+    private readonly voicePeers: VoicePeers,
     registry: Registry,
   ) {
     this.actions = new Counter({
@@ -163,7 +165,9 @@ export class FriendsService implements OnModuleDestroy {
     await this.rateLimiter.hit(answerLimit, userId);
     const { link } = await this.openLink(userId, typedCode);
     if (link.userId === userId) throw ownLink();
-    if (block) await this.blocks.blockLinkSender(userId, link.userId);
+    if (block && (await this.blocks.blockLinkSender(userId, link.userId))) {
+      await this.voicePeers.pairChanged(userId, link.userId);
+    }
     const { count } = await this.prisma.friendLink.deleteMany({ where: { id: link.id } });
     if (count === 0) throw linkNotFound();
     this.record(userId, 'declined');
