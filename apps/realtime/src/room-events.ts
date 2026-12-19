@@ -1,0 +1,47 @@
+export const roomEventsChannel = 'rooms:v1';
+
+const ticketPattern = /^[A-Za-z0-9_-]{43}$/;
+
+export interface RoomEvent {
+  v: 1;
+  type: string;
+  roomId: string;
+}
+
+export interface TicketGrant {
+  roomId: string;
+  userId: string;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+function parse(raw: string | null): unknown {
+  if (raw === null) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+export function ticketKey(ticket: unknown): string | null {
+  return typeof ticket === 'string' && ticketPattern.test(ticket) ? `rooms:ticket:${ticket}` : null;
+}
+
+export function parseGrant(raw: string | null): TicketGrant | null {
+  const value = parse(raw);
+  return isRecord(value) && typeof value.roomId === 'string' && typeof value.userId === 'string'
+    ? { roomId: value.roomId, userId: value.userId }
+    : null;
+}
+
+export function parseRoomEvent(raw: string): RoomEvent | null {
+  const value = parse(raw);
+  return isRecord(value) &&
+    value.v === 1 &&
+    typeof value.type === 'string' &&
+    typeof value.roomId === 'string'
+    ? (value as unknown as RoomEvent)
+    : null;
+}

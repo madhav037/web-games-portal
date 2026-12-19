@@ -1,0 +1,137 @@
+import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redis';
+import { captureLogs } from '@wgp/observability/testing';
+import { Redis } from 'ioredis';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { io, type Socket } from 'socket.io-client';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { loadEnv } from '../src/env.js';
+import { type Realtime, startRealtime } from '../src/realtime.js';
+
+const webOrigin = 'http://localhost:3000';
+
+describe('realtime over a real socket', () => {
+  let container: StartedRedisContainer;
+  let redis: Redis;
+  let realtime: Realtime;
+  const sockets: Socket[] = [];
+
+  beforeAll(async () => {
+    container = await new RedisContainer('redis:8-alpine').start();
+    redis = new Redis(container.getConnectionUrl());
+    realtime = await startRealtime(
+      loadEnv({ PORT: '3008', REDIS_URL: container.getConnectionUrl(), WEB_ORIGIN: webOrigin }),
+      { port: 0 },
+    );
+  });
+
+  afterEach(() => {
+    for (const socket of sockets.splice(0)) socket.disconnect();
+  });
+
+  afterAll(async () => {
+    await realtime?.close();
+    redis?.disconnect();
+    await container?.stop();
+  });
+
+  async function grant(roomId: string, userId = randomUUID(), ttl = 60_000): Promise<string> {
+    const ticket = randomBytes(32).toString('base64url');
+    await redis.set(`rooms:ticket:${ticket}`, JSON.stringify({ roomId, userId }), 'PX', ttl);
+    return ticket;
+  }
+
+  function connect(ticket: unknown, origin = webOrigin): Promise<Socket> {
+    const socket = io(`http://127.0.0.1:${realtime.port}`, {
+      auth: { ticket },
+      transports: ['websocket'],
+      reconnection: false,
+      forceNew: true,
+      extraHeaders: { origin },
+    });
+    sockets.push(socket);
+    return new Promise((resolve, reject) => {
+      socket.once('connect', () => resolve(socket));
+      socket.once('connect_error', (error) => reject(error));
+    });
+  }
+
+  function received(socket: Socket): unknown[] {
+    const events: unknown[] = [];
+    socket.on('room-event', (event: unknown) => events.push(event));
+    return events;
+  }
+
+  const publish = (event: unknown) =>
+    redis.publish('rooms:v1', typeof event === 'string' ? event : JSON.stringify(event));
+
+  it('joins the room of a valid ticket and relays its events, and the ticket works once', async () => {
+    const roomId = randomUUID();
+    const ticket = await grant(roomId);
+    const socket = await connect(ticket);
+    const events = received(socket);
+    const event = { v: 1, type: 'message', roomId, message: { id: randomUUID(), body: 'hi' } };
+
+    await publish(event);
+
+    await expect.poll(() => events).toEqual([event]);
+    expect(await redis.exists(`rooms:ticket:${ticket}`)).toBe(0);
+    await expect(connect(ticket)).rejects.toThrow('TICKET_REFUSED');
+  });
+
+  it('refuses an expired ticket, an unknown ticket and no ticket', async () => {
+    const expired = await grant(randomUUID(), randomUUID(), 50);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+
+    for (const ticket of [expired, randomBytes(32).toString('base64url'), undefined, 42]) {
+      await expect(connect(ticket)).rejects.toThrow('TICKET_REFUSED');
+    }
+  });
+
+  it('refuses a socket opened from another origin, even with a valid ticket', async () => {
+    const ticket = await grant(randomUUID());
+
+    await expect(connect(ticket, 'https://elsewhere.example')).rejects.toThrow();
+    expect(await redis.exists(`rooms:ticket:${ticket}`)).toBe(1);
+  });
+
+  it("relays a rooms:v1 event only to that room's sockets and skips malformed ones", async () => {
+    const [roomA, roomB] = [randomUUID(), randomUUID()];
+    const inA = received(await connect(await grant(roomA)));
+    const alsoInA = received(await connect(await grant(roomA)));
+    const inB = received(await connect(await grant(roomB)));
+    const forA = { v: 1, type: 'member-joined', roomId: roomA, memberId: randomUUID() };
+    const forB = { v: 1, type: 'member-joined', roomId: roomB, memberId: randomUUID() };
+
+    await publish('not json');
+    await publish({ v: 2, type: 'message', roomId: roomA });
+    await publish({ v: 1, type: 'message' });
+    await publish(forA);
+    await publish(forB);
+
+    await expect.poll(() => inB).toEqual([forB]);
+    expect(inA).toEqual([forA]);
+    expect(alsoInA).toEqual([forA]);
+  });
+
+  it('logs a join with the Account and room IDs, never the ticket', async () => {
+    const roomId = randomUUID();
+    const userId = randomUUID();
+    const ticket = await grant(roomId, userId);
+
+    const lines = await captureLogs(async () => {
+      await connect(ticket);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+
+    expect(lines).toContainEqual(
+      expect.objectContaining({ event: 'realtime-join', userId, roomId }),
+    );
+    expect(JSON.stringify(lines)).not.toContain(ticket);
+  });
+
+  it('answers a health probe over plain HTTP', async () => {
+    const response = await fetch(`http://127.0.0.1:${realtime.port}/health`);
+
+    expect(response.status).toBe(200);
+  });
+});
