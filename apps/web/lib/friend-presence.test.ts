@@ -5,8 +5,8 @@ import {
   applyUserEvent,
   nextExpiry,
   presenceLine,
+  presenceGroups,
   shownPresence,
-  sortFriends,
 } from './friend-presence';
 
 const now = Date.parse('2026-12-19T10:00:00.000Z');
@@ -53,11 +53,10 @@ describe('Presence on the Friends screen', () => {
     expect(nextExpiry([friend('Mia', { ...online, until: later(-1) })], now)).toBeUndefined();
   });
 
-  it('sorts in a room, playing, online, then nothing, each by chat name, counting expired as nothing', () => {
-    const sorted = sortFriends(
+  it('groups into Playing now (in a room, then playing), Online and Everyone else, each by chat name, counting expired as nothing and leaving out empty groups', () => {
+    const grouped = presenceGroups(
       [
         friend('zed'),
-        friend('Bea', online),
         friend('Cal', playing),
         friend('ada', { ...inRoom, until: later(-5) }),
         friend('Dan', inRoom),
@@ -66,13 +65,14 @@ describe('Presence on the Friends screen', () => {
       now,
     );
 
-    expect(sorted.map(({ chatName }) => chatName)).toEqual([
-      'Dan',
-      'Abe',
-      'Cal',
-      'Bea',
-      'ada',
-      'zed',
+    expect(
+      grouped.map(({ title, friends }) => [title, friends.map(({ chatName }) => chatName)]),
+    ).toEqual([
+      ['Playing now', ['Dan', 'Abe', 'Cal']],
+      ['Everyone else', ['ada', 'zed']],
+    ]);
+    expect(presenceGroups([friend('Bea', online)], now).map(({ title }) => title)).toEqual([
+      'Online',
     ]);
   });
 

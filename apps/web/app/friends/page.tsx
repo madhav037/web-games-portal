@@ -21,8 +21,8 @@ export function generateMetadata(): Metadata {
 export default function FriendsPage() {
   if (!friendRoomsOn()) notFound();
   return (
-    <main className="page-container max-w-180 py-4 md:py-6">
-      <h1 className="mb-4 text-display-xl">Friends</h1>
+    <main className="page-container grid max-w-180 grid-cols-[minmax(0,1fr)_auto] content-start items-center gap-x-3 gap-y-3.5 py-4 md:py-6">
+      <h1 className="row-start-1 text-display-xl">Friends</h1>
       <FriendsSlot />
     </main>
   );

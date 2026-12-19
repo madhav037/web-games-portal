@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 export default async function FriendLinkPage({ params }: Params) {
   if (!friendRoomsOn()) notFound();
   return (
-    <main className="page-container max-w-180 py-4 md:py-6">
+    <main className="page-container max-w-260 py-4 md:py-6">
       <FriendLinkSlot code={(await params).code} />
     </main>
   );

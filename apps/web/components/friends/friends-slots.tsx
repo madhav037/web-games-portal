@@ -4,7 +4,7 @@ import dynamic from 'next/dynamic';
 import { Card } from '../ui/card';
 
 const opening = () => (
-  <Card>
+  <Card className="col-span-full">
     <p role="status" className="text-soft">
       Loading…
     </p>

@@ -10,8 +10,8 @@ import {
   announcementFor,
   applyUserEvent,
   nextExpiry,
+  presenceGroups,
   shownPresence,
-  sortFriends,
   type UserEvent,
 } from '../../lib/friend-presence';
 import { friendsApi } from '../../lib/friends-api';
@@ -24,7 +24,6 @@ import { useSignedIn } from '../../lib/use-signed-in';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Icon } from '../ui/icon';
-import { Sheet } from '../ui/sheet';
 import { Switch } from '../ui/switch';
 import { ChatNameSheet } from './chat-name-sheet';
 import { FriendRow } from './friend-row';
@@ -46,7 +45,7 @@ type View =
 
 type ListView = Extract<View, { name: 'list' }>;
 
-type Opened = { name: 'chat-name' } | { name: 'link'; url: string; shared: ShareState } | null;
+type MadeLink = { url: string; shared: ShareState };
 
 const isNotSignedIn = (error: unknown) =>
   error instanceof ApiError && error.code === 'NOT_SIGNED_IN';
@@ -57,7 +56,8 @@ const isRateLimited = (error: unknown) =>
 export function FriendsScreen() {
   const signedIn = useSignedIn();
   const [view, setView] = useState<View>({ name: 'loading' });
-  const [opened, setOpened] = useState<Opened>(null);
+  const [naming, setNaming] = useState(false);
+  const [madeLink, setMadeLink] = useState<MadeLink>();
   const [making, setMaking] = useState(false);
   const [failure, setFailure] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -159,10 +159,10 @@ export function FriendsScreen() {
         text: `Be my friend on ${siteName}`,
         url,
       });
-      setOpened({ name: 'link', url, shared });
+      setMadeLink({ url, shared });
     } catch (error) {
       if (error instanceof ApiError && error.code === 'CHAT_NAME_REQUIRED') {
-        setOpened({ name: 'chat-name' });
+        setNaming(true);
       } else if (isNotSignedIn(error)) {
         toGuest();
       } else if (isRateLimited(error)) {
@@ -210,30 +210,32 @@ export function FriendsScreen() {
     }, "Couldn't cancel the link, try again.");
 
   return (
-    <div data-friends={friendsMarker} className="grid gap-3.5">
+    <div data-friends={friendsMarker} className="contents *:col-span-full">
       {view.name === 'list' ? (
-        <div className="flex flex-wrap items-center gap-3">
+        <span className="col-start-2! row-start-1">
           <Button variant="ink" onClick={() => void makeLink()} disabled={making}>
             <Icon name="friends" size={20} />
             Add a friend
           </Button>
-          {failure ? (
-            <p role="alert" className="text-sm font-bold">
-              {failure}
-            </p>
-          ) : null}
-        </div>
+        </span>
+      ) : null}
+      {failure ? (
+        <p role="alert" className="text-sm font-bold">
+          {failure}
+        </p>
+      ) : null}
+      {madeLink ? <LinkCard key={madeLink.url} {...madeLink} /> : null}
+      {view.name === 'list' ? (
+        <ActivityCard
+          show={view.showPresence}
+          busy={busy}
+          onChange={(show) => void toggleShowPresence(show)}
+        />
       ) : null}
       {view.name === 'list' ? (
         <RoomInviteCards invites={roomInvites.invites} onDismiss={roomInvites.dismiss} />
       ) : null}
-      <FriendsBody
-        view={view}
-        now={now}
-        busy={busy}
-        onAdd={() => void makeLink()}
-        onRemove={(friend) => void remove(friend)}
-      />
+      <FriendsBody view={view} now={now} busy={busy} onRemove={(friend) => void remove(friend)} />
       <p role="status" className="sr-only">
         {announcement}
       </p>
@@ -243,26 +245,16 @@ export function FriendsScreen() {
       {view.name === 'list' && view.links.length > 0 ? (
         <OpenLinks links={view.links} busy={busy} onCancel={(code) => void cancel(code)} />
       ) : null}
-      {view.name === 'list' ? (
-        <ActivityCard
-          show={view.showPresence}
-          busy={busy}
-          onChange={(show) => void toggleShowPresence(show)}
-        />
-      ) : null}
-      {opened?.name === 'chat-name' ? (
+      {naming ? (
         <ChatNameSheet
           hint="Friends see this name, never your email. You can change it later."
           submitLabel="Save and make link"
-          onClose={() => setOpened(null)}
+          onClose={() => setNaming(false)}
           onSaved={() => {
-            setOpened(null);
+            setNaming(false);
             void makeLink();
           }}
         />
-      ) : null}
-      {opened?.name === 'link' ? (
-        <LinkSheet url={opened.url} shared={opened.shared} onClose={() => setOpened(null)} />
       ) : null}
     </div>
   );
@@ -272,13 +264,11 @@ function FriendsBody({
   view,
   now,
   busy,
-  onAdd,
   onRemove,
 }: {
   view: View;
   now: number;
   busy: boolean;
-  onAdd: () => void;
   onRemove: (friend: Friend) => void;
 }) {
   if (view.name === 'loading') {
@@ -312,27 +302,30 @@ function FriendsBody({
           Send a friend link to someone you play with. Only the person you send it to can use it,
           and nobody can find you by searching.
         </p>
-        <Button variant="outline" onClick={onAdd}>
-          <Icon name="friends" size={20} />
-          Add a friend
-        </Button>
       </Card>
     );
   }
   return (
-    <Card>
-      <ul aria-label="Your friends" className="grid gap-3">
-        {sortFriends(view.friends, now).map((friend) => (
-          <FriendRow
-            key={friend.friendId}
-            friend={friend}
-            presence={shownPresence(friend.presence, now)}
-            busy={busy}
-            onRemove={() => onRemove(friend)}
-          />
-        ))}
-      </ul>
-    </Card>
+    <div>
+      {presenceGroups(view.friends, now).map(({ key, title, friends }) => (
+        <section key={key} aria-labelledby={`friends-${key}`}>
+          <h2 id={`friends-${key}`} className="mt-2 flex items-baseline gap-2 text-display-sm">
+            {title} <span className="font-sans text-sm font-bold text-soft">{friends.length}</span>
+          </h2>
+          <ul aria-labelledby={`friends-${key}`}>
+            {friends.map((friend) => (
+              <FriendRow
+                key={friend.friendId}
+                friend={friend}
+                presence={shownPresence(friend.presence, now)}
+                busy={busy}
+                onRemove={() => onRemove(friend)}
+              />
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
   );
 }
 
@@ -409,47 +402,38 @@ function OpenLinks({
   );
 }
 
-function LinkSheet({
-  url,
-  shared,
-  onClose,
-}: {
-  url: string;
-  shared: ShareState;
-  onClose: () => void;
-}) {
+function LinkCard({ url, shared }: MadeLink) {
   const [copied, setCopied] = useState(shared);
   const canShare = typeof navigator.share === 'function';
   return (
-    <Sheet titleId="friend-link-title" title="Your friend link" onClose={onClose}>
-      <div className="mt-2 grid gap-3.5">
-        <div className="flex items-center gap-2 rounded-md border-line border-ink bg-panel p-1.5 pl-3.5">
-          <span className="min-w-0 flex-1 truncate font-bold">{url}</span>
-          {canShare ? (
-            <Button
-              variant="ink"
-              size="sm"
-              onClick={() => void navigator.share({ url }).catch(() => undefined)}
-            >
-              <Icon name="share" size={18} />
-              Share
-            </Button>
-          ) : null}
-        </div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Button variant="outline" size="sm" onClick={() => void copyLink(url).then(setCopied)}>
-            <Icon name={copied === 'copied' ? 'check' : 'share'} size={18} />
-            Copy link
+    <Card>
+      <h2 className="text-display-sm">Your friend link</h2>
+      <div className="flex items-center gap-2 rounded-md border-line border-ink bg-panel p-1.5 pl-3.5">
+        <span className="min-w-0 flex-1 truncate font-bold">{url}</span>
+        {canShare ? (
+          <Button
+            variant="ink"
+            size="sm"
+            onClick={() => void navigator.share({ url }).catch(() => undefined)}
+          >
+            <Icon name="share" size={18} />
+            Share
           </Button>
-          <span role="status" className="text-sm font-bold">
-            {copied === 'copied' ? 'Link copied' : copied === 'failed' ? "Couldn't copy" : ''}
-          </span>
-        </div>
-        <p className="text-sm text-soft">
-          Send it to one friend. It works once and stops after 7 days. Anyone who opens it sees your
-          chat name, so send it only to someone you know.
-        </p>
+        ) : null}
       </div>
-    </Sheet>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <Button variant="outline" size="sm" onClick={() => void copyLink(url).then(setCopied)}>
+          <Icon name={copied === 'copied' ? 'check' : 'share'} size={18} />
+          Copy link
+        </Button>
+        <span role="status" className="text-sm font-bold">
+          {copied === 'copied' ? 'Link copied' : copied === 'failed' ? "Couldn't copy" : ''}
+        </span>
+      </div>
+      <p className="text-sm text-soft">
+        Send it to one friend. It works once and stops after 7 days. Anyone who opens it sees your
+        chat name, so send it only to someone you know.
+      </p>
+    </Card>
   );
 }

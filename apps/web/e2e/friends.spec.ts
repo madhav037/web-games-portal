@@ -44,24 +44,27 @@ async function nameInSheet(page: Page, chatName: string, save: string) {
 async function makeFriendLink(page: Page, chatName: string): Promise<string> {
   await page.goto('/friends');
   await expect(page.getByRole('heading', { name: 'No friends here yet' })).toBeVisible();
-  await page.getByRole('button', { name: 'Add a friend' }).first().click();
+  await page.getByRole('button', { name: 'Add a friend' }).click();
   await nameInSheet(page, chatName, 'Save and make link');
-  const sheet = page.getByRole('dialog', { name: 'Your friend link' });
-  await expect(sheet.getByText(friendLinkUrl)).toBeVisible();
-  const path = friendLinkUrl.exec((await sheet.textContent()) ?? '')?.[1] ?? '';
-  await sheet.getByRole('button', { name: 'Copy link' }).click();
-  await expect(sheet.getByRole('status')).toHaveText(/Link copied|Couldn't copy/);
-  await sheet.getByRole('button', { name: 'Close' }).click();
+  const path = await shownLink(page);
+  await page.getByRole('button', { name: 'Copy link' }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: /Link copied|Couldn't copy/ }),
+  ).toBeVisible();
   return path;
 }
 
+async function shownLink(page: Page): Promise<string> {
+  await expect(page.getByRole('heading', { level: 2, name: 'Your friend link' })).toBeVisible();
+  const link = page.getByText(friendLinkUrl);
+  await expect(link).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  return friendLinkUrl.exec((await link.textContent()) ?? '')?.[1] ?? '';
+}
+
 async function linkFromScreen(page: Page): Promise<string> {
-  await page.getByRole('button', { name: 'Add a friend' }).first().click();
-  const sheet = page.getByRole('dialog', { name: 'Your friend link' });
-  await expect(sheet.getByText(friendLinkUrl)).toBeVisible();
-  const path = friendLinkUrl.exec((await sheet.textContent()) ?? '')?.[1] ?? '';
-  await sheet.getByRole('button', { name: 'Close' }).click();
-  return path;
+  await page.getByRole('button', { name: 'Add a friend' }).click();
+  return shownLink(page);
 }
 
 async function befriended(page: Page, friend: Page, senderName: string, friendName: string) {
@@ -83,11 +86,18 @@ async function expectNoFriends(page: Page) {
   await expect(page.getByRole('heading', { name: 'No friends here yet' })).toBeVisible();
 }
 
+const friendRows = (page: Page) =>
+  page
+    .getByRole('list', { name: /^(Playing now|Online|Everyone else) \d+$/ })
+    .getByRole('listitem');
+
 async function expectOnlyFriend(page: Page, chatName: string) {
-  const list = page.getByRole('list', { name: 'Your friends' });
-  await expect(list.getByRole('listitem')).toHaveCount(1);
-  await expect(list.getByText(chatName, { exact: true })).toBeVisible();
+  await expect(friendRows(page)).toHaveCount(1);
+  await expect(friendRows(page).getByText(chatName, { exact: true }).first()).toBeVisible();
 }
+
+const friendGroup = (page: Page, title: string) =>
+  page.getByRole('list', { name: new RegExp(`^${title} \\d+$`) });
 
 test('two Accounts: A makes a Friend link, B opens it and accepts, and both see each other on /friends', async ({
   page,
@@ -102,6 +112,9 @@ test('two Accounts: A makes a Friend link, B opens it and accepts, and both see 
   await friend.goto(link);
   const request_ = friend.getByRole('heading', { level: 1, name: 'Mia wants to be friends' });
   await expect(request_).toBeVisible();
+  await expect(
+    friend.getByRole('heading', { level: 2, name: 'What being friends means' }),
+  ).toBeVisible();
   expect((await new AxeBuilder({ page: friend }).analyze()).violations).toEqual([]);
   await friend.getByRole('button', { name: 'Accept' }).click();
   await nameInSheet(friend, 'Leo', 'Save and accept');
@@ -170,7 +183,7 @@ test('A cancels an open link on /friends and B then sees "This link no longer wo
   await expect(open).toBeHidden();
 });
 
-test('A removes B through the options menu, and B no longer lists A after a reload', async ({
+test('A removes B with the Remove button on B’s row, and B no longer lists A after a reload', async ({
   page,
   request,
   browser,
@@ -184,16 +197,16 @@ test('A removes B through the options menu, and B no longer lists A after a relo
   await page.reload();
   await expectOnlyFriend(page, 'Leo');
 
-  const options = page.getByRole('button', { name: 'Options for Leo' });
-  await options.click();
-  const remove = page.getByRole('menuitem', { name: 'Remove Leo' });
-  await expect(remove).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(remove).toBeHidden();
-  await expect(options).toBeFocused();
-  await page.keyboard.press('Enter');
-  await page.keyboard.press('Enter');
+  await expect(
+    page.getByRole('heading', { level: 2, name: /^(Online|Everyone else) 1$/ }),
+  ).toBeVisible();
+  const remove = friendRows(page).getByRole('button', { name: 'Remove Leo' });
+  await remove.click();
   const confirm = page.getByRole('group', { name: 'Remove Leo' });
+  await confirm.getByRole('button', { name: 'Cancel' }).click();
+  await expect(confirm).toBeHidden();
+  await expect(remove).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(confirm).toContainText("You'll both leave each other's list.");
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await confirm.getByRole('button', { name: 'Remove' }).click();
@@ -347,12 +360,10 @@ test('two Accounts: A sees B in a room, then playing, then nothing once B turns 
   await signedIn(friend, request, 'presence-b');
   await befriended(page, friend, mia, leo);
   await page.goto('/friends');
-  const row = page
-    .getByRole('list', { name: 'Your friends' })
-    .getByRole('listitem')
-    .filter({ hasText: leo });
+  const row = friendRows(page).filter({ hasText: leo });
   await expect(row).toBeVisible();
   await expect(row.getByText(/Online|Playing|In a room/)).toHaveCount(0);
+  await expect(friendGroup(page, 'Everyone else')).toContainText(leo);
 
   await friend.goto('/game/golf-orbit');
   await friend.getByRole('button', { name: 'Play with friends' }).click();
@@ -363,6 +374,8 @@ test('two Accounts: A sees B in a room, then playing, then nothing once B turns 
     })
     .click();
   await expect(row.getByText('In a room · Golf Orbit')).toBeVisible({ timeout: 15_000 });
+  await expect(friendGroup(page, 'Playing now')).toContainText(leo);
+  await expect(friendGroup(page, 'Everyone else')).toHaveCount(0);
   await expect(page.getByRole('status').filter({ hasText: `${leo}: In a room` })).toBeAttached();
   expect(await row.textContent()).not.toMatch(/\/r\/|[a-hjkmnp-z2-9]{8}/);
 
@@ -383,6 +396,7 @@ test('two Accounts: A sees B in a room, then playing, then nothing once B turns 
   const activity = friend.getByRole('switch', { name: 'Show my activity to friends' });
   await expect(activity).toHaveAttribute('aria-checked', 'true');
   await expect(row.getByText('Online')).toBeVisible({ timeout: 15_000 });
+  await expect(friendGroup(page, 'Online')).toContainText(leo);
   await activity.click();
   await expect(activity).toHaveAttribute('aria-checked', 'false');
   await expect(friend.getByText(/Friends don.t see when you.re on/)).toBeVisible();
@@ -415,8 +429,7 @@ test('a Friend added or removed on another device appears or leaves /friends wit
   await expectOnlyFriend(page, leo);
 
   await friend.goto('/friends');
-  await friend.getByRole('button', { name: `Options for ${mia}` }).click();
-  await friend.getByRole('menuitem', { name: `Remove ${mia}` }).click();
+  await friend.getByRole('button', { name: `Remove ${mia}` }).click();
   await friend.getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'No friends here yet' })).toBeVisible();
 });

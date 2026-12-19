@@ -136,7 +136,7 @@ function LinkView({
 }) {
   if (view.name === 'loading') {
     return (
-      <div aria-busy="true" className="h-48 rounded-lg bg-skeleton motion-safe:animate-skeleton" />
+      <div aria-busy="true" className="h-48 rounded-xl bg-skeleton motion-safe:animate-skeleton" />
     );
   }
   if (view.name === 'guest') {
@@ -201,7 +201,7 @@ function LinkView({
   if (view.name === 'limit') {
     const { fromChatName, expiresAt } = view.link;
     return (
-      <Answer title="Friends list full" chatName={fromChatName}>
+      <Answer title="Friends list full" chatName={fromChatName} aside={whatFriendsMean}>
         <p className="text-soft">
           You or {fromChatName} already have 200 friends, the most an account can have. Remove
           someone on your Friends screen, then open this link again. It works until{' '}
@@ -250,10 +250,11 @@ function LinkView({
     );
   }
   return (
-    <Answer title={`${fromChatName} wants to be friends`} chatName={fromChatName}>
-      <p className="text-soft">
-        Friends see each other&apos;s chat name, never an email. Either of you can remove the other.
-      </p>
+    <Answer
+      title={`${fromChatName} wants to be friends`}
+      chatName={fromChatName}
+      aside={whatFriendsMean}
+    >
       <Actions>
         <Button variant="ink" onClick={() => onAccept(view.link)} disabled={busy}>
           <Icon name="check" size={20} />
@@ -270,21 +271,52 @@ function LinkView({
 function Answer({
   title,
   chatName,
+  aside,
   children,
 }: {
   title: string;
   chatName?: string;
+  aside?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <Card className="justify-items-center text-center">
-      {chatName ? <FriendDisc chatName={chatName} large /> : null}
-      <h1 className="text-display-xl">{title}</h1>
-      {children}
-    </Card>
+    <>
+      <section className="-mx-4 mb-5 grid justify-items-start gap-2 px-4 py-7 sun-surface md:mx-0 md:mb-6 md:rounded-xl md:border-heavy md:border-on-brand md:p-10">
+        {chatName ? <FriendDisc chatName={chatName} large /> : null}
+        <h1 className="text-display-2xl">{title}</h1>
+      </section>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22.5rem] lg:items-start">
+        <div className="grid min-w-0 content-start gap-3.5">{children}</div>
+        {aside}
+      </div>
+    </>
   );
 }
 
+const friendsMean = [
+  { icon: 'friends', line: 'You both see each other’s chat name, never an email.' },
+  {
+    icon: 'play',
+    line: 'You see what each other is playing. One switch on your Friends screen turns yours off.',
+  },
+  { icon: 'heart', line: 'You can invite each other into a friend room.' },
+  { icon: 'unfriend', line: 'Either of you can remove the other at any time.' },
+] as const;
+
+const whatFriendsMean = (
+  <Card>
+    <h2 className="text-display-sm">What being friends means</h2>
+    <ul className="grid gap-2">
+      {friendsMean.map(({ icon, line }) => (
+        <li key={icon} className="flex items-start gap-2.5">
+          <Icon name={icon} size={20} className="mt-0.5 flex-none" />
+          <span className="text-soft">{line}</span>
+        </li>
+      ))}
+    </ul>
+  </Card>
+);
+
 function Actions({ children }: { children: ReactNode }) {
-  return <div className="flex flex-wrap justify-center gap-2.5">{children}</div>;
+  return <div className="flex flex-wrap gap-2.5">{children}</div>;
 }

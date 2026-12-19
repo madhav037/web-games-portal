@@ -2,7 +2,6 @@ import {
   ArrowLeft,
   Check,
   ChevronDown,
-  Ellipsis,
   ExternalLink,
   Flag,
   Heart,
@@ -55,7 +54,6 @@ const glyphs = {
   phone: Smartphone,
   star: Star,
   friends: Users,
-  more: Ellipsis,
   unfriend: UserMinus,
 };
 

@@ -65,21 +65,21 @@ None of them puts friends code or a request into the first load of `/` or `/game
 | **No "last seen" and no tracking cue.** Presence is a present-tense line or nothing | Pass | Pass | Pass, though "Everyone else" makes being offline a visible group |
 | **Stopping and exits.** Every Sheet has close and Cancel; every link state has a way on (Open Friends, Back to games, Add a friend) | Pass | Pass | Pass |
 
-## Provisional pick
+## Owner's pick
 
-The owner is away, so the autonomous run chose a **provisional** pick per screen so the build tickets (#200 to #205) can proceed. Each is logged as "owner: keep / change"; changing one later only changes the ticket that builds it.
+The autonomous run first chose a provisional pick per screen so the build tickets (#200 to #205) could proceed. The owner reviewed every screen on 2026-12-20: the picks below are final. The Friends screen, Remove and Block, Add a friend and the Friend link page changed (built in #220), and the room invite sheet changed to B (built in #203); every other pick was confirmed.
 
 | Screen | Pick | Why |
 | --- | --- | --- |
-| Friends screen layout | **A · One column** | It reads top to bottom in the same order on phone and desktop (invites, Friends, open links, the switch), so it is one layout to build and test, and it matches the account page Players already know. B keeps "Add a friend" on screen for every visit, which leans towards nagging, and puts it above the Friends on phones; C's "Everyone else" group turns being offline into a visible label. |
-| Remove and Block on a Friend | **A · ⋯ menu, then one inline confirm** | A Friends list can hold up to 200 rows, so buttons on every row (C) make a long, noisy list, and tapping a row to open it (B) reads like it opens a profile. The ⋯ menu is the pattern spec 22 C already drew, and the confirm is spec 21's inline confirm. Build note: the menu is a `menu` with two `menuitem`s; Escape closes it and returns focus to the ⋯ button. |
-| Add a friend | **A · Sheet** | It reuses the Sheet primitive and spec 21's Share / Copy code; on phones Share opens the system share sheet at once (story 3) and the Sheet is only the fallback and the copy view. "Link copied" is both a toast and a status line beside the button, so it is seen and announced. |
-| Room invites on `/friends` | **A · Sun card** | The same sun card as spec 21's invite card, so a Room invite looks the same on `/friends` and in a room; Join and Dismiss are equal buttons. C's slim line is easy to miss for a Player who came to the page to find it. |
-| Activity switch | **A · Its own card at the end** | It is a setting, not a call to action, and it sits where settings sit on the account page. Its copy says what Friends see and that you still see theirs. |
-| Friend link page | **A · Card**, with **C's two-step decline as a change to consider** | A centred card is the same layout for all eleven states and works at every width. Decline and Accept carry equal weight, and "Decline and block Mia" is one tap for the Player who needs it (story 10). C is safer against a mis-tapped block but adds a step for exactly the upset Player who wants it fast; B's sun band makes a stranger's request (if a link leaks) the loudest thing on the page. |
-| Room invite sheet | **A · Friends in the Sheet** | It is spec 21's Sheet with one more section, so the link and the Friends are seen together and nothing else changes. B hides one of the two behind a tab; C adds a third panel view beside the chat and member list. On phones the Sheet covers the Game while open, but inviting happens between games and the Player opens it. |
-| Room invite card in the room | **A · Pinned to the top of the chat** | It stays visible while messages arrive under it, and it is the same sun card as on `/friends`. B's card scrolls away with new messages; C's strip is small for a tap target that leaves the room. Join opens the other room in the same tab. |
-| Entry points | **B · Account row, Library row, invite sheet** | The Library page is where a signed-in Player's own things already live and is its own route, so it costs `/` and the Game page nothing. C's header link shows to every Guest on every page for a feature most have never used. |
+| Friends screen layout | **C · Grouped by Presence** (owner, 2026-12-20; was A · One column) | "Playing now" (a Friend in a room or playing a Game), "Online" and "Everyone else", each with its real count, so who can play right now reads first. A group with nobody in it is left out. Under the heading sit the friend link (once made) and the activity switch, then Room invites, the groups and "Links waiting to be opened". |
+| Remove and Block on a Friend | **C · Buttons on every row** (owner, 2026-12-20; was A · ⋯ menu) | Remove and Block are small `outline` buttons on each row, and each still asks once with the inline confirm. Block's button and confirm come with #204. The hard press shadow stays on the Play disc and "Play this with me" only. |
+| Add a friend | **C · Link at the top of the page** (owner, 2026-12-20; was A · Sheet) | "Add a friend" sits beside the heading; the link appears in a card right under it with Share (phones) and Copy link, and "Link copied" as a status line beside the button. The chat-name prompt stays a Sheet. |
+| Room invites on `/friends` | **A · Sun card** | Confirmed with #203's note: the Room invite card is the same sun card on `/friends` and in the room. |
+| Activity switch | **C · At the top** (comes with the Friends screen pick) | It is part of the C layout, so it moved from the end of the page to under the heading. Its copy is unchanged. |
+| Friend link page | **B · Sun band** (owner, 2026-12-20; was A · Card) | Every state's title sits in a large sun band (full-bleed on phones, rounded with a heavy border from tablet width). The text and buttons sit under it; the request and the 200-friend state add a "What being friends means" card beside them on desktop and under them on phones. "Decline and block" joins Accept and Decline in the row with #204. |
+| Room invite sheet | **B · Sheet tabs** (owner, 2026-12-20; was A · Friends in the Sheet) | Built in #203: "Send the link" and "Your friends". |
+| Room invite card in the room | **A · Pinned to the top of the chat** | Confirmed. |
+| Entry points | **B · Account row, Library row, invite sheet** | Confirmed. |
 
 ## Notes for the build tickets
 

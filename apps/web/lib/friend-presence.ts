@@ -30,12 +30,31 @@ export function nextExpiry(friends: Friend[], now: number): number | undefined {
   return ends.length > 0 ? Math.min(...ends) : undefined;
 }
 
-export function sortFriends(friends: Friend[], now: number): Friend[] {
+function sortFriends(friends: Friend[], now: number): Friend[] {
   const rank = (one: Friend) => order.indexOf(shownPresence(one.presence, now).state);
   return [...friends].sort(
     (a, b) =>
       rank(a) - rank(b) || a.chatName.localeCompare(b.chatName, 'en', { sensitivity: 'base' }),
   );
+}
+
+const groups = [
+  { key: 'playing', title: 'Playing now', states: ['in-room', 'playing'] },
+  { key: 'online', title: 'Online', states: ['online'] },
+  { key: 'others', title: 'Everyone else', states: ['none'] },
+] as const;
+
+export function presenceGroups(friends: Friend[], now: number) {
+  const sorted = sortFriends(friends, now);
+  return groups
+    .map(({ key, title, states }) => ({
+      key,
+      title,
+      friends: sorted.filter((one) =>
+        (states as readonly string[]).includes(shownPresence(one.presence, now).state),
+      ),
+    }))
+    .filter((group) => group.friends.length > 0);
 }
 
 const isType = <T extends UserEvent['type']>(
