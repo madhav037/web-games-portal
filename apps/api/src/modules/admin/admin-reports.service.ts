@@ -5,6 +5,8 @@ import { AppError } from '../../common/errors.js';
 import { CatalogService } from '../catalog/catalog.service.js';
 import { ReportsService } from '../reports/reports.service.js';
 import { ChatModeration, type HiddenMessage } from '../rooms/chat-moderation.js';
+import type { RoomEvent } from '../rooms/realtime-channel.js';
+import { RoomDepartures } from '../rooms/room-departures.js';
 import { ChatAccessService } from '../users/chat-access.service.js';
 import { UsersService } from '../users/users.service.js';
 import { AdminActionsService } from './admin-actions.service.js';
@@ -27,6 +29,7 @@ export class AdminReportsService {
     private readonly users: UsersService,
     private readonly chatAccess: ChatAccessService,
     private readonly moderation: ChatModeration,
+    private readonly departures: RoomDepartures,
   ) {}
 
   async queue(query: ListAdminReportsQuery): Promise<Page<AdminReportedGameDto>> {
@@ -106,20 +109,26 @@ export class AdminReportsService {
   }
 
   async strike(adminUserId: string, memberId: string): Promise<void> {
-    const hidden = await this.prisma.$transaction(async (db): Promise<HiddenMessage[]> => {
-      const upheld = await this.reports.resolveOpenChatReports(db, memberId, 'upheld');
-      if (upheld.length === 0) return [];
-      const reported = upheld.flatMap(({ messageId }) => (messageId ? [messageId] : []));
-      const newlyHidden = await this.moderation.hide(db, reported);
-      await this.chatAccess.strike(db, memberId, adminUserId);
-      await this.actions.record(db, {
-        userId: adminUserId,
-        action: 'chatStrike',
-        targetUserId: memberId,
-      });
-      return newlyHidden;
-    });
+    const { hidden, departures } = await this.prisma.$transaction(
+      async (db): Promise<{ hidden: HiddenMessage[]; departures: RoomEvent[] }> => {
+        const upheld = await this.reports.resolveOpenChatReports(db, memberId, 'upheld');
+        if (upheld.length === 0) return { hidden: [], departures: [] };
+        const reported = upheld.flatMap(({ messageId }) => (messageId ? [messageId] : []));
+        const newlyHidden = await this.moderation.hide(db, reported);
+        await this.chatAccess.strike(db, memberId, adminUserId);
+        await this.actions.record(db, {
+          userId: adminUserId,
+          action: 'chatStrike',
+          targetUserId: memberId,
+        });
+        return {
+          hidden: newlyHidden,
+          departures: await this.departures.leaveAllWithin(db, memberId),
+        };
+      },
+    );
     await this.moderation.announce(hidden);
+    await this.departures.announce(departures);
   }
 
   async hideMessage(adminUserId: string, messageId: string): Promise<void> {
@@ -143,18 +152,20 @@ export class AdminReportsService {
     memberId: string,
     action: ChatAccessAction,
   ): Promise<void> {
-    await this.prisma.$transaction(async (db) => {
+    const departures = await this.prisma.$transaction(async (db): Promise<RoomEvent[]> => {
       const changed =
         action === 'remove'
           ? await this.chatAccess.remove(db, memberId)
           : await this.chatAccess.restore(db, memberId);
-      if (!changed) return;
+      if (!changed) return [];
       await this.actions.record(db, {
         userId: adminUserId,
         action: action === 'remove' ? 'removeChatAccess' : 'restoreChatAccess',
         targetUserId: memberId,
       });
+      return action === 'remove' ? this.departures.leaveAllWithin(db, memberId) : [];
     });
+    await this.departures.announce(departures);
   }
 
   async clearChatName(adminUserId: string, memberId: string): Promise<void> {

@@ -144,7 +144,7 @@ export function ChatDecisionPanel({
           className="grid gap-2.5 rounded-md border-line border-ink p-3"
         >
           <p className="text-sm">
-            {`Give ${name} a ${ordinal(account.strikes.length + 1)} strike: ${strikeOutcome(account.nextStrike)}, ${plural(reportedMessages, 'reported message is', 'reported messages are')} hidden for everyone, and ${open === 1 ? 'the report is' : `all ${open} reports are`} closed as upheld.`}
+            {`Give ${name} a ${ordinal(account.strikes.length + 1)} strike: ${strikeOutcome(account.nextStrike)}, ${plural(reportedMessages, 'reported message is', 'reported messages are')} hidden for everyone, and ${open === 1 ? 'the report is' : `all ${open} reports are`} closed as upheld. ${name} leaves the rooms they’re in now.`}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button
@@ -168,7 +168,7 @@ export function ChatDecisionPanel({
           className="grid gap-2.5 rounded-md border-line border-tomato p-3"
         >
           <p className="text-sm">
-            {`Remove ${name}’s chat access now? They can’t chat until an admin restores it. No strike is added; the reports stay open for a decision.`}
+            {`Remove ${name}’s chat access now? They leave the rooms they’re in now and can’t chat until an admin restores it. No strike is added; the reports stay open for a decision.`}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button

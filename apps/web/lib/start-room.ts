@@ -1,9 +1,11 @@
 import { ApiError } from '@wgp/api-contract/api-error';
+import type { ChatAccess } from '@wgp/api-contract/rooms';
 import { inviteHash, rememberAfterSignIn } from './after-sign-in';
+import { suspendedAccess } from './chat-access';
 import { roomPath } from './room-path';
 import { roomsApi } from './rooms-api';
 
-export type RoomStart = { path: string } | 'sign-in' | 'failed';
+export type RoomStart = { path: string } | { suspended: ChatAccess } | 'sign-in' | 'failed';
 
 function signInFirst(slug: string): RoomStart {
   rememberAfterSignIn({ createRoomFor: slug });
@@ -17,6 +19,7 @@ export async function startRoom(slug: string, signedIn: boolean): Promise<RoomSt
     return { path: `${roomPath(code)}${inviteHash}` };
   } catch (error) {
     if (error instanceof ApiError && error.code === 'NOT_SIGNED_IN') return signInFirst(slug);
-    return 'failed';
+    const suspended = suspendedAccess(error);
+    return suspended ? { suspended } : 'failed';
   }
 }

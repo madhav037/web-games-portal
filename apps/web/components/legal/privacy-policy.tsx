@@ -236,10 +236,17 @@ const sections: LegalSection[] = [
         </p>
         <p>
           If an admin upholds a report, the reported Account gets a strike, and we keep when it was
-          given and by which admin. Strikes pause chat for a while or, after three in 180 days,
-          switch it off until an admin turns it back on; the Account can still play every game. The
-          messages the report was about are hidden from the room. Strikes are deleted after 180
-          days.
+          given and by which admin. The messages the report was about are hidden from the room.
+          Strikes are deleted after 180 days.
+        </p>
+        <p>
+          A first strike pauses chat for 24 hours, a second within 180 days pauses it for 7 days,
+          and a third switches chat off until an admin turns it back on. For serious harm, such as
+          sexual messages or an adult contacting a younger player, an admin can switch chat off at
+          once without a strike. We keep when a pause ends, or when chat was switched off, with the
+          Account. While chat is paused or off, the Account leaves the rooms it is in and cannot
+          make, join or chat in a room; the room panel says why and until when. It can still play
+          every game. If you think it is a mistake, <TextLink href="/contact">contact us</TextLink>.
         </p>
       </>
     ),
