@@ -3460,6 +3460,16 @@
               }
             }
           },
+          "429": {
+            "description": "RATE_LIMITED: 10 rooms an hour",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -3652,6 +3662,16 @@
           },
           "410": {
             "description": "ROOM_CLOSED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: 30 joins an hour",
             "content": {
               "application/json": {
                 "schema": {
@@ -3879,6 +3899,26 @@
               }
             }
           },
+          "422": {
+            "description": "MESSAGE_BLOCKED: a link, contact details or an image; `details[0].message` is `link`, `contact` or `image`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: 5 messages in 10 seconds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "default": {
             "description": "Error",
             "content": {
@@ -3984,7 +4024,7 @@
             "description": "The chat name friends in rooms see"
           },
           "400": {
-            "description": "VALIDATION_FAILED",
+            "description": "VALIDATION_FAILED, also for a swear word or contact details",
             "content": {
               "application/json": {
                 "schema": {
@@ -5982,7 +6022,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 500,
-            "description": "Plain text, trimmed"
+            "description": "Plain text; control characters are removed, then it is trimmed"
           }
         },
         "required": [

@@ -511,6 +511,106 @@ describe('Friend rooms over HTTP', () => {
     expect(again.map((event) => event.type)).toEqual(['message']);
   });
 
+  it('refuses a link, contact details or an image with MESSAGE_BLOCKED and its reason, storing and publishing nothing', async () => {
+    const { friend, code } = await roomWithFriend();
+
+    const events = await published(async () => {
+      for (const [body, reason] of [
+        ['come play at www.blockblast.io', 'link'],
+        ['leo@example.com', 'contact'],
+        ['call me 555 123 4567', 'contact'],
+        ['look cat.png', 'image'],
+      ] as const) {
+        const response = await send(friend, code, body);
+
+        expect(response.status).toBe(422);
+        expect(await response.json()).toMatchObject({
+          error: { code: 'MESSAGE_BLOCKED', details: [{ field: 'body', message: reason }] },
+        });
+      }
+      expect((await send(friend, code, 'meet at 10:30, I scored 3.5')).status).toBe(201);
+    });
+
+    expect(events.map((event) => event.type)).toEqual(['message']);
+    expect((await list(friend, code)).data.map(({ body }) => body)).toEqual([
+      'meet at 10:30, I scored 3.5',
+    ]);
+  });
+
+  it('stores and publishes a message with swear words masked and control characters removed', async () => {
+    const { owner, friend, code } = await roomWithFriend();
+
+    const events = await published(async () => {
+      const response = await send(friend, code, 'what the\u0007 fuck, f.u.c.k');
+      expect(response.status).toBe(201);
+      expect(((await response.json()) as { data: ChatMessage }).data.body).toBe(
+        'what the ****, *******',
+      );
+    });
+
+    expect(events).toMatchObject([{ message: { body: 'what the ****, *******' } }]);
+    expect((await list(owner, code)).data.map(({ body }) => body)).toEqual([
+      'what the ****, *******',
+    ]);
+    const empty = await send(friend, code, '\u0007\u0000');
+    expect(empty.status).toBe(400);
+    expect(await empty.json()).toMatchObject({ error: { code: 'VALIDATION_FAILED' } });
+  });
+
+  it('answers RATE_LIMITED to the 6th message from one Account in 10 seconds and stores 5', async () => {
+    const { owner, friend, code } = await roomWithFriend();
+    for (let message = 1; message <= 5; message += 1) {
+      expect((await send(friend, code, `message ${message}`)).status).toBe(201);
+    }
+
+    const sixth = await send(friend, code, 'message 6');
+
+    expect(sixth.status).toBe(429);
+    expect(await sixth.json()).toMatchObject({ error: { code: 'RATE_LIMITED' } });
+    expect((await send(owner, code, 'the owner still can')).status).toBe(201);
+    expect((await list(owner, code)).data).toHaveLength(6);
+  });
+
+  it('answers RATE_LIMITED to the 11th room one Account makes in an hour', async () => {
+    const cookie = await signInNamed('Maker');
+    for (let room = 1; room <= 10; room += 1) await makeRoom(cookie);
+
+    const eleventh = await call('POST', '/v1/rooms', cookie, { gameSlug: 'golf-orbit' });
+
+    expect(eleventh.status).toBe(429);
+    expect(await eleventh.json()).toMatchObject({ error: { code: 'RATE_LIMITED' } });
+    const user = await prisma.user.findFirstOrThrow({ where: { chatName: 'Maker' } });
+    expect(await prisma.room.count({ where: { ownerUserId: user.id } })).toBe(10);
+  });
+
+  it('answers RATE_LIMITED to the 31st join from one Account in an hour', async () => {
+    const code = await makeRoom(await signInNamed('Host'));
+    const friend = await signInNamed('Joiner');
+    for (let attempt = 1; attempt <= 30; attempt += 1) {
+      expect((await join(friend, code)).status).toBe(200);
+    }
+
+    const thirtyFirst = await join(friend, code);
+
+    expect(thirtyFirst.status).toBe(429);
+    expect(await thirtyFirst.json()).toMatchObject({ error: { code: 'RATE_LIMITED' } });
+  });
+
+  it('refuses a chat name with a swear word or contact details', async () => {
+    const cookie = await signInNamed('Fine Name');
+
+    for (const chatName of ['Shit Head', 'B1tch', 'Leo 5551234567', 'leo@example.com']) {
+      const response = await call('PUT', '/v1/me/chat-name', cookie, { chatName });
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({
+        error: { code: 'VALIDATION_FAILED', details: [{ field: 'chatName' }] },
+      });
+    }
+    const code = await makeRoom(cookie);
+    expect((await view(cookie, code)).chatName).toBe('Fine Name');
+  });
+
   it('answers 404 NOT_FOUND on every room route while FRIEND_ROOMS is off', async () => {
     const code = await makeRoom(await signIn());
     const cookie = await signIn();

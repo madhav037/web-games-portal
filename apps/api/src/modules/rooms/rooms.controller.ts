@@ -21,14 +21,15 @@ import {
   ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
+  ApiTooManyRequestsResponse,
   ApiUnauthorizedResponse,
+  ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { ErrorResponse } from '../../common/api-schemas.js';
 import type { Page } from '../../common/page.js';
 import { SessionsService } from '../auth/sessions.service.js';
 import { signedInAccount } from '../auth/signed-in.js';
-import { UsersService } from '../users/users.service.js';
 import {
   type ChatMessageDto,
   ChatMessagePage,
@@ -50,6 +51,10 @@ import { RoomsService } from './rooms.service.js';
 
 const notSignedIn = { description: 'NOT_SIGNED_IN', type: ErrorResponse };
 const roomNotFound = { description: 'ROOM_NOT_FOUND', type: ErrorResponse };
+const rateLimited = (limit: string) => ({
+  description: `RATE_LIMITED: ${limit}`,
+  type: ErrorResponse,
+});
 const notMember = {
   description: 'NOT_ROOM_MEMBER, or REMOVED_FROM_ROOM for a removed member',
   type: ErrorResponse,
@@ -60,7 +65,6 @@ const notMember = {
 export class RoomsController {
   constructor(
     private readonly rooms: RoomsService,
-    private readonly users: UsersService,
     private readonly sessions: SessionsService,
   ) {}
 
@@ -76,6 +80,7 @@ export class RoomsController {
     description: 'GAME_NOT_FOUND for an unknown or Hidden Game',
     type: ErrorResponse,
   })
+  @ApiTooManyRequestsResponse(rateLimited('10 rooms an hour'))
   async create(
     @Body() body: CreateRoomBody,
     @Req() request: IncomingMessage,
@@ -122,6 +127,7 @@ export class RoomsController {
   @ApiConflictResponse({ description: 'CHAT_NAME_REQUIRED or ROOM_FULL', type: ErrorResponse })
   @ApiForbiddenResponse({ description: 'REMOVED_FROM_ROOM', type: ErrorResponse })
   @ApiGoneResponse({ description: 'ROOM_CLOSED', type: ErrorResponse })
+  @ApiTooManyRequestsResponse(rateLimited('30 joins an hour'))
   async join(
     @Param('code') code: string,
     @Req() request: IncomingMessage,
@@ -160,6 +166,12 @@ export class RoomsController {
   @ApiNotFoundResponse(roomNotFound)
   @ApiConflictResponse({ description: 'CHAT_NAME_REQUIRED', type: ErrorResponse })
   @ApiGoneResponse({ description: 'ROOM_CLOSED', type: ErrorResponse })
+  @ApiUnprocessableEntityResponse({
+    description:
+      'MESSAGE_BLOCKED: a link, contact details or an image; `details[0].message` is `link`, `contact` or `image`',
+    type: ErrorResponse,
+  })
+  @ApiTooManyRequestsResponse(rateLimited('5 messages in 10 seconds'))
   async send(
     @Param('code') code: string,
     @Body() body: SendChatMessageBody,
@@ -192,7 +204,10 @@ export class RoomsController {
   @HttpCode(204)
   @Header('Cache-Control', 'private, no-store')
   @ApiNoContentResponse({ description: 'The chat name friends in rooms see' })
-  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
+  @ApiBadRequestResponse({
+    description: 'VALIDATION_FAILED, also for a swear word or contact details',
+    type: ErrorResponse,
+  })
   @ApiUnauthorizedResponse(notSignedIn)
   async setChatName(
     @Body() body: SetChatNameBody,
@@ -200,6 +215,6 @@ export class RoomsController {
     @Res({ passthrough: true }) response: ServerResponse,
   ): Promise<void> {
     const { userId } = await signedInAccount(this.sessions, request, response);
-    await this.users.setChatName(userId, body.chatName);
+    await this.rooms.setChatName(userId, body.chatName);
   }
 }
