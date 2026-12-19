@@ -1,7 +1,8 @@
 'use client';
 
+import { ApiError } from '@wgp/api-contract';
 import type { ChatMessage } from '@wgp/api-contract/room-chat';
-import { SendHorizontal } from 'lucide-react';
+import { Clock, SendHorizontal, TriangleAlert } from 'lucide-react';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { mergeMessages, messagesSince } from '../../lib/chat-messages';
 import { roomChatApi } from '../../lib/room-chat-api';
@@ -112,21 +113,49 @@ function ChatLine({ message, mine }: { message: ChatMessage; mine: boolean }) {
   );
 }
 
+const refusals: Record<string, string> = {
+  link: "Not sent: links can't be shared in rooms. Take the link out and send again.",
+  contact:
+    "Not sent: email addresses and phone numbers can't be shared in rooms. Take them out and send again.",
+  image: "Not sent: pictures can't be shared in rooms. Only text goes through.",
+};
+const slowDown = 'Slow down a little. You can send again in a few seconds.';
+const messageWindowMs = 10_000;
+
+type Notice = { tone: 'refused' | 'slow'; text: string };
+
+function noticeFor(error: unknown): Notice {
+  if (error instanceof ApiError && error.code === 'RATE_LIMITED') {
+    return { tone: 'slow', text: slowDown };
+  }
+  const reason = error instanceof ApiError ? error.details[0]?.message : undefined;
+  return {
+    tone: 'refused',
+    text: (reason === undefined ? undefined : refusals[reason]) ?? "Couldn't send that. Try again.",
+  };
+}
+
 function Composer({ code, onSent }: { code: string; onSent: (message: ChatMessage) => void }) {
   const id = useId();
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
-  const [failure, setFailure] = useState<string>();
+  const [notice, setNotice] = useState<Notice>();
+
+  useEffect(() => {
+    if (notice?.tone !== 'slow') return;
+    const wait = setTimeout(() => setNotice(undefined), messageWindowMs);
+    return () => clearTimeout(wait);
+  }, [notice]);
 
   const send = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSending(true);
-    setFailure(undefined);
+    setNotice(undefined);
     try {
       onSent(await roomChatApi().sendMessage(code, draft.trim()));
       setDraft('');
-    } catch {
-      setFailure("Couldn't send that. Try again.");
+    } catch (error) {
+      setNotice(noticeFor(error));
     } finally {
       setSending(false);
     }
@@ -152,14 +181,22 @@ function Composer({ code, onSent }: { code: string; onSent: (message: ChatMessag
           size="lg"
           type="submit"
           aria-label="Send"
-          disabled={sending || draft.trim() === ''}
+          disabled={sending || draft.trim() === '' || notice?.tone === 'slow'}
         >
           <SendHorizontal size={20} strokeWidth={2.5} aria-hidden="true" />
         </Button>
       </form>
-      {failure ? (
-        <p role="alert" className="text-sm font-bold">
-          {failure}
+      {notice ? (
+        <p
+          role={notice.tone === 'slow' ? 'status' : 'alert'}
+          className={`flex items-start gap-2 rounded-md border-l-heavy bg-ground px-3 py-2 text-sm font-bold ${notice.tone === 'slow' ? 'border-sun' : 'border-tomato'}`}
+        >
+          {notice.tone === 'slow' ? (
+            <Clock size={18} aria-hidden="true" className="mt-0.5 flex-none" />
+          ) : (
+            <TriangleAlert size={18} aria-hidden="true" className="mt-0.5 flex-none" />
+          )}
+          <span>{notice.text}</span>
         </p>
       ) : null}
     </div>

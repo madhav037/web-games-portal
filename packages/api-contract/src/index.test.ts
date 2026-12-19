@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createAdminApiClient } from './admin.js';
 import { ApiError, createApiClient } from './index.js';
+import { createRoomChatApiClient } from './room-chat.js';
 
 const game = {
   slug: 'master-chess',
@@ -133,6 +134,35 @@ describe('API client', () => {
       code: 'VALIDATION_FAILED',
       requestId: 'req-1',
       message: 'Invalid request',
+    });
+  });
+
+  it('throws an ApiError carrying the details of a refused room message', async () => {
+    const client = createRoomChatApiClient({
+      baseUrl: 'http://api.test',
+      fetch: async () =>
+        new Response(
+          JSON.stringify({
+            error: {
+              code: 'MESSAGE_BLOCKED',
+              message: 'This message cannot be sent',
+              requestId: 'req-9',
+              details: [{ field: 'body', message: 'link' }],
+            },
+          }),
+          { status: 422, headers: { 'content-type': 'application/json' } },
+        ),
+    });
+
+    const failure = await client
+      .sendMessage('abcdefgh', 'www.x.com')
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(ApiError);
+    expect(failure).toMatchObject({
+      status: 422,
+      code: 'MESSAGE_BLOCKED',
+      details: [{ field: 'body', message: 'link' }],
     });
   });
 

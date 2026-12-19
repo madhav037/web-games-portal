@@ -1479,7 +1479,7 @@ export interface components {
             meta: components["schemas"]["PageMeta"];
         };
         SendChatMessage: {
-            /** @description Plain text, trimmed */
+            /** @description Plain text; control characters are removed, then it is trimmed */
             body: string;
         };
         ChatMessageResponse: {
@@ -4400,6 +4400,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description RATE_LIMITED: 10 rooms an hour */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Error */
             default: {
                 headers: {
@@ -4558,6 +4567,15 @@ export interface operations {
             };
             /** @description ROOM_CLOSED */
             410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED: 30 joins an hour */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4727,6 +4745,24 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description MESSAGE_BLOCKED: a link, contact details or an image; `details[0].message` is `link`, `contact` or `image` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description RATE_LIMITED: 5 messages in 10 seconds */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Error */
             default: {
                 headers: {
@@ -4816,7 +4852,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description VALIDATION_FAILED */
+            /** @description VALIDATION_FAILED, also for a swear word or contact details */
             400: {
                 headers: {
                     [name: string]: unknown;

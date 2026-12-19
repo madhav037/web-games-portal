@@ -144,6 +144,36 @@ test('two Accounts chat live, and a message sent while the socket was cut appear
   await friend.context().close();
 });
 
+test('a refused link shows its reason and keeps the text, and sending too fast says slow down', async ({
+  page,
+  request,
+}) => {
+  await makeRoom(page, request);
+  await pickChatName(page, 'Mia');
+  const field = panel(page).getByLabel('Message your friends');
+  const sendButton = panel(page).getByRole('button', { name: 'Send' });
+
+  await field.fill('come play at www.blockblast.io');
+  await sendButton.click();
+
+  await expect(panel(page).getByRole('alert')).toHaveText(
+    "Not sent: links can't be shared in rooms. Take the link out and send again.",
+  );
+  await expect(field).toHaveValue('come play at www.blockblast.io');
+  await expect(messages(page)).toContainText('No messages yet');
+
+  await say(page, 'what the fuck');
+  await expect(messages(page)).toContainText('what the ****');
+  for (const text of ['three', 'four', 'five']) await say(page, text);
+  await field.fill('six');
+  await sendButton.click();
+  await expect(panel(page).getByRole('status')).toHaveText(
+    'Slow down a little. You can send again in a few seconds.',
+  );
+  await expect(field).toHaveValue('six');
+  await expect(sendButton).toBeDisabled();
+});
+
 test('the room page HTML holds no chat name, email or member, is noindex and points at the Game page', async ({
   page,
   request,

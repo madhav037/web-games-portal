@@ -15,6 +15,7 @@ export type CategorySummary = Schemas['CategorySummary'];
 export type Tag = Schemas['Tag'];
 export type CategorySlug = Schemas['CategorySlug'];
 export type ErrorCode = Schemas['ErrorCode'];
+export type ErrorDetail = Schemas['ErrorDetail'];
 export type Challenge = Schemas['Challenge'];
 export type ChallengeLine = Schemas['ChallengeLine'];
 export type ChallengeLineKey = Schemas['ChallengeLineKey'];
@@ -53,6 +54,7 @@ export class ApiError extends Error {
     readonly code: ErrorCode,
     readonly requestId: string,
     message: string,
+    readonly details: ErrorDetail[] = [],
   ) {
     super(message);
     this.name = 'ApiError';
@@ -77,6 +79,7 @@ function toApiError(error: unknown, response: Response): ApiError {
     body?.code ?? 'INTERNAL_ERROR',
     body?.requestId ?? response.headers.get('x-request-id') ?? '',
     body?.message ?? `API responded with ${response.status}`,
+    body?.details,
   );
 }
 
