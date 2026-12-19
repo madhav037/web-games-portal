@@ -11,6 +11,7 @@ import { AuthModule } from './modules/auth/auth.module.js';
 import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { ChallengesModule } from './modules/challenges/challenges.module.js';
 import { EventsModule } from './modules/events/events.module.js';
+import { FriendsModule } from './modules/friends/friends.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { LibraryModule } from './modules/library/library.module.js';
 import { RatingsModule } from './modules/ratings/ratings.module.js';
@@ -37,7 +38,7 @@ export class AppModule {
         LibraryModule,
         RatingsModule,
         AdminModule,
-        ...(env.FRIEND_ROOMS === 'on' ? [RoomsModule] : []),
+        ...(env.FRIEND_ROOMS === 'on' ? [RoomsModule, FriendsModule] : []),
         ...imports,
       ],
       providers: [
@@ -54,7 +55,7 @@ export class AppModule {
             new MetricsEndpoint(env.METRICS_PORT, registry, new Logger('Metrics')),
         },
       ],
-      exports: [Env, Clock],
+      exports: [Env, Clock, Registry],
     };
   }
 }

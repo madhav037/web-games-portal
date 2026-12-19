@@ -118,6 +118,8 @@ export class UsersService implements OnModuleDestroy {
     await this.prisma.$transaction([
       this.prisma.chatMessage.deleteMany({ where: { userId: id } }),
       this.prisma.roomMember.deleteMany({ where: { userId: id } }),
+      this.prisma.friendLink.deleteMany({ where: { userId: id } }),
+      this.prisma.friendship.deleteMany({ where: { OR: [{ userAId: id }, { userBId: id }] } }),
       this.prisma.favorite.deleteMany({ where: { userId: id } }),
       this.prisma.rating.deleteMany({ where: { userId: id } }),
       this.prisma.playHistory.deleteMany({ where: { userId: id } }),

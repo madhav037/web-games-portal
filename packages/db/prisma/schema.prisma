@@ -249,6 +249,30 @@ model ChatMessage {
   @@map("chat_messages")
 }
 
+model Friendship {
+  userAId   String   @map("user_a_id") @db.Uuid
+  userA     User     @relation("friendshipUserA", fields: [userAId], references: [id], onDelete: Cascade)
+  userBId   String   @map("user_b_id") @db.Uuid
+  userB     User     @relation("friendshipUserB", fields: [userBId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@id([userAId, userBId])
+  @@index([userBId])
+  @@map("friendships")
+}
+
+model FriendLink {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  code      String   @unique
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([userId, expiresAt])
+  @@map("friend_links")
+}
+
 model FeedSyncRun {
   id            String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
   feedId        String            @map("feed_id") @db.Uuid
@@ -303,6 +327,9 @@ model User {
   ownedRooms       Room[]
   roomMemberships  RoomMember[]
   chatMessages     ChatMessage[]
+  friendshipsAsA   Friendship[]   @relation("friendshipUserA")
+  friendshipsAsB   Friendship[]   @relation("friendshipUserB")
+  friendLinks      FriendLink[]
 
   @@map("users")
 }
