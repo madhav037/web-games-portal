@@ -1407,6 +1407,8 @@ export interface components {
             memberId: string;
             chatName: string;
             owner: boolean;
+            /** @description This member is the signed-in Account */
+            you: boolean;
         };
         RoomStatus: {
             code: string;

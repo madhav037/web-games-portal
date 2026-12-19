@@ -55,6 +55,9 @@ export class RoomMemberDto {
 
   @ApiProperty()
   owner!: boolean;
+
+  @ApiProperty({ description: 'This member is the signed-in Account' })
+  you!: boolean;
 }
 
 @ApiSchema({ name: 'RoomStatus' })

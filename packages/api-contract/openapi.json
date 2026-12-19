@@ -5559,12 +5559,17 @@
           },
           "owner": {
             "type": "boolean"
+          },
+          "you": {
+            "type": "boolean",
+            "description": "This member is the signed-in Account"
           }
         },
         "required": [
           "memberId",
           "chatName",
-          "owner"
+          "owner",
+          "you"
         ]
       },
       "RoomStatus": {

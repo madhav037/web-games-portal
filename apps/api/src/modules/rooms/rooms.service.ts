@@ -70,7 +70,16 @@ export class RoomsService implements OnModuleDestroy {
       chatName,
       members: active.flatMap(({ userId: memberId }) => {
         const name = names.get(memberId);
-        return name ? [{ memberId, chatName: name, owner: memberId === room.ownerUserId }] : [];
+        return name
+          ? [
+              {
+                memberId,
+                chatName: name,
+                owner: memberId === room.ownerUserId,
+                you: memberId === userId,
+              },
+            ]
+          : [];
       }),
     };
   }

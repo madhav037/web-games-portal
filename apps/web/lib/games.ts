@@ -9,6 +9,7 @@ import {
   type ListGamesQuery,
   type RankedGame,
   type ReportReason,
+  type Room,
   type SimilarGame,
 } from '@wgp/api-contract';
 import { unstable_cache } from 'next/cache';
@@ -77,6 +78,10 @@ export async function getGameOrNotFound(slug: string): Promise<GameDetail> {
 
 export const getChallengeOrNotFound = cache((code: string): Promise<Challenge> =>
   orNotFound(apiClient().getChallenge(code), 'CHALLENGE_NOT_FOUND'),
+);
+
+export const getRoomOrNotFound = cache((code: string): Promise<Room> =>
+  orNotFound(apiClient().getRoom(code), 'ROOM_NOT_FOUND'),
 );
 
 export const listChallengeLinesOrNone = cache((): Promise<ChallengeLine[]> =>

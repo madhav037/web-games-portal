@@ -14,6 +14,7 @@ interface Member {
   memberId: string;
   chatName: string;
   owner: boolean;
+  you: boolean;
 }
 
 interface RoomView {
@@ -125,7 +126,9 @@ describe('Friend rooms over HTTP', () => {
       removed: false,
       chatName: 'Mia',
     });
-    expect(room.members).toEqual([{ memberId: expect.any(String), chatName: 'Mia', owner: true }]);
+    expect(room.members).toEqual([
+      { memberId: expect.any(String), chatName: 'Mia', owner: true, you: true },
+    ]);
   });
 
   it('makes a room before the owner has a chat name, listing them once they pick one', async () => {
@@ -135,7 +138,7 @@ describe('Friend rooms over HTTP', () => {
     expect(await view(cookie, code)).toMatchObject({ member: true, chatName: null, members: [] });
     expect((await call('PUT', '/v1/me/chat-name', cookie, { chatName: 'Ava' })).status).toBe(204);
     expect((await view(cookie, code)).members).toEqual([
-      { memberId: expect.any(String), chatName: 'Ava', owner: true },
+      { memberId: expect.any(String), chatName: 'Ava', owner: true, you: true },
     ]);
   });
 
@@ -189,12 +192,16 @@ describe('Friend rooms over HTTP', () => {
       });
     }
 
-    const expected = [
-      { memberId: expect.any(String), chatName: 'Mia', owner: true },
-      { memberId: expect.any(String), chatName: 'Leo', owner: false },
-    ];
-    expect((await view(friend, code)).members).toEqual(expected);
-    expect((await view(owner, code)).members).toEqual(expected);
+    const mia = { memberId: expect.any(String), chatName: 'Mia', owner: true };
+    const leo = { memberId: expect.any(String), chatName: 'Leo', owner: false };
+    expect((await view(friend, code)).members).toEqual([
+      { ...mia, you: false },
+      { ...leo, you: true },
+    ]);
+    expect((await view(owner, code)).members).toEqual([
+      { ...mia, you: true },
+      { ...leo, you: false },
+    ]);
   });
 
   it('answers CHAT_NAME_REQUIRED to a friend without a chat name', async () => {
