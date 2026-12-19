@@ -1,6 +1,6 @@
 # Friends by single-use Friend link, Presence as short-lived Redis keys, and `realtime` routing events by Account
 
-Status: provisional (spec #198, spec 24, "Friends list + online presence", the last room item of phase 2, planned 2026-12-19 without a grilling). The owner has not yet answered the provisional decisions listed on #198, so this stays provisional until the owner keeps or changes them.
+Status: provisional (spec #198, spec 24, "Friends list + online presence", the last room item of phase 2, planned 2026-12-19 without a grilling; built by #199–#205 and #220, docs by #206). The owner picked the screens on 2026-12-20 (#203: invite Sheet B with tabs, Room invite card A; #220: Friends screen C grouped by Presence, the friend link card at the top, the sun band on `/f/`), but has not yet answered the 21 provisional decisions on #198 or the build decisions in the done comments of #200–#205 and #220, so this stays provisional until the owner keeps or changes them (ADR 0029's switch-on checklist, Friends 2).
 
 Business plan §5.2 lists "Friends list and online presence" for phase 2, and technical design T17 names presence as a job of the `realtime` service. Business plan §5.3 (B16) and technical design §13.2 rule out strangers: invite-only, no public rooms, no matchmaking. Specs 21 (#172, ADR 0029), 22 (#182, ADR 0030) and 23 (#190, ADR 0031) built rooms, a receive-only `realtime` service that holds no logic, blocks, Chat access and Voice. The docs do not say how two Accounts become friends, what Presence is or where it lives, how `realtime` reaches a Player who is not in a room, or how blocks and Chat access reach friends. Those choices decide who can contact a 13+ Player and what we keep about when they play, so they are recorded here.
 
@@ -55,8 +55,9 @@ Friends have no switch of their own: `FRIEND_ROOMS=off` (ADR 0029 §6, the defau
 - New error codes: `FRIEND_LINK_NOT_FOUND` (404) and `FRIEND_LIMIT_REACHED` (409).
 - `realtime` gains a second channel and an Account room per socket; `parseGrant` accepts a grant without a room.
 - The URL shape gains `/f/…` beside `/c/…` and `/r/…`.
-- Technical design §9.1, §10, §12, §13, §15 and §17 and business plan §5.2 change with the build; the last ticket of #198 updates them.
-- Switching friends on is switching rooms on; the owner's switch-on checklist gains this spec's provisional decisions.
+- Technical design §9.1, §10, §12, §13 (new §13.4), §15 and §17 and business plan §5.2 and the URL shape were brought up to date with the build by #206, and `docs/diagrams/friends-and-presence.html` shows the flow as built.
+- As built, three details differ from the text above without changing a decision: Presence and the Friend check live in `FriendPresence`, a provider in a controller-free `PresenceModule` that `library` and `rooms` import (so `rooms` asks it, not `FriendsService`, and nothing cycles); Account deletion goes through a friends-owned `FriendErasure`; and the Game page's Recently played call is `PUT /v1/library/history/:slug`.
+- Switching friends on is switching rooms on; the owner's switch-on checklist in ADR 0029 has a "Friends (spec 24, #198)" part.
 
 ## Considered options
 
