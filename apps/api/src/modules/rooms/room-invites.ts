@@ -9,12 +9,11 @@ import { FriendPresence } from '../friends/friend-presence.js';
 import { UsersService } from '../users/users.service.js';
 import { RealtimeChannel } from './realtime-channel.js';
 import type { RoomInviteDto } from './room.dto.js';
+import { invitesKey } from './room-invite-keys.js';
 
 const inviteLifetimeMs = 10 * 60 * 1000;
 const keptInvites = 20;
 export const inviteLimit: RateLimit = { name: 'room-invite', max: 30, windowSeconds: 3600 };
-
-const invitesKey = (userId: string) => `room-invites:${userId}`;
 
 interface StoredInvite {
   roomId: string;

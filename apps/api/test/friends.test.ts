@@ -487,17 +487,66 @@ describe('Friends over HTTP', () => {
     expect((await befriend(mia, leo)).chatName).toBe('Mia');
   });
 
-  it('drops a deleted Account from its Friends’ lists and deletes its links', async () => {
+  it('deletes an Account’s friendships, links, Presence and Room invites with it and tells its Friends and its sockets', async () => {
     const mia = await signInNamed('Mia');
+    const miaId = await newestIdNamed('Mia');
     const leo = await signInNamed('Leo');
-    expect((await accept(leo, (await makeLink(mia)).code)).status).toBe(200);
+    const leoId = await newestIdNamed('Leo');
+    const ada = await signInNamed('Ada');
+    const adaId = await newestIdNamed('Ada');
+    await befriend(mia, leo);
+    await befriend(ada, mia);
+    await befriend(leo, ada);
     const { code } = await makeLink(mia);
+    const miaRoom = await makeRoom(mia, 'golf-orbit');
+    expect((await call('POST', `/v1/rooms/${miaRoom}/members`, ada)).status).toBe(200);
+    expect(
+      (await call('POST', `/v1/rooms/${miaRoom}/invites`, mia, { friendId: leoId })).status,
+    ).toBe(204);
+    const leoRoom = await makeRoom(leo, 'master-chess');
+    expect(
+      (await call('POST', `/v1/rooms/${leoRoom}/invites`, leo, { friendId: miaId })).status,
+    ).toBe(204);
+    expectSet(await setPresence(mia));
+    const roomInvites = async (cookie: string) =>
+      (
+        (await (await call('GET', '/v1/me/room-invites', cookie)).json()) as {
+          data: { roomCode: string }[];
+        }
+      ).data.map(({ roomCode }) => roomCode);
+    expect(await roomInvites(leo)).toEqual([miaRoom]);
+    expect(await redis.exists(`presence:${miaId}`, `room-invites:${miaId}`)).toBe(2);
 
-    expect((await call('DELETE', '/v1/me', mia)).status).toBe(204);
+    const events = await published(async () => {
+      expect((await call('DELETE', '/v1/me', mia)).status).toBe(204);
+    }, 2);
 
-    expect((await friends(leo)).friends).toEqual([]);
+    expect(events).toEqual(
+      expect.arrayContaining([
+        {
+          v: 1,
+          type: 'friend-removed',
+          to: expect.arrayContaining([leoId, adaId]),
+          friendId: miaId,
+        },
+        { v: 1, type: 'account-closed', to: [miaId] },
+      ]),
+    );
+    expect(
+      events
+        .filter((event) => event.type === 'friend-removed')
+        .flatMap((event) => event.to)
+        .sort(),
+    ).toEqual([leoId, adaId].sort());
+    expect((await friends(leo)).friends.map(({ friendId }) => friendId)).toEqual([adaId]);
+    expect((await friends(ada)).friends.map(({ friendId }) => friendId)).toEqual([leoId]);
+    expect(
+      await prisma.friendship.count({ where: { OR: [{ userAId: miaId }, { userBId: miaId }] } }),
+    ).toBe(0);
     await expectError(await readLink(leo, code), 404, 'FRIEND_LINK_NOT_FOUND');
-    expect(await prisma.friendLink.count({ where: { code } })).toBe(0);
+    expect(await prisma.friendLink.count({ where: { userId: miaId } })).toBe(0);
+    expect(await redis.exists(`presence:${miaId}`, `room-invites:${miaId}`)).toBe(0);
+    expect(await roomInvites(leo)).toEqual([]);
   });
 
   it('sets online and in-room with the Game for 60 s and playing for 10 minutes, and the newest signal wins', async () => {

@@ -273,8 +273,14 @@ const sections: LegalSection[] = [
           other&apos;s chat name, never an email.
         </p>
         <p>
-          When you delete your Account, your Friends and your Friend links are deleted at once, and
-          you leave your Friends&apos; lists.
+          When you invite a Friend into a room, we hold the invite (the room, who sent it and when
+          it stops) only in memory for 10 minutes. It is never stored in our database, and it goes
+          when it is dismissed, the room closes or you stop being Friends.
+        </p>
+        <p>
+          When you delete your Account, your Friends, your Friend links, your Presence and the Room
+          invites sent to you are deleted at once, you leave your Friends&apos; lists, and the
+          invites you sent stop showing.
         </p>
       </>
     ),

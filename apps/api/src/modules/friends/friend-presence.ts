@@ -7,12 +7,12 @@ import { CatalogService } from '../catalog/catalog.service.js';
 import { RealtimeChannel } from '../rooms/realtime-channel.js';
 import { UsersService } from '../users/users.service.js';
 import { type PresenceDto, type PresenceState, presenceStates } from './friend.dto.js';
+import { presenceKey } from './friend-keys.js';
 
 type Signal = Exclude<PresenceState, 'none'>;
 
 const lifeSeconds: Record<Signal, number> = { 'in-room': 60, online: 60, playing: 600 };
 const none: PresenceDto = { state: 'none' };
-const presenceKey = (userId: string) => `presence:${userId}`;
 
 function parsePresence(raw: string | null): PresenceDto {
   if (raw === null) return none;
