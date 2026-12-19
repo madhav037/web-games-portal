@@ -1,4 +1,4 @@
-import { tileArtClassName } from './game-tile';
+export const tileArtClassName = 'aspect-square w-full rounded-md bg-skeleton';
 
 export function TileSkeleton() {
   return (

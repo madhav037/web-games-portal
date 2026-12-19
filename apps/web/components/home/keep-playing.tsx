@@ -3,68 +3,27 @@
 import { useEffect } from 'react';
 import { readSignedInLetter } from '../../lib/account';
 import { deviceStorage } from '../../lib/device-list';
-import { refreshLibrary } from '../../lib/library-mirror';
-import { clearRecentGames, recentGames, recentGamesFlag } from '../../lib/recent-games';
+import { recentGames, recentGamesFlag } from '../../lib/recent-games';
 import { useDeviceList } from '../../lib/use-device-list';
-import { Button } from '../ui/button';
-import { Rail, RailTile, railTileClassName } from '../ui/rail';
-import { SectionHeading } from '../ui/section-heading';
-import { TileSkeleton } from '../ui/skeleton';
-
-const shownCount = 8;
-
-export function RecentGamesFlag() {
-  return <script dangerouslySetInnerHTML={{ __html: recentGamesFlag.script }} />;
-}
+import { useOnDemand } from '../../lib/use-on-demand';
+import { KeepPlayingFrame } from './keep-playing-frame';
 
 export function KeepPlayingSlot({ className = '' }: { className?: string }) {
-  return (
-    <div className={`hidden [html[data-recent]_&]:block ${className}`}>
-      <KeepPlaying />
-    </div>
-  );
-}
-
-function KeepPlaying() {
   const games = useDeviceList(recentGames);
+  const { Loaded: KeepPlaying, open } = useOnDemand(
+    () => import('./keep-playing-row').then(({ KeepPlaying: Row }) => Row),
+    'Keep playing row',
+  );
+  const played = Boolean(games?.length);
 
   useEffect(() => {
-    if (readSignedInLetter(deviceStorage()) === null) return;
-    const controller = new AbortController();
-    refreshLibrary(controller.signal).catch(() => undefined);
-    return () => controller.abort();
-  }, []);
-
-  useEffect(() => {
-    if (games) recentGamesFlag.set(games.length > 0);
+    if (played || readSignedInLetter(deviceStorage()) !== null) open();
+    else if (games) recentGamesFlag.set(false);
   }, [games]);
 
-  if (games?.length === 0) return null;
   return (
-    <section aria-labelledby="keep-playing" aria-busy={games === null || undefined}>
-      <SectionHeading
-        id="keep-playing"
-        action={
-          <span className="[html[data-signed-in]_&]:hidden">
-            <Button variant="text" onClick={() => clearRecentGames(deviceStorage())}>
-              Clear
-            </Button>
-          </span>
-        }
-      >
-        Keep playing
-      </SectionHeading>
-      <div className="mt-2">
-        <Rail>
-          {games === null
-            ? Array.from({ length: 4 }, (_, index) => (
-                <li key={index} className={railTileClassName}>
-                  <TileSkeleton />
-                </li>
-              ))
-            : games.slice(0, shownCount).map((game) => <RailTile key={game.slug} game={game} />)}
-        </Rail>
-      </div>
-    </section>
+    <div className={`hidden [html[data-recent]_&]:block ${className}`}>
+      {KeepPlaying ? <KeepPlaying /> : games?.length === 0 ? null : <KeepPlayingFrame />}
+    </div>
   );
 }

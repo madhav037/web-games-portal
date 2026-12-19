@@ -2,6 +2,7 @@ import type { Game, GamesLikePage, Tag } from '@wgp/api-contract';
 import type { Metadata, MetadataRoute } from 'next';
 import { readSiteIndexing, readSiteUrl } from './env';
 import { legalDraft, legalPages } from './legal';
+import { gamePath } from './game-path';
 import { siteName, siteTagline } from './site';
 
 export const socialCard = {
@@ -83,8 +84,6 @@ export function pageMetadata(
     twitter: { card: 'summary_large_image', title, description, images },
   };
 }
-
-export const gamePath = (slug: string) => `/game/${slug}`;
 
 export const gamesLikePath = (slug: string) => `/games-like/${slug}`;
 

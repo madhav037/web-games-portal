@@ -1,5 +1,7 @@
 export const pathHeader = 'x-pathname';
 
+export const gamePath = (slug: string) => `/game/${slug}`;
+
 export type LostPath = { words: string; title: string | null };
 
 const fillerWords = new Set(['game', 'games', 'play', 'online', 'free']);

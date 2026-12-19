@@ -1,4 +1,5 @@
-import { ApiError, type Library } from '@wgp/api-contract';
+import type { Library } from '@wgp/api-contract';
+import { ApiError } from '@wgp/api-contract/api-error';
 import { forgetSignedIn } from './account';
 import { browserApi } from './browser-api';
 import { deviceStorage } from './device-list';
@@ -13,7 +14,7 @@ export function mirrorLibrary(
 
 export async function refreshLibrary(signal?: AbortSignal): Promise<Library> {
   try {
-    const library = await browserApi(signal).getLibrary();
+    const library = await (await browserApi(signal)).getLibrary();
     mirrorLibrary(deviceStorage(), library);
     return library;
   } catch (error) {

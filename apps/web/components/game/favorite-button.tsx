@@ -1,7 +1,7 @@
 'use client';
 
-import { ApiError } from '@wgp/api-contract';
-import { useEffect, useState } from 'react';
+import { ApiError } from '@wgp/api-contract/api-error';
+import { type ReactNode, useEffect, useState } from 'react';
 import { forgetSignedIn } from '../../lib/account';
 import { browserApi } from '../../lib/browser-api';
 import { deviceStorage } from '../../lib/device-list';
@@ -9,10 +9,9 @@ import { rememberPendingFavorite } from '../../lib/favorites';
 import { useSignedIn } from '../../lib/use-signed-in';
 import { useSignInSheet } from '../account/use-sign-in-sheet';
 import { Button } from '../ui/button';
-import { Icon } from '../ui/icon';
 import { notSaved, StatusBubble } from '../ui/status-bubble';
 
-export function FavoriteButton({ slug }: { slug: string }) {
+export function FavoriteButton({ slug, icon }: { slug: string; icon: ReactNode }) {
   const signedIn = useSignedIn();
   const [saved, setSaved] = useState<{ slug: string; on: boolean }>();
   const [failed, setFailed] = useState(false);
@@ -23,8 +22,14 @@ export function FavoriteButton({ slug }: { slug: string }) {
     if (!signedIn) return;
     const controller = new AbortController();
     browserApi(controller.signal)
-      .getLibrary()
-      .then(({ favorites }) => setSaved({ slug, on: favorites.some((game) => game.slug === slug) }))
+      .then((api) => api.getLibrary())
+      .then(({ favorites }) =>
+        setSaved((pressed) =>
+          pressed?.slug === slug
+            ? pressed
+            : { slug, on: favorites.some((game) => game.slug === slug) },
+        ),
+      )
       .catch(() => undefined);
     return () => controller.abort();
   }, [signedIn, slug]);
@@ -45,8 +50,9 @@ export function FavoriteButton({ slug }: { slug: string }) {
     setFailed(false);
     setSaved({ slug, on: !on });
     try {
-      if (on) await browserApi().removeFavorite(slug);
-      else await browserApi().addFavorite(slug);
+      const api = await browserApi();
+      if (on) await api.removeFavorite(slug);
+      else await api.addFavorite(slug);
     } catch (error) {
       setSaved({ slug, on });
       if (error instanceof ApiError && error.code === 'NOT_SIGNED_IN') {
@@ -66,7 +72,7 @@ export function FavoriteButton({ slug }: { slug: string }) {
         aria-pressed={on}
         onClick={() => void toggle()}
       >
-        <Icon name="heart" size={20} className={on ? 'fill-tomato text-tomato' : undefined} />
+        {icon}
       </Button>
       <StatusBubble text={failed ? notSaved : ''} />
       {signIn.sheet}

@@ -1,7 +1,7 @@
 'use client';
 
-import dynamic from 'next/dynamic';
+import { lazyComponent } from '../../lib/lazy-component';
 
-export const LazyServerError = dynamic(() =>
+export const LazyServerError = lazyComponent(() =>
   import('./server-error').then(({ ServerError }) => ServerError),
 );

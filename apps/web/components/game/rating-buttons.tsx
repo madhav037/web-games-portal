@@ -1,7 +1,8 @@
 'use client';
 
-import { ApiError, type RatingValue } from '@wgp/api-contract';
-import { useEffect, useState } from 'react';
+import type { RatingValue } from '@wgp/api-contract';
+import { ApiError } from '@wgp/api-contract/api-error';
+import { type ReactNode, useEffect, useState } from 'react';
 import { forgetSignedIn } from '../../lib/account';
 import { browserApi } from '../../lib/browser-api';
 import { deviceStorage } from '../../lib/device-list';
@@ -16,20 +17,20 @@ import { useDeviceList } from '../../lib/use-device-list';
 import { useSignedIn } from '../../lib/use-signed-in';
 import { useSignInSheet } from '../account/use-sign-in-sheet';
 import { Button } from '../ui/button';
-import { Icon } from '../ui/icon';
 import { notSaved, StatusBubble } from '../ui/status-bubble';
-
-const choices = [
-  { value: 1, label: 'Like', icon: 'like' },
-  { value: -1, label: 'Dislike', icon: 'dislike' },
-] as const;
 
 interface Props {
   slug: string;
   likedPercent: number | null;
+  likeIcon: ReactNode;
+  dislikeIcon: ReactNode;
 }
 
-export function RatingButtons({ slug, likedPercent }: Props) {
+export function RatingButtons({ slug, likedPercent, likeIcon, dislikeIcon }: Props) {
+  const choices = [
+    { value: 1, label: 'Like', icon: likeIcon },
+    { value: -1, label: 'Dislike', icon: dislikeIcon },
+  ] as const;
   const signedIn = useSignedIn();
   const [own, setOwn] = useState<{ slug: string; value: RatingValue | null }>();
   const [failed, setFailed] = useState(false);
@@ -43,8 +44,12 @@ export function RatingButtons({ slug, likedPercent }: Props) {
     if (!signedIn) return;
     const controller = new AbortController();
     browserApi(controller.signal)
-      .getOwnRatings([slug])
-      .then((ratings) => setOwn({ slug, value: ratings[0]?.value ?? null }))
+      .then((api) => api.getOwnRatings([slug]))
+      .then((ratings) =>
+        setOwn((pressed) =>
+          pressed?.slug === slug ? pressed : { slug, value: ratings[0]?.value ?? null },
+        ),
+      )
       .catch(() => undefined);
     return () => controller.abort();
   }, [signedIn, slug]);
@@ -69,8 +74,9 @@ export function RatingButtons({ slug, likedPercent }: Props) {
     setFailed(false);
     setOwn({ slug, value: next });
     try {
-      if (next === null) await browserApi().unrateGame(slug);
-      else await browserApi().rateGame(slug, next);
+      const api = await browserApi();
+      if (next === null) await api.unrateGame(slug);
+      else await api.rateGame(slug, next);
     } catch (error) {
       setOwn({ slug, value: current });
       if (error instanceof ApiError && error.code === 'NOT_SIGNED_IN') {
@@ -92,11 +98,7 @@ export function RatingButtons({ slug, likedPercent }: Props) {
             aria-pressed={current === value}
             onClick={() => void press(value)}
           >
-            <Icon
-              name={icon}
-              size={20}
-              className={current === value ? 'fill-current' : undefined}
-            />
+            {icon}
             {label}
           </Button>
         ))}

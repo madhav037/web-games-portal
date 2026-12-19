@@ -4,6 +4,7 @@ import { listChallengeLinesOrNone, listReportReasonsOrNone } from '../../lib/gam
 import { devicesOf } from '../../lib/plays-on';
 import { Chip } from '../ui/chip';
 import { ClampedText } from '../ui/clamped-text';
+import { Icon } from '../ui/icon';
 import { RatingButtons } from './rating-buttons';
 import { ReportProblem } from './report-problem';
 import { PlayWithMeButton } from './share-button';
@@ -33,15 +34,36 @@ export async function GameHeading({ game }: { game: GameDetail }) {
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <RatingButtons slug={game.slug} likedPercent={game.likedPercent} />
-        <PlayWithMeButton title={game.title} slug={game.slug} lines={lines} />
+        <RatingButtons
+          slug={game.slug}
+          likedPercent={game.likedPercent}
+          likeIcon={<Icon name="like" size={20} className="in-aria-pressed:fill-current" />}
+          dislikeIcon={<Icon name="dislike" size={20} className="in-aria-pressed:fill-current" />}
+        />
+        <PlayWithMeButton
+          title={game.title}
+          slug={game.slug}
+          lines={lines}
+          icon={<Icon name="friends" size={20} />}
+          doneIcon={<Icon name="check" size={20} />}
+          moreIcon={<Icon name="chevron" size={20} />}
+          pickedIcon={<Icon name="check" size={20} className="invisible in-aria-pressed:visible" />}
+        />
       </div>
     </div>
   );
 }
 
 export async function ReportControl({ picks }: { picks: SimilarGame[] }) {
-  return <ReportProblem reasons={await listReportReasonsOrNone()} picks={picks} />;
+  return (
+    <ReportProblem
+      reasons={await listReportReasonsOrNone()}
+      picks={picks}
+      icon={<Icon name="report" size={20} />}
+      reasonIcon={<Icon name="chevron" size={20} className="shrink-0 -rotate-90" />}
+      thanksIcon={<Icon name="check" size={24} className="shrink-0 text-safe" />}
+    />
+  );
 }
 
 const screens = { landscape: 'Landscape', portrait: 'Portrait', both: 'Any way up' } as const;

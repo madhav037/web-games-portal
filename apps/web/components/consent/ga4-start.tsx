@@ -6,12 +6,14 @@ import { isAdminPath } from '../../lib/admin-path';
 import { whenLoadedAndIdle } from '../../lib/after-load';
 import { consentChangeEvent, readConsent } from '../../lib/consent';
 import { deviceStorage } from '../../lib/device-list';
-import { ga4MeasurementId, sendGa4PageView, startGa4, stopGa4 } from '../../lib/ga4';
+import { ga4MeasurementId, stopGa4 } from '../../lib/ga4';
+
+type Ga4Tag = typeof import('../../lib/ga4-tag');
 
 export function Ga4Start() {
   const path = usePathname();
   const admin = isAdminPath(path);
-  const [started, setStarted] = useState(false);
+  const [tag, setTag] = useState<Ga4Tag>();
 
   useEffect(() => {
     const id = ga4MeasurementId;
@@ -22,8 +24,13 @@ export function Ga4Start() {
       if (granted()) {
         whenLoadedAndIdle(() => {
           if (leftForAdmin || !granted()) return;
-          startGa4(id);
-          setStarted(true);
+          import('../../lib/ga4-tag')
+            .then((loaded) => {
+              if (leftForAdmin || !granted()) return;
+              loaded.startGa4(id);
+              setTag(loaded);
+            })
+            .catch((error: unknown) => console.warn('Google Analytics did not load', error));
         });
       } else {
         stopGa4(id);
@@ -38,8 +45,8 @@ export function Ga4Start() {
   }, [admin]);
 
   useEffect(() => {
-    if (started && !admin) return sendGa4PageView(path);
-  }, [started, admin, path]);
+    if (tag && !admin) return tag.sendGa4PageView(path);
+  }, [tag, admin, path]);
 
   return null;
 }
