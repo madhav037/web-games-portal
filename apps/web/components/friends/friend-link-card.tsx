@@ -52,12 +52,12 @@ export function FriendLinkCard({ code }: { code: string }) {
   const [accepting, setAccepting] = useState(false);
 
   const fail = useCallback((error: unknown) => {
-    const code = errorCode(error);
-    if (code === 'NOT_SIGNED_IN') {
+    const answer = errorCode(error);
+    if (answer === 'NOT_SIGNED_IN') {
       forgetSignedIn(deviceStorage());
       return setView({ name: 'guest' });
     }
-    setView(code === 'FRIEND_LINK_NOT_FOUND' ? { name: 'gone' } : { name: 'failed' });
+    setView(answer === 'FRIEND_LINK_NOT_FOUND' ? { name: 'gone' } : { name: 'failed' });
   }, []);
 
   useEffect(() => {

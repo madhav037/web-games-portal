@@ -142,7 +142,7 @@ function FriendsBody({ view, onAdd }: { view: View; onAdd: () => void }) {
     return (
       <Card className="justify-items-center text-center">
         <h2 className="text-display-sm">No friends here yet</h2>
-        <p className="max-w-[38ch] text-soft">
+        <p className="text-soft">
           Send a friend link to someone you play with. Only the person you send it to can use it,
           and nobody can find you by searching.
         </p>
