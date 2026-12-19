@@ -2,6 +2,7 @@ import {
   ArrowLeft,
   Check,
   ChevronDown,
+  Ellipsis,
   ExternalLink,
   Flag,
   Heart,
@@ -22,6 +23,7 @@ import {
   ThumbsDown,
   ThumbsUp,
   Trash2,
+  UserMinus,
   Users,
   X,
 } from 'lucide-react';
@@ -53,6 +55,8 @@ const glyphs = {
   phone: Smartphone,
   star: Star,
   friends: Users,
+  more: Ellipsis,
+  unfriend: UserMinus,
 };
 
 export type IconName = keyof typeof glyphs;

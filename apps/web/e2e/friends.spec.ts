@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { type Browser, expect, type Page, test, type TestInfo } from '@playwright/test';
 import { friendsMarker } from '../components/friends/friends-marker';
 import { blockGameHosts } from './block-game-hosts';
+import { runSql } from './run-sql';
 import {
   signInByEmailLink,
   signInFromHeader,
@@ -54,6 +55,34 @@ async function makeFriendLink(page: Page, chatName: string): Promise<string> {
   return path;
 }
 
+async function linkFromScreen(page: Page): Promise<string> {
+  await page.getByRole('button', { name: 'Add a friend' }).first().click();
+  const sheet = page.getByRole('dialog', { name: 'Your friend link' });
+  await expect(sheet.getByText(friendLinkUrl)).toBeVisible();
+  const path = friendLinkUrl.exec((await sheet.textContent()) ?? '')?.[1] ?? '';
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  return path;
+}
+
+async function befriended(page: Page, friend: Page, senderName: string, friendName: string) {
+  const link = await makeFriendLink(page, senderName);
+  await friend.goto(link);
+  await friend.getByRole('button', { name: 'Accept' }).click();
+  await nameInSheet(friend, friendName, 'Save and accept');
+  await expect(
+    friend.getByRole('heading', { level: 1, name: `You and ${senderName} are friends` }),
+  ).toBeVisible();
+}
+
+const linkHeading = (page: Page, name: string) => page.getByRole('heading', { level: 1, name });
+
+const uniqueName = (prefix: string) => `${prefix}${Date.now().toString(36).slice(-6)}`;
+
+async function expectNoFriends(page: Page) {
+  await page.goto('/friends');
+  await expect(page.getByRole('heading', { name: 'No friends here yet' })).toBeVisible();
+}
+
 async function expectOnlyFriend(page: Page, chatName: string) {
   const list = page.getByRole('list', { name: 'Your friends' });
   await expect(list.getByRole('listitem')).toHaveCount(1);
@@ -90,6 +119,154 @@ test('two Accounts: A makes a Friend link, B opens it and accepts, and both see 
   await expect(
     friend.getByRole('heading', { level: 1, name: 'This link no longer works' }),
   ).toBeVisible();
+});
+
+test('B declines A’s link: B sees Declined, the link stops working and neither lists the other', async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  await signedIn(page, request, 'decline-a');
+  const link = await makeFriendLink(page, 'Mia');
+  await expect(page.getByRole('list', { name: 'Links waiting to be opened' })).toBeVisible();
+  const friend = await newPlayer(browser, testInfo);
+  await signedIn(friend, request, 'decline-b');
+
+  await friend.goto(link);
+  await friend.getByRole('button', { name: 'Decline' }).click();
+
+  await expect(linkHeading(friend, 'Declined')).toBeVisible();
+  await expect(friend.getByText("Mia isn't told.")).toBeVisible();
+  await expectNoFriends(friend);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'No friends here yet' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Links waiting to be opened' })).toBeHidden();
+  await friend.goto(link);
+  await expect(linkHeading(friend, 'This link no longer works')).toBeVisible();
+  await expect(friend.getByRole('link', { name: 'Add a friend' })).toBeVisible();
+});
+
+test('A cancels an open link on /friends and B then sees "This link no longer works"', async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  await signedIn(page, request, 'cancel-a');
+  const link = await makeFriendLink(page, 'Mia');
+  const code = link.slice('/f/'.length);
+  const open = page.getByRole('list', { name: 'Links waiting to be opened' });
+  await expect(open.getByRole('listitem')).toHaveCount(1);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  await open.getByRole('button', { name: `Cancel link ${code}` }).click();
+
+  await expect(open).toBeHidden();
+  const friend = await newPlayer(browser, testInfo);
+  await signedIn(friend, request, 'cancel-b');
+  await friend.goto(link);
+  await expect(linkHeading(friend, 'This link no longer works')).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'No friends here yet' })).toBeVisible();
+  await expect(open).toBeHidden();
+});
+
+test('A removes B through the options menu, and B no longer lists A after a reload', async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  await signedIn(page, request, 'remove-a');
+  const friend = await newPlayer(browser, testInfo);
+  await signedIn(friend, request, 'remove-b');
+  await befriended(page, friend, 'Mia', 'Leo');
+  await friend.goto('/friends');
+  await expectOnlyFriend(friend, 'Mia');
+  await page.reload();
+  await expectOnlyFriend(page, 'Leo');
+
+  const options = page.getByRole('button', { name: 'Options for Leo' });
+  await options.click();
+  const remove = page.getByRole('menuitem', { name: 'Remove Leo' });
+  await expect(remove).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(remove).toBeHidden();
+  await expect(options).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  const confirm = page.getByRole('group', { name: 'Remove Leo' });
+  await expect(confirm).toContainText("You'll both leave each other's list.");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await confirm.getByRole('button', { name: 'Remove' }).click();
+
+  await expect(page.getByRole('heading', { name: 'No friends here yet' })).toBeVisible();
+  await friend.reload();
+  await expect(friend.getByRole('heading', { name: 'No friends here yet' })).toBeVisible();
+});
+
+test('the link page says "This is your link" to its sender and "already friends" to a Friend', async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  await signedIn(page, request, 'states-a');
+  const friend = await newPlayer(browser, testInfo);
+  await signedIn(friend, request, 'states-b');
+  await befriended(page, friend, 'Mia', 'Leo');
+  await page.goto('/friends');
+  const second = await linkFromScreen(page);
+
+  await page.goto(second);
+  await expect(linkHeading(page, 'This is your link')).toBeVisible();
+  await expect(page.getByText('You can cancel it on your Friends screen.')).toBeVisible();
+  await friend.goto(second);
+  await expect(linkHeading(friend, "You're already friends with Mia")).toBeVisible();
+  await expect(friend.getByRole('link', { name: 'Open Friends' })).toBeVisible();
+});
+
+test('accepting when one side has 200 Friends shows "Friends list full", and Decline still works', async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  const fullName = uniqueName('Full');
+  await signedIn(page, request, 'limit-a');
+  const link = await makeFriendLink(page, 'Mia');
+  const friend = await newPlayer(browser, testInfo);
+  await signedIn(friend, request, 'limit-b');
+  await makeFriendLink(friend, fullName);
+  runSql(`WITH me AS (SELECT id FROM users WHERE chat_name = '${fullName}'),
+    pals AS (INSERT INTO users (adult_confirmed_at, updated_at, chat_name)
+      SELECT now(), now(), 'Pal ' || n FROM generate_series(1, 200) AS n RETURNING id)
+    INSERT INTO friendships (user_a_id, user_b_id)
+      SELECT LEAST(me.id, pals.id), GREATEST(me.id, pals.id) FROM me, pals`);
+
+  await friend.goto(link);
+  await friend.getByRole('button', { name: 'Accept' }).click();
+
+  await expect(linkHeading(friend, 'Friends list full')).toBeVisible();
+  await expect(friend.getByText('You or Mia already have 200 friends')).toBeVisible();
+  await friend.getByRole('button', { name: 'Decline' }).click();
+  await expect(linkHeading(friend, 'Declined')).toBeVisible();
+});
+
+test('reading Friend links too fast shows "Slow down"', async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  await signedIn(page, request, 'slow-a');
+  const link = await makeFriendLink(page, 'Mia');
+  const friend = await newPlayer(browser, testInfo);
+  await signedIn(friend, request, 'slow-b');
+  const api = `/v1/friend-links/${link.slice('/f/'.length)}`;
+  for (let read = 1; read <= 60; read += 1) {
+    expect((await friend.request.get(api)).status()).toBe(200);
+  }
+
+  await friend.goto(link);
+
+  await expect(linkHeading(friend, 'Slow down')).toBeVisible();
+  await expect(friend.getByRole('link', { name: 'Back to games' })).toBeVisible();
 });
 
 test('a Guest opening a Friend link signs in and comes back to the request', async ({

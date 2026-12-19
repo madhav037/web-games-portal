@@ -15,20 +15,18 @@ import { ChatNameSheet } from './chat-name-sheet';
 import { FriendDisc } from './friend-disc';
 import { friendsMarker } from './friends-marker';
 import { FriendsSignIn } from './friends-sign-in';
+import { untilDate } from './until-date';
 
 type View =
   | { name: 'loading' }
   | { name: 'guest' }
   | { name: 'gone' }
   | { name: 'failed' }
+  | { name: 'slow' }
   | { name: 'request'; link: FriendLink }
-  | { name: 'accepted'; chatName: string };
-
-const untilDate = new Intl.DateTimeFormat('en-GB', {
-  weekday: 'short',
-  day: 'numeric',
-  month: 'short',
-});
+  | { name: 'limit'; link: FriendLink }
+  | { name: 'accepted'; chatName: string }
+  | { name: 'declined'; chatName: string };
 
 const errorCode = (error: unknown) => (error instanceof ApiError ? error.code : undefined);
 
@@ -49,7 +47,7 @@ export function FriendLinkCard({ code }: { code: string }) {
   const signedIn = useSignedIn();
   const [view, setView] = useState<View>({ name: 'loading' });
   const [naming, setNaming] = useState(false);
-  const [accepting, setAccepting] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   const fail = useCallback((error: unknown) => {
     const answer = errorCode(error);
@@ -57,7 +55,8 @@ export function FriendLinkCard({ code }: { code: string }) {
       forgetSignedIn(deviceStorage());
       return setView({ name: 'guest' });
     }
-    setView(answer === 'FRIEND_LINK_NOT_FOUND' ? { name: 'gone' } : { name: 'failed' });
+    if (answer === 'FRIEND_LINK_NOT_FOUND') return setView({ name: 'gone' });
+    setView(answer === 'RATE_LIMITED' ? { name: 'slow' } : { name: 'failed' });
   }, []);
 
   useEffect(() => {
@@ -72,22 +71,41 @@ export function FriendLinkCard({ code }: { code: string }) {
     return () => controller.abort();
   }, [signedIn, code, fail]);
 
-  const accept = async () => {
-    setAccepting(true);
+  const answer = async (send: () => Promise<View>, link: FriendLink) => {
+    setBusy(true);
     try {
-      const { chatName } = await friendsApi().acceptFriendLink(code);
-      setView({ name: 'accepted', chatName });
+      setView(await send());
     } catch (error) {
-      if (errorCode(error) === 'CHAT_NAME_REQUIRED') setNaming(true);
+      const code = errorCode(error);
+      if (code === 'CHAT_NAME_REQUIRED') setNaming(true);
+      else if (code === 'FRIEND_LIMIT_REACHED') setView({ name: 'limit', link });
       else fail(error);
     } finally {
-      setAccepting(false);
+      setBusy(false);
     }
   };
 
+  const accept = (link: FriendLink) =>
+    answer(async () => {
+      const { chatName } = await friendsApi().acceptFriendLink(code);
+      return { name: 'accepted', chatName };
+    }, link);
+
+  const decline = (link: FriendLink) =>
+    answer(async () => {
+      await friendsApi().declineFriendLink(code);
+      return { name: 'declined', chatName: link.fromChatName };
+    }, link);
+
   return (
     <div data-friends={friendsMarker}>
-      <LinkView view={view} code={code} accepting={accepting} onAccept={() => void accept()} />
+      <LinkView
+        view={view}
+        code={code}
+        busy={busy}
+        onAccept={(link) => void accept(link)}
+        onDecline={(link) => void decline(link)}
+      />
       {naming && view.name === 'request' ? (
         <ChatNameSheet
           hint={`${view.link.fromChatName} will see this name, never your email. You can change it later.`}
@@ -95,7 +113,7 @@ export function FriendLinkCard({ code }: { code: string }) {
           onClose={() => setNaming(false)}
           onSaved={() => {
             setNaming(false);
-            void accept();
+            void accept(view.link);
           }}
         />
       ) : null}
@@ -106,13 +124,15 @@ export function FriendLinkCard({ code }: { code: string }) {
 function LinkView({
   view,
   code,
-  accepting,
+  busy,
   onAccept,
+  onDecline,
 }: {
   view: View;
   code: string;
-  accepting: boolean;
-  onAccept: () => void;
+  busy: boolean;
+  onAccept: (link: FriendLink) => void;
+  onDecline: (link: FriendLink) => void;
 }) {
   if (view.name === 'loading') {
     return (
@@ -157,6 +177,45 @@ function LinkView({
       </Answer>
     );
   }
+  if (view.name === 'slow') {
+    return (
+      <Answer title="Slow down">
+        <p role="alert" className="text-soft">
+          That&apos;s a lot of friend links in a short time. Wait a while, then open this link
+          again.
+        </p>
+        <Actions>{backToGames}</Actions>
+      </Answer>
+    );
+  }
+  if (view.name === 'declined') {
+    return (
+      <Answer title="Declined">
+        <p className="text-soft">
+          This link doesn&apos;t work any more. {view.chatName} isn&apos;t told.
+        </p>
+        <Actions>{backToGames}</Actions>
+      </Answer>
+    );
+  }
+  if (view.name === 'limit') {
+    const { fromChatName, expiresAt } = view.link;
+    return (
+      <Answer title="Friends list full" chatName={fromChatName}>
+        <p className="text-soft">
+          You or {fromChatName} already have 200 friends, the most an account can have. Remove
+          someone on your Friends screen, then open this link again. It works until{' '}
+          {untilDate.format(new Date(expiresAt))}.
+        </p>
+        <Actions>
+          {openFriends}
+          <Button variant="outline" onClick={() => onDecline(view.link)} disabled={busy}>
+            Decline
+          </Button>
+        </Actions>
+      </Answer>
+    );
+  }
   if (view.name === 'accepted') {
     return (
       <Answer title={`You and ${view.chatName} are friends`} chatName={view.chatName}>
@@ -175,7 +234,8 @@ function LinkView({
     return (
       <Answer title="This is your link">
         <p className="text-soft">
-          Send it to one friend. It works once, until {untilDate.format(new Date(expiresAt))}.
+          Send it to one friend. It works once, until {untilDate.format(new Date(expiresAt))}. You
+          can cancel it on your Friends screen.
         </p>
         <Actions>{openFriends}</Actions>
       </Answer>
@@ -195,12 +255,12 @@ function LinkView({
         Friends see each other&apos;s chat name, never an email. Either of you can remove the other.
       </p>
       <Actions>
-        <Button variant="ink" onClick={onAccept} disabled={accepting}>
+        <Button variant="ink" onClick={() => onAccept(view.link)} disabled={busy}>
           <Icon name="check" size={20} />
           Accept
         </Button>
-        <Button variant="outline" href="/">
-          Not now
+        <Button variant="outline" onClick={() => onDecline(view.link)} disabled={busy}>
+          Decline
         </Button>
       </Actions>
     </Answer>

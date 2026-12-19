@@ -1,7 +1,7 @@
 'use client';
 
 import { ApiError } from '@wgp/api-contract/api-error';
-import type { Friend } from '@wgp/api-contract/friends';
+import type { CreatedFriendLink, Friend } from '@wgp/api-contract/friends';
 import { useCallback, useEffect, useState } from 'react';
 import { forgetSignedIn } from '../../lib/account';
 import { deviceStorage } from '../../lib/device-list';
@@ -15,20 +15,24 @@ import { Card } from '../ui/card';
 import { Icon } from '../ui/icon';
 import { Sheet } from '../ui/sheet';
 import { ChatNameSheet } from './chat-name-sheet';
-import { FriendDisc } from './friend-disc';
+import { FriendRow } from './friend-row';
 import { friendsMarker } from './friends-marker';
 import { FriendsSignIn } from './friends-sign-in';
+import { untilDate } from './until-date';
 
 type View =
   | { name: 'loading' }
   | { name: 'guest' }
   | { name: 'failed' }
-  | { name: 'list'; friends: Friend[] };
+  | { name: 'list'; friends: Friend[]; links: CreatedFriendLink[] };
 
 type Opened = { name: 'chat-name' } | { name: 'link'; url: string; shared: ShareState } | null;
 
 const isNotSignedIn = (error: unknown) =>
   error instanceof ApiError && error.code === 'NOT_SIGNED_IN';
+
+const isRateLimited = (error: unknown) =>
+  error instanceof ApiError && error.code === 'RATE_LIMITED';
 
 export function FriendsScreen() {
   const signedIn = useSignedIn();
@@ -36,6 +40,7 @@ export function FriendsScreen() {
   const [opened, setOpened] = useState<Opened>(null);
   const [making, setMaking] = useState(false);
   const [failure, setFailure] = useState<string>();
+  const [busy, setBusy] = useState(false);
 
   const toGuest = useCallback(() => {
     forgetSignedIn(deviceStorage());
@@ -45,9 +50,9 @@ export function FriendsScreen() {
   useEffect(() => {
     if (!signedIn) return setView({ name: 'guest' });
     const controller = new AbortController();
-    friendsApi(controller.signal)
-      .listFriends()
-      .then(({ friends }) => setView({ name: 'list', friends }))
+    const api = friendsApi(controller.signal);
+    Promise.all([api.listFriends(), api.listOpenFriendLinks()])
+      .then(([{ friends }, links]) => setView({ name: 'list', friends, links }))
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
         if (isNotSignedIn(error)) return toGuest();
@@ -60,7 +65,11 @@ export function FriendsScreen() {
     setMaking(true);
     setFailure(undefined);
     try {
-      const { url } = await friendsApi().createFriendLink();
+      const link = await friendsApi().createFriendLink();
+      const { url } = link;
+      setView((current) =>
+        current.name === 'list' ? { ...current, links: [link, ...current.links] } : current,
+      );
       const shared = await shareOrCopy({
         title: `${siteName} friend link`,
         text: `Be my friend on ${siteName}`,
@@ -72,6 +81,8 @@ export function FriendsScreen() {
         setOpened({ name: 'chat-name' });
       } else if (isNotSignedIn(error)) {
         toGuest();
+      } else if (isRateLimited(error)) {
+        setFailure("Slow down: that's 20 friend links today. Try again tomorrow.");
       } else {
         setFailure("Couldn't make a link, try again.");
       }
@@ -79,6 +90,36 @@ export function FriendsScreen() {
       setMaking(false);
     }
   };
+
+  const act = async (action: () => Promise<void>, failed: string) => {
+    setBusy(true);
+    setFailure(undefined);
+    try {
+      await action();
+    } catch (error) {
+      if (isNotSignedIn(error)) toGuest();
+      else setFailure(isRateLimited(error) ? 'Slow down: try again in a while.' : failed);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const updateList = (change: (list: Extract<View, { name: 'list' }>) => Partial<typeof list>) =>
+    setView((current) => (current.name === 'list' ? { ...current, ...change(current) } : current));
+
+  const remove = (friend: Friend) =>
+    act(async () => {
+      await friendsApi().removeFriend(friend.friendId);
+      updateList(({ friends }) => ({
+        friends: friends.filter(({ friendId }) => friendId !== friend.friendId),
+      }));
+    }, `Couldn't remove ${friend.chatName}, try again.`);
+
+  const cancel = (code: string) =>
+    act(async () => {
+      await friendsApi().cancelFriendLink(code);
+      updateList(({ links }) => ({ links: links.filter((link) => link.code !== code) }));
+    }, "Couldn't cancel the link, try again.");
 
   return (
     <div data-friends={friendsMarker} className="grid gap-3.5">
@@ -95,7 +136,15 @@ export function FriendsScreen() {
           ) : null}
         </div>
       ) : null}
-      <FriendsBody view={view} onAdd={() => void makeLink()} />
+      <FriendsBody
+        view={view}
+        busy={busy}
+        onAdd={() => void makeLink()}
+        onRemove={(friend) => void remove(friend)}
+      />
+      {view.name === 'list' && view.links.length > 0 ? (
+        <OpenLinks links={view.links} busy={busy} onCancel={(code) => void cancel(code)} />
+      ) : null}
       {opened?.name === 'chat-name' ? (
         <ChatNameSheet
           hint="Friends see this name, never your email. You can change it later."
@@ -114,7 +163,17 @@ export function FriendsScreen() {
   );
 }
 
-function FriendsBody({ view, onAdd }: { view: View; onAdd: () => void }) {
+function FriendsBody({
+  view,
+  busy,
+  onAdd,
+  onRemove,
+}: {
+  view: View;
+  busy: boolean;
+  onAdd: () => void;
+  onRemove: (friend: Friend) => void;
+}) {
   if (view.name === 'loading') {
     return (
       <div aria-busy="true" className="h-24 rounded-lg bg-skeleton motion-safe:animate-skeleton" />
@@ -157,9 +216,48 @@ function FriendsBody({ view, onAdd }: { view: View; onAdd: () => void }) {
     <Card>
       <ul aria-label="Your friends" className="grid gap-3">
         {view.friends.map((friend) => (
-          <li key={friend.friendId} className="flex items-center gap-3">
-            <FriendDisc chatName={friend.chatName} />
-            <span className="min-w-0 font-extrabold break-words">{friend.chatName}</span>
+          <FriendRow
+            key={friend.friendId}
+            friend={friend}
+            busy={busy}
+            onRemove={() => onRemove(friend)}
+          />
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+function OpenLinks({
+  links,
+  busy,
+  onCancel,
+}: {
+  links: CreatedFriendLink[];
+  busy: boolean;
+  onCancel: (code: string) => void;
+}) {
+  return (
+    <Card>
+      <h2 id="open-links-title" className="text-display-sm">
+        Links waiting to be opened
+      </h2>
+      <p className="text-sm text-soft">
+        Cancel one you sent to the wrong chat; it stops working at once.
+      </p>
+      <ul aria-labelledby="open-links-title" className="grid gap-2">
+        {links.map(({ code, url, expiresAt }) => (
+          <li key={code} className="flex items-center gap-3">
+            <span className="grid min-w-0 flex-1">
+              <span className="truncate font-bold">{url.replace(/^https?:\/\//, '')}</span>
+              <span className="text-sm text-soft">
+                Works until {untilDate.format(new Date(expiresAt))}
+              </span>
+            </span>
+            <Button variant="outline" size="sm" disabled={busy} onClick={() => onCancel(code)}>
+              Cancel
+              <span className="sr-only"> link {code}</span>
+            </Button>
           </li>
         ))}
       </ul>

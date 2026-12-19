@@ -1,4 +1,5 @@
 import { ApiProperty, ApiSchema } from '@nestjs/swagger';
+import { IsUUID } from 'class-validator';
 
 @ApiSchema({ name: 'CreatedFriendLink' })
 export class CreatedFriendLinkDto {
@@ -82,4 +83,16 @@ export class AcceptedFriendLinkResponse {
 export class FriendListResponse {
   @ApiProperty()
   data!: FriendListDto;
+}
+
+@ApiSchema({ name: 'OpenFriendLinksResponse' })
+export class OpenFriendLinksResponse {
+  @ApiProperty({ type: [CreatedFriendLinkDto], description: 'Open Friend links, newest first' })
+  data!: CreatedFriendLinkDto[];
+}
+
+export class FriendParams {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID('all')
+  friendId!: string;
 }

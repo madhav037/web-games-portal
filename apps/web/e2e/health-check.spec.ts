@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, type APIRequestContext, type Page, test } from '@playwright/test';
 import { blockGameHosts } from './block-game-hosts';
+import { runSql } from './run-sql';
 import { apiBaseUrl, fakeGamepixUrl, fakePlaygamaUrl } from './site';
 
 test.beforeEach(blockGameHosts);
@@ -44,11 +45,8 @@ function workerLogLinesWith(text: string) {
 }
 
 function ageLastCheck(slug: string) {
-  execFileSync('pnpm', ['--filter', '@wgp/db', 'exec', 'prisma', 'db', 'execute', '--stdin'], {
-    input: `UPDATE game_health_checks SET checked_at = now() - interval '16 minutes'
-      WHERE game_id = (SELECT id FROM games WHERE slug = '${slug}')`,
-    stdio: ['pipe', 'inherit', 'inherit'],
-  });
+  runSql(`UPDATE game_health_checks SET checked_at = now() - interval '16 minutes'
+      WHERE game_id = (SELECT id FROM games WHERE slug = '${slug}')`);
 }
 
 const safetyStops = () => workerLogLinesWith('safety-stop');

@@ -15,6 +15,7 @@ import { useDeviceList } from '../../lib/use-device-list';
 import { useSignedIn } from '../../lib/use-signed-in';
 import { useSignInSheet } from '../account/use-sign-in-sheet';
 import { Button } from '../ui/button';
+import { InlineConfirm } from '../ui/inline-confirm';
 import { ChatNameForm } from './chat-name-form';
 import { ChatSurface } from './chat-surface';
 import { InviteSheet } from './invite-sheet';
@@ -482,29 +483,16 @@ function MemberList({
               ) : null}
             </span>
             {confirming === member.memberId ? (
-              <div
-                role="group"
-                aria-label={`Remove ${member.chatName}`}
-                className="grid gap-2 rounded-md bg-skeleton p-3 text-sm font-bold"
+              <InlineConfirm
+                label={`Remove ${member.chatName}`}
+                confirmLabel={`Remove ${member.chatName}`}
+                busy={busy}
+                onConfirm={() => void remove(member.memberId)}
+                onCancel={() => setConfirming(undefined)}
               >
-                <p>
-                  Remove {member.chatName} from this room? They can&apos;t come back through this
-                  link.
-                </p>
-                <span className="flex flex-wrap gap-2">
-                  <Button
-                    variant="ink"
-                    size="sm"
-                    disabled={busy}
-                    onClick={() => void remove(member.memberId)}
-                  >
-                    Remove {member.chatName}
-                  </Button>
-                  <Button variant="outline" size="sm" onClick={() => setConfirming(undefined)}>
-                    Cancel
-                  </Button>
-                </span>
-              </div>
+                Remove {member.chatName} from this room? They can&apos;t come back through this
+                link.
+              </InlineConfirm>
             ) : null}
           </li>
         ))}

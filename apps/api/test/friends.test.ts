@@ -74,6 +74,47 @@ describe('Friends over HTTP', () => {
   const accept = (cookie: string | undefined, code: string) =>
     call('POST', `/v1/friend-links/${code}/accept`, cookie);
 
+  const decline = (cookie: string | undefined, code: string) =>
+    call('POST', `/v1/friend-links/${code}/decline`, cookie);
+
+  const cancel = (cookie: string | undefined, code: string) =>
+    call('DELETE', `/v1/me/friend-links/${code}`, cookie);
+
+  const removeFriend = (cookie: string | undefined, friendId: string) =>
+    call('DELETE', `/v1/me/friends/${friendId}`, cookie);
+
+  async function openLinks(cookie: string): Promise<FriendLink[]> {
+    const response = await call('GET', '/v1/me/friend-links', cookie);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    return ((await response.json()) as { data: FriendLink[] }).data;
+  }
+
+  async function befriend(sender: string, receiver: string): Promise<Friend> {
+    const response = await accept(receiver, (await makeLink(sender)).code);
+    expect(response.status).toBe(200);
+    return ((await response.json()) as { data: { friend: Friend } }).data.friend;
+  }
+
+  const newestIdNamed = async (chatName: string) =>
+    (await prisma.user.findFirstOrThrow({ where: { chatName }, orderBy: { createdAt: 'desc' } }))
+      .id;
+
+  async function giveFriends(userId: string, count: number) {
+    const others = await prisma.user.createManyAndReturn({
+      data: Array.from({ length: count }, (_, index) => ({
+        adultConfirmedAt: new Date(),
+        chatName: `Pal ${index}`,
+      })),
+      select: { id: true },
+    });
+    await prisma.friendship.createMany({
+      data: others.map(({ id }) =>
+        id < userId ? { userAId: id, userBId: userId } : { userAId: userId, userBId: id },
+      ),
+    });
+  }
+
   async function friends(cookie: string) {
     const response = await call('GET', '/v1/me/friends', cookie);
     expect(response.status).toBe(200);
@@ -232,6 +273,146 @@ describe('Friends over HTTP', () => {
     ]);
   });
 
+  it('declines a link: it stops working, nobody becomes Friends and the sender just loses it', async () => {
+    const mia = await signInNamed('Mia');
+    const leo = await signInNamed('Leo');
+    const { code } = await makeLink(mia);
+
+    const declined = await decline(leo, code.toUpperCase());
+
+    expect(declined.status).toBe(204);
+    expect(declined.headers.get('cache-control')).toBe('private, no-store');
+    expect((await friends(leo)).friends).toEqual([]);
+    expect((await friends(mia)).friends).toEqual([]);
+    expect(await openLinks(mia)).toEqual([]);
+    const sam = await signInNamed('Sam');
+    await expectError(await readLink(sam, code), 404, 'FRIEND_LINK_NOT_FOUND');
+    await expectError(await accept(sam, code), 404, 'FRIEND_LINK_NOT_FOUND');
+    await expectError(await decline(leo, code), 404, 'FRIEND_LINK_NOT_FOUND');
+  });
+
+  it('refuses declining your own link with VALIDATION_FAILED and keeps it', async () => {
+    const mia = await signInNamed('Mia');
+    const { code } = await makeLink(mia);
+
+    await expectError(await decline(mia, code), 400, 'VALIDATION_FAILED');
+
+    expect((await openLinks(mia)).map((link) => link.code)).toEqual([code]);
+  });
+
+  it('lists my open links newest first, without used, expired or other Accounts’ links', async () => {
+    const mia = await signInNamed('Mia');
+    const leo = await signInNamed('Leo');
+    const used = await makeLink(mia);
+    const expired = await makeLink(mia);
+    const older = await makeLink(mia);
+    const newer = await makeLink(mia);
+    await makeLink(leo);
+    expect((await accept(leo, used.code)).status).toBe(200);
+    await prisma.friendLink.update({
+      where: { code: expired.code },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+    await prisma.friendLink.update({
+      where: { code: older.code },
+      data: { createdAt: new Date(Date.now() - 60_000) },
+    });
+
+    expect(await openLinks(mia)).toEqual([newer, older]);
+  });
+
+  it('cancels my link at once, idempotently, and ignores a cancel of another Account’s link', async () => {
+    const mia = await signInNamed('Mia');
+    const leo = await signInNamed('Leo');
+    const mine = await makeLink(mia);
+    const theirs = await makeLink(leo);
+
+    const cancelled = await cancel(mia, mine.code.toUpperCase());
+
+    expect(cancelled.status).toBe(204);
+    expect(cancelled.headers.get('cache-control')).toBe('private, no-store');
+    await expectError(await readLink(leo, mine.code), 404, 'FRIEND_LINK_NOT_FOUND');
+    await expectError(await accept(leo, mine.code), 404, 'FRIEND_LINK_NOT_FOUND');
+    expect(await openLinks(mia)).toEqual([]);
+    expect((await cancel(mia, mine.code)).status).toBe(204);
+    expect((await cancel(mia, 'nope')).status).toBe(204);
+    expect((await cancel(mia, theirs.code)).status).toBe(204);
+    expect(await openLinks(leo)).toEqual([theirs]);
+  });
+
+  it('removes a Friend from both lists, idempotently', async () => {
+    const mia = await signInNamed('Mia');
+    const leo = await signInNamed('Leo');
+    const sam = await signInNamed('Sam');
+    const leoAsFriend = await befriend(leo, mia);
+    await befriend(sam, mia);
+
+    const removed = await removeFriend(mia, leoAsFriend.friendId);
+
+    expect(removed.status).toBe(204);
+    expect(removed.headers.get('cache-control')).toBe('private, no-store');
+    expect((await friends(mia)).friends.map((friend) => friend.chatName)).toEqual(['Sam']);
+    expect((await friends(leo)).friends).toEqual([]);
+    expect((await removeFriend(mia, leoAsFriend.friendId)).status).toBe(204);
+    expect((await removeFriend(leo, await newestIdNamed('Mia'))).status).toBe(204);
+    await expectError(await removeFriend(mia, 'not-an-id'), 400, 'VALIDATION_FAILED');
+    expect((await friends(sam)).friends.map((friend) => friend.chatName)).toEqual(['Mia']);
+  });
+
+  it('answers FRIEND_LIMIT_REACHED when either Account already has 200 Friends, and keeps the link', async () => {
+    const full = await signInNamed('Fullsender');
+    await giveFriends(await newestIdNamed('Fullsender'), 200);
+    const leo = await signInNamed('Leo');
+    const toFull = await makeLink(full);
+    const fromLeo = await makeLink(leo);
+
+    await expectError(await accept(leo, toFull.code), 409, 'FRIEND_LIMIT_REACHED');
+    await expectError(await accept(full, fromLeo.code), 409, 'FRIEND_LIMIT_REACHED');
+
+    expect((await friends(leo)).friends).toEqual([]);
+    expect((await readLink(leo, toFull.code)).status).toBe(200);
+    expect((await readLink(full, fromLeo.code)).status).toBe(200);
+    expect((await friends(full)).friends).toHaveLength(200);
+    const roomy = await signInNamed('Roomy');
+    await giveFriends(await newestIdNamed('Roomy'), 199);
+    expect((await accept(roomy, fromLeo.code)).status).toBe(200);
+    expect((await friends(roomy)).friends).toHaveLength(200);
+  });
+
+  it('answers RATE_LIMITED to the 21st Friend link one Account makes in a day', async () => {
+    const mia = await signInNamed('Mia');
+    for (let link = 1; link <= 20; link += 1) await makeLink(mia);
+
+    await expectError(await call('POST', '/v1/friend-links', mia), 429, 'RATE_LIMITED');
+
+    expect(await openLinks(mia)).toHaveLength(20);
+  });
+
+  it('answers RATE_LIMITED to the 61st Friend link read by one Account in an hour', async () => {
+    const { code } = await makeLink(await signInNamed('Mia'));
+    const leo = await signInNamed('Leo');
+    for (let read = 1; read <= 60; read += 1) expect((await readLink(leo, code)).status).toBe(200);
+
+    await expectError(await readLink(leo, code), 429, 'RATE_LIMITED');
+  });
+
+  it('answers RATE_LIMITED to the 31st accept, decline or removal by one Account in an hour', async () => {
+    const mia = await signInNamed('Mia');
+    const leo = await signInNamed('Leo');
+    const leoId = (await befriend(leo, mia)).friendId;
+    for (let action = 2; action <= 15; action += 1) {
+      expect((await removeFriend(mia, leoId)).status).toBe(204);
+    }
+    for (let action = 16; action <= 30; action += 1) {
+      expect((await decline(mia, 'abcdefgh')).status).toBe(404);
+    }
+
+    await expectError(await accept(mia, (await makeLink(leo)).code), 429, 'RATE_LIMITED');
+    await expectError(await decline(mia, 'abcdefgh'), 429, 'RATE_LIMITED');
+    await expectError(await removeFriend(mia, leoId), 429, 'RATE_LIMITED');
+    expect((await befriend(mia, leo)).chatName).toBe('Mia');
+  });
+
   it('drops a deleted Account from its Friends’ lists and deletes its links', async () => {
     const mia = await signInNamed('Mia');
     const leo = await signInNamed('Leo');
@@ -252,7 +433,11 @@ describe('Friends over HTTP', () => {
       await call('POST', '/v1/friend-links'),
       await readLink(undefined, code),
       await accept(undefined, code),
+      await decline(undefined, code),
+      await call('GET', '/v1/me/friend-links'),
+      await cancel(undefined, code),
       await call('GET', '/v1/me/friends'),
+      await removeFriend(undefined, '0190e1f4-0000-7000-8000-000000000000'),
     ]) {
       await expectError(response, 401, 'NOT_SIGNED_IN');
     }
@@ -262,14 +447,31 @@ describe('Friends over HTTP', () => {
     const mia = await signInNamed('Secretmia');
     const leo = await signInNamed('Secretleo');
     let code = '';
+    const codes: string[] = [];
+    let friendId = '';
     const lines = await captureLogs(async () => {
       code = (await makeLink(mia)).code;
       expect((await readLink(leo, code)).status).toBe(200);
-      expect((await accept(leo, code)).status).toBe(200);
+      const accepted = await accept(leo, code);
+      friendId = ((await accepted.json()) as { data: { friend: Friend } }).data.friend.friendId;
+      const declined = (await makeLink(mia)).code;
+      expect((await decline(leo, declined)).status).toBe(204);
+      const cancelled = (await makeLink(mia)).code;
+      expect((await cancel(mia, cancelled)).status).toBe(204);
+      expect((await removeFriend(leo, friendId)).status).toBe(204);
+      codes.push(code, declined, cancelled);
     });
 
     const actions = lines.filter((line) => line.event === 'friend-action');
-    expect(actions.map((line) => line.action)).toEqual(['link-created', 'accepted']);
+    expect(actions.map((line) => line.action)).toEqual([
+      'link-created',
+      'accepted',
+      'link-created',
+      'declined',
+      'link-created',
+      'link-cancelled',
+      'removed',
+    ]);
     for (const line of actions) {
       const { level, pid, timestamp, context, requestId, ...fields } = line;
       expect({ level, context, requestId }).toEqual({
@@ -282,15 +484,19 @@ describe('Friends over HTTP', () => {
     }
     const miaId = actions[0]?.userId;
     expect(actions[1]?.userId).not.toBe(miaId);
-    const logged = JSON.stringify(lines.filter((line) => line.event === 'friend-action'));
-    expect(logged).not.toContain(code);
+    expect(actions[6]?.userId).not.toBe(friendId);
+    expect(JSON.stringify(lines.filter((line) => line.userId !== friendId))).not.toContain(
+      friendId,
+    );
     const everything = JSON.stringify(lines);
-    for (const secret of ['Secretmia', 'Secretleo', '@example.com']) {
+    for (const secret of [...codes, 'Secretmia', 'Secretleo', '@example.com']) {
       expect(everything).not.toContain(secret);
     }
     const metrics = await (await fetch(metricsUrl)).text();
     expect(metrics).toMatch(/wgp_friend_actions_total\{action="link-created"\} [1-9]/);
-    expect(metrics).toMatch(/wgp_friend_actions_total\{action="accepted"\} [1-9]/);
+    for (const action of ['accepted', 'declined', 'link-cancelled', 'removed']) {
+      expect(metrics).toMatch(new RegExp(`wgp_friend_actions_total\\{action="${action}"\\} [1-9]`));
+    }
   });
 
   it('answers 404 NOT_FOUND on every friends route while FRIEND_ROOMS is off', async () => {
@@ -310,7 +516,11 @@ describe('Friends over HTTP', () => {
         ['POST', '/v1/friend-links'],
         ['GET', `/v1/friend-links/${code}`],
         ['POST', `/v1/friend-links/${code}/accept`],
+        ['POST', `/v1/friend-links/${code}/decline`],
+        ['GET', '/v1/me/friend-links'],
+        ['DELETE', `/v1/me/friend-links/${code}`],
         ['GET', '/v1/me/friends'],
+        ['DELETE', '/v1/me/friends/0190e1f4-0000-7000-8000-000000000000'],
       ] as const) {
         await expectError(await call(method, path, cookie, undefined, baseUrl), 404, 'NOT_FOUND');
       }
