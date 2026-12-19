@@ -5,7 +5,7 @@ import { PLAYGAMA, playgamaAdapter } from '@wgp/worker/playgama-source';
 import playgamaSample from '@wgp/worker/playgama-sample' with { type: 'json' };
 import { captureLogs } from '@wgp/observability/testing';
 import { Redis } from 'ioredis';
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type FakeResend, startFakeResend } from '../../../infra/ci/fake-resend.mjs';
 import { createApp } from '../src/app.js';
@@ -997,6 +997,60 @@ describe('Friend rooms over HTTP', () => {
         });
       } finally {
         await off?.close();
+      }
+    });
+
+    it('hands out the TURN URLs with a fresh 10-minute shared-secret credential and the ICE policy', async () => {
+      const { owner, code } = await roomWithFriend();
+      const ownerId = await memberId(owner, code);
+      const secret = 'test-shared-secret';
+      let turn: INestApplication | undefined;
+      try {
+        turn = await createApp(
+          testEnv(api.postgres.getConnectionUri(), api.redis.getConnectionUrl(), {
+            FRIEND_ROOMS: 'on',
+            ROOM_VOICE: 'on',
+            RESEND_BASE_URL: resend.url,
+            RESEND_API_KEY: 're_test_fake',
+            RESEND_FROM: 'playnest <sign-in@example.com>',
+            VOICE_STUN_URLS: 'stun:stun.test:3478',
+            VOICE_TURN_PROVIDER: 'shared-secret',
+            VOICE_TURN_URLS: 'turn:turn.test:3478,turns:turn.test:5349',
+            VOICE_TURN_SHARED_SECRET: secret,
+            VOICE_ICE_POLICY: 'relay',
+          }),
+        );
+        await turn.listen(0);
+        const response = await call(
+          'POST',
+          `/v1/rooms/${code}/voice`,
+          owner,
+          undefined,
+          await turn.getUrl(),
+        );
+
+        expect(response.status).toBe(200);
+        const seat = ((await response.json()) as { data: VoiceSeat }).data;
+        expect(seat.iceTransportPolicy).toBe('relay');
+        const [stun, relay] = seat.iceServers as {
+          urls: string[];
+          username?: string;
+          credential?: string;
+        }[];
+        expect(stun).toEqual({ urls: ['stun:stun.test:3478'] });
+        expect(relay?.urls).toEqual(['turn:turn.test:3478', 'turns:turn.test:5349']);
+        const username = relay?.username ?? '';
+        expect(username).toMatch(/^\d+:[0-9a-f]{16}$/);
+        expect(username).not.toContain(ownerId);
+        expect(relay?.credential).toBe(
+          createHmac('sha1', secret).update(username).digest('base64'),
+        );
+        const expiresIn = Number(username.split(':')[0]) * 1000 - Date.now();
+        expect(expiresIn).toBeGreaterThan(9 * 60 * 1000);
+        expect(expiresIn).toBeLessThanOrEqual(10 * 60 * 1000);
+        expect(JSON.stringify(seat)).not.toContain(secret);
+      } finally {
+        await turn?.close();
       }
     });
   });

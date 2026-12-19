@@ -12,6 +12,7 @@ import { CatalogService } from '../catalog/catalog.service.js';
 import { type ChatReportEvidence, ReportsService } from '../reports/reports.service.js';
 import { blockedEitherWay, notBlockedEitherWay, UserBlocks } from '../users/user-blocks.service.js';
 import { UsersService } from '../users/users.service.js';
+import { IceServersProvider } from './ice-servers.js';
 import { checkMessage, isSafeChatName } from './message-safety.js';
 import { RealtimeChannel } from './realtime-channel.js';
 import { activeMember, RoomDepartures } from './room-departures.js';
@@ -57,6 +58,7 @@ export class RoomsService implements OnModuleDestroy {
     private readonly seats: VoiceSeats,
     private readonly reports: ReportsService,
     private readonly blocks: UserBlocks,
+    private readonly iceServers: IceServersProvider,
     registry: Registry,
   ) {
     this.seatsGiven = new Counter({
@@ -354,7 +356,7 @@ export class RoomsService implements OnModuleDestroy {
       memberId: userId,
       peers,
     });
-    return { iceServers: [], iceTransportPolicy: 'all', peers, seatSeconds };
+    return { ...this.iceServers.iceConfig(), peers, seatSeconds };
   }
 
   async renewVoice(userId: string, typedCode: string): Promise<void> {
