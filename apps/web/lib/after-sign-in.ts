@@ -1,6 +1,6 @@
-import type { ApiClient } from '@wgp/api-contract';
 import { deviceStorage } from './device-list';
 import { rememberPending, takePending } from './pending-step';
+import { roomsApi } from './rooms-api';
 import { slugPattern } from './recent-games';
 import { gamePath, roomPath } from './seo';
 
@@ -19,14 +19,14 @@ export function rememberAfterSignIn(
 }
 
 export async function pathAfterSignIn(
-  api: ApiClient,
+  rooms: Pick<ReturnType<typeof roomsApi>, 'createRoom'> = roomsApi(),
   storage = deviceStorage(),
   now = Date.now(),
 ): Promise<string> {
   const { createRoomFor, returnTo } = takePending(storage, key, now) ?? {};
   if (typeof createRoomFor === 'string' && slugPattern.test(createRoomFor)) {
     try {
-      return `${roomPath((await api.createRoom(createRoomFor)).code)}${inviteHash}`;
+      return `${roomPath((await rooms.createRoom(createRoomFor)).code)}${inviteHash}`;
     } catch {
       return gamePath(createRoomFor);
     }

@@ -27,9 +27,8 @@ export function GoogleSignInLanding() {
     const error = new URLSearchParams(window.location.search).get('error');
     if (error) return setFailure(failures[error] ?? refused);
     const controller = new AbortController();
-    const api = browserApi(controller.signal);
-    finishSignIn(api)
-      .then(() => pathAfterSignIn(api))
+    finishSignIn(browserApi(controller.signal))
+      .then(() => pathAfterSignIn())
       .then((path) => router.replace(path))
       .catch((error: unknown) => {
         if (!controller.signal.aborted)

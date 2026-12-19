@@ -1,12 +1,10 @@
-import type { ApiClient } from '@wgp/api-contract';
+import type { RoomsApiClient } from '@wgp/api-contract/rooms';
 import { describe, expect, it, vi } from 'vitest';
 import { pathAfterSignIn, rememberAfterSignIn } from './after-sign-in';
 import { memoryStorage } from './memory-storage';
 
-function fakeApi(createRoom: ApiClient['createRoom']) {
-  return { createRoom: vi.fn(createRoom) } as unknown as ApiClient & {
-    createRoom: ReturnType<typeof vi.fn>;
-  };
+function fakeApi(createRoom: RoomsApiClient['createRoom']) {
+  return { createRoom: vi.fn(createRoom) };
 }
 
 const roomFor = fakeApi(async () => ({ code: 'k7wq9mxe', url: 'http://site.test/r/k7wq9mxe' }));

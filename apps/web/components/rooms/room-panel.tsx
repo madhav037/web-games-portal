@@ -1,17 +1,18 @@
 'use client';
 
-import { ApiError, type RoomStatus } from '@wgp/api-contract';
+import { ApiError } from '@wgp/api-contract';
+import type { RoomStatus } from '@wgp/api-contract/rooms';
+import { Crown } from 'lucide-react';
 import { type FormEvent, useCallback, useEffect, useId, useState } from 'react';
 import { forgetSignedIn } from '../../lib/account';
 import { rememberAfterSignIn } from '../../lib/after-sign-in';
-import { browserApi } from '../../lib/browser-api';
+import { roomsApi } from '../../lib/rooms-api';
 import { deviceStorage } from '../../lib/device-list';
 import { roomPath } from '../../lib/seo';
 import { useSignedIn } from '../../lib/use-signed-in';
 import { useSignInSheet } from '../account/use-sign-in-sheet';
 import { Button } from '../ui/button';
 import { Field, fieldClassName } from '../ui/field';
-import { Icon } from '../ui/icon';
 import { InviteSheet } from './invite-sheet';
 import { OpeningRoom, PanelFrame } from './panel-frame';
 import { roomPanelMarker } from './room-panel-marker';
@@ -58,7 +59,7 @@ export function RoomPanel({ code }: { code: string }) {
 
   const enter = useCallback(
     async (signal?: AbortSignal) => {
-      const api = browserApi(signal);
+      const api = roomsApi(signal);
       try {
         const room = await api.getRoomStatus(code);
         if (room.member && room.chatName) return setView({ name: 'room', room });
@@ -150,7 +151,7 @@ function ChatNameForm({ onSaved }: { onSaved: () => void }) {
     setSaving(true);
     setFailure(undefined);
     try {
-      await browserApi().setChatName(chatName);
+      await roomsApi().setChatName(chatName);
       onSaved();
     } catch (error) {
       setSaving(false);
@@ -218,7 +219,7 @@ function MemberList({ room }: { room: RoomStatus }) {
             ) : null}
             {member.owner ? (
               <span className="inline-flex items-center gap-1 rounded-sm sun-surface px-1.5 font-sans text-xs font-extrabold">
-                <Icon name="crown" size={16} />
+                <Crown size={16} strokeWidth={2.5} aria-hidden="true" />
                 Owner
               </span>
             ) : null}

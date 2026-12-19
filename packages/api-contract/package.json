@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./admin": "./src/admin.ts"
+    "./admin": "./src/admin.ts",
+    "./rooms": "./src/rooms.ts"
   },
   "scripts": {
     "generate": "openapi-typescript openapi.json -o src/generated/schema.ts",

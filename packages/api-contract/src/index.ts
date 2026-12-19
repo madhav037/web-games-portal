@@ -20,10 +20,6 @@ export type ChallengeLine = Schemas['ChallengeLine'];
 export type ChallengeLineKey = Schemas['ChallengeLineKey'];
 export type CreateChallenge = Schemas['CreateChallenge'];
 export type CreatedChallenge = Schemas['CreatedChallenge'];
-export type Room = Schemas['Room'];
-export type CreatedRoom = Schemas['CreatedRoom'];
-export type RoomStatus = Schemas['RoomStatus'];
-export type RoomMember = Schemas['RoomMember'];
 export type RequestEmailLink = Schemas['RequestEmailLink'];
 export type ConfirmEmailLink = Schemas['ConfirmEmailLink'];
 export type Me = Schemas['Me'];
@@ -97,7 +93,7 @@ export function unwrap<T>({
   return data;
 }
 
-function expectOk({ error, response }: { error?: unknown; response: Response }): void {
+export function expectOk({ error, response }: { error?: unknown; response: Response }): void {
   if (!response.ok) throw toApiError(error, response);
 }
 
@@ -165,22 +161,6 @@ export function createApiClient(options: ClientOptions) {
     },
     async countChallengeOpen(code: string): Promise<void> {
       expectOk(await client.POST('/v1/challenges/{code}/opens', { params: { path: { code } } }));
-    },
-    async createRoom(gameSlug: string): Promise<CreatedRoom> {
-      return unwrap(await client.POST('/v1/rooms', { body: { gameSlug } })).data;
-    },
-    async getRoom(code: string): Promise<Room> {
-      return unwrap(await client.GET('/v1/rooms/{code}', { params: { path: { code } } })).data;
-    },
-    async getRoomStatus(code: string): Promise<RoomStatus> {
-      return unwrap(await client.GET('/v1/rooms/{code}/me', { params: { path: { code } } })).data;
-    },
-    async joinRoom(code: string): Promise<RoomStatus> {
-      return unwrap(await client.POST('/v1/rooms/{code}/members', { params: { path: { code } } }))
-        .data;
-    },
-    async setChatName(chatName: string): Promise<void> {
-      expectOk(await client.PUT('/v1/me/chat-name', { body: { chatName } }));
     },
     async requestEmailLink(body: RequestEmailLink): Promise<void> {
       expectOk(await client.POST('/v1/auth/email-link', { body }));

@@ -43,7 +43,7 @@ export function ConfirmSignIn() {
       const api = browserApi();
       await api.confirmEmailLink({ token: linkToken(), ageConfirmed: ageConfirmed || undefined });
       await finishSignIn(api);
-      router.replace(await pathAfterSignIn(api));
+      router.replace(await pathAfterSignIn());
     } catch (error) {
       setSigningIn(false);
       if (!(error instanceof ApiError)) return setFailure(failureMessage(error));
