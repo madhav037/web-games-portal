@@ -42,6 +42,10 @@ thumbnails_copied() {
   [ "$copied" -ge $((sample_games + gamepix_ordinary_games)) ] && [ "$square_copies" -eq "$squares" ]
 }
 
+realtime_up() {
+  curl -sf -o /dev/null http://localhost:3008/health
+}
+
 web_up() {
   curl -sf -o /dev/null http://localhost:3000/
 }
@@ -53,6 +57,7 @@ gamepix_ordinary_games=6
 
 pnpm db:migrate
 pnpm --filter @wgp/api build
+pnpm --filter @wgp/realtime build
 bash infra/ci/build-web.sh
 pnpm feed-sync
 
@@ -64,7 +69,9 @@ node infra/ci/fake-gamepix.mjs "$gamepix_catalog" 3006 >"$logs/gamepix.log" 2>&1
 node infra/ci/fake-s3.mjs 3007 >"$logs/s3.log" 2>&1 &
 fake_google=http://127.0.0.1:3004
 admin_totp_key=$(node -p "require('node:crypto').randomBytes(32).toString('base64')")
-PORT=3001 WEB_ORIGIN=http://localhost:3000 RESEND_BASE_URL=http://127.0.0.1:3003 RESEND_API_KEY=ci-fake-resend-key RESEND_FROM='Playnest <sign-in@example.com>' \
+PORT=3008 WEB_ORIGIN=http://localhost:3000 node apps/realtime/dist/main.js >"$logs/realtime.log" 2>&1 &
+echo $! >"$logs/realtime.pid"
+PORT=3001 FRIEND_ROOMS=on REALTIME_PUBLIC_URL=http://localhost:3008 WEB_ORIGIN=http://localhost:3000 RESEND_BASE_URL=http://127.0.0.1:3003 RESEND_API_KEY=ci-fake-resend-key RESEND_FROM='Playnest <sign-in@example.com>' \
   GOOGLE_CLIENT_ID=ci-fake-google-client GOOGLE_CLIENT_SECRET=ci-fake-google-secret \
   GOOGLE_AUTHORIZATION_URL=$fake_google/o/oauth2/v2/auth GOOGLE_TOKEN_URL=$fake_google/token GOOGLE_USERINFO_URL=$fake_google/v1/userinfo \
   ADMIN_TOTP_KEY=$admin_totp_key THUMBNAIL_PUBLIC_URL=$fake_s3/$thumbnail_bucket node apps/api/dist/main.js >"$logs/api.log" 2>&1 &
@@ -79,5 +86,6 @@ THUMBNAIL_STORAGE_ENDPOINT=$fake_s3 THUMBNAIL_STORAGE_BUCKET=$thumbnail_bucket \
 
 wait_until "feed-sync to fill the Catalog with $sample_games Playgama and $gamepix_ordinary_games GamePix Games" catalog_filled
 wait_until "the thumbnails job to copy every Game's art into the fake storage on 3007" thumbnails_copied
+wait_until "realtime on port 3008" realtime_up
 wait_until "web on port 3000" web_up
-echo "Stack is up: web http://localhost:3000, api http://localhost:3001, both Feeds in the Catalog, art copied to $fake_s3"
+echo "Stack is up: web http://localhost:3000, api http://localhost:3001, realtime http://localhost:3008, both Feeds in the Catalog, art copied to $fake_s3"

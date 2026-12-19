@@ -1,4 +1,5 @@
 import type { GameDetail, SimilarGame } from '@wgp/api-contract';
+import type { ReactNode } from 'react';
 import { lookOf } from '../../lib/category-looks';
 import { listChallengeLinesOrNone, listReportReasonsOrNone } from '../../lib/games';
 import { devicesOf } from '../../lib/plays-on';
@@ -17,7 +18,13 @@ function platformLine(game: GameDetail): string {
   return facts.join(' · ');
 }
 
-export async function GameHeading({ game }: { game: GameDetail }) {
+export async function GameHeading({
+  game,
+  friendsAction,
+}: {
+  game: GameDetail;
+  friendsAction: ReactNode;
+}) {
   const category = game.categories[0];
   const lines = await listChallengeLinesOrNone();
   return (
@@ -40,6 +47,7 @@ export async function GameHeading({ game }: { game: GameDetail }) {
           likeIcon={<Icon name="like" size={20} className="in-aria-pressed:fill-current" />}
           dislikeIcon={<Icon name="dislike" size={20} className="in-aria-pressed:fill-current" />}
         />
+        {friendsAction}
         <PlayWithMeButton
           title={game.title}
           slug={game.slug}

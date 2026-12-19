@@ -103,6 +103,9 @@ describe('env schema', () => {
     ['METRICS_PORT', '0'],
     ['METRICS_PORT', '65536'],
     ['METRICS_PORT', 'nine'],
+    ['FRIEND_ROOMS', 'yes'],
+    ['REALTIME_PUBLIC_URL', 'localhost:3008'],
+    ['REALTIME_PUBLIC_URL', 'ftp://localhost:3008'],
   ])('refuses to boot with a malformed %s of %j', (name, value) => {
     expect(() => loadEnv({ ...base, [name]: value })).toThrow(
       new RegExp(`^Invalid environment variables[^\\n]*\\n {2}${name}: [^\\n]*$`),
@@ -113,5 +116,18 @@ describe('env schema', () => {
     expect(loadEnv(base).METRICS_PORT).toBeUndefined();
     expect(loadEnv({ ...base, METRICS_PORT: '' }).METRICS_PORT).toBeUndefined();
     expect(loadEnv({ ...base, METRICS_PORT: '9464' }).METRICS_PORT).toBe(9464);
+  });
+
+  it('keeps friend rooms off unless FRIEND_ROOMS is on', () => {
+    expect(loadEnv(base).FRIEND_ROOMS).toBe('off');
+    expect(loadEnv({ ...base, FRIEND_ROOMS: '' }).FRIEND_ROOMS).toBe('off');
+    expect(loadEnv({ ...base, FRIEND_ROOMS: 'on' }).FRIEND_ROOMS).toBe('on');
+  });
+
+  it('points room tickets at the local realtime service unless REALTIME_PUBLIC_URL is set', () => {
+    expect(loadEnv(base).REALTIME_PUBLIC_URL).toBe('http://localhost:3008');
+    expect(
+      loadEnv({ ...base, REALTIME_PUBLIC_URL: 'https://example.com/realtime' }).REALTIME_PUBLIC_URL,
+    ).toBe('https://example.com/realtime');
   });
 });

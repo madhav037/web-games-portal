@@ -1,0 +1,267 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Header,
+  HttpCode,
+  Param,
+  Post,
+  Put,
+  Query,
+  Req,
+  Res,
+} from '@nestjs/common';
+import {
+  ApiBadRequestResponse,
+  ApiConflictResponse,
+  ApiCreatedResponse,
+  ApiDefaultResponse,
+  ApiForbiddenResponse,
+  ApiGoneResponse,
+  ApiNoContentResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiTooManyRequestsResponse,
+  ApiUnauthorizedResponse,
+  ApiUnprocessableEntityResponse,
+} from '@nestjs/swagger';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { ErrorResponse } from '../../common/api-schemas.js';
+import type { Page } from '../../common/page.js';
+import { SessionsService } from '../auth/sessions.service.js';
+import { signedInAccount } from '../auth/signed-in.js';
+import {
+  type ChatMessageDto,
+  ChatMessagePage,
+  ChatMessageResponse,
+  CreateRoomBody,
+  type CreatedRoomDto,
+  CreatedRoomResponse,
+  ListChatMessagesQuery,
+  type RealtimeTicketDto,
+  RealtimeTicketResponse,
+  type RoomDto,
+  RoomMemberParams,
+  RoomResponse,
+  type RoomStatusDto,
+  RoomStatusResponse,
+  SendChatMessageBody,
+  SetChatNameBody,
+} from './room.dto.js';
+import { RoomsService } from './rooms.service.js';
+
+const notSignedIn = { description: 'NOT_SIGNED_IN', type: ErrorResponse };
+const roomNotFound = { description: 'ROOM_NOT_FOUND', type: ErrorResponse };
+const rateLimited = (limit: string) => ({
+  description: `RATE_LIMITED: ${limit}`,
+  type: ErrorResponse,
+});
+const notMember = {
+  description: 'NOT_ROOM_MEMBER, or REMOVED_FROM_ROOM for a removed member',
+  type: ErrorResponse,
+};
+
+@Controller()
+@ApiDefaultResponse({ description: 'Error', type: ErrorResponse })
+export class RoomsController {
+  constructor(
+    private readonly rooms: RoomsService,
+    private readonly sessions: SessionsService,
+  ) {}
+
+  @Post('rooms')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiCreatedResponse({
+    description: 'A new friend room for this Game, owned by the signed-in Account',
+    type: CreatedRoomResponse,
+  })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
+  @ApiUnauthorizedResponse(notSignedIn)
+  @ApiNotFoundResponse({
+    description: 'GAME_NOT_FOUND for an unknown or Hidden Game',
+    type: ErrorResponse,
+  })
+  @ApiTooManyRequestsResponse(rateLimited('10 rooms an hour'))
+  async create(
+    @Body() body: CreateRoomBody,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<CreatedRoomDto> {
+    const { userId } = await signedInAccount(this.sessions, request, response);
+    return this.rooms.create(userId, body.gameSlug);
+  }
+
+  @Get('rooms/:code')
+  @Header('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=86400')
+  @ApiOkResponse({ description: "The room's Game, the same for everyone", type: RoomResponse })
+  @ApiNotFoundResponse(roomNotFound)
+  read(@Param('code') code: string): Promise<RoomDto> {
+    return this.rooms.read(code);
+  }
+
+  @Get('rooms/:code/me')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOkResponse({
+    description: 'The room as the signed-in Account sees it',
+    type: RoomStatusResponse,
+  })
+  @ApiUnauthorizedResponse(notSignedIn)
+  @ApiNotFoundResponse(roomNotFound)
+  async status(
+    @Param('code') code: string,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<RoomStatusDto> {
+    const { userId } = await signedInAccount(this.sessions, request, response);
+    return this.rooms.status(userId, code);
+  }
+
+  @Post('rooms/:code/members')
+  @HttpCode(200)
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOkResponse({
+    description: 'The signed-in Account is in the room; joining again changes nothing',
+    type: RoomStatusResponse,
+  })
+  @ApiUnauthorizedResponse(notSignedIn)
+  @ApiNotFoundResponse(roomNotFound)
+  @ApiConflictResponse({ description: 'CHAT_NAME_REQUIRED or ROOM_FULL', type: ErrorResponse })
+  @ApiForbiddenResponse({ description: 'REMOVED_FROM_ROOM', type: ErrorResponse })
+  @ApiGoneResponse({ description: 'ROOM_CLOSED', type: ErrorResponse })
+  @ApiTooManyRequestsResponse(rateLimited('30 joins an hour'))
+  async join(
+    @Param('code') code: string,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<RoomStatusDto> {
+    const { userId } = await signedInAccount(this.sessions, request, response);
+    return this.rooms.join(userId, code);
+  }
+
+  @Delete('rooms/:code/members/me')
+  @HttpCode(204)
+  @Header('Cache-Control', 'private, no-store')
+  @ApiNoContentResponse({
+    description:
+      'The signed-in Account left; an owner hands the room to the earliest-joined member, and the last one out closes it',
+  })
+  @ApiUnauthorizedResponse(notSignedIn)
+  @ApiForbiddenResponse(notMember)
+  @ApiNotFoundResponse(roomNotFound)
+  async leave(
+    @Param('code') code: string,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<void> {
+    const { userId } = await signedInAccount(this.sessions, request, response);
+    await this.rooms.leave(userId, code);
+  }
+
+  @Delete('rooms/:code/members/:memberId')
+  @HttpCode(204)
+  @Header('Cache-Control', 'private, no-store')
+  @ApiNoContentResponse({
+    description: 'The owner removed the member, who cannot rejoin through this link',
+  })
+  @ApiBadRequestResponse({
+    description: 'VALIDATION_FAILED, also for the owner removing themselves',
+    type: ErrorResponse,
+  })
+  @ApiUnauthorizedResponse(notSignedIn)
+  @ApiForbiddenResponse({
+    description: 'NOT_ROOM_OWNER, or NOT_ROOM_MEMBER when that member is not in the room',
+    type: ErrorResponse,
+  })
+  @ApiNotFoundResponse(roomNotFound)
+  async remove(
+    @Param() { code, memberId }: RoomMemberParams,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<void> {
+    const { userId } = await signedInAccount(this.sessions, request, response);
+    await this.rooms.remove(userId, code, memberId);
+  }
+
+  @Get('rooms/:code/messages')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOkResponse({ description: "The room's messages, newest first", type: ChatMessagePage })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
+  @ApiUnauthorizedResponse(notSignedIn)
+  @ApiForbiddenResponse(notMember)
+  @ApiNotFoundResponse(roomNotFound)
+  async messages(
+    @Param('code') code: string,
+    @Query() query: ListChatMessagesQuery,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<Page<ChatMessageDto>> {
+    const { userId } = await signedInAccount(this.sessions, request, response);
+    return this.rooms.messages(userId, code, query);
+  }
+
+  @Post('rooms/:code/messages')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiCreatedResponse({
+    description: 'The stored message, also delivered live to the room',
+    type: ChatMessageResponse,
+  })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
+  @ApiUnauthorizedResponse(notSignedIn)
+  @ApiForbiddenResponse(notMember)
+  @ApiNotFoundResponse(roomNotFound)
+  @ApiConflictResponse({ description: 'CHAT_NAME_REQUIRED', type: ErrorResponse })
+  @ApiGoneResponse({ description: 'ROOM_CLOSED', type: ErrorResponse })
+  @ApiUnprocessableEntityResponse({
+    description:
+      'MESSAGE_BLOCKED: a link, contact details or an image; `details[0].message` is `link`, `contact` or `image`',
+    type: ErrorResponse,
+  })
+  @ApiTooManyRequestsResponse(rateLimited('5 messages in 10 seconds'))
+  async send(
+    @Param('code') code: string,
+    @Body() body: SendChatMessageBody,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<ChatMessageDto> {
+    const { userId } = await signedInAccount(this.sessions, request, response);
+    return this.rooms.send(userId, code, body.body);
+  }
+
+  @Post('rooms/:code/ticket')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiCreatedResponse({
+    description: 'A one-use ticket to open the realtime socket for this room',
+    type: RealtimeTicketResponse,
+  })
+  @ApiUnauthorizedResponse(notSignedIn)
+  @ApiForbiddenResponse(notMember)
+  @ApiNotFoundResponse(roomNotFound)
+  @ApiGoneResponse({ description: 'ROOM_CLOSED', type: ErrorResponse })
+  async ticket(
+    @Param('code') code: string,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<RealtimeTicketDto> {
+    const { userId } = await signedInAccount(this.sessions, request, response);
+    return this.rooms.ticket(userId, code);
+  }
+
+  @Put('me/chat-name')
+  @HttpCode(204)
+  @Header('Cache-Control', 'private, no-store')
+  @ApiNoContentResponse({ description: 'The chat name friends in rooms see' })
+  @ApiBadRequestResponse({
+    description: 'VALIDATION_FAILED, also for a swear word or contact details',
+    type: ErrorResponse,
+  })
+  @ApiUnauthorizedResponse(notSignedIn)
+  async setChatName(
+    @Body() body: SetChatNameBody,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<void> {
+    const { userId } = await signedInAccount(this.sessions, request, response);
+    await this.rooms.setChatName(userId, body.chatName);
+  }
+}

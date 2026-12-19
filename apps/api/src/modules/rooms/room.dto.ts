@@ -1,0 +1,218 @@
+import { ApiProperty, ApiPropertyOptional, ApiSchema } from '@nestjs/swagger';
+import { Transform, Type } from 'class-transformer';
+import {
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Length,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
+import { PageMeta } from '../../common/api-schemas.js';
+import { cleanText } from './message-safety.js';
+
+export const chatNamePattern = /^[A-Za-z0-9_-]([A-Za-z0-9 _-]{0,18}[A-Za-z0-9_-])$/;
+
+@ApiSchema({ name: 'CreateRoom' })
+export class CreateRoomBody {
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(200)
+  gameSlug!: string;
+}
+
+@ApiSchema({ name: 'SetChatName' })
+export class SetChatNameBody {
+  @ApiProperty({
+    pattern: chatNamePattern.source,
+    description: '2 to 20 letters, digits, spaces, - or _, trimmed',
+  })
+  @Transform(({ value }: { value: unknown }) => cleanText(value))
+  @IsString()
+  @Matches(chatNamePattern, {
+    message: 'chatName must be 2 to 20 letters, digits, spaces, - or _',
+  })
+  chatName!: string;
+}
+
+export class RoomMemberParams {
+  @ApiProperty()
+  @IsString()
+  code!: string;
+
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID('all')
+  memberId!: string;
+}
+
+@ApiSchema({ name: 'CreatedRoom' })
+export class CreatedRoomDto {
+  @ApiProperty({ description: '8 lowercase characters without lookalikes' })
+  code!: string;
+
+  @ApiProperty({ format: 'uri', description: 'The invite link to share' })
+  url!: string;
+}
+
+@ApiSchema({ name: 'Room' })
+export class RoomDto {
+  @ApiProperty()
+  code!: string;
+
+  @ApiProperty()
+  gameSlug!: string;
+}
+
+@ApiSchema({ name: 'RoomMember' })
+export class RoomMemberDto {
+  @ApiProperty({ format: 'uuid' })
+  memberId!: string;
+
+  @ApiProperty()
+  chatName!: string;
+
+  @ApiProperty()
+  owner!: boolean;
+
+  @ApiProperty({ description: 'This member is the signed-in Account' })
+  you!: boolean;
+}
+
+@ApiSchema({ name: 'RoomStatus' })
+export class RoomStatusDto {
+  @ApiProperty()
+  code!: string;
+
+  @ApiProperty()
+  gameSlug!: string;
+
+  @ApiProperty({ enum: ['open', 'closed'], enumName: 'RoomState' })
+  status!: 'open' | 'closed';
+
+  @ApiProperty({ description: 'The signed-in Account is in the room' })
+  member!: boolean;
+
+  @ApiProperty({ description: 'The signed-in Account owns the room' })
+  owner!: boolean;
+
+  @ApiProperty({ description: 'The room owner removed the signed-in Account' })
+  removed!: boolean;
+
+  @ApiProperty({ type: String, nullable: true, description: "The signed-in Account's chat name" })
+  chatName!: string | null;
+
+  @ApiProperty({
+    type: [RoomMemberDto],
+    description: 'Members with a chat name, earliest first; empty unless the Account is a member',
+  })
+  members!: RoomMemberDto[];
+}
+
+@ApiSchema({ name: 'CreatedRoomResponse' })
+export class CreatedRoomResponse {
+  @ApiProperty()
+  data!: CreatedRoomDto;
+}
+
+@ApiSchema({ name: 'RoomResponse' })
+export class RoomResponse {
+  @ApiProperty()
+  data!: RoomDto;
+}
+
+@ApiSchema({ name: 'RoomStatusResponse' })
+export class RoomStatusResponse {
+  @ApiProperty()
+  data!: RoomStatusDto;
+}
+
+@ApiSchema({ name: 'SendChatMessage' })
+export class SendChatMessageBody {
+  @ApiProperty({
+    minLength: 1,
+    maxLength: 500,
+    description: 'Plain text; control characters are removed, then it is trimmed',
+  })
+  @Transform(({ value }: { value: unknown }) => cleanText(value))
+  @IsString()
+  @Length(1, 500)
+  body!: string;
+}
+
+export class ListChatMessagesQuery {
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Only messages older than this one: `meta.nextCursor` of the previous page',
+  })
+  @IsOptional()
+  @IsUUID('all')
+  before?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Only messages newer than this one, to catch up after a reconnect',
+  })
+  @IsOptional()
+  @IsUUID('all')
+  after?: string;
+
+  @ApiPropertyOptional({ type: 'integer', minimum: 1, maximum: 100, default: 50 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit: number = 50;
+}
+
+@ApiSchema({ name: 'ChatMessage' })
+export class ChatMessageDto {
+  @ApiProperty({ format: 'uuid', description: 'Sorts by time; use as a cursor' })
+  id!: string;
+
+  @ApiProperty({ format: 'uuid' })
+  memberId!: string;
+
+  @ApiProperty()
+  chatName!: string;
+
+  @ApiProperty()
+  body!: string;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  sentAt!: Date;
+}
+
+@ApiSchema({ name: 'ChatMessageResponse' })
+export class ChatMessageResponse {
+  @ApiProperty()
+  data!: ChatMessageDto;
+}
+
+@ApiSchema({ name: 'ChatMessagePage' })
+export class ChatMessagePage {
+  @ApiProperty({ type: [ChatMessageDto], description: 'Newest first' })
+  data!: ChatMessageDto[];
+
+  @ApiProperty()
+  meta!: PageMeta;
+}
+
+@ApiSchema({ name: 'RealtimeTicket' })
+export class RealtimeTicketDto {
+  @ApiProperty({ description: 'Works once, for 60 seconds' })
+  ticket!: string;
+
+  @ApiProperty({ format: 'uri', description: 'Where to open the realtime socket' })
+  url!: string;
+}
+
+@ApiSchema({ name: 'RealtimeTicketResponse' })
+export class RealtimeTicketResponse {
+  @ApiProperty()
+  data!: RealtimeTicketDto;
+}

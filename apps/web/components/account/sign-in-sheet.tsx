@@ -11,7 +11,7 @@ import { closeSheet, Sheet } from '../ui/sheet';
 import { AgeQuestion, ageQuestion, NoAccountYet } from './age-question';
 import { EmailLinkForm } from './email-link-form';
 
-export type SignInReason = 'heart';
+export type SignInReason = 'heart' | 'room';
 
 type Step =
   { name: 'age' } | { name: 'refused' } | { name: 'email' } | { name: 'sent'; email: string };
@@ -29,18 +29,23 @@ const titles = {
   sent: 'Check your email',
 };
 
-const heartTitle = 'Save it to your Favorites';
+const reasons: Record<SignInReason, { title: string; line: string }> = {
+  heart: {
+    title: 'Save it to your Favorites',
+    line: "Favorites need an account, so they follow you to any device. It's free, with no password.",
+  },
+  room: {
+    title: 'Sign in to play with friends',
+    line: "Rooms and their chat need an account. Friends see your chat name, never your email. It's free, with no password.",
+  },
+};
 
 export function SignInSheet({ reason, onClose }: { reason?: SignInReason; onClose: () => void }) {
   const [step, setStep] = useState<Step>(firstStep);
-  const fromHeart = reason === 'heart' && step.name === 'email';
+  const why = reason && step.name === 'email' ? reasons[reason] : undefined;
 
   return (
-    <Sheet
-      titleId="sign-in-title"
-      title={fromHeart ? heartTitle : titles[step.name]}
-      onClose={onClose}
-    >
+    <Sheet titleId="sign-in-title" title={why?.title ?? titles[step.name]} onClose={onClose}>
       <div className="mt-2 grid gap-3.5">
         {step.name === 'age' ? (
           <AgeQuestion
@@ -61,9 +66,7 @@ export function SignInSheet({ reason, onClose }: { reason?: SignInReason; onClos
         {step.name === 'email' ? (
           <>
             <p className="text-soft">
-              {fromHeart
-                ? "Favorites need an account, so they follow you to any device. It's free, with no password."
-                : 'Keep Favorites and Recently played on every device.'}
+              {why?.line ?? 'Keep Favorites and Recently played on every device.'}
             </p>
             <a
               href="/v1/auth/google?ageConfirmed=true"

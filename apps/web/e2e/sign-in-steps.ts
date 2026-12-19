@@ -43,6 +43,7 @@ export async function signInByEmailLink(
   request: APIRequestContext,
   sheet: ReturnType<Page['getByRole']>,
   email: string,
+  landing: string | RegExp = '/',
 ) {
   const mailsBefore = (await mailsTo(request, email)).length;
   await sheet.getByLabel('Email').fill(email);
@@ -50,7 +51,7 @@ export async function signInByEmailLink(
   const link = new URL(await linkMailedTo(request, email, mailsBefore));
   await page.goto(link.pathname + link.search);
   await page.getByRole('main').getByRole('button', { name: 'Sign in' }).click();
-  await expect(page).toHaveURL('/');
+  await expect(page).toHaveURL(landing);
 }
 
 export async function signInFromHeader(page: Page, request: APIRequestContext, email: string) {

@@ -38,6 +38,7 @@
     "health-check": "tsc -p tsconfig.build.json && node dist/queue-feed-job.js health-check",
     "reported-games-check": "tsc -p tsconfig.build.json && node dist/queue-feed-job.js reported-games-check",
     "thumbnails": "tsc -p tsconfig.build.json && node dist/queue-feed-job.js thumbnails",
+    "chat-retention": "tsc -p tsconfig.build.json && node dist/queue-feed-job.js chat-retention",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   }

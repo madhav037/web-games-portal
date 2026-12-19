@@ -1,19 +1,14 @@
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
-import { Prisma, PrismaClient } from '@wgp/db';
+import { PrismaClient } from '@wgp/db';
 import { Env } from '../../common/env.js';
 import { AppError } from '../../common/errors.js';
 import { RateLimiter } from '../../common/rate-limiter.js';
 import { CatalogService } from '../catalog/catalog.service.js';
-import { newChallengeCode, normaliseChallengeCode } from './challenge-code.js';
+import { insertWithFreshCode, normaliseShortCode } from '../../common/short-code.js';
 import type { ChallengeDto, CreateChallengeBody, CreatedChallengeDto } from './challenge.dto.js';
 import { type ChallengeLineKey, challengeLines } from './challenge-lines.js';
 
 const creationLimit = { name: 'challenge-create', max: 20, windowSeconds: 60 * 60 };
-const codeAttempts = 5;
-
-const isCodeClash = (error: unknown) =>
-  error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
-
 const challengeNotFound = () => new AppError('CHALLENGE_NOT_FOUND', 'Challenge link not found');
 
 @Injectable()
@@ -32,7 +27,10 @@ export class ChallengesService implements OnModuleDestroy {
   ): Promise<CreatedChallengeDto> {
     await this.rateLimiter.hit(creationLimit, clientIp);
     const gameId = await this.catalog.activeGameId(gameSlug);
-    const code = await this.insertWithFreshCode({ gameId, messageKey, creatorUserId });
+    const code = await insertWithFreshCode(async (code) => {
+      await this.prisma.challenge.create({ data: { code, gameId, messageKey, creatorUserId } });
+      return code;
+    });
     return {
       code,
       url: new URL(`/c/${code}`, this.env.WEB_ORIGIN).href,
@@ -41,7 +39,7 @@ export class ChallengesService implements OnModuleDestroy {
   }
 
   async read(typedCode: string): Promise<ChallengeDto> {
-    const code = normaliseChallengeCode(typedCode);
+    const code = normaliseShortCode(typedCode);
     const challenge = code
       ? await this.prisma.challenge.findUnique({
           where: { code },
@@ -59,7 +57,7 @@ export class ChallengesService implements OnModuleDestroy {
   }
 
   async countOpen(typedCode: string): Promise<void> {
-    const code = normaliseChallengeCode(typedCode);
+    const code = normaliseShortCode(typedCode);
     const { count } = code
       ? await this.prisma.challenge.updateMany({
           where: { code },
@@ -71,21 +69,5 @@ export class ChallengesService implements OnModuleDestroy {
 
   async onModuleDestroy(): Promise<void> {
     await this.prisma.$disconnect();
-  }
-
-  private async insertWithFreshCode(challenge: {
-    gameId: string;
-    messageKey: ChallengeLineKey;
-    creatorUserId: string | null;
-  }): Promise<string> {
-    for (let attempt = 1; ; attempt += 1) {
-      const code = newChallengeCode();
-      try {
-        await this.prisma.challenge.create({ data: { code, ...challenge } });
-        return code;
-      } catch (error) {
-        if (!isCodeClash(error) || attempt === codeAttempts) throw error;
-      }
-    }
   }
 }

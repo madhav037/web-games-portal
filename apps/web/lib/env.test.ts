@@ -6,6 +6,7 @@ import {
   readGa4MeasurementId,
   readIndexNowKey,
   readRevalidateSecret,
+  readFriendRooms,
   readSiteIndexing,
   readSentryDsn,
   readSentryEnvironment,
@@ -71,6 +72,18 @@ describe('indexing switch', () => {
 
   it('refuses anything else', () => {
     expect(() => readSiteIndexing('true')).toThrow(/SITE_INDEXING must be on or off, got: "true"/);
+  });
+});
+
+describe('friend rooms switch', () => {
+  it('is off unless set to on', () => {
+    expect(readFriendRooms(undefined)).toBe(false);
+    expect(readFriendRooms('off')).toBe(false);
+    expect(readFriendRooms('on')).toBe(true);
+  });
+
+  it('refuses anything else', () => {
+    expect(() => readFriendRooms('yes')).toThrow(/FRIEND_ROOMS must be on or off, got: "yes"/);
   });
 });
 

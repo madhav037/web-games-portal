@@ -55,8 +55,15 @@ export function GameStage({
   sidewaysIcon: ReactNode;
   exitFullscreenIcon: ReactNode;
 }) {
-  const { stage, landscape, fullscreen, exitFullscreen, enterFullscreen, onFullscreenExit } =
-    useGameSession();
+  const {
+    stage,
+    landscape,
+    fullscreen,
+    exitFullscreen,
+    enterFullscreen,
+    onFullscreenExit,
+    setFullscreenTools,
+  } = useGameSession();
   const frame = useRef<HTMLIFrameElement>(null);
   const [src, setSrc] = useState<string>();
   const [loadedAt, setLoadedAt] = useState<number>();
@@ -111,7 +118,7 @@ export function GameStage({
         style={{ '--cat': look.colour } as CSSProperties}
         className={`relative overflow-hidden bg-stage max-md:-mx-4 md:aspect-video md:rounded-lg md:shadow-lift ${
           landscape ? stageShapes.landscape : stageShapes.tall
-        } ${loading ? '' : 'motion-safe:animate-stage-bounce'} data-fullscreen:aspect-auto data-fullscreen:h-dvh data-fullscreen:w-screen data-fullscreen:rounded-none data-[fullscreen=viewport]:fixed data-[fullscreen=viewport]:inset-0 data-[fullscreen=viewport]:z-50 data-[fullscreen=viewport]:m-0`}
+        } ${loading ? '' : 'motion-safe:animate-stage-bounce'} data-fullscreen:aspect-auto data-fullscreen:h-dvh data-fullscreen:w-screen data-fullscreen:rounded-none data-[fullscreen=page]:fixed data-[fullscreen=page]:inset-0 data-[fullscreen=page]:z-50 data-[fullscreen=page]:m-0 data-[fullscreen=viewport]:fixed data-[fullscreen=viewport]:inset-0 data-[fullscreen=viewport]:z-50 data-[fullscreen=viewport]:m-0`}
       >
         <iframe
           ref={frame}
@@ -159,7 +166,8 @@ export function GameStage({
         ) : null}
 
         {fullscreen !== 'off' ? (
-          <div className="absolute top-2.5 right-2.5 z-10">
+          <div className="absolute top-2.5 right-2.5 z-10 flex gap-2">
+            <div ref={setFullscreenTools} className="contents" />
             <Button variant="ink" onClick={exitFullscreen}>
               {exitFullscreenIcon}
               Exit fullscreen

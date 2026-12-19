@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { readAgeAnswer } from '../../lib/account';
 import { browserApi } from '../../lib/browser-api';
 import { deviceStorage } from '../../lib/device-list';
+import { pathAfterSignIn } from '../../lib/after-sign-in';
 import { finishSignIn } from '../../lib/finish-sign-in';
 import { siteName } from '../../lib/site';
 import { Button } from '../ui/button';
@@ -42,7 +43,7 @@ export function ConfirmSignIn() {
       const api = await browserApi();
       await api.confirmEmailLink({ token: linkToken(), ageConfirmed: ageConfirmed || undefined });
       await finishSignIn(api);
-      router.replace('/');
+      router.replace(await pathAfterSignIn());
     } catch (error) {
       setSigningIn(false);
       if (!(error instanceof ApiError)) return setFailure(failureMessage(error));

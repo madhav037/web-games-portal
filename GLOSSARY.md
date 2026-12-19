@@ -154,6 +154,30 @@ _Avoid_: Invite, referral, share link
 A Game two people play together on one device. It is picked by hand, because no Feed field tells it apart from games against the computer: first from a hand list in the Feed sync's filter file, and an Admin's choice wins over that list.
 _Avoid_: Local multiplayer, versus game, 2-player (the Category mixes in games against the computer)
 
+**Friend room**:
+A private room for one Game that up to 8 Accounts join through its Invite link, with a text chat beside the Game. There are no public rooms; Guests in a room can play but not chat. It closes when its last Member leaves or after 30 days without a message.
+_Avoid_: Lobby, party, server, channel, chat room
+
+**Invite link**:
+A Friend room's address, `/r/<code>`, which the room's Members share to bring friends in. Unlike a Challenge link it leads into a room and stops letting people join once the room closes.
+_Avoid_: Room code, join link, Challenge link (that one invites to play alone)
+
+**Member**:
+An Account that has joined a Friend room and has not left or been removed. Only Members read and send its messages.
+_Avoid_: Participant, user, guest (a Guest is never a Member)
+
+**Room owner**:
+The Member who made a Friend room, or the earliest-joined Member left after the owner leaves. The Room owner can remove a Member, who cannot rejoin through the same Invite link.
+_Avoid_: Host, admin, moderator (Admin is the site role)
+
+**Chat name**:
+The name an Account shows to other Members, picked the first time it joins a Friend room and changeable later. It is never the email address.
+_Avoid_: Username, nickname, display name, handle
+
+**Mute**:
+Hiding one Member's messages for yourself only, kept in your browser. The Member is not told and nothing changes for anyone else.
+_Avoid_: Block (that stops contact and arrives with reporting), ignore, silence
+
 ### Trust and legal
 
 **Legal pages**:

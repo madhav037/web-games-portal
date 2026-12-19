@@ -2,6 +2,7 @@ import { Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { PrismaClient } from '@wgp/db';
 import { Clock } from '../../common/clock.js';
 import { RatingTotals } from '../ratings/rating-totals.js';
+import { RoomDepartures } from '../rooms/room-departures.js';
 
 export interface GoogleAccount {
   subject: string;
@@ -17,6 +18,7 @@ export class UsersService implements OnModuleDestroy {
     private readonly prisma: PrismaClient,
     private readonly clock: Clock,
     private readonly ratingTotals: RatingTotals,
+    private readonly roomDepartures: RoomDepartures,
   ) {}
 
   async exists(email: string): Promise<boolean> {
@@ -26,6 +28,23 @@ export class UsersService implements OnModuleDestroy {
   async email(id: string): Promise<string | null> {
     const user = await this.prisma.user.findUnique({ where: { id }, select: { email: true } });
     return user?.email ?? null;
+  }
+
+  async chatName(id: string): Promise<string | null> {
+    const user = await this.prisma.user.findUnique({ where: { id }, select: { chatName: true } });
+    return user?.chatName ?? null;
+  }
+
+  async chatNames(ids: string[]): Promise<Map<string, string>> {
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: ids }, chatName: { not: null } },
+      select: { id: true, chatName: true },
+    });
+    return new Map(users.flatMap(({ id, chatName }) => (chatName ? [[id, chatName]] : [])));
+  }
+
+  async setChatName(id: string, chatName: string): Promise<void> {
+    await this.prisma.user.update({ where: { id }, data: { chatName } });
   }
 
   async isAdmin(id: string): Promise<boolean> {
@@ -95,7 +114,10 @@ export class UsersService implements OnModuleDestroy {
       where: { userId: id },
       select: { gameId: true },
     });
+    await this.roomDepartures.leaveAll(id);
     await this.prisma.$transaction([
+      this.prisma.chatMessage.deleteMany({ where: { userId: id } }),
+      this.prisma.roomMember.deleteMany({ where: { userId: id } }),
       this.prisma.favorite.deleteMany({ where: { userId: id } }),
       this.prisma.rating.deleteMany({ where: { userId: id } }),
       this.prisma.playHistory.deleteMany({ where: { userId: id } }),
@@ -107,7 +129,7 @@ export class UsersService implements OnModuleDestroy {
       }),
       this.prisma.user.update({
         where: { id },
-        data: { email: null, role: 'player', deletedAt: this.clock.now() },
+        data: { email: null, chatName: null, role: 'player', deletedAt: this.clock.now() },
       }),
     ]);
     await this.ratingTotals.forget(rated.map(({ gameId }) => gameId));

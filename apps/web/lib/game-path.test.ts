@@ -5,6 +5,7 @@ describe('isGamePath', () => {
   it.each([
     ['/game/master-chess', true],
     ['/c/abcd2345', true],
+    ['/r/abcd2345', true],
     ['/games/master-chess', false],
     ['/category/c', false],
     ['/', false],

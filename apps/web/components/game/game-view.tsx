@@ -2,6 +2,7 @@ import type { GameDetail, SimilarGame } from '@wgp/api-contract';
 import type { ReactNode } from 'react';
 import { preconnect } from 'react-dom';
 import { lookOf } from '../../lib/category-looks';
+import { friendRoomsOn } from '../../lib/env';
 import { gamesLikePath } from '../../lib/seo';
 import { soundFontVariable } from '../../lib/sound-font';
 import { gamePageGraph } from '../../lib/structured-data';
@@ -11,6 +12,7 @@ import { GameGrid } from '../ui/game-grid';
 import { JsonLd } from '../ui/json-ld';
 import { SectionHeading } from '../ui/section-heading';
 import { ConsentBanner } from '../consent/consent-banner';
+import { PlayWithFriendsButton } from '../rooms/play-with-friends-button';
 import { BackToGame } from './back-to-game';
 import { FavoriteButton } from './favorite-button';
 import { FullscreenButton } from './fullscreen-button';
@@ -31,17 +33,25 @@ export function GameView({
   game,
   similar,
   banner,
+  friendsAction,
+  side,
 }: {
   game: GameDetail;
   similar: SimilarGame[];
   banner?: ReactNode;
+  friendsAction?: ReactNode;
+  side?: ReactNode;
 }) {
   preconnect(new URL(game.embedUrl).origin);
   const picks = similar.slice(0, pickCount);
   const moreLikeThis = similar.slice(playNextCount);
+  const playNext = similar.slice(0, playNextCount);
 
   return (
-    <GameSessionProvider landscape={game.orientation === 'landscape' || game.orientation === null}>
+    <GameSessionProvider
+      landscape={game.orientation === 'landscape' || game.orientation === null}
+      wholePageFullscreen={side !== undefined}
+    >
       <ReportProvider
         slug={game.slug}
         doneIcon={<Icon name="check" size={20} className="shrink-0 text-safe" />}
@@ -82,14 +92,34 @@ export function GameView({
                 exitFullscreenIcon={<Icon name="exitFullscreen" size={20} />}
               />
             </div>
+            {side ? (
+              <div className="lg:col-start-2 lg:row-span-3 lg:row-start-1">{side}</div>
+            ) : null}
             <div className="lg:col-start-1">
-              <GameHeading game={game} />
+              <GameHeading
+                game={game}
+                friendsAction={
+                  friendsAction ??
+                  (friendRoomsOn() ? (
+                    <PlayWithFriendsButton
+                      slug={game.slug}
+                      icon={<Icon name="friends" size={20} />}
+                    />
+                  ) : null)
+                }
+              />
               <ConsentBanner placement="inPage" />
               <ReportControl picks={picks} />
             </div>
-            <div className="lg:col-start-2 lg:row-span-3 lg:row-start-1">
-              <PlayNext games={similar.slice(0, playNextCount)} />
-            </div>
+            {side ? (
+              <div className="lg:col-start-1">
+                <PlayNext games={playNext} wide />
+              </div>
+            ) : (
+              <div className="lg:col-start-2 lg:row-span-3 lg:row-start-1">
+                <PlayNext games={playNext} />
+              </div>
+            )}
           </div>
           {moreLikeThis.length > 0 ? (
             <section aria-labelledby="more-like-this" className="mt-10 md:mt-12">

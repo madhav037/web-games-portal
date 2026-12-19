@@ -1,12 +1,12 @@
 # Local stack
 
-`compose.yaml` runs Postgres 18 and Redis by default. The `full` profile adds web, api and worker as containers built from `infra/docker/<app>.Dockerfile`, the same images CI builds. All config is passed as environment variables in `compose.yaml`; there are no `.env` files.
+`compose.yaml` runs Postgres 18 and Redis by default. The `full` profile adds web, api, worker and realtime as containers built from `infra/docker/<app>.Dockerfile`, the same images CI builds. All config is passed as environment variables in `compose.yaml`; there are no `.env` files.
 
-| Command              | What runs                                               |
-| -------------------- | ------------------------------------------------------- |
-| `pnpm dev:infra`     | Postgres (port 5432) and Redis (port 6379) only         |
-| `pnpm dev:full`      | Postgres, Redis, api, worker and web (port 3000), built |
-| `pnpm dev:full:down` | Stops the `full` stack (add `-v` to also drop the data) |
+| Command              | What runs                                                                     |
+| -------------------- | ----------------------------------------------------------------------------- |
+| `pnpm dev:infra`     | Postgres (port 5432) and Redis (port 6379) only                               |
+| `pnpm dev:full`      | Postgres, Redis, api, worker, realtime (port 3008) and web (port 3000), built |
+| `pnpm dev:full:down` | Stops the `full` stack (add `-v` to also drop the data)                       |
 
 The `monitoring` profile adds one `alloy` container (`grafana/alloy`, pinned) that ships metrics and logs to Grafana Cloud. It is opt-in and changes nothing about the other two; start it beside the full stack, after setting the Grafana Cloud keys below:
 
@@ -130,6 +130,18 @@ The web container keeps the api's catalog answers in Next's data cache (ADR 0011
 The api and the worker serve Prometheus metrics at `/metrics` on port 9464 (`METRICS_PORT`) inside the compose network only: the port is not published to the host and is separate from the api's public port 3001, so web's `/v1` forwarding never reaches it. The worker's health check is a `GET /metrics` on that port. To look at the numbers, run `docker compose exec worker node -e "fetch('http://localhost:9464/metrics').then((r) => r.text()).then(console.log)"` (or `api` instead of `worker`).
 
 The worker downloads the Playgama catalog from the `fake-playgama` container, which serves the 10 sample Games from `apps/worker/test/fixtures/playgama-sample.json` with `infra/ci/fake-playgama.mjs`. It never pulls the live export unless you opt in by setting `PLAYGAMA_EXPORT_URL` before `pnpm dev:full`; use of that endpoint is gated on Playgama's written permission (technical-design §7.7).
+
+## Friend rooms and live chat
+
+Friend rooms (spec 21, ADR 0029, diagram `docs/diagrams/friend-rooms.html`) are off by default. `pnpm dev:full` always starts the `realtime` container, which delivers room chat live over Socket.IO on port 3008 (published to the host, because the browser connects to it directly). To try rooms, switch them on for both web and api in the shell first:
+
+```sh
+FRIEND_ROOMS=on pnpm dev:full
+```
+
+A member's browser sends messages to the api over `/v1` as usual. To receive them live it asks the api for a one-use ticket (`POST /v1/rooms/<code>/ticket`), which answers with the ticket and `REALTIME_PUBLIC_URL` (default `http://localhost:3008`), and opens the socket there. `realtime` takes the ticket from Redis once, joins the socket to its room, and relays the events the api publishes on the Redis channel `rooms:v1`. It has no database and no business logic. Its settings are `PORT`, `REDIS_URL`, `WEB_ORIGIN` (the only page origin allowed to open a socket) and `METRICS_PORT`; its health check is `GET /health`. On this stack chat works from `http://localhost:3000` only: from a phone's LAN address the game plays, but the socket points at the phone's own `localhost`.
+
+In production rooms stay off. Switching them on is the owner's call, after the switch-on checklist in ADR 0029 (`docs/adr/0029-friend-rooms-messages-through-the-api-and-a-receive-only-realtime-service.md`), whose first item is report and block in rooms (spec #182) in `main`.
 
 ## Error reports and monitoring
 

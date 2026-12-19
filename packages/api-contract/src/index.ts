@@ -19,6 +19,7 @@ export type CategorySummary = Schemas['CategorySummary'];
 export type Tag = Schemas['Tag'];
 export type CategorySlug = Schemas['CategorySlug'];
 export type ErrorCode = Schemas['ErrorCode'];
+export type ErrorDetail = Schemas['ErrorDetail'];
 export type Challenge = Schemas['Challenge'];
 export type ChallengeLine = Schemas['ChallengeLine'];
 export type ChallengeLineKey = Schemas['ChallengeLineKey'];
@@ -67,6 +68,7 @@ function toApiError(error: unknown, response: Response): ApiError {
     body?.code ?? 'INTERNAL_ERROR',
     body?.requestId ?? response.headers.get('x-request-id') ?? '',
     body?.message ?? `API responded with ${response.status}`,
+    body?.details,
   );
 }
 
@@ -83,7 +85,7 @@ export function unwrap<T>({
   return data;
 }
 
-function expectOk({ error, response }: { error?: unknown; response: Response }): void {
+export function expectOk({ error, response }: { error?: unknown; response: Response }): void {
   if (!response.ok) throw toApiError(error, response);
 }
 

@@ -1,0 +1,279 @@
+import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
+import { PrismaClient } from '@wgp/db';
+import { randomBytes } from 'node:crypto';
+import { Clock } from '../../common/clock.js';
+import { Env } from '../../common/env.js';
+import { AppError } from '../../common/errors.js';
+import { Page } from '../../common/page.js';
+import { type RateLimit, RateLimiter } from '../../common/rate-limiter.js';
+import { insertWithFreshCode, normaliseShortCode } from '../../common/short-code.js';
+import { CatalogService } from '../catalog/catalog.service.js';
+import { UsersService } from '../users/users.service.js';
+import { checkMessage, isSafeChatName } from './message-safety.js';
+import { RealtimeChannel } from './realtime-channel.js';
+import { activeMember, RoomDepartures } from './room-departures.js';
+import type {
+  ChatMessageDto,
+  CreatedRoomDto,
+  ListChatMessagesQuery,
+  RealtimeTicketDto,
+  RoomDto,
+  RoomStatusDto,
+} from './room.dto.js';
+
+export const roomCapacity = 8;
+
+const messageLimit: RateLimit = { name: 'room-message', max: 5, windowSeconds: 10 };
+const creationLimit: RateLimit = { name: 'room-create', max: 10, windowSeconds: 3600 };
+const joinLimit: RateLimit = { name: 'room-join', max: 30, windowSeconds: 3600 };
+
+type RoomAction = 'create' | 'join' | 'message' | 'leave' | 'remove';
+
+const roomNotFound = () => new AppError('ROOM_NOT_FOUND', 'Room not found');
+const roomClosed = () => new AppError('ROOM_CLOSED', 'This room has closed');
+
+@Injectable()
+export class RoomsService implements OnModuleDestroy {
+  private readonly logger = new Logger('Rooms');
+
+  constructor(
+    private readonly prisma: PrismaClient,
+    private readonly catalog: CatalogService,
+    private readonly users: UsersService,
+    private readonly env: Env,
+    private readonly clock: Clock,
+    private readonly realtime: RealtimeChannel,
+    private readonly rateLimiter: RateLimiter,
+    private readonly departures: RoomDepartures,
+  ) {}
+
+  async create(userId: string, gameSlug: string): Promise<CreatedRoomDto> {
+    await this.rateLimiter.hit(creationLimit, userId);
+    const gameId = await this.catalog.activeGameId(gameSlug);
+    const room = await insertWithFreshCode((code) =>
+      this.prisma.room.create({
+        data: { code, gameId, ownerUserId: userId, members: { create: { userId } } },
+        select: { id: true, code: true },
+      }),
+    );
+    this.logAction(userId, room.id, 'create');
+    return { code: room.code, url: new URL(`/r/${room.code}`, this.env.WEB_ORIGIN).href };
+  }
+
+  async read(typedCode: string): Promise<RoomDto> {
+    const room = await this.find(typedCode);
+    return { code: room.code, gameSlug: await this.catalog.gameSlug(room.gameId) };
+  }
+
+  async status(userId: string, typedCode: string): Promise<RoomStatusDto> {
+    const room = await this.find(typedCode);
+    const [own, active, chatName, gameSlug] = await Promise.all([
+      this.prisma.roomMember.findUnique({
+        where: { roomId_userId: { roomId: room.id, userId } },
+        select: { leftAt: true, removedAt: true },
+      }),
+      this.prisma.roomMember.findMany({
+        where: { roomId: room.id, ...activeMember },
+        orderBy: [{ joinedAt: 'asc' }, { userId: 'asc' }],
+        select: { userId: true },
+      }),
+      this.users.chatName(userId),
+      this.catalog.gameSlug(room.gameId),
+    ]);
+    const member = own !== null && own.leftAt === null && own.removedAt === null;
+    const names = member ? await this.users.chatNames(active.map((row) => row.userId)) : new Map();
+    return {
+      code: room.code,
+      gameSlug,
+      status: room.closedAt ? 'closed' : 'open',
+      member,
+      owner: room.ownerUserId === userId,
+      removed: own?.removedAt != null,
+      chatName,
+      members: active.flatMap(({ userId: memberId }) => {
+        const name = names.get(memberId);
+        return name
+          ? [
+              {
+                memberId,
+                chatName: name,
+                owner: memberId === room.ownerUserId,
+                you: memberId === userId,
+              },
+            ]
+          : [];
+      }),
+    };
+  }
+
+  async join(userId: string, typedCode: string): Promise<RoomStatusDto> {
+    const room = await this.find(typedCode);
+    await this.rateLimiter.hit(joinLimit, userId);
+    const joined = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM rooms WHERE id = ${room.id}::uuid FOR UPDATE`;
+      const own = await tx.roomMember.findUnique({
+        where: { roomId_userId: { roomId: room.id, userId } },
+        select: { leftAt: true, removedAt: true },
+      });
+      if (own?.removedAt) throw new AppError('REMOVED_FROM_ROOM', 'Removed from this room');
+      if (own && own.leftAt === null) return false;
+      if (room.closedAt) throw roomClosed();
+      if (!(await this.users.chatName(userId))) {
+        throw new AppError('CHAT_NAME_REQUIRED', 'Pick a chat name first');
+      }
+      const members = await tx.roomMember.count({
+        where: { roomId: room.id, ...activeMember },
+      });
+      if (members >= roomCapacity) throw new AppError('ROOM_FULL', 'This room is full');
+      await tx.roomMember.upsert({
+        where: { roomId_userId: { roomId: room.id, userId } },
+        create: { roomId: room.id, userId },
+        update: { leftAt: null, joinedAt: this.clock.now() },
+      });
+      return true;
+    });
+    if (joined) {
+      this.logAction(userId, room.id, 'join');
+      await this.realtime.publish({
+        v: 1,
+        type: 'member-joined',
+        roomId: room.id,
+        memberId: userId,
+      });
+    }
+    return this.status(userId, room.code);
+  }
+
+  async send(userId: string, typedCode: string, text: string): Promise<ChatMessageDto> {
+    const room = await this.openMemberRoom(userId, typedCode);
+    const chatName = await this.users.chatName(userId);
+    if (!chatName) throw new AppError('CHAT_NAME_REQUIRED', 'Pick a chat name first');
+    await this.rateLimiter.hit(messageLimit, userId);
+    const checked = checkMessage(text);
+    if ('refused' in checked) {
+      throw new AppError('MESSAGE_BLOCKED', 'This message cannot be sent', [
+        { field: 'body', message: checked.refused },
+      ]);
+    }
+    const { body } = checked;
+    const [stored] = await this.prisma.$transaction([
+      this.prisma.chatMessage.create({
+        data: { roomId: room.id, userId, body },
+        select: { id: true, createdAt: true },
+      }),
+      this.prisma.room.update({
+        where: { id: room.id },
+        data: { lastMessageAt: this.clock.now() },
+        select: { id: true },
+      }),
+    ]);
+    const message = { id: stored.id, memberId: userId, chatName, body, sentAt: stored.createdAt };
+    this.logAction(userId, room.id, 'message');
+    await this.realtime.publish({ v: 1, type: 'message', roomId: room.id, message });
+    return message;
+  }
+
+  async messages(
+    userId: string,
+    typedCode: string,
+    { before, after, limit }: ListChatMessagesQuery,
+  ): Promise<Page<ChatMessageDto>> {
+    const room = await this.memberRoom(userId, typedCode);
+    const rows = await this.prisma.chatMessage.findMany({
+      where: { roomId: room.id, id: { lt: before, gt: after } },
+      orderBy: { id: 'desc' },
+      take: limit + 1,
+      select: { id: true, userId: true, body: true, createdAt: true },
+    });
+    const items = rows.slice(0, limit);
+    const names = await this.users.chatNames([...new Set(items.map((row) => row.userId))]);
+    return new Page(
+      items.map((row) => ({
+        id: row.id,
+        memberId: row.userId,
+        chatName: names.get(row.userId) ?? '',
+        body: row.body,
+        sentAt: row.createdAt,
+      })),
+      rows.length > limit ? (items.at(-1)?.id ?? null) : null,
+    );
+  }
+
+  async setChatName(userId: string, chatName: string): Promise<void> {
+    if (!isSafeChatName(chatName)) {
+      throw new AppError('VALIDATION_FAILED', 'Pick a different chat name', [
+        { field: 'chatName', message: 'chatName must not hold swear words or contact details' },
+      ]);
+    }
+    await this.users.setChatName(userId, chatName);
+  }
+
+  async leave(userId: string, typedCode: string): Promise<void> {
+    const room = await this.memberRoom(userId, typedCode);
+    if (!(await this.departures.leave(room.id, userId))) {
+      throw new AppError('NOT_ROOM_MEMBER', 'Join the room first');
+    }
+    this.logAction(userId, room.id, 'leave');
+  }
+
+  async remove(userId: string, typedCode: string, memberId: string): Promise<void> {
+    const room = await this.find(typedCode);
+    if (room.ownerUserId !== userId) {
+      throw new AppError('NOT_ROOM_OWNER', 'Only the room owner can remove members');
+    }
+    if (memberId === userId) {
+      throw new AppError('VALIDATION_FAILED', 'Leave the room instead of removing yourself');
+    }
+    const removed = await this.prisma.roomMember.updateMany({
+      where: { roomId: room.id, userId: memberId, ...activeMember },
+      data: { removedAt: this.clock.now() },
+    });
+    if (removed.count === 0) throw new AppError('NOT_ROOM_MEMBER', 'Not in this room');
+    this.logAction(userId, room.id, 'remove');
+    await this.realtime.publish({ v: 1, type: 'member-removed', roomId: room.id, memberId });
+  }
+
+  async ticket(userId: string, typedCode: string): Promise<RealtimeTicketDto> {
+    const room = await this.openMemberRoom(userId, typedCode);
+    const ticket = randomBytes(32).toString('base64url');
+    await this.realtime.storeTicket(ticket, { roomId: room.id, userId });
+    return { ticket, url: this.env.REALTIME_PUBLIC_URL };
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    await this.prisma.$disconnect();
+  }
+
+  private async find(typedCode: string) {
+    const code = normaliseShortCode(typedCode);
+    const room = code
+      ? await this.prisma.room.findUnique({
+          where: { code },
+          select: { id: true, code: true, gameId: true, ownerUserId: true, closedAt: true },
+        })
+      : null;
+    if (!room) throw roomNotFound();
+    return room;
+  }
+
+  private async memberRoom(userId: string, typedCode: string) {
+    const room = await this.find(typedCode);
+    const own = await this.prisma.roomMember.findUnique({
+      where: { roomId_userId: { roomId: room.id, userId } },
+      select: { leftAt: true, removedAt: true },
+    });
+    if (own?.removedAt) throw new AppError('REMOVED_FROM_ROOM', 'Removed from this room');
+    if (!own || own.leftAt) throw new AppError('NOT_ROOM_MEMBER', 'Join the room first');
+    return room;
+  }
+
+  private async openMemberRoom(userId: string, typedCode: string) {
+    const room = await this.memberRoom(userId, typedCode);
+    if (room.closedAt) throw roomClosed();
+    return room;
+  }
+
+  private logAction(userId: string, roomId: string, action: RoomAction): void {
+    this.logger.log({ event: 'room-action', userId, roomId, action });
+  }
+}

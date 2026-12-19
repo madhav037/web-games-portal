@@ -37,12 +37,31 @@ test('the privacy policy describes Google Analytics, its _ga cookies and the Con
 }) => {
   await page.goto('/privacy');
 
-  await expect(page.getByText('Last updated December 11, 2026')).toBeVisible();
+  await expect(page.getByText('Last updated December 19, 2026')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Analytics' })).toBeVisible();
   await expect(page.getByText(/sets two more cookies,\s+_ga and _ga_<id>/)).toBeVisible();
   await expect(page.getByText(/Your Consent choice/)).toBeVisible();
   await expect(page.getByText('Google Analytics, only if you choose')).toBeVisible();
   await expect(page.getByText(/We set no analytics or advertising cookies today/)).toHaveCount(0);
+});
+
+test('the privacy policy says what friend-room chat stores, who sees it and for how long', async ({
+  page,
+}) => {
+  await page.goto('/privacy');
+
+  const rooms = page.locator('section', {
+    has: page.getByRole('heading', { name: 'Friend rooms and chat' }),
+  });
+  await expect(
+    rooms.getByText(/the chat name you pick, which is\s+never your email/),
+  ).toBeVisible();
+  await expect(rooms.getByText(/Only the people in the room see its messages/)).toBeVisible();
+  await expect(rooms.getByText(/Messages are deleted 30 days after they are sent/)).toBeVisible();
+  await expect(rooms.getByText(/When you delete your Account, your messages/)).toBeVisible();
+  await expect(rooms.getByText(/A room with no message for\s+30 days closes/)).toBeVisible();
+  await expect(rooms.getByText(/a room you own passes to the friend who joined it/)).toBeVisible();
+  await expect(page.getByText('Chat messages: 30 days.', { exact: false })).toBeVisible();
 });
 
 test('the privacy policy says how to withdraw through Cookie settings and that Global Privacy Control is honoured', async ({

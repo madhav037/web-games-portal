@@ -101,6 +101,10 @@ const sections: LegalSection[] = [
             Ratings;
           </li>
           <li>Challenge links you made while signed in.</li>
+          <li>
+            if you use friend rooms: your chat name, the rooms you are in and the messages you send
+            there, as the Friend rooms section explains.
+          </li>
         </ul>
         <p>
           When you sign in, the Recently played games and Guest Ratings on your device are added to
@@ -186,6 +190,37 @@ const sections: LegalSection[] = [
     ),
   },
   {
+    id: 'rooms',
+    title: 'Friend rooms and chat',
+    body: (
+      <>
+        <p>
+          A friend room is a private room for one game, opened from an invite link, with a chat for
+          up to 8 signed-in friends. Guests can play the game in a room but cannot read or send
+          messages.
+        </p>
+        <p>
+          For a room we keep its game, its link code, who made it and who is in it (when each person
+          joined, left or was removed). For chat we keep the chat name you pick, which is never your
+          email, and each message with who sent it and when.
+        </p>
+        <p>
+          Only the people in the room see its messages and chat names; they are never shown on a
+          public page. Messages are deleted 30 days after they are sent. A room with no message for
+          30 days closes, and a room is deleted 30 days after it closes, with everyone&apos;s place
+          in it. When you delete your Account, your messages, your places in rooms and your chat
+          name are deleted at once; a room you own passes to the friend who joined it earliest, or
+          closes if nobody else is in it.
+        </p>
+        <p>
+          To deliver messages live, your browser keeps a connection open to our chat server while a
+          room is open. The server keeps no messages: it passes on what our main server sends, and
+          forgets it.
+        </p>
+      </>
+    ),
+  },
+  {
     id: 'reports',
     title: 'Reports',
     body: (
@@ -250,14 +285,18 @@ const sections: LegalSection[] = [
             Play counts: 30 days, then only daily totals per game, which say nothing about you.
           </li>
           <li>Logs: 14 to 30 days. Error reports: as long as Sentry keeps them, about 30 days.</li>
+          <li>
+            Chat messages: 30 days. Friend rooms: closed after 30 days without a message, deleted 30
+            days after they close.
+          </li>
           <li>Your Account: until you delete it.</li>
         </ul>
         <p>
           You can delete your Account yourself on the{' '}
           <TextLink href="/account">Account page</TextLink>. That removes your email address,
-          sign-in methods, Favorites, Recently played and Ratings at once, ends every session and
-          unties your Challenge links from you. An empty record with no email stays behind so the
-          deletion is final.
+          sign-in methods, Favorites, Recently played, Ratings and friend-room chat at once, ends
+          every session and unties your Challenge links from you. An empty record with no email
+          stays behind so the deletion is final.
         </p>
       </>
     ),

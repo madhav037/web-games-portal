@@ -41,6 +41,6 @@ describe('server-rendering errors reported to Sentry', () => {
     await Sentry.flush(5000);
 
     const routes = (await sentry.events()).map((event) => event.tags?.route);
-    expect(routes).toEqual(['/game/[slug]', '/search']);
+    expect(routes.toSorted()).toEqual(['/game/[slug]', '/search']);
   });
 });
