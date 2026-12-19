@@ -2,13 +2,14 @@
 
 import { ApiError } from '@wgp/api-contract/api-error';
 import type { ChatMessage } from '@wgp/api-contract/room-chat';
-import { Clock, SendHorizontal, TriangleAlert } from 'lucide-react';
+import { Flag, SendHorizontal } from 'lucide-react';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { arrivedFromOthers, mergeMessages, messagesSince } from '../../lib/chat-messages';
 import { roomChatApi } from '../../lib/room-chat-api';
 import { openRoomSocket } from '../../lib/room-socket';
 import { Button } from '../ui/button';
 import { fieldClassName } from '../ui/field';
+import { bubbleClassName, ChatNotice } from './chat-parts';
 import { useChatSurface } from './chat-surface';
 
 export type Departure = 'member-left' | 'member-removed';
@@ -19,14 +20,17 @@ export function RoomChat({
   muted,
   onMembersChanged,
   onDeparted,
+  onReport,
 }: {
   code: string;
   me: string | undefined;
   muted: ReadonlySet<string>;
   onMembersChanged: () => void;
   onDeparted: (how: Departure) => void;
+  onReport: (message: ChatMessage) => void;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [selected, setSelected] = useState<string>();
   const [reconnecting, setReconnecting] = useState(false);
   const newest = useRef<string>(undefined);
   const handlers = useRef({ me, onMembersChanged, onDeparted });
@@ -118,7 +122,17 @@ export function RoomChat({
           <p className="text-sm font-bold text-soft">No messages yet. Say hi to your friends.</p>
         ) : (
           shown.map((message) => (
-            <ChatLine key={message.id} message={message} mine={message.memberId === me} />
+            <ChatLine
+              key={message.id}
+              message={message}
+              mine={message.memberId === me}
+              selected={selected === message.id}
+              onSelect={(select) => setSelected(select ? message.id : undefined)}
+              onReport={() => {
+                setSelected(undefined);
+                onReport(message);
+              }}
+            />
           ))
         )}
       </div>
@@ -130,7 +144,20 @@ export function RoomChat({
   );
 }
 
-function ChatLine({ message, mine }: { message: ChatMessage; mine: boolean }) {
+function ChatLine({
+  message,
+  mine,
+  selected,
+  onSelect,
+  onReport,
+}: {
+  message: ChatMessage;
+  mine: boolean;
+  selected: boolean;
+  onSelect: (selected: boolean) => void;
+  onReport: () => void;
+}) {
+  const actionsId = useId();
   return (
     <div className={mine ? 'max-w-[85%] justify-self-end' : 'max-w-[85%] justify-self-start'}>
       <p
@@ -138,15 +165,31 @@ function ChatLine({ message, mine }: { message: ChatMessage; mine: boolean }) {
       >
         {message.chatName}
       </p>
-      <p
-        className={
-          mine
-            ? 'rounded-md rounded-tr-sm px-3 py-1.5 wrap-anywhere sun-surface'
-            : 'rounded-md rounded-tl-sm border-line border-skeleton bg-ground px-3 py-1.5 wrap-anywhere'
-        }
-      >
-        {message.body}
-      </p>
+      {mine ? (
+        <p className={bubbleClassName(true)}>{message.body}</p>
+      ) : (
+        <>
+          <button
+            type="button"
+            aria-expanded={selected}
+            aria-controls={actionsId}
+            onClick={() => onSelect(!selected)}
+            className={`block text-left ${bubbleClassName(false)} ${selected ? 'border-ink' : ''}`}
+          >
+            {message.body}
+          </button>
+          <span id={actionsId} hidden={!selected} className="mt-1 ml-1 flex flex-wrap gap-1.5">
+            <Button variant="outline" size="sm" onClick={onReport}>
+              <Flag size={18} strokeWidth={2.5} aria-hidden="true" />
+              Report
+              <span className="sr-only"> {message.chatName}&apos;s message</span>
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => onSelect(false)}>
+              Cancel
+            </Button>
+          </span>
+        </>
+      )}
     </div>
   );
 }
@@ -234,19 +277,7 @@ function Composer({ code, onSent }: { code: string; onSent: (message: ChatMessag
           <SendHorizontal size={20} strokeWidth={2.5} aria-hidden="true" />
         </Button>
       </form>
-      {notice ? (
-        <p
-          role={notice.tone === 'slow' ? 'status' : 'alert'}
-          className={`flex items-start gap-2 rounded-md border-l-heavy bg-ground px-3 py-2 text-sm font-bold ${notice.tone === 'slow' ? 'border-sun' : 'border-tomato'}`}
-        >
-          {notice.tone === 'slow' ? (
-            <Clock size={18} aria-hidden="true" className="mt-0.5 flex-none" />
-          ) : (
-            <TriangleAlert size={18} aria-hidden="true" className="mt-0.5 flex-none" />
-          )}
-          <span>{notice.text}</span>
-        </p>
-      ) : null}
+      {notice ? <ChatNotice tone={notice.tone}>{notice.text}</ChatNotice> : null}
     </div>
   );
 }

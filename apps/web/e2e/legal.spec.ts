@@ -62,6 +62,11 @@ test('the privacy policy says what friend-room chat stores, who sees it and for 
   await expect(rooms.getByText(/A room with no message for\s+30 days closes/)).toBeVisible();
   await expect(rooms.getByText(/a room you own passes to the friend who joined it/)).toBeVisible();
   await expect(page.getByText('Chat messages: 30 days.', { exact: false })).toBeVisible();
+  await expect(
+    rooms.getByText(/a copy of up to 20 of the room's messages ending at\s+the reported one/),
+  ).toBeVisible();
+  await expect(rooms.getByText(/Only our admins see a report/)).toBeVisible();
+  await expect(rooms.getByText(/for 30\s+days after an admin decides it/)).toBeVisible();
 });
 
 test('the privacy policy says how to withdraw through Cookie settings and that Global Privacy Control is honoured', async ({

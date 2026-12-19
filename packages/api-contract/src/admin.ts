@@ -20,6 +20,11 @@ export type ReportReasonKey = Schemas['ReportReasonKey'];
 export type ListAdminReportsQuery = NonNullable<
   paths['/v1/admin/reports']['get']['parameters']['query']
 >;
+export type AdminReportedAccount = Schemas['AdminReportedAccount'];
+export type AdminAccountChatReports = Schemas['AdminAccountChatReports'];
+export type AdminChatReport = Schemas['AdminChatReport'];
+export type ChatReportEvidence = Schemas['ChatReportEvidence'];
+export type ChatReportReasonKey = Schemas['ChatReportReasonKey'];
 
 export function createAdminApiClient(options: ClientOptions) {
   const client = createClient<paths>(options);
@@ -67,6 +72,16 @@ export function createAdminApiClient(options: ClientOptions) {
       query: ListAdminReportsQuery = {},
     ): Promise<Schemas['AdminReportQueue']> {
       return unwrap(await client.GET('/v1/admin/reports', { params: { query } }));
+    },
+    async listAdminChatReports(
+      query: ListAdminReportsQuery = {},
+    ): Promise<Schemas['AdminChatReportQueue']> {
+      return unwrap(await client.GET('/v1/admin/chat-reports', { params: { query } }));
+    },
+    async getAdminChatReports(memberId: string): Promise<AdminAccountChatReports> {
+      return unwrap(
+        await client.GET('/v1/admin/chat-reports/{memberId}', { params: { path: { memberId } } }),
+      ).data;
     },
     async resolveReports(slug: string): Promise<Schemas['ResolvedReports']> {
       return unwrap(

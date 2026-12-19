@@ -8,12 +8,14 @@ import { Page } from '../../common/page.js';
 import { type RateLimit, RateLimiter } from '../../common/rate-limiter.js';
 import { insertWithFreshCode, normaliseShortCode } from '../../common/short-code.js';
 import { CatalogService } from '../catalog/catalog.service.js';
+import { type ChatReportEvidence, ReportsService } from '../reports/reports.service.js';
 import { UsersService } from '../users/users.service.js';
 import { checkMessage, isSafeChatName } from './message-safety.js';
 import { RealtimeChannel } from './realtime-channel.js';
 import { activeMember, RoomDepartures } from './room-departures.js';
 import type {
   ChatMessageDto,
+  CreateChatReportBody,
   CreatedRoomDto,
   ListChatMessagesQuery,
   RealtimeTicketDto,
@@ -26,6 +28,8 @@ export const roomCapacity = 8;
 const messageLimit: RateLimit = { name: 'room-message', max: 5, windowSeconds: 10 };
 const creationLimit: RateLimit = { name: 'room-create', max: 10, windowSeconds: 3600 };
 const joinLimit: RateLimit = { name: 'room-join', max: 30, windowSeconds: 3600 };
+const reportLimit: RateLimit = { name: 'chat-report', max: 10, windowSeconds: 3600 };
+const evidenceLength = 20;
 
 type RoomAction = 'create' | 'join' | 'message' | 'leave' | 'remove';
 
@@ -45,6 +49,7 @@ export class RoomsService implements OnModuleDestroy {
     private readonly realtime: RealtimeChannel,
     private readonly rateLimiter: RateLimiter,
     private readonly departures: RoomDepartures,
+    private readonly reports: ReportsService,
   ) {}
 
   async create(userId: string, gameSlug: string): Promise<CreatedRoomDto> {
@@ -231,6 +236,66 @@ export class RoomsService implements OnModuleDestroy {
     if (removed.count === 0) throw new AppError('NOT_ROOM_MEMBER', 'Not in this room');
     this.logAction(userId, room.id, 'remove');
     await this.realtime.publish({ v: 1, type: 'member-removed', roomId: room.id, memberId });
+  }
+
+  async report(
+    userId: string,
+    typedCode: string,
+    { memberId, messageId, reason }: CreateChatReportBody,
+  ): Promise<void> {
+    const room = await this.find(typedCode);
+    const everJoined = await this.prisma.roomMember.findUnique({
+      where: { roomId_userId: { roomId: room.id, userId } },
+      select: { roomId: true },
+    });
+    if (!everJoined) throw new AppError('NOT_ROOM_MEMBER', 'Join the room first');
+    if (memberId === userId) {
+      throw new AppError('VALIDATION_FAILED', 'You cannot report yourself', [
+        { field: 'memberId', message: 'memberId must not be you' },
+      ]);
+    }
+    await this.rateLimiter.hit(reportLimit, userId);
+    const created = await this.prisma.$transaction(async (tx) => {
+      const [target, message] = await Promise.all([
+        tx.roomMember.findUnique({
+          where: { roomId_userId: { roomId: room.id, userId: memberId } },
+          select: { roomId: true },
+        }),
+        messageId === undefined
+          ? null
+          : tx.chatMessage.findFirst({
+              where: { id: messageId, roomId: room.id, userId: memberId },
+              select: { id: true },
+            }),
+      ]);
+      if (!target || (messageId !== undefined && !message)) {
+        throw new AppError('REPORT_TARGET_NOT_FOUND', 'Nothing to report there');
+      }
+      const lines = await tx.chatMessage.findMany({
+        where: { roomId: room.id, id: { lte: messageId } },
+        orderBy: { id: 'desc' },
+        take: evidenceLength,
+        select: { id: true, userId: true, body: true, createdAt: true },
+      });
+      const names = await this.users.chatNames([...new Set(lines.map((line) => line.userId))]);
+      const evidence: ChatReportEvidence[] = lines.reverse().map((line) => ({
+        messageId: line.id,
+        memberId: line.userId,
+        chatName: names.get(line.userId) ?? '',
+        body: line.body,
+        sentAt: line.createdAt.toISOString(),
+        reported: line.id === messageId,
+      }));
+      return this.reports.createChatReport(tx, {
+        roomId: room.id,
+        messageId: messageId ?? null,
+        reportedUserId: memberId,
+        reporterUserId: userId,
+        reason,
+        evidence,
+      });
+    });
+    if (created) this.logger.log({ event: 'chat-report', userId, roomId: room.id, reason });
   }
 
   async ticket(userId: string, typedCode: string): Promise<RealtimeTicketDto> {
