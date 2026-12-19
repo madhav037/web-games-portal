@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaClient } from '@wgp/db';
 import { Clock } from '../../common/clock.js';
 import { RealtimeChannel } from './realtime-channel.js';
+import { VoiceSeats } from './voice-seats.js';
 
 export const activeMember = { leftAt: null, removedAt: null };
 
@@ -11,6 +12,7 @@ export class RoomDepartures {
     private readonly prisma: PrismaClient,
     private readonly clock: Clock,
     private readonly realtime: RealtimeChannel,
+    private readonly seats: VoiceSeats,
   ) {}
 
   async leave(roomId: string, userId: string): Promise<boolean> {
@@ -39,12 +41,19 @@ export class RoomDepartures {
       return heir ? heir.userId : 'closed';
     });
     if (after === 'not-member') return false;
+    await this.endVoice(roomId, userId);
     await this.realtime.publish({ v: 1, type: 'member-left', roomId, memberId: userId });
     if (after === 'closed') {
       await this.realtime.publish({ v: 1, type: 'room-closed', roomId });
     } else if (after) {
       await this.realtime.publish({ v: 1, type: 'owner-changed', roomId, ownerId: after });
     }
+    return true;
+  }
+
+  async endVoice(roomId: string, userId: string): Promise<boolean> {
+    if (!(await this.seats.release(roomId, userId))) return false;
+    await this.realtime.publish({ v: 1, type: 'voice-left', roomId, memberId: userId });
     return true;
   }
 

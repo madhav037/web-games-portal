@@ -1,7 +1,17 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 import { voiceMarker } from '../components/rooms/voice/voice-marker';
 import { blockGameHosts } from './block-game-hosts';
-import { joinAsFriend, makeRoom, openChatOnPhones, panel, pickChatName } from './room-steps';
+import {
+  chatDrawer,
+  cuttableRealtime,
+  joinAsFriend,
+  makeRoom,
+  openChatOnPhones,
+  panel,
+  pickChatName,
+  showMembers,
+} from './room-steps';
 import { useFreshClientIp } from './sign-in-steps';
 
 test.use({
@@ -74,6 +84,27 @@ async function joinVoice(page: Page) {
   await panel(page).getByRole('button', { name: 'Join voice' }).click();
   await expect(tiles(page).getByRole('listitem', { name: 'You, mic on' })).toBeVisible();
 }
+
+const connectionsMade = (page: Page) =>
+  page.evaluate(
+    () => (window as unknown as { voiceProbe: VoiceProbe }).voiceProbe.connections.length,
+  );
+
+const tile = (page: Page, chatName: string) =>
+  tiles(page).getByRole('listitem', { name: new RegExp(`^${chatName}`) });
+
+async function expectConnected(page: Page, chatNames: string[]) {
+  for (const chatName of chatNames) {
+    await expect(tile(page, chatName)).toHaveAttribute('data-voice-state', 'connected', {
+      timeout: 15_000,
+    });
+  }
+}
+
+const isMuted = (page: Page, chatName: string) =>
+  tile(page, chatName)
+    .locator('audio')
+    .evaluate((audio: HTMLAudioElement) => audio.muted);
 
 async function expectHearing(page: Page) {
   const before = await inboundAudioBytes(page);
@@ -150,4 +181,200 @@ test('the room page loads no voice code and asks for no microphone until Join vo
   await panel(page).getByRole('button', { name: 'Join voice' }).click();
   await voiceLoaded;
   await expect.poll(async () => (await probe(page)).microphoneAsks).toBe(1);
+});
+
+test('four in Voice connect to each other, a fifth sees Voice is full, and can join once one leaves', async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  test.slow();
+  await page.addInitScript(watchVoice);
+  const code = await makeRoom(page, request);
+  await pickChatName(page, 'Mia');
+  const names = ['Mia', 'Leo', 'Ava', 'Ivy', 'Zed'];
+  const pages = [page];
+  for (const name of names.slice(1)) {
+    const friend = await joinAsFriend(browser, testInfo, request, code, name);
+    await friend.addInitScript(watchVoice);
+    await friend.reload();
+    pages.push(friend);
+  }
+  const [mia, leo, ava, ivy, zed] = pages as [Page, Page, Page, Page, Page];
+
+  for (const member of [mia, leo, ava, ivy]) await joinVoice(member);
+  for (const [index, member] of [mia, leo, ava, ivy].entries()) {
+    await expectConnected(
+      member,
+      names.slice(0, 4).filter((_, other) => other !== index),
+    );
+  }
+
+  await openChatOnPhones(zed);
+  await expect(panel(zed).getByRole('status').filter({ hasText: 'Voice is full' })).toContainText(
+    'Mia, Leo, Ava and Ivy are in Voice; 4 is the most at once.',
+  );
+  await expect(panel(zed).getByRole('button', { name: 'Join voice' })).toBeHidden();
+  await expect(panel(zed).getByLabel('Message your friends')).toBeEnabled();
+
+  await panel(ivy).getByRole('button', { name: 'Leave voice' }).click();
+  await expect(tile(mia, 'Ivy')).toBeHidden();
+  await joinVoice(zed);
+  await expectConnected(zed, ['Mia', 'Leo', 'Ava']);
+  await expectConnected(mia, ['Leo', 'Ava', 'Zed']);
+  await expectHearing(zed);
+  for (const friend of pages.slice(1)) await friend.context().close();
+});
+
+test('the owner removes a Member in Voice, whose Voice ends at once and whose tile leaves the others', async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  await page.addInitScript(watchVoice);
+  const code = await makeRoom(page, request);
+  await pickChatName(page, 'Mia');
+  const friend = await joinAsFriend(browser, testInfo, request, code);
+  await friend.addInitScript(watchVoice);
+  await friend.reload();
+  await joinVoice(page);
+  await joinVoice(friend);
+  await expectConnected(page, ['Leo']);
+  await expectConnected(friend, ['Mia']);
+
+  await showMembers(page);
+  await panel(page).getByRole('button', { name: 'Remove', exact: true }).click();
+  await panel(page).getByRole('button', { name: 'Remove Leo' }).click();
+
+  await expect(
+    friend.getByRole('region', { name: 'You were removed from this room' }),
+  ).toBeVisible();
+  await expect.poll(async () => (await probe(friend)).tracksLive).toEqual(['ended']);
+  await showMembers(page, false);
+  await expect(tile(page, 'Leo')).toBeHidden();
+  await expect(tiles(page).getByRole('listitem')).toHaveCount(1);
+  await friend.context().close();
+});
+
+test('after the room socket is cut and restored, two Members in Voice connect again without a reload', async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  await page.addInitScript(watchVoice);
+  const code = await makeRoom(page, request);
+  await pickChatName(page, 'Mia');
+  const friend = await joinAsFriend(browser, testInfo, request, code);
+  const realtime = await cuttableRealtime(friend);
+  await friend.addInitScript(watchVoice);
+  await friend.reload();
+  await joinVoice(page);
+  await joinVoice(friend);
+  await expectConnected(friend, ['Mia']);
+  const before = await connectionsMade(friend);
+
+  await realtime.cut();
+  await expect(
+    panel(friend).getByText('Reconnecting Voice… Your mic stays as you set it.'),
+  ).toBeVisible();
+  realtime.restore();
+
+  await expect(panel(friend).getByText('Reconnecting Voice…')).toBeHidden({ timeout: 15_000 });
+  await expect.poll(() => connectionsMade(friend)).toBeGreaterThan(before);
+  await expectConnected(friend, ['Mia']);
+  await expectConnected(page, ['Leo']);
+  await expectHearing(friend);
+  await expectHearing(page);
+  await friend.context().close();
+});
+
+test('Mute silences a Member in Voice and unmute restores them; Voice is labelled, keyboard-reachable and passes axe', async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  const violationsOn = async () =>
+    (await new AxeBuilder({ page }).analyze()).violations.map(({ id }) => id);
+  await page.addInitScript(watchVoice);
+  await page.goto('/game/golf-orbit');
+  const gamePage = new Set(await violationsOn());
+  const code = await makeRoom(page, request);
+  await pickChatName(page, 'Mia');
+  const friend = await joinAsFriend(browser, testInfo, request, code);
+  await friend.addInitScript(watchVoice);
+  await friend.reload();
+  await openChatOnPhones(page);
+  const join = panel(page).getByRole('button', { name: 'Join voice' });
+  await join.focus();
+  await page.keyboard.press('Enter');
+  await expect(tiles(page).getByRole('listitem', { name: 'You, mic on' })).toBeVisible();
+  await joinVoice(friend);
+  await expectConnected(page, ['Leo']);
+  expect(await isMuted(page, 'Leo')).toBe(false);
+
+  await tile(page, 'Leo').focus();
+  await expect(tile(page, 'Leo')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(tile(page, 'Leo')).not.toBeFocused();
+  const micOff = panel(page).getByRole('button', { name: 'Mic off' });
+  await micOff.focus();
+  await page.keyboard.press('Enter');
+  await expect(micOff).toHaveAttribute('aria-pressed', 'true');
+  await expect(tile(friend, 'Mia')).toHaveAccessibleName('Mia, mic off');
+  await page.keyboard.press('Enter');
+  await expect(micOff).toHaveAttribute('aria-pressed', 'false');
+  expect((await violationsOn()).filter((id) => !gamePage.has(id))).toEqual([]);
+
+  await showMembers(page);
+  await expect(panel(page).getByRole('list', { name: 'Members' })).toContainText(/Leo\s*In Voice/);
+  await panel(page).getByRole('button', { name: 'Mute Leo: hide messages and voice' }).click();
+  await showMembers(page, false);
+  await expect(tile(page, 'Leo')).toHaveAccessibleName('Leo, muted');
+  expect(await isMuted(page, 'Leo')).toBe(true);
+  expect(await isMuted(friend, 'Mia')).toBe(false);
+
+  await showMembers(page);
+  await panel(page).getByRole('button', { name: 'Muted Leo: hide messages and voice' }).click();
+  await showMembers(page, false);
+  expect(await isMuted(page, 'Leo')).toBe(false);
+  await expect(tile(page, 'Leo')).toHaveAccessibleName(/^Leo(, talking)?$/);
+  await friend.context().close();
+});
+
+test('on phones the dock and the fullscreen pill carry Mic off with the same state as the panel', async ({
+  page,
+  request,
+}) => {
+  test.skip((page.viewportSize()?.width ?? 0) >= 1024, 'the dock shows only below 1024 px');
+  await page.addInitScript(watchVoice);
+  await makeRoom(page, request);
+  await pickChatName(page, 'Mia');
+  if (await chatDrawer(page).isVisible()) await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'Join voice' }).click();
+  await expect(chatDrawer(page)).toBeVisible();
+  await expect(tiles(page).getByRole('listitem', { name: 'You, mic on' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  const dockMic = page.getByRole('button', { name: 'Mic off' });
+  await expect(dockMic).toHaveAttribute('aria-pressed', 'false');
+  await dockMic.click();
+  await expect(dockMic).toHaveAttribute('aria-pressed', 'true');
+  await openChatOnPhones(page);
+  await expect(tiles(page).getByRole('listitem', { name: 'You, mic off' })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await page
+    .getByRole('button', { name: /^(Play fullscreen|Fullscreen)$/ })
+    .first()
+    .click();
+  await expect(page.getByRole('button', { name: 'Exit fullscreen' })).toBeVisible();
+  const pillMic = page
+    .getByRole('group', { name: 'Room' })
+    .getByRole('button', { name: 'Mic off' });
+  await expect(pillMic).toBeInViewport();
+  await expect(pillMic).toHaveAttribute('aria-pressed', 'true');
+  await pillMic.click();
+  await expect(pillMic).toHaveAttribute('aria-pressed', 'false');
+  await page.getByRole('button', { name: 'Exit fullscreen' }).click();
+  expect((await probe(page)).tracksLive).toEqual(['live']);
 });

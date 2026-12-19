@@ -1,7 +1,7 @@
 'use client';
 
 import type { ChatMessage } from '@wgp/api-contract/room-chat';
-import { MessageCircle } from 'lucide-react';
+import { MessageCircle, Mic, MicOff } from 'lucide-react';
 import {
   createContext,
   type CSSProperties,
@@ -23,10 +23,16 @@ import { Icon } from '../ui/icon';
 
 type Placement = 'column' | 'drawer' | 'fullscreen';
 
+export type VoiceControl =
+  | { state: 'join'; join: () => void }
+  | { state: 'full' }
+  | { state: 'in'; micOff: boolean; toggleMic: () => void };
+
 type ChatSurface = {
   inDrawer: boolean;
   closeControl: ReactNode;
   noteArrived: (messages: ChatMessage[]) => void;
+  showVoice: (control: VoiceControl | undefined) => void;
 };
 
 const ChatSurfaceContext = createContext<ChatSurface | null>(null);
@@ -85,6 +91,44 @@ function useUnderStage(
   return box;
 }
 
+function LiveDot() {
+  return <span aria-hidden="true" className="size-2.5 flex-none rounded-full bg-safe" />;
+}
+
+function DockVoice({ control, onJoin }: { control: VoiceControl; onJoin: () => void }) {
+  const className =
+    'my-1.5 mr-2.5 inline-flex min-h-11 flex-none items-center gap-1.5 rounded-full border-line border-white px-3.5 font-display font-bold whitespace-nowrap text-white disabled:opacity-60 md:mr-1.5';
+  if (control.state === 'in') {
+    return (
+      <button
+        type="button"
+        aria-pressed={control.micOff}
+        onClick={control.toggleMic}
+        className={`${className} ${control.micOff ? '' : 'bg-white text-on-brand'}`}
+      >
+        {control.micOff ? null : <LiveDot />}
+        {control.micOff ? (
+          <MicOff size={18} strokeWidth={2.5} aria-hidden="true" />
+        ) : (
+          <Mic size={18} strokeWidth={2.5} aria-hidden="true" />
+        )}
+        Mic off
+      </button>
+    );
+  }
+  return (
+    <button
+      type="button"
+      disabled={control.state === 'full'}
+      onClick={onJoin}
+      className={className}
+    >
+      <Mic size={18} strokeWidth={2.5} aria-hidden="true" />
+      {control.state === 'full' ? 'Voice full' : 'Join voice'}
+    </button>
+  );
+}
+
 function UnreadBadge({ count }: { count: number }) {
   return count > 0 ? (
     <span
@@ -112,6 +156,7 @@ export function ChatSurface({ children }: { children: ReactNode }) {
   const drawerId = useId();
   const unreadId = useId();
   const underStage = useUnderStage(stage, placement === 'drawer' && open);
+  const [voice, showVoice] = useState<VoiceControl>();
 
   useEffect(() => {
     shown.current = open;
@@ -165,28 +210,67 @@ export function ChatSurface({ children }: { children: ReactNode }) {
     );
 
   return (
-    <ChatSurfaceContext value={{ inDrawer: placement !== 'column', closeControl, noteArrived }}>
+    <ChatSurfaceContext
+      value={{ inDrawer: placement !== 'column', closeControl, noteArrived, showVoice }}
+    >
       {placement === 'drawer' ? (
-        <button
-          type="button"
-          {...toggle}
-          className="flex min-h-13 w-full items-center gap-2.5 bg-bar px-4 text-left font-display font-bold text-white max-md:-mx-4 max-md:w-[calc(100%+2rem)] md:mt-2.5 md:rounded-lg"
-        >
-          <MessageCircle size={22} strokeWidth={2.5} aria-hidden="true" className="flex-none" />
-          <span>Room chat</span>
-          <span aria-hidden="true" className="min-w-0 flex-1 truncate font-sans text-sm opacity-85">
-            {unread.newest ? `${unread.newest.chatName}: ${unread.newest.body}` : 'Tap to open'}
-          </span>
-          <UnreadBadge count={unread.count} />
-        </button>
+        <div className="flex items-stretch bg-bar text-white max-md:-mx-4 max-md:w-[calc(100%+2rem)] md:mt-2.5 md:rounded-lg">
+          <button
+            type="button"
+            {...toggle}
+            className="flex min-h-13 min-w-0 flex-1 items-center gap-2.5 px-4 text-left font-display font-bold"
+          >
+            <MessageCircle size={22} strokeWidth={2.5} aria-hidden="true" className="flex-none" />
+            <span>Room chat</span>
+            <span
+              aria-hidden="true"
+              className="min-w-0 flex-1 truncate font-sans text-sm opacity-85"
+            >
+              {unread.newest ? `${unread.newest.chatName}: ${unread.newest.body}` : 'Tap to open'}
+            </span>
+            <UnreadBadge count={unread.count} />
+          </button>
+          {voice ? (
+            <DockVoice
+              control={voice}
+              onJoin={() => {
+                if (voice.state !== 'join') return;
+                openChat();
+                voice.join();
+              }}
+            />
+          ) : null}
+        </div>
       ) : null}
       {placement === 'fullscreen' && fullscreenTools
         ? createPortal(
-            <Button variant="ink" {...toggle}>
-              <MessageCircle size={20} strokeWidth={2.5} aria-hidden="true" />
-              Chat
-              <UnreadBadge count={unread.count} />
-            </Button>,
+            <span role="group" aria-label="Room" className="inline-flex">
+              <Button
+                variant="ink"
+                segment={voice?.state === 'in' ? 'start' : undefined}
+                {...toggle}
+              >
+                <MessageCircle size={20} strokeWidth={2.5} aria-hidden="true" />
+                Chat
+                <UnreadBadge count={unread.count} />
+              </Button>
+              {voice?.state === 'in' ? (
+                <Button
+                  variant="ink"
+                  segment="end"
+                  aria-pressed={voice.micOff}
+                  onClick={voice.toggleMic}
+                >
+                  {voice.micOff ? null : <LiveDot />}
+                  {voice.micOff ? (
+                    <MicOff size={20} strokeWidth={2.5} aria-hidden="true" />
+                  ) : (
+                    <Mic size={20} strokeWidth={2.5} aria-hidden="true" />
+                  )}
+                  Mic off
+                </Button>
+              ) : null}
+            </span>,
             fullscreenTools,
           )
         : null}

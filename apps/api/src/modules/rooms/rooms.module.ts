@@ -9,11 +9,10 @@ import { UsersModule } from '../users/users.module.js';
 import { BlocksController } from './blocks.controller.js';
 import { RoomsController } from './rooms.controller.js';
 import { RoomsService } from './rooms.service.js';
-import { VoiceSeats } from './voice-seats.js';
 
 @Module({
   imports: [AuthModule, CatalogModule, ReportsModule, UsersModule],
   controllers: [RoomsController, BlocksController],
-  providers: [RoomsService, VoiceSeats, RateLimiter, prismaProvider, redisProvider],
+  providers: [RoomsService, RateLimiter, prismaProvider, redisProvider],
 })
 export class RoomsModule {}

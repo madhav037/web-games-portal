@@ -1,6 +1,7 @@
 import type { IncomingSignal, OutgoingSignal, RoomEvent } from './room-socket';
 
-export type RoomLinkMessage = { event: RoomEvent } | { signal: IncomingSignal };
+export type RoomLinkMessage =
+  { event: RoomEvent } | { signal: IncomingSignal } | { connection: 'lost' | 'back' };
 
 export interface RoomLink {
   attach(send: ((signal: OutgoingSignal) => void) | undefined): void;

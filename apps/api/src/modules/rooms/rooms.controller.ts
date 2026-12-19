@@ -266,6 +266,11 @@ export class RoomsController {
   @ApiUnauthorizedResponse(notSignedIn)
   @ApiForbiddenResponse(notMember)
   @ApiNotFoundResponse(voiceOff)
+  @ApiConflictResponse({
+    description: 'VOICE_FULL: 4 Members are in Voice already',
+    type: ErrorResponse,
+  })
+  @ApiTooManyRequestsResponse(rateLimited('20 seat joins an hour'))
   @ApiGoneResponse({ description: 'ROOM_CLOSED', type: ErrorResponse })
   async joinVoice(
     @Param('code') code: string,

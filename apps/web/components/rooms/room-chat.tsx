@@ -81,11 +81,15 @@ export function RoomChat({
     );
     openRoomSocket(api, code, {
       onConnect: () => {
+        if (connectedOnce) link.deliver({ connection: 'back' });
         connectedOnce = true;
         setReconnecting(false);
         void catchUp();
       },
-      onDisconnect: () => setReconnecting(connectedOnce),
+      onDisconnect: () => {
+        if (connectedOnce) link.deliver({ connection: 'lost' });
+        setReconnecting(connectedOnce);
+      },
       onSignal: (signal) => link.deliver({ signal }),
       onEvent: (event) => {
         link.deliver({ event });
