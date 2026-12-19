@@ -9,6 +9,8 @@ import {
 } from '@playwright/test';
 import { roomPanelMarker } from '../components/rooms/room-panel-marker';
 import { voiceMarker } from '../components/rooms/voice/voice-marker';
+import { reportViewMarker } from '../components/rooms/report-view-marker';
+import { signInAsAdmin } from './admin-steps';
 import { blockGameHosts } from './block-game-hosts';
 import {
   chatDrawer,
@@ -412,13 +414,14 @@ for (const path of ['/', '/game/golf-orbit']) {
     for (const script of scripts) {
       expect(script).not.toContain(roomPanelMarker);
       expect(script).not.toContain(voiceMarker);
+      expect(script).not.toContain(reportViewMarker);
       expect(script).not.toContain('engine.io');
     }
     expect(sockets).toEqual([]);
   });
 }
 
-test('the room page loads the room panel and the Socket.IO client, so the checks above can see them', async ({
+test('the room page loads the room panel, the report view and the Socket.IO client, so the checks above can see them', async ({
   page,
   request,
 }) => {
@@ -432,11 +435,12 @@ test('the room page loads the room panel and the Socket.IO client, so the checks
   const sockets: string[] = [];
   page.on('websocket', (socket) => sockets.push(socket.url()));
   const panelLoaded = loaded(roomPanelMarker);
+  const reportViewLoaded = loaded(reportViewMarker);
   const socketClientLoaded = loaded('engine.io');
 
   await page.goto(`/r/${code}`);
 
-  await Promise.all([panelLoaded, socketClientLoaded]);
+  await Promise.all([panelLoaded, reportViewLoaded, socketClientLoaded]);
   await expect.poll(() => sockets).toEqual([expect.stringMatching(/^ws:\/\/localhost:3008\//)]);
 });
 
@@ -584,4 +588,55 @@ test('axe finds nothing on the room page that the Game page does not already hav
   await openChatOnPhones(page);
   await expect(messages(page)).toContainText('hello');
   expect((await violationsOn()).filter((id) => !gamePage.has(id))).toEqual([]);
+});
+
+test('a member reports a message, and an admin sees the reported Account with the message highlighted in its evidence', async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  const rude = `Rude${Date.now().toString(36)}`;
+  const code = await makeRoom(page, request);
+  await pickChatName(page, 'Mia');
+  const friend = await friendPage(browser, testInfo);
+  await friend.goto('/');
+  await signInFromHeader(friend, request, uniqueEmail('friend'));
+  await friend.goto(`/r/${code}`);
+  await pickChatName(friend, rude);
+  await say(page, 'hi, ready to play?');
+  await say(friend, 'you are so bad at this game');
+
+  const line = messages(page).getByRole('button', { name: 'you are so bad at this game' });
+  await line.click();
+  await expect(line).toHaveAttribute('aria-expanded', 'true');
+  await messages(page)
+    .getByRole('button', { name: `Report ${rude}'s message` })
+    .click();
+  const report = page.getByRole('region', { name: `Report ${rude}’s message` });
+  await expect(report).toContainText(`${rude} isn't told who reported`);
+  await report.getByRole('button', { name: 'Mean or bullying' }).click();
+  await expect(report.getByRole('status')).toHaveText('Thanks for telling us');
+  await report.getByRole('button', { name: 'Back to chat' }).last().click();
+  await expect(panel(page)).toBeVisible();
+  await friend.context().close();
+
+  const admin = await friendPage(browser, testInfo);
+  await signInAsAdmin(admin, request);
+  await admin
+    .getByRole('navigation', { name: 'Admin' })
+    .getByRole('link', { name: 'Chat reports' })
+    .click();
+  await expect(admin).toHaveURL('/admin/chat-reports');
+  const row = admin.getByRole('row').filter({ hasText: rude });
+  await expect(row.getByRole('list', { name: 'Open reports' })).toHaveText('1 Bullying');
+  await row.getByRole('link', { name: rude }).click();
+
+  await expect(admin.getByRole('heading', { level: 1 })).toHaveText(rude);
+  const evidence = admin.getByRole('list', { name: 'Evidence, oldest first' });
+  await expect(evidence.getByRole('listitem')).toHaveCount(2);
+  await expect(evidence.getByRole('listitem').first()).toContainText('hi, ready to play?');
+  await expect(evidence.getByRole('listitem').last()).toContainText(`Reported message: ${rude}`);
+  await expect(evidence.getByRole('listitem').last()).toContainText('you are so bad at this game');
+  await expect(evidence.getByRole('listitem').last()).toHaveClass(/sun-surface/);
+  await admin.context().close();
 });

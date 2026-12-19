@@ -2,59 +2,32 @@
 
 import type { AdminReportedGame } from '@wgp/api-contract/admin';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { adminApi, reportReasonLabel, timeAgo } from '../../lib/admin';
 import { Button } from '../ui/button';
 import { EmptyState } from '../ui/empty-state';
 import { AdminSkeleton, ErrorLine, Retry } from './admin-states';
-import { useAdminRefusal } from './admin-shell';
+import { ReasonCounts } from './reason-counts';
 import { StatusPill } from './status-pill';
+import { type AdminQueue, useAdminQueue } from './use-admin-queue';
 import { gameArt } from '../../lib/thumbnails';
 
-type Queue = { games: AdminReportedGame[]; nextCursor: string | null };
+const fetchReportedGames = (cursor: string | undefined, signal?: AbortSignal) =>
+  adminApi(signal).listAdminReports({ cursor });
 
 export function AdminReportsQueue() {
-  const refused = useAdminRefusal();
-  const [queue, setQueue] = useState<Queue | 'loading' | 'failed'>('loading');
-  const [attempt, setAttempt] = useState(0);
+  const { queue, setQueue, now, failure, setFailure, loadMore, retry, refused } =
+    useAdminQueue(fetchReportedGames);
   const [notice, setNotice] = useState('');
-  const [failure, setFailure] = useState('');
   const [busySlug, setBusySlug] = useState<string>();
-  const [now, setNow] = useState(() => new Date());
 
-  useEffect(() => {
-    const controller = new AbortController();
-    setQueue('loading');
-    adminApi(controller.signal)
-      .listAdminReports()
-      .then(({ data, meta }) => {
-        setNow(new Date());
-        setQueue({ games: data, nextCursor: meta.nextCursor });
-      })
-      .catch((error: unknown) => {
-        if (!controller.signal.aborted && !refused(error)) setQueue('failed');
-      });
-    return () => controller.abort();
-  }, [attempt, refused]);
-
-  const loadMore = async (current: Queue) => {
-    if (!current.nextCursor) return;
-    setFailure('');
-    try {
-      const { data, meta } = await adminApi().listAdminReports({ cursor: current.nextCursor });
-      setQueue({ games: [...current.games, ...data], nextCursor: meta.nextCursor });
-    } catch (error) {
-      if (!refused(error)) setFailure('Couldn’t load more, try again.');
-    }
-  };
-
-  const resolve = async (current: Queue, game: AdminReportedGame) => {
+  const resolve = async (current: AdminQueue<AdminReportedGame>, game: AdminReportedGame) => {
     setBusySlug(game.slug);
     setNotice('');
     setFailure('');
     try {
       await adminApi().resolveReports(game.slug);
-      setQueue({ ...current, games: current.games.filter(({ slug }) => slug !== game.slug) });
+      setQueue({ ...current, items: current.items.filter(({ slug }) => slug !== game.slug) });
       setNotice(`${game.title} resolved. A new report brings it back.`);
     } catch (error) {
       if (!refused(error)) setFailure(`Couldn’t mark ${game.title} resolved. Try again.`);
@@ -77,8 +50,8 @@ export function AdminReportsQueue() {
       {queue === 'loading' ? (
         <AdminSkeleton />
       ) : queue === 'failed' ? (
-        <Retry onRetry={() => setAttempt(attempt + 1)} />
-      ) : queue.games.length === 0 ? (
+        <Retry onRetry={retry} />
+      ) : queue.items.length === 0 ? (
         <EmptyState
           title="No open reports"
           titleAs="p"
@@ -109,7 +82,7 @@ export function AdminReportsQueue() {
               </tr>
             </thead>
             <tbody>
-              {queue.games.map((game) => {
+              {queue.items.map((game) => {
                 const newestAt = new Date(game.newestAt);
                 return (
                   <tr
@@ -139,16 +112,7 @@ export function AdminReportsQueue() {
                       <StatusPill status={game.status} hiddenReason={game.hiddenReason} />
                     </td>
                     <td className="p-2 max-md:p-0 max-md:pt-1">
-                      <ul aria-label="Open reports" className="flex flex-wrap gap-1.5">
-                        {game.openReports.map(({ reason, count }) => (
-                          <li
-                            key={reason}
-                            className="rounded-full border-2 border-skeleton px-2 text-xs font-bold whitespace-nowrap"
-                          >
-                            <b className="font-extrabold">{count}</b> {reportReasonLabel(reason)}
-                          </li>
-                        ))}
-                      </ul>
+                      <ReasonCounts counts={game.openReports} label={reportReasonLabel} />
                     </td>
                     <td className="p-2 text-xs text-soft max-md:p-0 max-md:pt-1">
                       <time dateTime={game.newestAt} title={newestAt.toLocaleString('en-US')}>

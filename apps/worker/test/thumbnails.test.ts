@@ -148,7 +148,7 @@ describe('thumbnails job', () => {
   });
 
   beforeEach(async () => {
-    await prisma.$executeRaw`TRUNCATE chat_messages, room_members, rooms, admin_actions, favorites, play_history, ratings, play_events, game_stats_daily, reports, challenges, game_categories, game_tags, categories, tags, game_health_checks, health_check_runs, feed_sync_runs, games, feeds`;
+    await prisma.$executeRaw`TRUNCATE chat_reports, chat_messages, room_members, rooms, admin_actions, favorites, play_history, ratings, play_events, game_stats_daily, reports, challenges, game_categories, game_tags, categories, tags, game_health_checks, health_check_runs, feed_sync_runs, games, feeds`;
     await Promise.all(Object.values(queues).map((queue) => queue.obliterate({ force: true })));
     fakeS3.objects.clear();
     fakeS3.writes.length = 0;

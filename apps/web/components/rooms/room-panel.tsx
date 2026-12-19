@@ -1,8 +1,9 @@
 'use client';
 
 import { ApiError } from '@wgp/api-contract/api-error';
+import type { ChatMessage } from '@wgp/api-contract/room-chat';
 import type { RoomStatus } from '@wgp/api-contract/rooms';
-import { Crown, LogOut, Users } from 'lucide-react';
+import { ArrowLeft, Crown, LogOut, Users } from 'lucide-react';
 import { type FormEvent, useCallback, useEffect, useId, useState } from 'react';
 import { forgetSignedIn } from '../../lib/account';
 import { rememberAfterSignIn } from '../../lib/after-sign-in';
@@ -21,6 +22,7 @@ import { ChatSurface } from './chat-surface';
 import { InviteSheet } from './invite-sheet';
 import { OpeningRoom, PanelFrame } from './panel-frame';
 import { PlayWithFriendsButton } from './play-with-friends-button';
+import { ReportView } from './report-view';
 import { type Departure, RoomChat } from './room-chat';
 import { roomPanelMarker } from './room-panel-marker';
 import { VoiceBlock } from './voice-block';
@@ -291,28 +293,56 @@ function Room({
 }) {
   const [showMembers, setShowMembers] = useState(false);
   const [link] = useState(roomLink);
+  const [reporting, setReporting] = useState<ChatMessage>();
   const muted = mutedIn(useDeviceList(roomMutes) ?? [], code);
   const membersId = useId();
   return (
     <PanelFrame
-      title="Room chat"
-      subtitle={`${room.members.length} of ${roomCapacity} in this room`}
+      title={reporting ? `Report ${reporting.chatName}’s message` : 'Room chat'}
+      subtitle={reporting ? undefined : `${room.members.length} of ${roomCapacity} in this room`}
       marker={roomPanelMarker}
       action={
-        <Button
-          variant="icon"
-          tone="outline"
-          aria-label="Members"
-          aria-expanded={showMembers}
-          aria-controls={membersId}
-          onClick={() => setShowMembers((shown) => !shown)}
-        >
-          <Users size={20} strokeWidth={2.5} aria-hidden="true" />
-        </Button>
+        reporting ? (
+          <Button
+            variant="icon"
+            tone="outline"
+            aria-label="Back to chat"
+            onClick={() => setReporting(undefined)}
+          >
+            <ArrowLeft size={20} strokeWidth={2.5} aria-hidden="true" />
+          </Button>
+        ) : (
+          <Button
+            variant="icon"
+            tone="outline"
+            aria-label="Members"
+            aria-expanded={showMembers}
+            aria-controls={membersId}
+            onClick={() => setShowMembers((shown) => !shown)}
+          >
+            <Users size={20} strokeWidth={2.5} aria-hidden="true" />
+          </Button>
+        )
       }
     >
-      {room.voiceEnabled ? <VoiceBlock code={code} room={room} link={link} /> : null}
-      <div id={membersId} hidden={!showMembers} className="grid gap-3.5">
+      {room.voiceEnabled ? (
+        <div hidden={reporting !== undefined}>
+          <VoiceBlock code={code} room={room} link={link} />
+        </div>
+      ) : null}
+      {reporting ? (
+        <ReportView
+          key={reporting.id}
+          code={code}
+          message={reporting}
+          onDone={() => setReporting(undefined)}
+        />
+      ) : null}
+      <div
+        id={membersId}
+        hidden={showMembers === false || reporting !== undefined}
+        className="grid gap-3.5"
+      >
         <MemberList
           code={code}
           room={room}
@@ -321,7 +351,7 @@ function Room({
           onLeft={() => onDeparted('member-left')}
         />
       </div>
-      <div hidden={showMembers} className="grid gap-3.5">
+      <div hidden={showMembers || reporting !== undefined} className="grid gap-3.5">
         <RoomChat
           code={code}
           me={room.members.find((member) => member.you)?.memberId}
@@ -329,6 +359,7 @@ function Room({
           link={link}
           onMembersChanged={onMembersChanged}
           onDeparted={onDeparted}
+          onReport={setReporting}
         />
       </div>
     </PanelFrame>
