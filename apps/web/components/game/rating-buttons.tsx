@@ -45,7 +45,11 @@ export function RatingButtons({ slug, likedPercent, likeIcon, dislikeIcon }: Pro
     const controller = new AbortController();
     browserApi(controller.signal)
       .then((api) => api.getOwnRatings([slug]))
-      .then((ratings) => setOwn({ slug, value: ratings[0]?.value ?? null }))
+      .then((ratings) =>
+        setOwn((pressed) =>
+          pressed?.slug === slug ? pressed : { slug, value: ratings[0]?.value ?? null },
+        ),
+      )
       .catch(() => undefined);
     return () => controller.abort();
   }, [signedIn, slug]);

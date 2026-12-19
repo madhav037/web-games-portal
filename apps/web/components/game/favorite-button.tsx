@@ -23,7 +23,13 @@ export function FavoriteButton({ slug, icon }: { slug: string; icon: ReactNode }
     const controller = new AbortController();
     browserApi(controller.signal)
       .then((api) => api.getLibrary())
-      .then(({ favorites }) => setSaved({ slug, on: favorites.some((game) => game.slug === slug) }))
+      .then(({ favorites }) =>
+        setSaved((pressed) =>
+          pressed?.slug === slug
+            ? pressed
+            : { slug, on: favorites.some((game) => game.slug === slug) },
+        ),
+      )
       .catch(() => undefined);
     return () => controller.abort();
   }, [signedIn, slug]);
