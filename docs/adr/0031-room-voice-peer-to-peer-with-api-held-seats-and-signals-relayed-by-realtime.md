@@ -50,7 +50,7 @@ The Join voice button is part of the room panel, which already loads only on `/r
 - `rooms:v1` gains `voice-joined`, `voice-left` and `voice-peers-changed`, plain versioned JSON like the rest.
 - New error codes: `VOICE_FULL` (409) and `VOICE_OFF` (404, while `ROOM_VOICE=off`).
 - A mesh of 4 means each browser sends 3 audio streams and receives 3, about 150 kbps each way at most, which phones on mobile data handle. Rooms larger than 4 in Voice need an SFU (T18's upgrade path), decided then.
-- Technical design §13.1 step 4, §13.2, §13.3, §16 and §17, and the switch-on checklist, change with the build; the last ticket of #190 updates them.
+- Technical design §9.1, §12, §13.1, §13.2, §13.3, §16, §17 and §23, business plan §5.3 and `docs/diagrams/room-voice.html` were brought up to date with the build by #197, and the Voice steps (11–17) were added to the owner's switch-on checklist in ADR 0029.
 - Switching Voice on needs, in order: this spec in `main`, rooms switched on (ADR 0029, ADR 0030), ADR 0032 accepted and its TURN service set up by the owner with its env values, then `ROOM_VOICE=on` in the API.
 
 ## Considered options
