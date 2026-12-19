@@ -1,42 +1,111 @@
 'use client';
 
 import type { ReportReason, SwipeGame } from '@wgp/api-contract';
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { firstSentence } from '../../lib/first-sentence';
-import { gameFrameAllow, gameFrameSandbox } from '../../lib/game-frame';
-import { lazyComponent } from '../../lib/lazy-component';
+import Link from 'next/link';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { deviceStorage } from '../../lib/device-list';
+import { gameFrameAllow, gameFrameSandbox } from '../../lib/game-frame';
+import { gamePath } from '../../lib/game-path';
 import { readRecentGames, recentGame } from '../../lib/recent-games';
 import { gameArt } from '../../lib/thumbnails';
 import type { ActionIcons } from '../game/action-icons';
 import { RememberGame } from '../game/remember-game';
 import { usePlayEvents } from '../game/use-play-events';
 import { Button } from '../ui/button';
+import { CardActions } from './card-actions';
 import { recentsLast } from './recents-last';
-import { SwipeShell } from './swipe-shell';
+import { awayWhilePlaying, floatingSurface, SwipeShell } from './swipe-shell';
+import { useDrag } from './use-drag';
+import { useTouchTaps } from './use-touch-taps';
 
 export type SwipeIcons = Record<
-  'back' | 'home' | 'play' | 'next' | 'previous' | 'swipe' | 'browse' | 'homeChoice' | 'again',
+  'play' | 'next' | 'previous' | 'menu' | 'browse' | 'homeChoice' | 'again',
   ReactNode
 > &
   ActionIcons;
 
-type Place = { current: number; playing: boolean; moved: boolean };
+type Place = { current: number; live: boolean; playing: boolean; moved: boolean };
+type Side = 'left' | 'middle' | 'right';
 
 const endTitle = 'That’s all for now';
-
-const CardActions = lazyComponent(() =>
-  import('./card-actions').then(({ CardActions }) => CardActions),
-);
-
+const hintShownKey = 'swipe-hint-shown';
 const posterSizes = '(min-width: 768px) 448px, 100vw';
+const quietAfterMs = 1500;
+const firstQuietAfterMs = 4200;
+const hintMs = 3800;
+const wheelGapMs = 420;
+const settleShare = 0.2;
+const edgeResistance = 0.25;
+const sides: Side[] = ['left', 'middle', 'right'];
+const sideClass: Record<Side, string> = {
+  left: 'left-7.5',
+  middle: 'left-1/2',
+  right: 'left-[calc(100%-30px)]',
+};
 
-function Art({ game, className }: { game: SwipeGame; className: string }) {
-  const { src, srcSet } = gameArt(game);
-  return <img src={src} srcSet={srcSet} sizes={posterSizes} alt="" className={className} />;
+const lively = '(prefers-reduced-motion: no-preference)';
+
+function watchMotion(change: () => void) {
+  const query = matchMedia(lively);
+  query.addEventListener('change', change);
+  return () => query.removeEventListener('change', change);
 }
 
-function LiveFrame({ game }: { game: SwipeGame }) {
+function previewsAllowed() {
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+  return matchMedia(lively).matches && connection?.saveData !== true;
+}
+
+const usePreviewsAllowed = () => useSyncExternalStore(watchMotion, previewsAllowed, () => false);
+
+const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
+
+function Picture({ game, video }: { game: SwipeGame; video: boolean }) {
+  const { src, srcSet } = gameArt(game);
+  const [failed, setFailed] = useState(false);
+  return (
+    <div aria-hidden="true" className="absolute inset-0">
+      <img
+        src={src}
+        srcSet={srcSet}
+        sizes={posterSizes}
+        alt=""
+        className="absolute inset-0 size-full scale-120 object-cover opacity-55 blur-xl"
+      />
+      <div className="absolute inset-x-0 top-0 bottom-60 grid place-items-center">
+        <img
+          src={src}
+          srcSet={srcSet}
+          sizes={posterSizes}
+          alt=""
+          className="aspect-video w-full object-cover"
+        />
+      </div>
+      {video && game.previewVideoUrl && !failed ? (
+        <video
+          src={game.previewVideoUrl}
+          autoPlay
+          muted
+          loop
+          playsInline
+          onError={() => setFailed(true)}
+          className="absolute inset-0 size-full object-cover"
+        />
+      ) : null}
+      <div className="absolute inset-x-0 top-[55%] bottom-0 bg-linear-to-b from-transparent to-stage/60" />
+    </div>
+  );
+}
+
+function LiveFrame({ game, playing }: { game: SwipeGame; playing: boolean }) {
   const [loadedAt, setLoadedAt] = useState<number>();
   usePlayEvents(game.slug, loadedAt);
   return (
@@ -48,123 +117,60 @@ function LiveFrame({ game }: { game: SwipeGame }) {
         title={`Play ${game.title}`}
         sandbox={gameFrameSandbox}
         allow={gameFrameAllow}
-        className="min-h-0 w-full flex-1 border-0 bg-stage scheme-light"
+        className={`absolute inset-0 size-full border-0 bg-stage scheme-light ${playing ? '' : 'pointer-events-none'}`}
       />
     </>
   );
 }
 
-function NextButton({
-  next,
-  onNext,
-  icon,
-}: {
-  next: SwipeGame | undefined;
-  onNext: () => void;
-  icon: ReactNode;
-}) {
-  return (
-    <Button
-      variant="outline"
-      size="sm"
-      onClick={onNext}
-      aria-label={next ? `Next game: ${next.title}` : 'Next: the end of the feed'}
-    >
-      Next
-      {icon}
-    </Button>
-  );
-}
-
-function Poster({
+function InfoCard({
   game,
-  next,
-  showArt,
-  showNext,
-  onPlay,
-  onNext,
-  icons,
-}: {
-  game: SwipeGame;
-  next: SwipeGame | undefined;
-  showArt: boolean;
-  showNext: boolean;
-  onPlay: () => void;
-  onNext: () => void;
-  icons: SwipeIcons;
-}) {
-  const hint = firstSentence(game.howToPlay);
-  return (
-    <div className="relative flex h-full flex-col overflow-hidden">
-      {showArt ? (
-        <Art
-          game={game}
-          className="absolute inset-0 size-full scale-120 object-cover opacity-55 blur-xl"
-        />
-      ) : null}
-      <div className="relative flex flex-1 flex-col justify-center gap-3.5 px-5 pb-4">
-        {showArt ? (
-          <Art
-            game={game}
-            className="aspect-video w-full rounded-lg border-heavy border-white object-cover shadow-float"
-          />
-        ) : (
-          <div className="aspect-video w-full rounded-lg bg-bar" />
-        )}
-        {game.likedPercent === null ? null : (
-          <p className="text-sm font-extrabold">{game.likedPercent}% liked</p>
-        )}
-        <h2 className="text-display-xl">{game.title}</h2>
-        {hint ? <p className="line-clamp-3 text-lg leading-snug">{hint}</p> : null}
-        <div>
-          <Button variant="sun" size="lg" onClick={onPlay} aria-label={`Play ${game.title}`}>
-            {icons.play}
-            Play
-          </Button>
-        </div>
-      </div>
-      {next && showNext ? (
-        <button
-          type="button"
-          onClick={onNext}
-          className="relative mx-3 flex h-13 shrink-0 items-center gap-2.5 overflow-hidden rounded-t-lg border-2 border-b-0 border-white/25 bg-bar px-3 pt-2 text-left text-sm font-extrabold"
-        >
-          <Art game={next} className="h-9 w-14 shrink-0 rounded-sm object-cover" />
-          Next: {next.title}
-        </button>
-      ) : null}
-    </div>
-  );
-}
-
-function Playing({
-  game,
-  next,
+  live,
+  away,
+  withActions,
   reportReasons,
-  onNext,
+  onPlay,
   icons,
 }: {
   game: SwipeGame;
-  next: SwipeGame | undefined;
+  live: boolean;
+  away: boolean;
+  withActions: boolean;
   reportReasons: ReportReason[];
-  onNext: () => void;
+  onPlay: () => void;
   icons: SwipeIcons;
 }) {
+  const meta = [
+    game.category?.name,
+    game.likedPercent === null ? null : `${game.likedPercent}% liked`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const word = live ? 'Keep playing' : 'Play';
   return (
-    <div className="flex h-full flex-col">
-      <LiveFrame game={game} />
-      <CardActions game={game} reportReasons={reportReasons} icons={icons} />
-      <div className="relative flex min-h-18 shrink-0 touch-pan-y items-center gap-3 border-t border-white/20 bg-bar px-3 py-2.5">
-        <span
-          aria-hidden="true"
-          className="absolute top-1.5 left-1/2 h-1.5 w-10 -translate-x-1/2 rounded-full bg-current opacity-45"
-        />
-        <p className="flex flex-1 items-center gap-2 text-sm font-extrabold">
-          {icons.swipe}
-          Swipe up here for the next game
-        </p>
-        <NextButton next={next} onNext={onNext} icon={icons.next} />
+    <div
+      data-card
+      className={`absolute inset-x-3 bottom-[calc(92px+env(safe-area-inset-bottom))] z-10 rounded-lg px-3.5 pt-3.5 pb-2 ${floatingSurface} ${away ? awayWhilePlaying : ''}`}
+    >
+      <div className="flex items-center gap-3">
+        <div className="flex-1">
+          <h2 className="text-display-sm">
+            <Link href={gamePath(game.slug)} prefetch={false} className="hover:underline">
+              {game.title}
+            </Link>
+          </h2>
+          {meta ? <p className="mt-1 text-sm leading-tight text-soft">{meta}</p> : null}
+        </div>
+        <Button variant="sun" onClick={onPlay} aria-label={`${word} ${game.title}`} data-play>
+          {icons.play}
+          {word}
+        </Button>
       </div>
+      {withActions ? (
+        <CardActions game={game} reportReasons={reportReasons} icons={icons} />
+      ) : (
+        <div className="mt-2 h-11" />
+      )}
     </div>
   );
 }
@@ -179,7 +185,7 @@ function Message({
   choices: ReactNode;
 }) {
   return (
-    <div className="flex h-full w-full flex-1 flex-col justify-center gap-4 px-5 md:mx-auto md:max-w-md">
+    <div className="flex h-full w-full flex-col justify-center gap-4 px-5 pb-28">
       <h2 className="text-display-md font-display font-bold">{title}</h2>
       <p className="text-lg leading-snug">{children}</p>
       <div className="flex flex-col gap-3 *:w-full">{choices}</div>
@@ -213,6 +219,13 @@ function RoundButton({
   );
 }
 
+function hintNotShownYet(): boolean {
+  const storage = deviceStorage();
+  if (!storage || storage.getItem(hintShownKey)) return false;
+  storage.setItem(hintShownKey, '1');
+  return true;
+}
+
 function Feed({
   games: serverOrder,
   reportReasons,
@@ -222,112 +235,236 @@ function Feed({
   reportReasons: ReportReason[];
   icons: SwipeIcons;
 }) {
-  const list = useRef<HTMLOListElement>(null);
+  const shell = useRef<HTMLElement>(null);
+  const viewport = useRef<HTMLDivElement>(null);
+  const track = useRef<HTMLOListElement>(null);
+  const grip = useRef<HTMLButtonElement>(null);
+  const quietTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const hintTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const wheelAt = useRef(-Infinity);
+  const wasPlaying = useRef(false);
+  const hintId = useId();
   const [games, setGames] = useState(serverOrder);
-  const [place, setPlace] = useState<Place>({ current: 0, playing: false, moved: false });
+  const [place, setPlace] = useState<Place>({
+    current: 0,
+    live: false,
+    playing: false,
+    moved: false,
+  });
+  const [side, setSide] = useState<Side>('middle');
+  const [quiet, setQuiet] = useState(false);
+  const [hint, setHint] = useState(false);
+  const previews = usePreviewsAllowed();
   const end = games.length;
+  const { current, live, playing } = place;
 
   useEffect(() => {
     setGames(recentsLast(serverOrder, readRecentGames(deviceStorage())));
   }, [serverOrder]);
 
-  useEffect(() => {
-    const root = list.current;
-    if (!root) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (!entry.isIntersecting || !(entry.target instanceof HTMLElement)) continue;
-          const index = Number(entry.target.dataset.index);
-          setPlace((place) =>
-            index === place.current ? place : { current: index, playing: false, moved: true },
-          );
-        }
-      },
-      { root, threshold: 0.6 },
-    );
-    for (const card of root.children) observer.observe(card);
-    return () => observer.disconnect();
+  useEffect(
+    () => () => {
+      clearTimeout(quietTimer.current);
+      clearTimeout(hintTimer.current);
+    },
+    [],
+  );
+
+  useTouchTaps(shell);
+
+  const placeTrack = useCallback(
+    (dy: number) => {
+      const list = track.current;
+      if (!list) return;
+      list.toggleAttribute('data-dragging', dy !== 0);
+      list.style.transform = `translate3d(0, calc(${-current * 100}% + ${dy}px), 0)`;
+    },
+    [current],
+  );
+
+  useEffect(() => placeTrack(0), [placeTrack]);
+
+  const wake = useCallback((quietAfter: number) => {
+    setQuiet(false);
+    clearTimeout(quietTimer.current);
+    quietTimer.current = setTimeout(() => setQuiet(true), quietAfter);
   }, []);
 
-  const moveTo = useCallback(
-    (index: number) => {
-      const root = list.current;
-      const target = root?.children[Math.max(0, Math.min(index, end))];
-      if (!root || !(target instanceof HTMLElement)) return;
-      setPlace((place) => ({ ...place, playing: false }));
-      if (root.contains(document.activeElement)) {
-        target.querySelector('article')?.focus({ preventScroll: true });
+  const browse = useCallback(() => {
+    setHint(false);
+    setPlace((place) => ({ ...place, playing: false }));
+  }, []);
+
+  const go = useCallback(
+    (to: number) => {
+      const next = clamp(to, 0, end);
+      setHint(false);
+      if (next === current) {
+        placeTrack(0);
+        return setPlace((place) => ({ ...place, playing: false }));
       }
-      target.scrollIntoView({ block: 'start' });
+      if (viewport.current?.contains(document.activeElement)) {
+        track.current?.children[next]?.querySelector('article')?.focus({ preventScroll: true });
+      }
+      setPlace({ current: next, live: false, playing: false, moved: true });
     },
-    [end],
+    [current, end, placeTrack],
   );
+
+  const play = useCallback(() => {
+    if (current >= end || playing) return;
+    const first = hintNotShownYet();
+    setPlace((place) => ({ ...place, live: true, playing: true }));
+    wake(first ? firstQuietAfterMs : quietAfterMs);
+    if (!first) return;
+    setHint(true);
+    clearTimeout(hintTimer.current);
+    hintTimer.current = setTimeout(() => setHint(false), hintMs);
+  }, [current, end, playing, wake]);
+
+  useEffect(() => {
+    if (playing === wasPlaying.current) return;
+    wasPlaying.current = playing;
+    const focused = document.activeElement;
+    if (playing && focused instanceof HTMLElement && viewport.current?.contains(focused)) {
+      grip.current?.focus({ preventScroll: true });
+    }
+    if (!playing && focused === grip.current) {
+      track.current?.children[current]
+        ?.querySelector<HTMLElement>('[data-play]')
+        ?.focus({ preventScroll: true });
+    }
+  }, [playing, current]);
+
+  const drag = (dy: number) => {
+    const pastEdge = (current === 0 && dy > 0) || (current === end && dy < 0);
+    placeTrack(pastEdge ? dy * edgeResistance : dy);
+  };
+
+  const settle = (dy: number, fast: boolean) => {
+    const far = Math.abs(dy) > (viewport.current?.clientHeight ?? 0) * settleShare;
+    if (dy !== 0 && (fast || far)) go(current + (dy < 0 ? 1 : -1));
+    else placeTrack(0);
+  };
+
+  useDrag(viewport, {
+    onTap: (event) => {
+      if (event.target instanceof Element && event.target.closest('button, a, [data-card]')) return;
+      play();
+    },
+    onVertical: drag,
+    onVerticalEnd: settle,
+  });
+
+  useDrag(grip, {
+    onVertical: drag,
+    onVerticalEnd: settle,
+    onSideways: (x, done) => {
+      const button = grip.current;
+      const box = viewport.current?.getBoundingClientRect();
+      if (!button || !box) return;
+      const share = clamp((x - box.left) / box.width, 0, 1);
+      button.style.transition = done ? '' : 'none';
+      button.style.left = done ? '' : `${clamp(share * 100, 7, 93)}%`;
+      if (!done) return wake(60_000);
+      setSide(sides[Math.min(2, Math.floor(share * 3))] ?? 'middle');
+      wake(quietAfterMs);
+    },
+  });
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
-      if (step === 0 || event.defaultPrevented) return;
-      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.shiftKey) return;
       if (
         event.target instanceof Element &&
         event.target.closest('input, textarea, select, [contenteditable], [role="dialog"], dialog')
       ) {
         return;
       }
+      if (event.key === 'Escape' && playing) browse();
+      else if (event.key === 'ArrowDown') go(current + 1);
+      else if (event.key === 'ArrowUp') go(current - 1);
+      else return;
       event.preventDefault();
-      moveTo(place.current + step);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [moveTo, place.current]);
+  }, [browse, current, go, playing]);
 
-  const atEnd = place.current >= end;
+  useEffect(() => {
+    const target = viewport.current;
+    if (!target) return;
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      if (event.timeStamp - wheelAt.current < wheelGapMs || Math.abs(event.deltaY) < 8) return;
+      wheelAt.current = event.timeStamp;
+      go(current + Math.sign(event.deltaY));
+    };
+    target.addEventListener('wheel', onWheel, { passive: false });
+    return () => target.removeEventListener('wheel', onWheel);
+  }, [current, go]);
+
+  const atEnd = current >= end;
   const label = (index: number, title: string) => `Game ${index + 1} of ${end}: ${title}`;
-  const current = games[place.current];
+  const currentGame = games[current];
 
   return (
     <SwipeShell
-      icons={icons}
-      position={atEnd ? `End · ${end} of ${end}` : `${place.current + 1} of ${end}`}
+      ref={shell}
+      playing={playing}
+      side={
+        <nav
+          aria-label="Move through the games"
+          className="flex flex-col items-center justify-center gap-4 justify-self-start max-md:absolute max-md:top-3 max-md:right-3 max-md:z-30 max-md:not-focus-within:sr-only"
+        >
+          <RoundButton
+            label="Previous"
+            icon={icons.previous}
+            disabled={current === 0}
+            onClick={() => go(current - 1)}
+          />
+          <RoundButton
+            label="Next"
+            icon={icons.next}
+            disabled={atEnd}
+            onClick={() => go(current + 1)}
+          />
+          <p className="text-sm max-md:hidden">or the ↑ ↓ keys</p>
+        </nav>
+      }
     >
-      <div className="flex min-h-0 flex-1 md:grid md:grid-cols-[1fr_minmax(0,28rem)_1fr] md:grid-rows-[minmax(0,1fr)] md:gap-10">
+      <div ref={viewport} className="relative flex-1 touch-none overflow-hidden select-none">
         <ol
-          ref={list}
-          className="no-scrollbar min-h-0 w-full flex-1 snap-y snap-mandatory overflow-y-auto overscroll-contain motion-safe:scroll-smooth md:col-start-2"
+          ref={track}
+          className="absolute inset-0 flex flex-col motion-safe:transition-transform motion-safe:duration-[340ms] motion-safe:ease-sheet data-dragging:transition-none"
         >
           {games.map((game, index) => {
-            const next = games[index + 1];
-            const onNext = () => moveTo(index + 1);
+            const here = index === current;
+            const near = Math.abs(index - current) <= 1;
             return (
-              <li key={game.slug} data-index={index} className="h-full snap-start snap-always">
+              <li
+                key={game.slug}
+                inert={!here}
+                className="relative h-full shrink-0 overflow-hidden"
+              >
                 <article aria-label={label(index, game.title)} tabIndex={-1} className="h-full">
-                  {place.playing && place.current === index ? (
-                    <Playing
-                      game={game}
-                      next={next}
-                      reportReasons={reportReasons}
-                      onNext={onNext}
-                      icons={icons}
-                    />
-                  ) : (
-                    <Poster
-                      game={game}
-                      next={next}
-                      showArt={index <= place.current + 1}
-                      showNext={index <= place.current}
-                      onPlay={() =>
-                        setPlace((place) => ({ ...place, current: index, playing: true }))
-                      }
-                      onNext={onNext}
-                      icons={icons}
-                    />
-                  )}
+                  {near ? <Picture game={game} video={here && previews && !live} /> : null}
+                  {here && live ? <LiveFrame game={game} playing={playing} /> : null}
+                  <InfoCard
+                    game={game}
+                    live={here && live}
+                    away={here && playing}
+                    withActions={here}
+                    reportReasons={reportReasons}
+                    onPlay={play}
+                    icons={icons}
+                  />
                 </article>
               </li>
             );
           })}
-          <li data-index={end} className="h-full snap-start snap-always">
+          <li inert={!atEnd} className="h-full shrink-0">
             <article aria-label={endTitle} tabIndex={-1} className="flex h-full">
               <Message
                 title={endTitle}
@@ -341,7 +478,7 @@ function Feed({
                       {icons.homeChoice}
                       Home
                     </Button>
-                    <Button variant="outline" onClick={() => moveTo(0)}>
+                    <Button variant="outline" onClick={() => go(0)}>
                       {icons.again}
                       Start again
                     </Button>
@@ -353,27 +490,34 @@ function Feed({
             </article>
           </li>
         </ol>
-        <nav
-          aria-label="Move through the games"
-          className="hidden flex-col items-center justify-center gap-4 justify-self-start md:flex"
+      </div>
+      <div
+        className={`pointer-events-none absolute inset-x-0 bottom-0 z-30 h-12 ${playing ? '' : 'hidden'}`}
+      >
+        <p
+          id={hintId}
+          className={`absolute bottom-15.5 left-1/2 w-max max-w-[88%] -translate-x-1/2 rounded-md bg-panel px-3.5 py-2 text-center text-sm text-ink shadow-float motion-safe:transition-opacity ${hint ? '' : 'opacity-0'}`}
         >
-          <RoundButton
-            label="Previous"
-            icon={icons.previous}
-            disabled={place.current === 0}
-            onClick={() => moveTo(place.current - 1)}
+          Tap the button for the menu, swipe up on it for the next game
+        </p>
+        <button
+          ref={grip}
+          type="button"
+          aria-label="Menu"
+          aria-describedby={hintId}
+          onClick={browse}
+          onPointerDown={() => wake(quietAfterMs)}
+          className={`pointer-events-auto absolute bottom-[calc(4px+env(safe-area-inset-bottom))] grid size-11 -translate-x-1/2 touch-none place-items-center rounded-full focus-visible:opacity-100 motion-safe:transition-[left,opacity] motion-safe:duration-300 ${sideClass[side]} ${quiet ? 'opacity-40' : ''}`}
+        >
+          <span
+            aria-hidden="true"
+            className="absolute inset-[5px] rounded-full bg-bar ring-[1.5px] ring-white/80"
           />
-          <RoundButton
-            label="Next"
-            icon={icons.next}
-            disabled={atEnd}
-            onClick={() => moveTo(place.current + 1)}
-          />
-          <p className="text-sm">or the ↑ ↓ keys</p>
-        </nav>
+          {icons.menu}
+        </button>
       </div>
       <p role="status" className="sr-only">
-        {place.moved ? (current ? label(place.current, current.title) : endTitle) : null}
+        {place.moved ? (currentGame ? label(current, currentGame.title) : endTitle) : null}
       </p>
     </SwipeShell>
   );
@@ -390,7 +534,7 @@ export function SwipeFeed({
 }) {
   if (!games) {
     return (
-      <SwipeShell icons={icons} position={null}>
+      <SwipeShell>
         <Message
           title="Couldn’t load the games"
           choices={
@@ -412,7 +556,7 @@ export function SwipeFeed({
   }
   if (games.length === 0) {
     return (
-      <SwipeShell icons={icons} position={null}>
+      <SwipeShell>
         <Message
           title="No games here yet"
           choices={
