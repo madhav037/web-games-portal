@@ -691,7 +691,7 @@ describe('Chat reports over HTTP', () => {
         select: { id: true },
       });
       expect(hidden.map(({ id }) => id).sort()).toEqual([reported, alsoReported].sort());
-      for (const viewer of [mia, leo, ada]) {
+      for (const viewer of [mia, ada]) {
         const history = await historyOf(viewer, code);
         expect(history).toContain(unreported);
         expect(history).not.toContain(reported);
@@ -877,6 +877,152 @@ describe('Chat reports over HTTP', () => {
       const invalid = await call('POST', '/v1/admin/chat-messages/not-a-uuid/hide', admin);
       expect(invalid.status).toBe(400);
       expect(await errorCode(invalid)).toBe('VALIDATION_FAILED');
+    });
+
+    const suspension = async (response: Response) => {
+      expect(response.status, await response.clone().text()).toBe(403);
+      const { error } = (await response.json()) as {
+        error: { code: string; details?: { field: string; message: string }[] };
+      };
+      const until = error.details?.find(({ field }) => field === 'until')?.message;
+      return { code: error.code, until: until ?? null };
+    };
+
+    const chatAccessIn = async (account: Account, code: string) => {
+      const response = await call('GET', `/v1/rooms/${code}/me`, account.cookie);
+      expect(response.status).toBe(200);
+      return ((await response.json()) as Envelope<{ chatAccess: ChatAccess }>).data.chatAccess;
+    };
+
+    const roomActions = (account: Account, code: string) => [
+      () => call('POST', '/v1/rooms', account.cookie, { gameSlug: 'golf-orbit' }),
+      () => call('POST', `/v1/rooms/${code}/members`, account.cookie),
+      () => call('POST', `/v1/rooms/${code}/messages`, account.cookie, { body: 'hello' }),
+      () => call('POST', `/v1/rooms/${code}/ticket`, account.cookie),
+    ];
+
+    it('answers CHAT_SUSPENDED with the end of the pause on create, join, send and ticket, and lets all four through once it has passed', async () => {
+      const { code, members } = await roomOf('Mia', 'Leo');
+      const [mia, leo] = members as [Account, Account];
+      const elsewhere = await makeRoom(mia);
+      await reportedMessage(mia, leo, code);
+      await decide('POST', `/v1/admin/chat-reports/${leo.memberId}/strike`);
+      const until = new Date(clock.now().getTime() + day).toISOString();
+
+      for (const target of [code, elsewhere]) {
+        for (const act of roomActions(leo, target)) {
+          expect(await suspension(await act())).toEqual({ code: 'CHAT_SUSPENDED', until });
+        }
+      }
+      expect(await chatAccessIn(leo, code)).toEqual({ state: 'paused', until });
+      expect(await chatAccessIn(mia, code)).toEqual({ state: 'ok', until: null });
+
+      await prisma.user.update({
+        where: { id: leo.memberId },
+        data: { chatPausedUntil: new Date(clock.now().getTime() - minute) },
+      });
+
+      const [create, joining, send, ticket] = roomActions(leo, elsewhere) as [
+        () => Promise<Response>,
+        () => Promise<Response>,
+        () => Promise<Response>,
+        () => Promise<Response>,
+      ];
+      expect((await create()).status).toBe(201);
+      expect((await joining()).status).toBe(200);
+      expect((await send()).status).toBe(201);
+      expect((await ticket()).status).toBe(201);
+      expect(await chatAccessIn(leo, elsewhere)).toEqual({ state: 'ok', until: null });
+    });
+
+    it('answers CHAT_SUSPENDED without an end to a removed Account on create, join, send and ticket', async () => {
+      const { code, members } = await roomOf('Mia', 'Leo');
+      const [, leo] = members as [Account, Account];
+      await decide('POST', `/v1/admin/accounts/${leo.memberId}/chat-access`, { action: 'remove' });
+
+      for (const act of roomActions(leo, code)) {
+        expect(await suspension(await act())).toEqual({ code: 'CHAT_SUSPENDED', until: null });
+      }
+      expect(await chatAccessIn(leo, code)).toEqual({ state: 'removed', until: null });
+    });
+
+    it('takes a sanctioned Account out of every open room: hands ownership on, closes a room it was last in, and tells each room', async () => {
+      const [leo, mia, ada] = await Promise.all([signIn('Leo'), signIn('Mia'), signIn('Ada')]);
+      const owned = await makeRoom(leo);
+      await join(mia, owned);
+      await join(ada, owned);
+      const joined = await makeRoom(ada);
+      await join(leo, joined);
+      const alone = await makeRoom(leo);
+      const left = await makeRoom(leo);
+      await join(mia, left);
+      await call('DELETE', `/v1/rooms/${left}/members/me`, leo.cookie);
+      await reportedMessage(mia, leo, owned);
+      const rooms = new Map(
+        await Promise.all(
+          [owned, joined, alone, left].map(
+            async (code) =>
+              [code, (await prisma.room.findUniqueOrThrow({ where: { code } })).id] as const,
+          ),
+        ),
+      );
+
+      const events = await published(
+        () => decide('POST', `/v1/admin/chat-reports/${leo.memberId}/strike`),
+        6,
+      );
+
+      const byRoom = (code: string) =>
+        events.filter(
+          ({ roomId, type }) => roomId === rooms.get(code) && type !== 'message-hidden',
+        );
+      expect(byRoom(owned)).toEqual([
+        { v: 1, type: 'member-left', roomId: rooms.get(owned), memberId: leo.memberId },
+        { v: 1, type: 'owner-changed', roomId: rooms.get(owned), ownerId: mia.memberId },
+      ]);
+      expect(byRoom(joined)).toEqual([
+        { v: 1, type: 'member-left', roomId: rooms.get(joined), memberId: leo.memberId },
+      ]);
+      expect(byRoom(alone)).toEqual([
+        { v: 1, type: 'member-left', roomId: rooms.get(alone), memberId: leo.memberId },
+        { v: 1, type: 'room-closed', roomId: rooms.get(alone) },
+      ]);
+      expect(byRoom(left)).toEqual([]);
+      expect(
+        await prisma.roomMember.count({
+          where: { userId: leo.memberId, leftAt: null, removedAt: null },
+        }),
+      ).toBe(0);
+      expect(await prisma.room.findUniqueOrThrow({ where: { code: owned } })).toMatchObject({
+        ownerUserId: mia.memberId,
+        closedAt: null,
+      });
+      expect(
+        (await prisma.room.findUniqueOrThrow({ where: { code: alone } })).closedAt,
+      ).toBeInstanceOf(Date);
+      expect((await prisma.room.findUniqueOrThrow({ where: { code: joined } })).ownerUserId).toBe(
+        ada.memberId,
+      );
+    });
+
+    it('takes an Account out of its open rooms when chat access is removed now, and only then', async () => {
+      const { code, members } = await roomOf('Mia', 'Leo');
+      const [, leo] = members as [Account, Account];
+      const room = await prisma.room.findUniqueOrThrow({ where: { code } });
+      const access = `/v1/admin/accounts/${leo.memberId}/chat-access`;
+
+      const events = await published(() => decide('POST', access, { action: 'remove' }));
+
+      expect(events).toEqual([
+        { v: 1, type: 'member-left', roomId: room.id, memberId: leo.memberId },
+      ]);
+      await decide('POST', access, { action: 'restore' });
+      expect(
+        await prisma.roomMember.findUniqueOrThrow({
+          where: { roomId_userId: { roomId: room.id, userId: leo.memberId } },
+        }),
+      ).toMatchObject({ leftAt: expect.any(Date), removedAt: null });
+      expect((await call('POST', `/v1/rooms/${code}/members`, leo.cookie)).status).toBe(200);
     });
 
     it('answers non-admins with the guard and changes nothing', async () => {

@@ -63,6 +63,13 @@ const notMember = {
   description: 'NOT_ROOM_MEMBER, or REMOVED_FROM_ROOM for a removed member',
   type: ErrorResponse,
 };
+const suspendedText =
+  'CHAT_SUSPENDED while chat is paused or removed for the Account; `details` holds `until` with the end of a pause';
+const suspended = { description: suspendedText, type: ErrorResponse };
+const notMemberOrSuspended = {
+  description: `${notMember.description}, or ${suspendedText}`,
+  type: ErrorResponse,
+};
 
 @Controller()
 @ApiDefaultResponse({ description: 'Error', type: ErrorResponse })
@@ -84,6 +91,7 @@ export class RoomsController {
     description: 'GAME_NOT_FOUND for an unknown or Hidden Game',
     type: ErrorResponse,
   })
+  @ApiForbiddenResponse(suspended)
   @ApiTooManyRequestsResponse(rateLimited('10 rooms an hour'))
   async create(
     @Body() body: CreateRoomBody,
@@ -129,7 +137,10 @@ export class RoomsController {
   @ApiUnauthorizedResponse(notSignedIn)
   @ApiNotFoundResponse(roomNotFound)
   @ApiConflictResponse({ description: 'CHAT_NAME_REQUIRED or ROOM_FULL', type: ErrorResponse })
-  @ApiForbiddenResponse({ description: 'REMOVED_FROM_ROOM', type: ErrorResponse })
+  @ApiForbiddenResponse({
+    description: `REMOVED_FROM_ROOM, or ${suspendedText}`,
+    type: ErrorResponse,
+  })
   @ApiGoneResponse({ description: 'ROOM_CLOSED', type: ErrorResponse })
   @ApiTooManyRequestsResponse(rateLimited('30 joins an hour'))
   async join(
@@ -210,7 +221,7 @@ export class RoomsController {
   })
   @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
   @ApiUnauthorizedResponse(notSignedIn)
-  @ApiForbiddenResponse(notMember)
+  @ApiForbiddenResponse(notMemberOrSuspended)
   @ApiNotFoundResponse(roomNotFound)
   @ApiConflictResponse({ description: 'CHAT_NAME_REQUIRED', type: ErrorResponse })
   @ApiGoneResponse({ description: 'ROOM_CLOSED', type: ErrorResponse })
@@ -237,7 +248,7 @@ export class RoomsController {
     type: RealtimeTicketResponse,
   })
   @ApiUnauthorizedResponse(notSignedIn)
-  @ApiForbiddenResponse(notMember)
+  @ApiForbiddenResponse(notMemberOrSuspended)
   @ApiNotFoundResponse(roomNotFound)
   @ApiGoneResponse({ description: 'ROOM_CLOSED', type: ErrorResponse })
   async ticket(

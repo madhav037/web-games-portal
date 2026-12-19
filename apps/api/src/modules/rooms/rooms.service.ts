@@ -9,6 +9,7 @@ import { type RateLimit, RateLimiter } from '../../common/rate-limiter.js';
 import { insertWithFreshCode, normaliseShortCode } from '../../common/short-code.js';
 import { CatalogService } from '../catalog/catalog.service.js';
 import { type ChatReportEvidence, ReportsService } from '../reports/reports.service.js';
+import { ChatAccessService } from '../users/chat-access.service.js';
 import { blockedEitherWay, notBlockedEitherWay, UserBlocks } from '../users/user-blocks.service.js';
 import { UsersService } from '../users/users.service.js';
 import { checkMessage, isSafeChatName } from './message-safety.js';
@@ -52,9 +53,11 @@ export class RoomsService implements OnModuleDestroy {
     private readonly departures: RoomDepartures,
     private readonly reports: ReportsService,
     private readonly blocks: UserBlocks,
+    private readonly chatAccess: ChatAccessService,
   ) {}
 
   async create(userId: string, gameSlug: string): Promise<CreatedRoomDto> {
+    await this.chatAccess.ensureChatAllowed(userId);
     await this.rateLimiter.hit(creationLimit, userId);
     const gameId = await this.catalog.activeGameId(gameSlug);
     const room = await insertWithFreshCode((code) =>
@@ -74,7 +77,7 @@ export class RoomsService implements OnModuleDestroy {
 
   async status(userId: string, typedCode: string): Promise<RoomStatusDto> {
     const room = await this.find(typedCode);
-    const [own, active, chatName, gameSlug] = await Promise.all([
+    const [own, active, chatName, gameSlug, chatAccess] = await Promise.all([
       this.prisma.roomMember.findUnique({
         where: { roomId_userId: { roomId: room.id, userId } },
         select: { leftAt: true, removedAt: true },
@@ -86,6 +89,7 @@ export class RoomsService implements OnModuleDestroy {
       }),
       this.users.chatName(userId),
       this.catalog.gameSlug(room.gameId),
+      this.chatAccess.access(userId),
     ]);
     const member = own !== null && own.leftAt === null && own.removedAt === null;
     const ids = active.map((row) => row.userId);
@@ -114,11 +118,13 @@ export class RoomsService implements OnModuleDestroy {
             ]
           : [];
       }),
+      chatAccess,
     };
   }
 
   async join(userId: string, typedCode: string): Promise<RoomStatusDto> {
     const room = await this.find(typedCode);
+    await this.chatAccess.ensureChatAllowed(userId);
     await this.rateLimiter.hit(joinLimit, userId);
     const joined = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM rooms WHERE id = ${room.id}::uuid FOR UPDATE`;
@@ -156,6 +162,7 @@ export class RoomsService implements OnModuleDestroy {
   }
 
   async send(userId: string, typedCode: string, text: string): Promise<ChatMessageDto> {
+    await this.chatAccess.ensureChatAllowed(userId);
     const room = await this.openMemberRoom(userId, typedCode);
     const chatName = await this.users.chatName(userId);
     if (!chatName) throw new AppError('CHAT_NAME_REQUIRED', 'Pick a chat name first');
@@ -321,6 +328,7 @@ export class RoomsService implements OnModuleDestroy {
   }
 
   async ticket(userId: string, typedCode: string): Promise<RealtimeTicketDto> {
+    await this.chatAccess.ensureChatAllowed(userId);
     const room = await this.openMemberRoom(userId, typedCode);
     const ticket = randomBytes(32).toString('base64url');
     await this.realtime.storeTicket(ticket, { roomId: room.id, userId });

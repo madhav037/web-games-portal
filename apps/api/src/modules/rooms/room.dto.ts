@@ -16,6 +16,7 @@ import {
 import { PageMeta } from '../../common/api-schemas.js';
 import { type ChatReportReasonKey, chatReportReasonKeys } from '../reports/chat-report-reasons.js';
 import { cleanText } from './message-safety.js';
+import { ChatAccessDto } from '../users/chat-access.dto.js';
 
 export const chatNamePattern = /^[A-Za-z0-9_-]([A-Za-z0-9 _-]{0,18}[A-Za-z0-9_-])$/;
 
@@ -116,6 +117,11 @@ export class RoomStatusDto {
     description: 'Members with a chat name, earliest first; empty unless the Account is a member',
   })
   members!: RoomMemberDto[];
+
+  @ApiProperty({
+    description: "The signed-in Account's chat access; paused or removed Accounts cannot use rooms",
+  })
+  chatAccess!: ChatAccessDto;
 }
 
 @ApiSchema({ name: 'CreatedRoomResponse' })
