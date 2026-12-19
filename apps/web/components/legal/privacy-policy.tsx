@@ -217,6 +217,16 @@ const sections: LegalSection[] = [
           room is open. The server keeps no messages: it passes on what our main server sends, and
           forgets it.
         </p>
+        <p>
+          If you report a message or a member in a room, we keep who reported, who was reported, the
+          room, the reason you picked and a copy of up to 20 of the room&apos;s messages ending at
+          the reported one, with their chat names and times, so our team can still read them after
+          the messages themselves are deleted. Only our admins see a report. The person you report
+          is never told who reported them. The copy is kept while the report is open and for 30 days
+          after an admin decides it; the record of the report is deleted 180 days after that
+          decision. If you delete your Account, your messages are removed from every report&apos;s
+          copy and reports about you are closed.
+        </p>
       </>
     ),
   },
@@ -287,7 +297,8 @@ const sections: LegalSection[] = [
           <li>Logs: 14 to 30 days. Error reports: as long as Sentry keeps them, about 30 days.</li>
           <li>
             Chat messages: 30 days. Friend rooms: closed after 30 days without a message, deleted 30
-            days after they close.
+            days after they close. Chat reports: their copy of messages until 30 days after an admin
+            decides them, the report itself 180 days after that.
           </li>
           <li>Your Account: until you delete it.</li>
         </ul>
