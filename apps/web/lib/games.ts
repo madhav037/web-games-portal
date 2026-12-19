@@ -171,8 +171,10 @@ export async function listRankingsOrNone(
   return { trending, popular };
 }
 
-export function listSwipeFeedOrNone(): Promise<SwipeGame[]> {
-  return loadOptional('The swipe feed', async (api) => (await api.listSwipeFeed()).data);
+export async function listSwipeFeedOrUnavailable(): Promise<SwipeGame[] | undefined> {
+  return (
+    await loadOptional('The swipe feed', async (api) => [(await api.listSwipeFeed()).data])
+  )[0];
 }
 
 export const listingPageSize = 48;
