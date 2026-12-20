@@ -8065,7 +8065,9 @@
           "notFamilySafe",
           "unsupportedHost",
           "removedFromFeed",
-          "manual"
+          "manual",
+          "lowQuality",
+          "duplicate"
         ]
       },
       "AdminGame": {

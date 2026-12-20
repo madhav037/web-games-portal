@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional, ApiSchema } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
-import { type GameStatus, type HiddenReason, type SwipeFeedRule, swipeFeedRules } from '@wgp/db';
+import { type GameStatus, HiddenReason, type SwipeFeedRule, swipeFeedRules } from '@wgp/db';
 import {
   IsBoolean,
   IsIn,
@@ -16,13 +16,7 @@ import { PageMeta } from '../../common/api-schemas.js';
 import { BooleanQuery } from '../../common/boolean-query.js';
 
 const gameStatuses = ['active', 'hidden', 'broken'] as const satisfies GameStatus[];
-const hiddenReasons = [
-  'brand',
-  'notFamilySafe',
-  'unsupportedHost',
-  'removedFromFeed',
-  'manual',
-] as const satisfies HiddenReason[];
+const hiddenReasons = Object.values(HiddenReason);
 
 const swipeFeedReviews = ['suggested', 'approved', 'declined'] as const;
 
