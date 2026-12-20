@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { loadEnv } from '../src/common/env.js';
 
+function thrownLines(run: () => unknown): string[] {
+  try {
+    run();
+  } catch (error) {
+    return error instanceof Error ? error.message.split('\n') : [];
+  }
+  throw new Error('expected a throw');
+}
+
 describe('env schema', () => {
   it('refuses to boot naming every missing value', () => {
     expect(() => loadEnv({})).toThrow(/PORT[\s\S]*DATABASE_URL[\s\S]*REDIS_URL[\s\S]*WEB_ORIGIN/);
@@ -107,9 +116,10 @@ describe('env schema', () => {
     ['REALTIME_PUBLIC_URL', 'localhost:3008'],
     ['REALTIME_PUBLIC_URL', 'ftp://localhost:3008'],
   ])('refuses to boot with a malformed %s of %j', (name, value) => {
-    expect(() => loadEnv({ ...base, [name]: value })).toThrow(
-      new RegExp(`^Invalid environment variables[^\\n]*\\n {2}${name}: [^\\n]*$`),
-    );
+    const [first, second, ...rest] = thrownLines(() => loadEnv({ ...base, [name]: value }));
+    expect(first?.startsWith('Invalid environment variables')).toBe(true);
+    expect(second?.startsWith(`  ${name}: `)).toBe(true);
+    expect(rest).toEqual([]);
   });
 
   it('leaves metrics off without METRICS_PORT or with it empty, and keeps a port when set', () => {

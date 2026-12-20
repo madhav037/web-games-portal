@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { linkName } from '../accessible-name';
 import { blockGameHosts } from '../block-game-hosts';
 import { apiBaseUrl } from '../site';
 
@@ -51,9 +52,13 @@ test('each Games like tile shows its real minutes this week under the phone and 
     if (value === null || value === undefined) {
       await expect(tile).not.toContainText('played this week');
     } else {
-      await expect(tile).toHaveAccessibleName(
-        new RegExp(` ${value.toLocaleString('en-US')} minutes? played this week$`),
-      );
+      const name = await linkName(tile);
+      const figure = ` ${value.toLocaleString('en-US')}`;
+      expect(
+        [`${figure} minute played this week`, `${figure} minutes played this week`].some((ending) =>
+          name.endsWith(ending),
+        ),
+      ).toBe(true);
     }
   }
 });
