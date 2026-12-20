@@ -97,9 +97,9 @@ async function syncDownload<Entry extends FeedEntry>(
     adapter.filterReason(entry) ?? (takenTitles.has(slugify(entry.title)) ? 'duplicate' : null);
 
   for (const [index, entry] of (firstRun ? adapter.firstRunOrder(entries) : entries).entries()) {
-    const fields = adapter.feedOwnedFields(entry);
     const existing = games.get(entry.id);
     if (existing) {
+      const fields = adapter.feedOwnedFields(entry, existing.slug);
       const data = {
         ...fields,
         sameScreenTwoPlayer: existing.sameScreenTwoPlayerOverride ?? fields.sameScreenTwoPlayer,
@@ -118,13 +118,14 @@ async function syncDownload<Entry extends FeedEntry>(
       synced.push([existing.id, entry]);
       continue;
     }
+    const slug = await freeSlug(prisma, slugify(entry.title));
     const created = await prisma.game.create({
       data: {
-        ...fields,
+        ...adapter.feedOwnedFields(entry, slug),
         ...statusFor(filterReasonOf(entry)),
         feedId,
         feedGameId: entry.id,
-        slug: await freeSlug(prisma, slugify(entry.title)),
+        slug,
         publishedAt: new Date(firstRun ? seenAt - index : seenAt),
       },
     });

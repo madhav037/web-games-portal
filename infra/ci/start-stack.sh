@@ -6,6 +6,10 @@ set -euo pipefail
 export GAMEPIX_SID=ci-dummy-sid
 export GAMEPIX_FEED_URL=http://127.0.0.1:3006/v2/json
 export GAMEPIX_GAME_ORIGIN=http://127.0.0.1:3006
+export GAMEDISTRIBUTION_FEED=on
+export GAMEDISTRIBUTION_FEED_URL=http://127.0.0.1:3009/api/v2.0/rss/All/
+export GAMEDISTRIBUTION_GAME_ORIGIN=http://127.0.0.1:3009
+export SITE_URL=http://localhost:3000
 fake_s3=http://127.0.0.1:3007
 thumbnail_bucket=thumbnails
 logs="${STACK_LOG_DIR:-stack-logs}"
@@ -23,14 +27,15 @@ wait_until() {
 }
 
 listed_from() {
-  curl -sf 'http://localhost:3001/v1/games?limit=100' | grep -o "\"embedUrl\":\"https://[a-z.]*$1" | wc -l
+  curl -sf 'http://localhost:3001/v1/games?limit=100' | grep -o "\"embedUrl\":\"https://[a-z0-9.]*$1" | wc -l
 }
 
 catalog_filled() {
-  local playgama gamepix
+  local playgama gamepix gamedistribution
   playgama=$(listed_from playgama.com) || return 1
   gamepix=$(listed_from gamepix.com) || return 1
-  [ "$playgama" -ge "$sample_games" ] && [ "$gamepix" -ge "$gamepix_ordinary_games" ]
+  gamedistribution=$(listed_from gamedistribution.com) || return 1
+  [ "$playgama" -ge "$sample_games" ] && [ "$gamepix" -ge "$gamepix_ordinary_games" ] && [ "$gamedistribution" -ge "$gamedistribution_ordinary_games" ]
 }
 
 thumbnails_copied() {
@@ -39,7 +44,7 @@ thumbnails_copied() {
   copied=$(grep -o "\"thumbnailSrcSet\":\"$fake_s3/" <<<"$games" | wc -l)
   squares=$(grep -o '"squareThumbnailUrl":"' <<<"$games" | wc -l)
   square_copies=$(grep -o "\"squareThumbnailSrcSet\":\"$fake_s3/" <<<"$games" | wc -l)
-  [ "$copied" -ge $((sample_games + gamepix_ordinary_games)) ] && [ "$square_copies" -eq "$squares" ]
+  [ "$copied" -ge $((sample_games + gamepix_ordinary_games + gamedistribution_ordinary_games)) ] && [ "$square_copies" -eq "$squares" ]
 }
 
 realtime_up() {
@@ -54,6 +59,8 @@ sample_catalog=apps/worker/test/fixtures/playgama-sample.json
 sample_games=$(node -p "require('./$sample_catalog').length")
 gamepix_catalog=apps/worker/test/fixtures/gamepix-sample.json
 gamepix_ordinary_games=6
+gamedistribution_catalog=apps/worker/test/fixtures/gamedistribution-sample.json
+gamedistribution_ordinary_games=5
 
 pnpm db:migrate
 pnpm --filter @wgp/api build
@@ -67,6 +74,7 @@ node infra/ci/fake-google.mjs 3004 >"$logs/google.log" 2>&1 &
 node infra/ci/fake-sentry.mjs 3005 >"$logs/sentry.log" 2>&1 &
 node infra/ci/fake-gamepix.mjs "$gamepix_catalog" 3006 >"$logs/gamepix.log" 2>&1 &
 node infra/ci/fake-s3.mjs 3007 >"$logs/s3.log" 2>&1 &
+node infra/ci/fake-gamedistribution.mjs "$gamedistribution_catalog" 3009 >"$logs/gamedistribution.log" 2>&1 &
 fake_google=http://127.0.0.1:3004
 admin_totp_key=$(node -p "require('node:crypto').randomBytes(32).toString('base64')")
 PORT=3008 WEB_ORIGIN=http://localhost:3000 node apps/realtime/dist/main.js >"$logs/realtime.log" 2>&1 &
@@ -84,9 +92,9 @@ THUMBNAIL_STORAGE_ENDPOINT=$fake_s3 THUMBNAIL_STORAGE_BUCKET=$thumbnail_bucket \
   PLAYGAMA_EXPORT_URL=http://127.0.0.1:3002/ PLAYGAMA_GAME_ORIGIN=http://127.0.0.1:3002 WEB_INTERNAL_URL=http://localhost:3000 REVALIDATE_SECRET="${REVALIDATE_SECRET:-}" \
   node apps/worker/dist/main.js >"$logs/worker.log" 2>&1 &
 
-wait_until "feed-sync to fill the Catalog with $sample_games Playgama and $gamepix_ordinary_games GamePix Games" catalog_filled
+wait_until "feed-sync to fill the Catalog with $sample_games Playgama, $gamepix_ordinary_games GamePix and $gamedistribution_ordinary_games GameDistribution Games" catalog_filled
 node infra/ci/approve-swipe-games.mjs
 wait_until "the thumbnails job to copy every Game's art into the fake storage on 3007" thumbnails_copied
 wait_until "realtime on port 3008" realtime_up
 wait_until "web on port 3000" web_up
-echo "Stack is up: web http://localhost:3000, api http://localhost:3001, realtime http://localhost:3008, both Feeds in the Catalog, art copied to $fake_s3"
+echo "Stack is up: web http://localhost:3000, api http://localhost:3001, realtime http://localhost:3008, all three Feeds in the Catalog, art copied to $fake_s3"

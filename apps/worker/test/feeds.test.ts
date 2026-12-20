@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadEnv } from '../src/common/env.js';
-import { configuredFeeds } from '../src/feed-sync/feeds.js';
+import { configuredFeeds, feedPriority } from '../src/feed-sync/feeds.js';
 
 describe('configured Feeds', () => {
   const required = {
@@ -21,5 +21,33 @@ describe('configured Feeds', () => {
       ['Playgama', '0 3 * * *'],
       ['GamePix', '30 3 * * *'],
     ]);
+  });
+
+  it.each<Record<string, string>>([
+    {},
+    { GAMEDISTRIBUTION_FEED: '' },
+    { GAMEDISTRIBUTION_FEED: 'off' },
+  ])('leaves GameDistribution out with %j, even with SITE_URL set', (env) => {
+    expect(scheduleOf({ ...env, SITE_URL: 'https://www.example.com' })).toEqual([
+      ['Playgama', '0 3 * * *'],
+    ]);
+  });
+
+  it('adds GameDistribution at 04:00 UTC, after Playgama and GamePix, once GAMEDISTRIBUTION_FEED is on', () => {
+    expect(
+      scheduleOf({
+        GAMEPIX_SID: 'test-sid',
+        GAMEDISTRIBUTION_FEED: 'on',
+        SITE_URL: 'https://www.example.com',
+      }),
+    ).toEqual([
+      ['Playgama', '0 3 * * *'],
+      ['GamePix', '30 3 * * *'],
+      ['GameDistribution', '0 4 * * *'],
+    ]);
+  });
+
+  it('gives GameDistribution the lowest duplicate priority', () => {
+    expect(feedPriority).toEqual(['Playgama', 'GamePix', 'GameDistribution']);
   });
 });

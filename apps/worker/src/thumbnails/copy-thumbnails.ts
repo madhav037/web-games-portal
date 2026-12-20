@@ -3,6 +3,7 @@ import { type PrismaClient, shareImageFile, thumbnailFile, thumbnailKey } from '
 import type { Env } from '../common/env.js';
 import { inBatches } from '../common/in-batches.js';
 import { withOrigin } from '../common/with-origin.js';
+import { GAMEDISTRIBUTION } from '../feed-sync/gamedistribution-source.js';
 import { GAMEPIX } from '../feed-sync/gamepix-source.js';
 import { PLAYGAMA } from '../feed-sync/playgama-source.js';
 import type { ObjectStorage } from './object-storage.js';
@@ -41,6 +42,7 @@ export function imageOriginOverride(env: Env, feedName: string): string | undefi
   const overrides: Partial<Record<string, string>> = {
     [PLAYGAMA]: env.PLAYGAMA_GAME_ORIGIN,
     [GAMEPIX]: env.GAMEPIX_GAME_ORIGIN,
+    [GAMEDISTRIBUTION]: env.GAMEDISTRIBUTION_GAME_ORIGIN,
   };
   return overrides[feedName] || undefined;
 }

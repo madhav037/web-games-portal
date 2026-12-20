@@ -183,6 +183,59 @@ describe('worker env schema', () => {
   ])('refuses %s=%s', (name, value) => {
     expect(() => loadEnv({ ...required, [name]: value })).toThrow(`\n  ${name}: `);
   });
+  it('leaves the GameDistribution Feed off when unset or empty and keeps on, off and its URLs when set', () => {
+    expect(loadEnv(required)).toMatchObject({
+      GAMEDISTRIBUTION_FEED: undefined,
+      GAMEDISTRIBUTION_FEED_URL: undefined,
+      GAMEDISTRIBUTION_GAME_ORIGIN: undefined,
+    });
+    expect(
+      loadEnv({
+        ...required,
+        GAMEDISTRIBUTION_FEED: '',
+        GAMEDISTRIBUTION_FEED_URL: '',
+        GAMEDISTRIBUTION_GAME_ORIGIN: '',
+      }),
+    ).toMatchObject({ GAMEDISTRIBUTION_FEED: '', GAMEDISTRIBUTION_FEED_URL: '' });
+    expect(loadEnv({ ...required, GAMEDISTRIBUTION_FEED: 'off' }).GAMEDISTRIBUTION_FEED).toBe(
+      'off',
+    );
+    expect(
+      loadEnv({
+        ...required,
+        GAMEDISTRIBUTION_FEED: 'on',
+        SITE_URL: 'https://www.example.com',
+        GAMEDISTRIBUTION_FEED_URL: 'http://127.0.0.1:3009/api/v2.0/rss/All/',
+        GAMEDISTRIBUTION_GAME_ORIGIN: 'http://127.0.0.1:3009',
+      }),
+    ).toMatchObject({
+      GAMEDISTRIBUTION_FEED: 'on',
+      GAMEDISTRIBUTION_FEED_URL: 'http://127.0.0.1:3009/api/v2.0/rss/All/',
+      GAMEDISTRIBUTION_GAME_ORIGIN: 'http://127.0.0.1:3009',
+    });
+  });
+
+  it.each([undefined, ''])(
+    'refuses to boot with GAMEDISTRIBUTION_FEED=on and SITE_URL %j, saying why',
+    (siteUrl) => {
+      expect(() =>
+        loadEnv({ ...required, GAMEDISTRIBUTION_FEED: 'on', SITE_URL: siteUrl }),
+      ).toThrow(
+        /^Invalid environment variables[^\n]*\n {2}SITE_URL: [^\n]*SITE_URL must be set while GAMEDISTRIBUTION_FEED is on[^\n]*$/,
+      );
+    },
+  );
+
+  it.each([
+    ['GAMEDISTRIBUTION_FEED', 'yes'],
+    ['GAMEDISTRIBUTION_FEED', 'ON'],
+    ['GAMEDISTRIBUTION_FEED_URL', 'ftp://catalog.api.gamedistribution.com/api/v2.0/rss/All/'],
+    ['GAMEDISTRIBUTION_FEED_URL', 'catalog.api.gamedistribution.com/api/v2.0/rss/All/'],
+    ['GAMEDISTRIBUTION_GAME_ORIGIN', 'html5.gamedistribution.com'],
+  ])('refuses %s=%s', (name, value) => {
+    expect(() => loadEnv({ ...required, [name]: value })).toThrow(`\n  ${name}: `);
+  });
+
   describe('thumbnail storage', () => {
     const storage = {
       THUMBNAIL_STORAGE_ENDPOINT: 'https://account.r2.cloudflarestorage.com',

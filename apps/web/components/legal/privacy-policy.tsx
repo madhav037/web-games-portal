@@ -302,8 +302,9 @@ const sections: LegalSection[] = [
           keeps a connection open to our chat server, which passes it on and keeps nothing.
         </p>
         <p>
-          Turn off &quot;Show my activity to friends&quot; on your Friends page and your Friends see
-          nothing at once; you still see theirs.
+          This starts off: your Friends see nothing until you turn on &quot;Show my activity to
+          friends&quot; on your Friends page. Turn it off again and they see nothing at once; you
+          still see the activity of Friends who turned theirs on.
         </p>
       </>
     ),
@@ -375,8 +376,9 @@ const sections: LegalSection[] = [
         <li>Sentry, for error reports with personal data removed.</li>
         <li>Google Analytics, only if you choose &ldquo;Allow analytics&rdquo;.</li>
         <li>
-          Playgama and GamePix, the game Feeds. Each game is served by its Feed inside a frame on
-          our page. The Feed&apos;s own ads, cookies and privacy policy apply inside the game.
+          Playgama, GamePix and GameDistribution, the game Feeds. Each game is served by its Feed
+          inside a frame on our page. The Feed&apos;s own ads, cookies and privacy policy apply
+          inside the game.
         </li>
         <li>
           Our hosting: <OwnerPlaceholder>hosting provider</OwnerPlaceholder>, and Cloudflare when it
