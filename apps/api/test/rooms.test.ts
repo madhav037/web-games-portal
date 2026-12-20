@@ -5,7 +5,7 @@ import { PLAYGAMA, playgamaAdapter } from '@wgp/worker/playgama-source';
 import playgamaSample from '@wgp/worker/playgama-sample' with { type: 'json' };
 import { captureLogs } from '@wgp/observability/testing';
 import { Redis } from 'ioredis';
-import { createHmac, randomUUID } from 'node:crypto';
+import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startFakeCloudflareTurn } from '../../../infra/ci/fake-cloudflare-turn.mjs';
 import { type FakeResend, startFakeResend } from '../../../infra/ci/fake-resend.mjs';
@@ -1114,7 +1114,7 @@ describe('Friend rooms over HTTP', () => {
     it('hands out the TURN URLs with a fresh 10-minute shared-secret credential and the ICE policy', async () => {
       const { owner, code } = await roomWithFriend();
       const ownerId = await memberId(owner, code);
-      const secret = 'test-shared-secret';
+      const secret = randomBytes(24).toString('hex');
       let turn: INestApplication | undefined;
       try {
         turn = await createApp(

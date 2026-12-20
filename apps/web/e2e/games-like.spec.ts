@@ -1,6 +1,7 @@
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
 import type { GamesLike } from '@wgp/api-contract';
 import { answerSentence } from '../lib/games-like';
+import { linkName } from './accessible-name';
 import { minIndexableTagGames } from '../lib/seo';
 import { blockGameHosts } from './block-game-hosts';
 import { apiBaseUrl } from './site';
@@ -169,11 +170,11 @@ test('the keyboard reaches every tile and Browse more link, and each tile is rea
 
   const tiles = closeMatches(page);
   for (const [index, { title }] of answer.games.entries()) {
-    await expect(tiles.nth(index)).toHaveAccessibleName(
-      new RegExp(
-        `^${index === 0 ? 'Closest match\\s*' : ''}${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*Shares `,
-      ),
-    );
+    const name = await linkName(tiles.nth(index));
+    const afterBadge = index === 0 ? name.slice('Closest match'.length).trimStart() : name;
+    if (index === 0) expect(name.startsWith('Closest match')).toBe(true);
+    expect(afterBadge.startsWith(title)).toBe(true);
+    expect(afterBadge.slice(title.length).trimStart().startsWith('Shares ')).toBe(true);
   }
   const reached: string[] = [];
   for (let press = 0; press < 200 && reached.length < expected.length; press += 1) {

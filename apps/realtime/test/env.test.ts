@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { loadEnv } from '../src/env.js';
 
+function thrownLines(run: () => unknown): string[] {
+  try {
+    run();
+  } catch (error) {
+    return error instanceof Error ? error.message.split('\n') : [];
+  }
+  throw new Error('expected a throw');
+}
+
 const base = {
   PORT: '3008',
   REDIS_URL: 'redis://localhost:6379',
@@ -22,8 +31,8 @@ describe('realtime env schema', () => {
     ['WEB_ORIGIN', 'localhost:3000'],
     ['METRICS_PORT', '70000'],
   ])('refuses to boot with %s of %j', (name, value) => {
-    expect(() => loadEnv({ ...base, [name]: value })).toThrow(
-      new RegExp(`^Invalid environment variables[^\\n]*\\n {2}${name}: `),
-    );
+    const [first, second] = thrownLines(() => loadEnv({ ...base, [name]: value }));
+    expect(first?.startsWith('Invalid environment variables')).toBe(true);
+    expect(second?.startsWith(`  ${name}: `)).toBe(true);
   });
 });

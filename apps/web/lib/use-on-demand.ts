@@ -8,7 +8,7 @@ export function useOnDemand<Props>(load: () => Promise<ComponentType<Props>>, wh
   const open = () => {
     load()
       .then((component) => setLoaded(() => component))
-      .catch((error: unknown) => console.warn(`The ${what} did not load`, error));
+      .catch((error: unknown) => console.warn('The %s did not load', what, error));
   };
 
   return { Loaded, open, close: () => setLoaded(undefined) };

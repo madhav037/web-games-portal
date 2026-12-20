@@ -197,8 +197,10 @@ export function gamedistributionTags(entry: GamedistributionEntry): string[] {
 }
 
 export function artOfSize(entry: GamedistributionEntry, size: string): string | undefined {
-  const fileName = new RegExp(`-${size}\\.jpe?g$`);
-  return (entry.assets ?? []).find((asset) => fileName.test(new URL(asset).pathname));
+  const endings = [`-${size}.jpg`, `-${size}.jpeg`];
+  return (entry.assets ?? []).find((asset) =>
+    endings.some((ending) => new URL(asset).pathname.endsWith(ending)),
+  );
 }
 
 export const wideArt = (entry: GamedistributionEntry) => artOfSize(entry, '1280x720');
