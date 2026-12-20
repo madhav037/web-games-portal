@@ -3,7 +3,7 @@
 import type { AdminGameDetail } from '@wgp/api-contract/admin';
 import { ApiError } from '@wgp/api-contract/api-error';
 import { useEffect, useId, useState } from 'react';
-import { adminApi } from '../../lib/admin';
+import { adminApi, hiddenBecause } from '../../lib/admin';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Icon } from '../ui/icon';
@@ -79,14 +79,6 @@ export function AdminGamePage({ slug }: { slug: string }) {
   );
 }
 
-const lockedBecause: Partial<Record<string, string>> = {
-  brand: 'The Feed sync’s brand filter hides it. Change the filter file’s allowlist to show it.',
-  notFamilySafe:
-    'The Feed sync’s Family-safe filter hides it. Change the filter file’s allowlist to show it.',
-  unsupportedHost: 'Its Feed host is not supported, so the Feed sync hides it.',
-  removedFromFeed: 'Its Feed no longer lists it, so the Feed sync hides it.',
-};
-
 function useGameChange(
   onChange: (game: AdminGameDetail) => void,
   refusals: Partial<Record<string, string>>,
@@ -129,7 +121,8 @@ function StatusCard({
     GAME_STATUS_LOCKED: 'This Game can’t be shown again from here.',
   });
 
-  const manual = game.status === 'hidden' && game.hiddenReason === 'manual';
+  const reason = game.status === 'hidden' ? game.hiddenReason : null;
+  const manual = reason === 'manual';
   const locked = game.status === 'hidden' && !manual;
   return (
     <Card>
@@ -143,7 +136,7 @@ function StatusCard({
       ) : null}
       {locked ? (
         <p className="rounded-md border-2 border-dashed border-soft p-3 text-sm font-bold">
-          {lockedBecause[game.hiddenReason ?? ''] ?? 'The Feed sync hides it.'}
+          {reason ? hiddenBecause(reason) : 'The Feed sync hides it.'}
         </p>
       ) : null}
       {failure ? <ErrorLine>{failure}</ErrorLine> : null}

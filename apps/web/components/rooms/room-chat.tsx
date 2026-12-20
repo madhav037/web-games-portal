@@ -291,7 +291,7 @@ function Composer({ code, onSent }: { code: string; onSent: (message: ChatMessag
           onChange={(event) => setDraft(event.target.value)}
           maxLength={500}
           autoComplete="off"
-          placeholder="Message your friends"
+          placeholder="Message"
           className={`${fieldClassName} min-w-0 flex-1`}
         />
         <Button

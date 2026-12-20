@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   adminGate,
   groupedKey,
+  hiddenBecause,
   ordinal,
   statusReason,
   strikeOutcome,
@@ -24,6 +25,14 @@ describe('admin helpers', () => {
     expect(statusReason('hidden', 'brand')).toBe('Brand filter');
     expect(statusReason('hidden', 'notFamilySafe')).toBe('Family-safe filter');
     expect(statusReason('broken', null)).toBe('Health check');
+  });
+
+  it('labels and explains the Feed quality floor and duplicate Hidden reasons', () => {
+    expect(statusReason('hidden', 'lowQuality')).toBe('Low quality');
+    expect(statusReason('hidden', 'duplicate')).toBe('Same game on another Feed');
+    expect(hiddenBecause('lowQuality')).toMatch(/quality score/);
+    expect(hiddenBecause('duplicate')).toMatch(/same title/);
+    expect(hiddenBecause('brand')).toMatch(/brand filter/);
   });
 
   it('words each Swipe feed check, passed or failed', () => {

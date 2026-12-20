@@ -32,13 +32,12 @@ export {
   type SimilarGameMatch,
   type SimilarGames,
 } from './similar-games.js';
-export { GameStatus, Prisma, PrismaClient } from './generated/client.js';
+export { GameStatus, HiddenReason, Prisma, PrismaClient } from './generated/client.js';
 export type {
   ChatReportReason,
   Feed,
   Game,
   GameOrientation,
-  HiddenReason,
   ReportReason,
 } from './generated/client.js';
 

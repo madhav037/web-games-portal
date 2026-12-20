@@ -35,7 +35,25 @@ const hiddenReasons: Record<HiddenReason, string> = {
   notFamilySafe: 'Family-safe filter',
   unsupportedHost: 'Unsupported host',
   removedFromFeed: 'Removed by its Feed',
+  lowQuality: 'Low quality',
+  duplicate: 'Same game on another Feed',
 };
+
+const hiddenExplanations: Record<Exclude<HiddenReason, 'manual'>, string> = {
+  brand: 'The Feed sync’s brand filter hides it. Change the filter file’s allowlist to show it.',
+  notFamilySafe:
+    'The Feed sync’s Family-safe filter hides it. Change the filter file’s allowlist to show it.',
+  unsupportedHost: 'Its Feed host is not supported, so the Feed sync hides it.',
+  removedFromFeed: 'Its Feed no longer lists it, so the Feed sync hides it.',
+  lowQuality:
+    'Its Feed’s quality score is below the filter file’s floor, so the Feed sync hides it. Change the floor or the allowlist to show it.',
+  duplicate:
+    'A Feed earlier in the priority list has an active Game with the same title, so the Feed sync hides this copy. It comes back when that copy stops being active.',
+};
+
+export function hiddenBecause(reason: Exclude<HiddenReason, 'manual'>): string {
+  return hiddenExplanations[reason];
+}
 
 export function statusReason(status: GameStatus, reason: HiddenReason | null): string | null {
   if (status === 'broken') return 'Health check';

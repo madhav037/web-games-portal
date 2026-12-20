@@ -117,9 +117,15 @@ export function FriendsScreen() {
           updateList(() => ({ friends, showPresence }));
         })
         .catch(() => undefined);
+    const refetchLinks = () =>
+      friendsApi()
+        .listOpenFriendLinks()
+        .then((links) => updateList(() => ({ links })))
+        .catch(() => undefined);
     openRealtimeSocket<UserEvent>(() => friendsApi().getRealtimeTicket(), 'user-event', {
       onConnect: () => {
         void refetch();
+        void refetchLinks();
         refetchInvites();
       },
       onDisconnect: () => undefined,
@@ -129,6 +135,7 @@ export function FriendsScreen() {
         if (said) setAnnouncement(said);
         setNow(Date.now());
         updateList(({ friends }) => ({ friends: applyUserEvent(friends, event) }));
+        if (event.type === 'friend-added') void refetchLinks();
       },
     }).then(
       (opened) => (closed ? opened.close() : (close = opened.close)),
@@ -209,12 +216,14 @@ export function FriendsScreen() {
     act(async () => {
       await friendsApi().removeFriend(friend.friendId);
       dropFriend(friend);
+      refetchInvites();
     }, `Couldn't remove ${friend.chatName}, try again.`);
 
   const block = (friend: Friend) =>
     act(async () => {
       await roomChatApi().blockMember(friend.friendId);
       dropFriend(friend);
+      refetchInvites();
     }, `Couldn't block ${friend.chatName}, try again.`);
 
   const cancel = (code: string) =>
@@ -238,7 +247,9 @@ export function FriendsScreen() {
           {failure}
         </p>
       ) : null}
-      {madeLink ? <LinkCard key={madeLink.url} {...madeLink} /> : null}
+      {madeLink && view.name === 'list' && view.links.some(({ url }) => url === madeLink.url) ? (
+        <LinkCard key={madeLink.url} {...madeLink} />
+      ) : null}
       {view.name === 'list' ? (
         <ActivityCard
           show={view.showPresence}

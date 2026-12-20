@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
-import { applyMigrations, createPrismaClient, type PrismaClient } from '@wgp/db';
+import { readFileSync } from 'node:fs';
+import { applyMigrations, createPrismaClient, HiddenReason, type PrismaClient } from '@wgp/db';
 import { syncFeed } from '@wgp/worker/feed-sync';
 import { PLAYGAMA, playgamaAdapter } from '@wgp/worker/playgama-source';
 import playgamaSample from '@wgp/worker/playgama-sample' with { type: 'json' };
@@ -47,6 +48,15 @@ interface AdminGameText extends GameText {
   descriptionOverride: string | null;
   howToPlayOverride: string | null;
 }
+
+describe('Admin contract', () => {
+  it('lists every database Hidden reason in the OpenAPI HiddenReason enum', () => {
+    const contract = JSON.parse(
+      readFileSync(new URL('../../../packages/api-contract/openapi.json', import.meta.url), 'utf8'),
+    ) as { components: { schemas: { HiddenReason?: { enum?: string[] } } } };
+    expect(contract.components.schemas.HiddenReason?.enum).toEqual(Object.values(HiddenReason));
+  });
+});
 
 describe('Admin API over HTTP', () => {
   let api: StartedApi;

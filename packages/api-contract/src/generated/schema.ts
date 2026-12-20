@@ -1851,7 +1851,7 @@ export interface components {
         /** @enum {string} */
         GameStatus: "active" | "hidden" | "broken";
         /** @enum {string} */
-        HiddenReason: "brand" | "notFamilySafe" | "unsupportedHost" | "removedFromFeed" | "manual";
+        HiddenReason: "brand" | "notFamilySafe" | "unsupportedHost" | "removedFromFeed" | "manual" | "lowQuality" | "duplicate";
         AdminGame: {
             slug: string;
             title: string;
