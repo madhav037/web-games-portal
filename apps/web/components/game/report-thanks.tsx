@@ -20,6 +20,7 @@ export function Thanks({
     <div
       ref={card}
       role="status"
+      data-thanks
       tabIndex={-1}
       className="mt-1 max-w-[520px] rounded-lg border-line border-ink bg-panel p-4 focus:outline-none focus-visible:focus-ring"
     >

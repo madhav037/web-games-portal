@@ -6,6 +6,7 @@ export function StatusBubble({ text }: { text: string }) {
       {text ? (
         <span
           aria-hidden="true"
+          data-bubble
           className="absolute top-full right-0 z-10 mt-2 rounded-sm bg-bar px-2.5 py-1 text-xs font-extrabold whitespace-nowrap text-white motion-safe:animate-fade-in"
         >
           {text}

@@ -105,7 +105,7 @@ export function ReportProblem({
   if (report.phase === 'sent') {
     return (
       <div>
-        <p className="font-display font-bold text-soft">
+        <p data-reported className="font-display font-bold text-soft">
           <Done>Reported, thanks</Done>
         </p>
         {report.from === 'list' ? (

@@ -18,6 +18,12 @@ const iconRow = [
   '[&_[aria-expanded]+div]:absolute [&_[aria-expanded]+div]:inset-x-0',
   '[&_[aria-expanded]+div]:bottom-full [&_[aria-expanded]+div]:mt-0 [&_[aria-expanded]+div]:mb-2',
   '[&_[aria-expanded]+div]:shadow-float',
+  '[&_[data-reported]_span]:gap-0 [&_[data-reported]]:text-[0px]',
+  '[&_[data-thanks]]:absolute [&_[data-thanks]]:inset-x-0 [&_[data-thanks]]:bottom-full',
+  '[&_[data-thanks]]:mt-0 [&_[data-thanks]]:mb-2 [&_[data-thanks]]:shadow-float',
+  '[&_:has(>[data-bubble])]:static [&_[data-bubble]]:top-auto [&_[data-bubble]]:right-3',
+  '[&_[data-bubble]]:bottom-full [&_[data-bubble]]:mt-0 [&_[data-bubble]]:mb-2',
+  '[&_.toast-bar]:absolute [&_.toast-bar]:bottom-full [&_.toast-bar]:mb-2',
 ].join(' ');
 
 export function CardActions({
