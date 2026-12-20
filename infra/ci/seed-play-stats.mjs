@@ -61,7 +61,7 @@ const stats = [
     .map(({ id }, index) => [id, daysAgo(1), 30 + index * 7, 20 + index]),
   ...copies
     .slice(rankedPerRow, 2 * rankedPerRow)
-    .map(({ id }, index) => [id, daysAgo(4), 15 + index * 3, 1000 + index * 10]),
+    .map(({ id }, index) => [id, daysAgo(4), 15 + index * 3, 10_000 + index * 10]),
 ];
 for (const row of stats) {
   await db.query(

@@ -21,7 +21,9 @@ import {
 import { loadEnv } from '../src/common/env.js';
 import { gamepixQualityFloor, handLists } from '../src/feed-sync/filters.js';
 import type { PlaygamaEntry } from '../src/feed-sync/playgama-source.js';
+import { queueJob } from '../src/queue-job.js';
 import { createWorker } from '../src/worker.js';
+import gamedistributionSample from './fixtures/gamedistribution-sample.json' with { type: 'json' };
 import gamepixSample from './fixtures/gamepix-sample.json' with { type: 'json' };
 import playgamaSample from './fixtures/playgama-sample.json' with { type: 'json' };
 
@@ -2360,5 +2362,496 @@ describe('feed-sync job', () => {
       }
       expect(await schedules()).toEqual([['Playgama', '0 3 * * *']]);
     });
+  });
+
+  describe('GameDistribution Feed', () => {
+    const siteUrl = 'https://www.example.com';
+    let listServer: Server;
+    let gamedistributionFeedUrl: string;
+    let gamepixFeedUrl: string;
+    let gamedistributionEntries: unknown[];
+
+    const md5 = (byte: number) => byte.toString(16).repeat(16);
+
+    const gamedistributionSlugs = [
+      'arena-clash',
+      'backgammon',
+      'block-craft-builder',
+      'clay-studio',
+      'comet-catcher',
+      'fruit-merge',
+      'haunted-hallway',
+      'hopping-hamster',
+      'lantern-lagoon',
+      'pocket-golf',
+      'puzzle-duel',
+      'rocket-rally',
+      'turbo-lanes',
+    ];
+
+    function startGamedistributionWorker(extraEnv: Record<string, string> = {}): Promise<void> {
+      return startWorker({
+        GAMEDISTRIBUTION_FEED: 'on',
+        SITE_URL: siteUrl,
+        GAMEDISTRIBUTION_FEED_URL: gamedistributionFeedUrl,
+        GAMEPIX_SID: 'test-sid',
+        GAMEPIX_FEED_URL: gamepixFeedUrl,
+        ...extraEnv,
+      });
+    }
+
+    async function gamedistributionGames() {
+      return prisma.game.findMany({
+        where: { feed: { name: 'GameDistribution' } },
+        orderBy: { slug: 'asc' },
+      });
+    }
+
+    const gameOf = (byte: number) =>
+      prisma.game.findFirstOrThrow({ where: { feedGameId: md5(byte) } });
+
+    const withEntry = (byte: number, change: (entry: Record<string, unknown>) => unknown) =>
+      gamedistributionSample.map((entry) => (entry.Md5 === md5(byte) ? change(entry) : entry));
+
+    beforeAll(async () => {
+      const pageSize = 5;
+      listServer = createServer((request, response) => {
+        const url = new URL(request.url ?? '/', `http://${request.headers.host ?? ''}`);
+        response.writeHead(200, { 'content-type': 'application/json' });
+        if (url.pathname === '/v2/json') {
+          response.end(JSON.stringify({ items: gamepixSample, next_url: null }));
+          return;
+        }
+        const page = Number(url.searchParams.get('page'));
+        response.end(
+          JSON.stringify(gamedistributionEntries.slice((page - 1) * pageSize, page * pageSize)),
+        );
+      });
+      await new Promise<void>((resolve) => listServer.listen(0, '127.0.0.1', resolve));
+      const origin = `http://127.0.0.1:${(listServer.address() as AddressInfo).port}`;
+      gamedistributionFeedUrl = `${origin}/api/v2.0/rss/All/`;
+      gamepixFeedUrl = `${origin}/v2/json`;
+    });
+
+    beforeEach(async () => {
+      gamedistributionEntries = gamedistributionSample;
+      await startGamedistributionWorker();
+    });
+
+    afterAll(async () => {
+      await startWorker();
+      await new Promise((resolve) => listServer.close(resolve));
+    });
+
+    it('adds the valid sample Games with their GameDistribution columns and counts the entry without an Md5 as failed', async () => {
+      await syncFeed('GameDistribution');
+
+      const games = await gamedistributionGames();
+      expect(games.map((game) => game.slug)).toEqual(gamedistributionSlugs);
+      expect(games.find((game) => game.slug === 'lantern-lagoon')).toMatchObject({
+        feedGameId: md5(0xa1),
+        title: 'Lantern Lagoon',
+        description: 'Lantern Lagoon is a made-up sample Game for tests.',
+        howToPlay: 'Tap the lanterns to light the lagoon.',
+        orientation: 'landscape',
+        playsOnPhone: true,
+        playsOnPc: true,
+        hasInGamePurchases: false,
+        sameScreenTwoPlayer: false,
+        embedUrl: `https://html5.gamedistribution.com/${md5(0xa1)}/?gd_sdk_referrer_url=https%3A%2F%2Fwww.example.com%2Fgame%2Flantern-lagoon`,
+        thumbnailUrl: `https://img.gamedistribution.com/${md5(0xa1)}-1280x720.jpeg`,
+        squareThumbnailUrl: `https://img.gamedistribution.com/${md5(0xa1)}-512x512.jpeg`,
+        status: 'active',
+        hiddenReason: null,
+      });
+      expect(games.find((game) => game.slug === 'hopping-hamster')).toMatchObject({
+        orientation: 'portrait',
+        playsOnPhone: true,
+      });
+      expect(games.find((game) => game.slug === 'turbo-lanes')).toMatchObject({
+        orientation: null,
+        playsOnPhone: false,
+        playsOnPc: true,
+      });
+      expect(games.find((game) => game.slug === 'clay-studio')).toMatchObject({
+        orientation: 'portrait',
+      });
+      expect(await prisma.feedSyncRun.findMany({ include: { feed: true } })).toEqual([
+        expect.objectContaining({
+          feed: expect.objectContaining({ name: 'GameDistribution' }),
+          status: 'ok',
+          entries: 13,
+          failed: 1,
+          added: 13,
+          uncategorised: 2,
+          warning: null,
+        }),
+      ]);
+    });
+
+    it('points every embed URL at our exact Game page in gd_sdk_referrer_url', async () => {
+      await syncFeed('GameDistribution');
+
+      const games = await gamedistributionGames();
+      expect(games).toHaveLength(13);
+      for (const game of games) {
+        const embedUrl = new URL(game.embedUrl);
+        expect(embedUrl.searchParams.get('gd_sdk_referrer_url')).toBe(
+          `${siteUrl}/game/${game.slug}`,
+        );
+        expect(`${embedUrl.origin}${embedUrl.pathname}`).toBe(
+          gamedistributionSample.find((entry) => entry.Md5 === game.feedGameId)?.Url,
+        );
+      }
+    });
+
+    it('changes nothing and hides nothing when the same download is synced a second time', async () => {
+      await syncFeed('GameDistribution');
+      const before = await gamedistributionGames();
+
+      await syncFeed('GameDistribution');
+
+      expect(await gamedistributionGames()).toEqual(before);
+      expect(before.filter((game) => game.status === 'active')).toHaveLength(7);
+      expect(await prisma.game.count({ where: { hiddenReason: 'removedFromFeed' } })).toBe(0);
+      expect(await cachePurgePayloads()).toHaveLength(1);
+      expect(
+        await prisma.feedSyncRun.findFirstOrThrow({ orderBy: { startedAt: 'desc' } }),
+      ).toMatchObject({ status: 'ok', entries: 13, failed: 1, added: 0, updated: 0 });
+    });
+
+    it('hides the brand, not Family-safe, off-host and low-quality sample Games with their reason', async () => {
+      await syncFeed('GameDistribution');
+
+      const hidden = (await gamedistributionGames())
+        .filter((game) => game.status === 'hidden')
+        .map((game) => [game.slug, game.hiddenReason]);
+      expect(hidden).toEqual([
+        ['arena-clash', 'notFamilySafe'],
+        ['block-craft-builder', 'brand'],
+        ['comet-catcher', 'lowQuality'],
+        ['fruit-merge', 'lowQuality'],
+        ['haunted-hallway', 'notFamilySafe'],
+        ['pocket-golf', 'unsupportedHost'],
+      ]);
+    });
+
+    it.each([
+      ['a brand word in the title', { Title: 'Tetris Lagoon' }, 'brand'],
+      ['a not Family-safe word in the title', { Title: 'Casino Lagoon' }, 'notFamilySafe'],
+      ['a not Family-safe Category', { Category: ['Gambling'] }, 'notFamilySafe'],
+      ['a Status other than 1 or 2', { Status: 14 }, 'lowQuality'],
+      [
+        'only the old wide art',
+        { Asset: [`https://img.gamedistribution.com/${'a1'.repeat(16)}-1280x550.jpeg`] },
+        'lowQuality',
+      ],
+    ])('hides a Game with %s', async (_, change, reason) => {
+      gamedistributionEntries = withEntry(0xa1, (entry) => ({ ...entry, ...change }));
+
+      await syncFeed('GameDistribution');
+
+      expect(await gameOf(0xa1)).toMatchObject({ status: 'hidden', hiddenReason: reason });
+    });
+
+    it('gives brand before not-family-safe before unsupported-host before low-quality', async () => {
+      gamedistributionEntries = withEntry(0xa1, (entry) => ({
+        ...entry,
+        Tag: ['tetris', 'horror'],
+        Url: `https://games.example-arcade.com/${md5(0xa1)}/`,
+        Status: 9,
+      }));
+      await syncFeed('GameDistribution');
+      expect(await gameOf(0xa1)).toMatchObject({ hiddenReason: 'brand' });
+
+      gamedistributionEntries = withEntry(0xa1, (entry) => ({
+        ...entry,
+        Tag: ['horror', 'No Blood'],
+        Url: `https://games.example-arcade.com/${md5(0xa1)}/`,
+        Status: 9,
+      }));
+      await syncFeed('GameDistribution');
+      expect(await gameOf(0xa1)).toMatchObject({ hiddenReason: 'notFamilySafe' });
+
+      gamedistributionEntries = withEntry(0xa1, (entry) => ({
+        ...entry,
+        Url: `https://games.example-arcade.com/${md5(0xa1)}/`,
+        Status: 9,
+      }));
+      await syncFeed('GameDistribution');
+      expect(await gameOf(0xa1)).toMatchObject({ hiddenReason: 'unsupportedHost' });
+    });
+
+    it('keeps Status 1 and the No Blood label active, and never reads the No Blood label as blood', async () => {
+      await syncFeed('GameDistribution');
+
+      expect(await gameOf(0xa5)).toMatchObject({ status: 'active', hiddenReason: null });
+      expect(await gameOf(0xa1)).toMatchObject({ status: 'active', hiddenReason: null });
+    });
+
+    it('hides the GameDistribution copies of a Playgama and a GamePix Game as duplicate under their own slugs', async () => {
+      await syncFeed('Playgama');
+      await syncFeed('GamePix');
+      await syncFeed('GameDistribution');
+
+      expect(await gameOf(0xac)).toMatchObject({
+        slug: 'backgammon-3',
+        status: 'hidden',
+        hiddenReason: 'duplicate',
+      });
+      expect(await gameOf(0xad)).toMatchObject({
+        slug: 'rocket-rally-2',
+        status: 'hidden',
+        hiddenReason: 'duplicate',
+      });
+      expect(
+        await prisma.game.findMany({
+          where: { slug: { in: ['backgammon', 'backgammon-2', 'rocket-rally'] } },
+          orderBy: { slug: 'asc' },
+          select: {
+            slug: true,
+            status: true,
+            hiddenReason: true,
+            feed: { select: { name: true } },
+          },
+        }),
+      ).toEqual([
+        { slug: 'backgammon', status: 'active', hiddenReason: null, feed: { name: 'Playgama' } },
+        {
+          slug: 'backgammon-2',
+          status: 'hidden',
+          hiddenReason: 'duplicate',
+          feed: { name: 'GamePix' },
+        },
+        { slug: 'rocket-rally', status: 'active', hiddenReason: null, feed: { name: 'GamePix' } },
+      ]);
+    });
+
+    it('never hides a Playgama or GamePix Game as duplicate of a GameDistribution Game', async () => {
+      await syncFeed('GameDistribution');
+      await syncFeed('GamePix');
+      await syncFeed('Playgama');
+
+      expect(
+        await prisma.game.count({
+          where: { feed: { name: { in: ['Playgama', 'GamePix'] } }, hiddenReason: 'duplicate' },
+        }),
+      ).toBe(0);
+      expect(await gameOf(0xad)).toMatchObject({ status: 'active', hiddenReason: null });
+    });
+
+    it('leaves the Playgama Games and runs untouched', async () => {
+      await syncFeed('Playgama');
+      const games = await prisma.game.findMany({ orderBy: { id: 'asc' } });
+      const runs = await prisma.feedSyncRun.findMany({ orderBy: { startedAt: 'asc' } });
+
+      await syncFeed('GameDistribution');
+
+      expect(
+        await prisma.game.findMany({
+          where: { feed: { name: 'Playgama' } },
+          orderBy: { id: 'asc' },
+        }),
+      ).toEqual(games);
+      expect(
+        await prisma.feedSyncRun.findMany({
+          where: { feed: { name: 'Playgama' } },
+          orderBy: { startedAt: 'asc' },
+        }),
+      ).toEqual(runs);
+    });
+
+    async function gamedistributionLinks() {
+      const games = await prisma.game.findMany({
+        where: { feed: { name: 'GameDistribution' } },
+        orderBy: { slug: 'asc' },
+        select: {
+          slug: true,
+          categories: { select: { category: { select: { slug: true } } } },
+          tags: { select: { tag: { select: { slug: true } } } },
+        },
+      });
+      return games.map((game) => [
+        game.slug,
+        game.categories.map((link) => link.category.slug).sort(),
+        game.tags.map((link) => link.tag.slug).sort(),
+      ]);
+    }
+
+    it('links each Game to the Categories its GameDistribution categories map to and makes Tags without the rating labels', async () => {
+      await syncFeed('GameDistribution');
+
+      expect(await gamedistributionLinks()).toEqual([
+        ['arena-clash', ['action'], ['fighting']],
+        ['backgammon', ['board-card'], ['puzzle']],
+        ['block-craft-builder', ['puzzle'], []],
+        ['clay-studio', [], ['drawing']],
+        ['comet-catcher', [], ['puzzle']],
+        ['fruit-merge', ['puzzle'], ['puzzle']],
+        ['haunted-hallway', ['adventure'], ['horror']],
+        ['hopping-hamster', ['arcade'], ['clicker']],
+        ['lantern-lagoon', ['puzzle'], ['jigsaw']],
+        ['pocket-golf', ['sports'], ['puzzle']],
+        ['puzzle-duel', ['2-player-multiplayer', 'board-card'], ['2players']],
+        ['rocket-rally', ['racing-driving'], ['puzzle']],
+        ['turbo-lanes', ['racing-driving'], ['car']],
+      ]);
+      expect(
+        await prisma.tag.count({
+          where: { slug: { in: ['no-blood', 'kids-friendly', 'no-cruelty'] } },
+        }),
+      ).toBe(0);
+    });
+
+    it('suggests only the phone, upright, tap-only GameDistribution Game for the swipe feed', async () => {
+      await syncFeed('GameDistribution');
+
+      expect(await swipeSuggested()).toEqual([md5(0xa2)]);
+    });
+
+    it('hides a Game missing from the download as removed-from-feed and brings it back', async () => {
+      await syncFeed('GameDistribution');
+
+      gamedistributionEntries = gamedistributionSample.filter((entry) => entry.Md5 !== md5(0xa1));
+      await syncFeed('GameDistribution');
+      expect(await gameOf(0xa1)).toMatchObject({
+        status: 'hidden',
+        hiddenReason: 'removedFromFeed',
+      });
+
+      gamedistributionEntries = gamedistributionSample;
+      await syncFeed('GameDistribution');
+      expect(await gameOf(0xa1)).toMatchObject({ status: 'active', hiddenReason: null });
+      expect(await prisma.game.count({ where: { hiddenReason: 'removedFromFeed' } })).toBe(0);
+    });
+
+    it('changes nothing and records a failed run when under 80% of the last ok run is valid', async () => {
+      await syncFeed('GameDistribution');
+      const before = await prisma.game.findMany({ orderBy: { id: 'asc' } });
+
+      gamedistributionEntries = gamedistributionSample.slice(0, 6);
+      await syncFeed('GameDistribution');
+
+      expect(await prisma.game.findMany({ orderBy: { id: 'asc' } })).toEqual(before);
+      expect(
+        await prisma.feedSyncRun.findFirstOrThrow({ orderBy: { startedAt: 'desc' } }),
+      ).toMatchObject({ status: 'failed', entries: 6, added: 0, updated: 0 });
+    });
+
+    it('records a failed run and changes nothing on an empty download', async () => {
+      gamedistributionEntries = [];
+
+      await syncFeed('GameDistribution');
+
+      expect(await prisma.game.count()).toBe(0);
+      expect(await prisma.feedSyncRun.findFirstOrThrow()).toMatchObject({
+        status: 'failed',
+        entries: 0,
+      });
+    });
+
+    it('moves every embed URL to a changed SITE_URL on the next run, keeping the slugs', async () => {
+      await syncFeed('GameDistribution');
+      const slugs = (await gamedistributionGames()).map((game) => game.slug);
+
+      await startGamedistributionWorker({ SITE_URL: 'https://play.example.org' });
+      await syncFeed('GameDistribution');
+
+      const games = await gamedistributionGames();
+      expect(games.map((game) => game.slug)).toEqual(slugs);
+      for (const game of games) {
+        expect(new URL(game.embedUrl).searchParams.get('gd_sdk_referrer_url')).toBe(
+          `https://play.example.org/game/${game.slug}`,
+        );
+      }
+      expect(
+        await prisma.feedSyncRun.findFirstOrThrow({ orderBy: { startedAt: 'desc' } }),
+      ).toMatchObject({ status: 'ok', added: 0, updated: 13 });
+    });
+
+    it('never probes a GameDistribution page in the health check queued after its sync', async () => {
+      await syncFeed('GameDistribution');
+
+      await vi.waitFor(
+        async () =>
+          expect(await healthCheckQueue.getJobCountByTypes('waiting', 'active', 'delayed')).toBe(0),
+        { timeout: 20_000, interval: 100 },
+      );
+      expect(await healthCheckQueue.getCompleted()).toEqual([
+        expect.objectContaining({ data: { version: 1, feedName: 'GameDistribution' } }),
+      ]);
+      expect(await prisma.healthCheckRun.count()).toBe(0);
+      expect(await prisma.gameHealthCheck.count()).toBe(0);
+    });
+
+    it('schedules a GameDistribution feed-sync at 04:00 UTC after the other Feeds', async () => {
+      const schedules = (await feedSyncQueue.getJobSchedulers())
+        .map((scheduler) => [scheduler.template?.data?.feedName, scheduler.pattern])
+        .sort();
+
+      expect(schedules).toEqual([
+        ['GameDistribution', '0 4 * * *'],
+        ['GamePix', '30 3 * * *'],
+        ['Playgama', '0 3 * * *'],
+      ]);
+    });
+
+    it.each<Record<string, string>>([
+      {},
+      { GAMEDISTRIBUTION_FEED: '' },
+      { GAMEDISTRIBUTION_FEED: 'off' },
+    ])(
+      'with %j schedules, queues and writes nothing for GameDistribution and says so once',
+      async (offEnv) => {
+        const env = {
+          SITE_URL: siteUrl,
+          GAMEDISTRIBUTION_FEED_URL: gamedistributionFeedUrl,
+          ...offEnv,
+        };
+        const stdout = vi.spyOn(process.stdout, 'write');
+        try {
+          await startWorker(env);
+          const offLines = stdout.mock.calls
+            .map(([chunk]) => String(chunk))
+            .filter((line) =>
+              line.includes(
+                'The GameDistribution Feed is off because GAMEDISTRIBUTION_FEED is not on',
+              ),
+            );
+          expect(offLines).toHaveLength(1);
+        } finally {
+          stdout.mockRestore();
+        }
+        expect(
+          (await feedSyncQueue.getJobSchedulers()).map(
+            (scheduler) => scheduler.template?.data?.feedName,
+          ),
+        ).toEqual(['Playgama']);
+
+        const queued: string[] = [];
+        await queueJob(
+          'feed-sync',
+          loadEnv({
+            DATABASE_URL: postgres.getConnectionUri(),
+            REDIS_URL: redis.getConnectionUrl(),
+            ...env,
+          }),
+          jobQueue,
+          {
+            log: (message) => queued.push(message),
+          },
+        );
+        expect(queued).toEqual([expect.stringContaining('for the Playgama Feed')]);
+        await vi.waitFor(
+          async () => expect(await feedSyncQueue.getJobCountByTypes('waiting', 'active')).toBe(0),
+          { timeout: 10_000, interval: 100 },
+        );
+
+        expect(await prisma.feed.count({ where: { name: 'GameDistribution' } })).toBe(0);
+        expect(
+          await prisma.game.count({ where: { embedUrl: { contains: 'gamedistribution.com' } } }),
+        ).toBe(0);
+      },
+    );
   });
 });

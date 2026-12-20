@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, type OnApplicationBootstrap } from '@nestjs
 import { listIndexableGamesLikePages, PrismaClient } from '@wgp/db';
 import type { JobQueue } from '@wgp/jobs';
 import { Env } from '../common/env.js';
+import { gamePagePath } from '../common/game-page-path.js';
 import { JOB_QUEUE } from '../common/tokens.js';
 
 const revalidateRoute = '/api/revalidate';
@@ -116,7 +117,7 @@ export class CachePurgeJob implements OnApplicationBootstrap {
     return [
       '/',
       '/browse',
-      ...gameSlugs.map((slug) => `/game/${slug}`),
+      ...gameSlugs.map(gamePagePath),
       ...categories.map(({ slug }) => `/category/${slug}`),
       ...tags
         .filter(({ _count }) => _count.games >= minActiveGamesOfIndexableTag)

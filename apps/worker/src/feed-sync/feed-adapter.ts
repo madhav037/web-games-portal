@@ -30,7 +30,7 @@ export interface FeedAdapter<Entry extends FeedEntry = FeedEntry> {
   download: CatalogSource;
   warning: string | null;
   validEntry(raw: unknown): Entry | undefined;
-  feedOwnedFields(entry: Entry): FeedOwnedFields;
+  feedOwnedFields(entry: Entry, slug: string): FeedOwnedFields;
   filterReason(entry: Entry): FilterReason | null;
   categorySlugs(entry: Entry): string[];
   tagSlugs(entry: Entry): string[];
