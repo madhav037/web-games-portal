@@ -280,6 +280,27 @@ describe('Room invites over HTTP', () => {
     expect((await invites(leo.cookie)).map((one) => one.roomCode)).toEqual([other]);
   });
 
+  it('invites and joins between new Friends who both have activity off', async () => {
+    const { mia, leo, code } = await friendsInRoom();
+    for (const { cookie } of [mia, leo]) {
+      const response = await call('GET', '/v1/me/friends', cookie);
+      expect(((await response.json()) as { data: { showPresence: boolean } }).data).toMatchObject({
+        showPresence: false,
+      });
+    }
+
+    const events = await published(async () => {
+      expect((await invite(mia.cookie, code, leo.id)).status).toBe(204);
+    }, 1);
+
+    expect(events.map(({ type, to }) => ({ type, to }))).toEqual([
+      { type: 'room-invite', to: [leo.id] },
+    ]);
+    expect((await invites(leo.cookie)).map((one) => one.roomCode)).toEqual([code]);
+    expect((await join(leo.cookie, code)).status).toBe(200);
+    expect(await invites(leo.cookie)).toEqual([]);
+  });
+
   it('answers NOT_ROOM_MEMBER, REMOVED_FROM_ROOM, ROOM_CLOSED and ROOM_NOT_FOUND to an inviter outside an open room', async () => {
     const { mia, leo, code } = await friendsInRoom();
     const sam = await signInNamed('Sam');

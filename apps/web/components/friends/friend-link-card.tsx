@@ -317,7 +317,7 @@ const friendsMean = [
   { icon: 'friends', line: 'You both see each other’s chat name, never an email.' },
   {
     icon: 'play',
-    line: 'You see what each other is playing. One switch on your Friends screen turns yours off.',
+    line: 'Each of you can show the other what you’re playing. It starts off; one switch on your Friends screen turns yours on.',
   },
   { icon: 'heart', line: 'You can invite each other into a friend room.' },
   { icon: 'unfriend', line: 'Either of you can remove the other at any time.' },

@@ -311,6 +311,9 @@ describe('Friends safety over HTTP', () => {
       expect((await invite(mia, miasRoom, leo.id)).status).toBe(204);
       expect((await invite(leo, leosRoom, mia.id)).status).toBe(204);
       expect(await stored(leo)).toBe(1);
+      expect((await call('PUT', '/v1/me/show-presence', mia.cookie, { show: true })).status).toBe(
+        204,
+      );
 
       expect((await block(leo, mia.id)).status).toBe(204);
       expect(await stored(leo)).toBe(0);
@@ -381,6 +384,9 @@ describe('Friends safety over HTTP', () => {
       expect((await invite(ada, adasRoom, leo.id)).status).toBe(204);
       await pause(leo);
       const room = await makeRoom(mia);
+      expect((await call('PUT', '/v1/me/show-presence', mia.cookie, { show: true })).status).toBe(
+        204,
+      );
 
       const events = await published(async () => {
         expect((await invite(mia, room, leo.id)).status).toBe(204);
@@ -397,6 +403,9 @@ describe('Friends safety over HTTP', () => {
       const ada = await signInNamed('Ada');
       await befriend(leo, mia);
       await befriend(ada, mia);
+      expect((await call('PUT', '/v1/me/show-presence', mia.cookie, { show: true })).status).toBe(
+        204,
+      );
       await pause(mia);
 
       expect((await call('PUT', '/v1/me/presence', mia.cookie, {})).status).toBe(204);
