@@ -16,7 +16,7 @@ export function FriendsSignIn({ returnTo, children }: { returnTo: string; childr
           signInSheet.open('friends');
         }}
       >
-        Sign in
+        Log in
       </Button>
       {children}
       {signInSheet.sheet}

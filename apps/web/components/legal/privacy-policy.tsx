@@ -42,28 +42,29 @@ const sections: LegalSection[] = [
       <>
         <p>
           Your browser keeps a few things in its storage for this site, so the site works the way
-          you left it. We can&apos;t see them unless you sign in, as the next section explains:
+          you left it. We can&apos;t see them unless you log in, as the next section explains:
         </p>
         <ul>
           <li>
             <b>Recently played</b>: the last games you opened, with their names and pictures.
           </li>
           <li>
-            <b>Guest Ratings</b>: the thumbs up or down you gave while not signed in, and whether we
+            <b>Guest Ratings</b>: the thumbs up or down you gave while not logged in, and whether we
             have already told you they stay on this device.
           </li>
           <li>
-            <b>Your age-screen answer</b>: only whether you said you are 13 or older. The year you
-            type is never kept, here or on our servers.
+            <b>Your age-screen answer</b>: only whether you are 13 or older, from your answer or
+            from logging in to an Account that already confirmed it. The year you type is never
+            kept, here or on our servers.
           </li>
           <li>
             <b>A visit counter</b> that decides when to offer installing the site, and whether we
             already offered it.
           </li>
           <li>
-            <b>Sign-in hints</b>: the first letter of your email while you are signed in, so the
-            page shows your Account button straight away, and a game you tapped the heart on while
-            signing in, so it can be added to Favorites afterwards.
+            <b>Login hints</b>: the first letter of your email while you are logged in, so the page
+            shows your Account button straight away, and a game you tapped the heart on while
+            logging in, so it can be added to Favorites afterwards.
           </li>
           <li>
             <b>Your Consent choice</b>: whether you allowed analytics or said no thanks, and when.
@@ -89,18 +90,18 @@ const sections: LegalSection[] = [
             the time you confirmed you are 13 or older, never the year you typed or your birthday;
           </li>
           <li>
-            how you sign in: an email link, or Google (we keep the account number Google gives us
-            for you and your email address, nothing else from Google);
+            how you log in: an email link, or Google (we keep the account number Google gives us for
+            you and your email address, nothing else from Google);
           </li>
           <li>
-            your sessions: a scrambled form of each sign-in token, when it was last used and when it
+            your sessions: a scrambled form of each login token, when it was last used and when it
             ends;
           </li>
           <li>
             your Favorites, your Recently played games and how often you played them, and your
             Ratings;
           </li>
-          <li>Challenge links you made while signed in.</li>
+          <li>Challenge links you made while logged in.</li>
           <li>
             if you use friend rooms: your chat name, the rooms you are in and the messages you send
             there, as the Friend rooms section explains.
@@ -111,7 +112,7 @@ const sections: LegalSection[] = [
           </li>
         </ul>
         <p>
-          When you sign in, the Recently played games and Guest Ratings on your device are added to
+          When you log in, the Recently played games and Guest Ratings on your device are added to
           your Account, and the Guest Ratings are then removed from the device.
         </p>
       </>
@@ -125,12 +126,12 @@ const sections: LegalSection[] = [
         <p>We set two cookies, and both are strictly necessary:</p>
         <ul>
           <li>
-            <b>__Host-session</b> keeps you signed in. It ends 90 days after you last use the site,
-            or when you sign out.
+            <b>__Host-session</b> keeps you logged in. It ends 90 days after you last use the site,
+            or when you log out.
           </li>
           <li>
-            <b>__Host-oauth-state</b> lasts 10 minutes and is only set while you sign in with
-            Google, to make sure the answer comes from the sign-in you started.
+            <b>__Host-oauth-state</b> lasts 10 minutes and is only set while you log in with Google,
+            to make sure the answer comes from the login you started.
           </li>
         </ul>
         <p>
@@ -187,7 +188,7 @@ const sections: LegalSection[] = [
     body: (
       <p>
         A Challenge link holds the game and a line you picked from our list. It carries no name and
-        no free text. If you were signed in, the link is tied to your Account. Your IP address is
+        no free text. If you were logged in, the link is tied to your Account. Your IP address is
         used for one hour to limit how many links one address can make, and is not stored with the
         link.
       </p>
@@ -200,7 +201,7 @@ const sections: LegalSection[] = [
       <>
         <p>
           A friend room is a private room for one game, opened from an invite link, with a chat for
-          up to 8 signed-in friends. Guests can play the game in a room but cannot read or send
+          up to 8 logged-in friends. Guests can play the game in a room but cannot read or send
           messages.
         </p>
         <p>
@@ -263,7 +264,7 @@ const sections: LegalSection[] = [
         <p>
           You add a Friend by sending them a Friend link from your Friends page. Nobody can find you
           by searching, and there are no suggestions. A Friend link works once and stops after 7
-          days. Anyone who opens it while signed in sees your chat name, so send it only to someone
+          days. Anyone who opens it while logged in sees your chat name, so send it only to someone
           you know.
         </p>
         <p>
@@ -355,13 +356,12 @@ const sections: LegalSection[] = [
         </p>
         <p>
           When something breaks, an error report goes to Sentry. Before it leaves, we remove
-          cookies, sign-in tokens, IP addresses, email addresses and the query part of web
-          addresses.
+          cookies, login tokens, IP addresses, email addresses and the query part of web addresses.
         </p>
         <p>
-          To stop abuse, sign-in requests use your IP address, and a scrambled form of your email
-          address, for up to one hour in a counter. An email sign-in link waits for you for 15
-          minutes with your email address and age answer, and is then forgotten.
+          To stop abuse, login requests use your IP address, and a scrambled form of your email
+          address, for up to one hour in a counter. An email login link waits for you for 15 minutes
+          with your email address and age answer, and is then forgotten.
         </p>
       </>
     ),
@@ -371,8 +371,8 @@ const sections: LegalSection[] = [
     title: 'Services that handle data for us',
     body: (
       <ul>
-        <li>Google, when you choose to sign in with Google.</li>
-        <li>Resend, which sends sign-in emails to the address you type.</li>
+        <li>Google, when you choose to log in with Google.</li>
+        <li>Resend, which sends login emails to the address you type.</li>
         <li>Sentry, for error reports with personal data removed.</li>
         <li>Google Analytics, only if you choose &ldquo;Allow analytics&rdquo;.</li>
         <li>
@@ -393,7 +393,7 @@ const sections: LegalSection[] = [
     body: (
       <>
         <ul>
-          <li>Sessions: until 90 days after last use, or until you sign out.</li>
+          <li>Sessions: until 90 days after last use, or until you log out.</li>
           <li>
             Play counts: 30 days, then only daily totals per game, which say nothing about you.
           </li>
@@ -412,10 +412,10 @@ const sections: LegalSection[] = [
         </ul>
         <p>
           You can delete your Account yourself on the{' '}
-          <TextLink href="/account">Account page</TextLink>. That removes your email address,
-          sign-in methods, Favorites, Recently played, Ratings, friend-room chat, Friends and Friend
-          links at once, ends every session and unties your Challenge links from you. An empty
-          record with no email stays behind so the deletion is final.
+          <TextLink href="/account">Account page</TextLink>. That removes your email address, login
+          methods, Favorites, Recently played, Ratings, friend-room chat, Friends and Friend links
+          at once, ends every session and unties your Challenge links from you. An empty record with
+          no email stays behind so the deletion is final.
         </p>
       </>
     ),

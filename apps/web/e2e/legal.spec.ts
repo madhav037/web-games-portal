@@ -239,7 +239,7 @@ test('the sign-in sheet links the terms and the privacy policy in a new tab', as
   await page.evaluate(() => localStorage.setItem('age-answer', 'adult'));
   const sheet = await openSignIn(page);
 
-  await expect(sheet.getByText('By signing in you agree to our')).toBeVisible();
+  await expect(sheet.getByText('By logging in you agree to our')).toBeVisible();
   for (const [name, path] of [
     ['Terms (opens in a new tab)', '/terms'],
     ['Privacy policy (opens in a new tab)', '/privacy'],

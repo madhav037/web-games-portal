@@ -35,7 +35,7 @@ test("a Guest's Games join the Account at sign-in and show on another signed-in 
     await signInFromHeader(laptop, request, email);
     await laptop.goto('/library');
     await expect(recentlyPlayed(laptop)).toHaveText(['Golf Orbit']);
-    await expect(laptop.getByText('on every device you sign in on.')).toBeVisible();
+    await expect(laptop.getByText('on every device you log in on.')).toBeVisible();
 
     await playOnThisDevice(laptop, 'master-chess');
   } finally {
@@ -55,7 +55,7 @@ test('signing out empties Keep playing on this device', async ({ page, request }
   await expect(keepPlaying(page).getByRole('link')).toHaveText(['Golf Orbit']);
 
   await page.goto('/account');
-  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await page.getByRole('button', { name: 'Log out', exact: true }).click();
   await expect(page).toHaveURL('/');
 
   await expect(keepPlaying(page)).toHaveCount(0);

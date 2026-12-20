@@ -10,7 +10,13 @@ const oldestYear = 1920;
 
 export const ageQuestion = 'What year were you born?';
 
-export function AgeQuestion({ onAnswer }: { onAnswer: (answer: AgeAnswer) => void }) {
+export function AgeQuestion({
+  onAnswer,
+  skip,
+}: {
+  onAnswer: (answer: AgeAnswer) => void;
+  skip?: ReactNode;
+}) {
   const id = useId();
   const thisYear = new Date().getFullYear();
 
@@ -41,6 +47,7 @@ export function AgeQuestion({ onAnswer }: { onAnswer: (answer: AgeAnswer) => voi
       <Button variant="ink" type="submit">
         Next
       </Button>
+      {skip}
     </form>
   );
 }

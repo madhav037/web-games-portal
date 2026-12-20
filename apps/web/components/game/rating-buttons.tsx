@@ -97,7 +97,7 @@ export function RatingButtons({ slug, likeIcon, dislikeIcon, closeIcon }: Props)
         {guestLine && !signedIn ? (
           <p className="motion-safe:animate-sheet-up">
             <button type="button" className="min-h-11 underline" onClick={() => signIn.open()}>
-              Sign in
+              Log in
             </button>
             so your vote counts
             <Button variant="icon" aria-label="Close" onClick={() => setGuestLine(false)}>

@@ -1,5 +1,5 @@
 import type { ApiClient } from '@wgp/api-contract';
-import { rememberSignedIn } from './account';
+import { readAgeAnswer, rememberSignedIn, saveAgeAnswer } from './account';
 import { deviceStorage } from './device-list';
 import { clearGuestRatings, readGuestRatings } from './guest-ratings';
 import { mirrorLibrary } from './library-mirror';
@@ -15,5 +15,6 @@ export async function finishSignIn(api: ApiClient, storage = deviceStorage()): P
   } catch (error) {
     console.warn("This device's Recently played and Ratings were not added to the Account", error);
   }
+  if (!readAgeAnswer(storage)) saveAgeAnswer(storage, 'adult');
   rememberSignedIn(storage, email);
 }

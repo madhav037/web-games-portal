@@ -72,7 +72,7 @@ test('a Guest sees the sign-in card on both tabs, and the tab is in the URL so B
   await page.goBack();
   await expect(page).toHaveURL('/library');
   await expect(recent).toHaveText(['Golf Orbit']);
-  await card.getByRole('button', { name: 'Sign in' }).click();
+  await card.getByRole('button', { name: 'Log in' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
 });
 

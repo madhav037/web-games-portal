@@ -378,11 +378,11 @@ test('a Guest opening a Friend link signs in and comes back to the request', asy
     page.getByRole('heading', { level: 1, name: 'A friend sent you a friend link' }),
   ).toBeVisible();
   await expect(page.getByRole('main')).not.toContainText('Ada');
-  await page.getByRole('main').getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('main').getByRole('button', { name: 'Log in' }).click();
   const sheet = page.getByRole('dialog');
   await sheet.getByLabel('Year', { exact: true }).selectOption('1990');
   await sheet.getByRole('button', { name: 'Next' }).click();
-  await expect(sheet.getByRole('heading', { name: 'Sign in to add friends' })).toBeVisible();
+  await expect(sheet.getByRole('heading', { name: 'Log in to add friends' })).toBeVisible();
   await signInByEmailLink(page, request, sheet, uniqueEmail('friend-guest'), link);
 
   await expect(
@@ -427,7 +427,7 @@ test('the Friends page loads the friends code, so the first-load check on / and 
   await page.goto('/friends');
 
   await friendsLoaded;
-  await expect(page.getByRole('heading', { name: 'Sign in to see your friends' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Log in to see your friends' })).toBeVisible();
 });
 
 test('two Accounts: B starts with activity off, and once B turns it on A sees B in a room, then playing, then nothing once B turns it off, all without reloading', async ({

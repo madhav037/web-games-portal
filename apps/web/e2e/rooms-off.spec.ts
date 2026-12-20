@@ -61,6 +61,6 @@ test('with FRIEND_ROOMS off the account page has no Friends link', async ({ page
   await signInFromHeader(page, request, uniqueEmail('rooms-off-account'));
   await page.goto('/account');
 
-  await expect(page.getByRole('button', { name: 'Sign out everywhere' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Log out everywhere' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Open Friends' })).toHaveCount(0);
 });

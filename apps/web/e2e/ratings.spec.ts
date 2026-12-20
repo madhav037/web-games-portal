@@ -142,7 +142,7 @@ test("a Guest's Like waits on the device, shows the line once, and counts after 
   await page.reload();
   await ratingButton(page, 'Like').click();
   await ratingButton(page, 'Like').click();
-  await guestLine(page).getByRole('button', { name: 'Sign in' }).click();
+  await guestLine(page).getByRole('button', { name: 'Log in' }).click();
   await signInWithSheet(page, request, page.getByRole('dialog'), uniqueEmail('guest-rater'));
   expect(await storedGuestRatings(page)).toBeNull();
 
@@ -183,7 +183,7 @@ test("a Guest vote never changes the Account's own Rating, and sign-out clears G
   await ratingButton(page, 'Dislike').click();
   await expect(ratingButton(page, 'Dislike')).toHaveAttribute('aria-pressed', 'true');
   await page.goto('/account');
-  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await page.getByRole('button', { name: 'Log out', exact: true }).click();
   await expect(page).toHaveURL('/');
 
   await page.goto('/game/word-finder');
@@ -197,7 +197,7 @@ test("a Guest vote never changes the Account's own Rating, and sign-out clears G
   expect(await storedGuestRatings(page)).toContain('word-finder');
 
   await page.goto('/account');
-  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await page.getByRole('button', { name: 'Log out', exact: true }).click();
   await expect(page).toHaveURL('/');
   expect(await storedGuestRatings(page)).toBeNull();
 

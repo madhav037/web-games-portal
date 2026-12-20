@@ -37,7 +37,7 @@ export function RecentGamesGrid() {
           Newest first,{' '}
           <span className="[html[data-signed-in]_&]:hidden">kept only on this device.</span>
           <span className="hidden [html[data-signed-in]_&]:inline">
-            on every device you sign in on.
+            on every device you log in on.
           </span>
         </p>
         <span className="[html[data-signed-in]_&]:hidden">

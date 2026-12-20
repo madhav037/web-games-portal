@@ -341,12 +341,12 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
       </ol></div>
     <div class="panel"><h3>Login</h3>
       <ol class="seq">
-        <li>Age screen once per device ("What year were you born?"); under 13 gets no Account; only "13+ confirmed" is stored. Diagrams: <code>docs/diagrams/accounts.html</code>.</li>
+        <li>Age screen once per device ("What year were you born?"), skipped with "I already have an account" and then asked only if the login would create an Account; under 13 gets no Account; only "13+ confirmed" is stored. Diagrams: <code>docs/diagrams/accounts.html</code>.</li>
         <li>Google: <code>/v1/auth/google</code> on the site's own origin → Google → callback (Passport); OAuth <code>state</code> in a 10-minute <code>__Host-oauth-state</code> cookie. A matching verified email links to the same Account.</li>
         <li>Email link: always "Check your email"; random token, hash in Redis 15 min; the link opens a confirm page and a button POSTs it (ADR 0013). The API sends it through Resend during the request (no queue). On another device the year is asked only if a new Account would be created.</li>
         <li>Session: only the token's hash stored; host-only <code>__Host-session</code> cookie, <code>HttpOnly; Secure; SameSite=Lax</code>; 90-day sliding expiry; new token every sign-in (ADR 0016).</li>
         <li>Every sign-in merges the device's Recently played and Guest Ratings (the Account's own Rating wins); sign-out clears the device lists.</li>
-        <li>Header: same "Sign in" slot in every page's HTML; a client island swaps in a first-letter avatar, so no LCP cost. Sign-up is asked only in context (heart, Rating, Library), never during or right after play.</li>
+        <li>Header: same "Log in" slot in every page's HTML; a client island swaps in a first-letter avatar, so no LCP cost. Sign-up is asked only in context (heart, Rating, Library), never during or right after play.</li>
       </ol></div>
     <div class="panel"><h3>Play-events pipeline</h3>
       <ol class="seq">

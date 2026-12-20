@@ -24,7 +24,7 @@ function firstStep(): Step {
   return answer === 'adult' ? { name: 'email' } : { name: 'age' };
 }
 
-const bandTitle = 'Your games, on every device';
+const bandTitle = 'Log in or create your account';
 
 const titles = {
   age: ageQuestion,
@@ -39,11 +39,11 @@ const reasons: Record<SignInReason, { title: string; line: string }> = {
     line: "Favorites need an account, so they follow you to any device. It's free, with no password.",
   },
   room: {
-    title: 'Sign in to play with friends',
+    title: 'Log in to play with friends',
     line: "Rooms and their chat need an account. Friends see your chat name, never your email. It's free, with no password.",
   },
   friends: {
-    title: 'Sign in to add friends',
+    title: 'Log in to add friends',
     line: "Friends need an account. Friends see your chat name, never your email. It's free, with no password.",
   },
 };
@@ -75,6 +75,11 @@ export function SignInSheet({ reason, onClose }: { reason?: SignInReason; onClos
             onAnswer={(answer) =>
               setStep(answer === 'adult' ? { name: 'email' } : { name: 'refused' })
             }
+            skip={
+              <Button variant="outline" onClick={() => setStep({ name: 'email' })}>
+                I already have an account
+              </Button>
+            }
           />
         ) : null}
         {step.name === 'refused' ? (
@@ -89,10 +94,14 @@ export function SignInSheet({ reason, onClose }: { reason?: SignInReason; onClos
         {step.name === 'email' ? (
           <>
             <p className="text-center text-soft">
-              {why?.line ?? 'Favorites and Recently played, kept for you. Free, no password.'}
+              {why?.line ?? 'New or returning, just enter your email. No password needed.'}
             </p>
             <a
-              href="/v1/auth/google?ageConfirmed=true"
+              href={
+                readAgeAnswer(deviceStorage()) === 'adult'
+                  ? '/v1/auth/google?ageConfirmed=true'
+                  : '/v1/auth/google'
+              }
               className={buttonClassName({ variant: 'outline' })}
             >
               <img src="/google-g.svg" alt="" width={20} height={20} />
@@ -102,11 +111,11 @@ export function SignInSheet({ reason, onClose }: { reason?: SignInReason; onClos
               or
             </p>
             <EmailLinkForm
-              submitLabel="Email me a sign-in link"
+              submitLabel="Email me a login link"
               onSent={(email) => setStep({ name: 'sent', email })}
             />
             <p className="text-sm font-bold text-soft">
-              By signing in you agree to our{' '}
+              By logging in you agree to our{' '}
               <TextLink href={termsPage.path} newTab>
                 Terms
               </TextLink>{' '}
@@ -122,8 +131,8 @@ export function SignInSheet({ reason, onClose }: { reason?: SignInReason; onClos
           <>
             <h3 className="text-display-md">Check your email</h3>
             <p role="status">
-              We sent a sign-in link to <b className="break-all">{step.email}</b>. It works once,
-              for 15 minutes, on any device.
+              We sent a login link to <b className="break-all">{step.email}</b>. It works once, for
+              15 minutes, on any device.
             </p>
             <p className="text-sm text-soft">
               Nothing there? Check spam, or{' '}

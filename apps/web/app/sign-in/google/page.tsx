@@ -6,8 +6,8 @@ import { siteName } from '../../../lib/site';
 export function generateMetadata(): Metadata {
   return pageMetadata({
     path: '/sign-in/google',
-    title: `Sign in with Google: ${siteName}`,
-    description: `Finish signing in to ${siteName} with Google.`,
+    title: `Log in with Google: ${siteName}`,
+    description: `Finish logging in to ${siteName} with Google.`,
     indexable: false,
   });
 }

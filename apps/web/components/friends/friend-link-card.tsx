@@ -149,7 +149,7 @@ function LinkView({
     return (
       <Answer title="A friend sent you a friend link">
         <p className="text-soft">
-          Sign in to see who it&apos;s from and answer. Friends are for signed-in players; you come
+          Log in to see who it&apos;s from and answer. Friends are for logged-in players; you come
           straight back here.
         </p>
         <FriendsSignIn returnTo={friendLinkPath(code)}>{backToGames}</FriendsSignIn>

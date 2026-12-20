@@ -1,7 +1,14 @@
 import { expect, type Page, test } from '@playwright/test';
 import { blockGameHosts } from './block-game-hosts';
 import { comparable, signedInCookie } from './same-html';
-import { linkMailedTo, openSignIn, uniqueEmail, useFreshClientIp } from './sign-in-steps';
+import {
+  linkMailedTo,
+  openSignIn,
+  signInByEmailLink,
+  signInFromHeader,
+  uniqueEmail,
+  useFreshClientIp,
+} from './sign-in-steps';
 
 const fannedArt = (sheet: ReturnType<Page['getByRole']>) =>
   sheet.locator('[aria-hidden="true"] img');
@@ -23,6 +30,7 @@ test('under 13 gets a kind answer, can keep playing and is not asked again', asy
 
   await expect(sheet.getByRole('heading', { name: 'Thanks for telling us' })).toBeVisible();
   await expect(sheet.getByRole('textbox')).toHaveCount(0);
+  await expect(sheet.getByRole('button', { name: 'I already have an account' })).toHaveCount(0);
   await expect(fannedArt(sheet)).toHaveCount(0);
   await sheet.getByRole('button', { name: 'Keep playing' }).click();
   await expect(sheet).toBeHidden();
@@ -42,35 +50,35 @@ test('signs in through the emailed link, shows the avatar and signs out', async 
   await expect(fannedArt(sheet)).toHaveCount(0);
   await sheet.getByLabel('Year', { exact: true }).selectOption('1990');
   await sheet.getByRole('button', { name: 'Next' }).click();
-  await expect(sheet).toHaveAccessibleName('Your games, on every device');
+  await expect(sheet).toHaveAccessibleName('Log in or create your account');
   await expect(fannedArt(sheet)).toHaveCount(3);
   await sheet.getByLabel('Email').fill(email);
-  await sheet.getByRole('button', { name: 'Email me a sign-in link' }).click();
+  await sheet.getByRole('button', { name: 'Email me a login link' }).click();
   await expect(sheet.getByRole('heading', { name: 'Check your email' })).toBeVisible();
   await expect(sheet).toContainText(email);
 
   const link = await linkMailedTo(request, email);
   expect(new URL(link).pathname).toBe('/sign-in/confirm');
   await page.goto(new URL(link).pathname + new URL(link).search);
-  await expect(page.getByRole('heading', { name: 'Sign in to Playnest' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Log in to Playnest' })).toBeVisible();
   await expect(page.getByRole('main').locator('[aria-hidden="true"] img')).toHaveCount(3);
-  await expect(page.getByRole('button', { name: 'Sign in' })).toHaveCount(1);
-  await page.getByRole('main').getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('button', { name: 'Log in' })).toHaveCount(1);
+  await page.getByRole('main').getByRole('button', { name: 'Log in' }).click();
 
   await expect(page).toHaveURL('/');
   const avatar = page.getByRole('banner').getByRole('link', { name: 'Your account' });
   await expect(avatar).toHaveText('S');
   await page.reload();
   await expect(avatar).toHaveText('S');
-  await expect(page.getByRole('banner').getByRole('button', { name: 'Sign in' })).toBeHidden();
+  await expect(page.getByRole('banner').getByRole('button', { name: 'Log in' })).toBeHidden();
 
   await avatar.click();
   await expect(page).toHaveURL('/account');
   await expect(page.getByRole('main')).toContainText(email);
-  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await page.getByRole('button', { name: 'Log out', exact: true }).click();
 
   await expect(page).toHaveURL('/');
-  await expect(page.getByRole('banner').getByRole('button', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('banner').getByRole('button', { name: 'Log in' })).toBeVisible();
   await expect(avatar).toBeHidden();
   const me = await page.evaluate(() => fetch('/v1/me').then((response) => response.status));
   expect(me).toBe(401);
@@ -82,15 +90,15 @@ test('a used link says it has run out and offers a new one', async ({ page, requ
   await page.evaluate(() => localStorage.setItem('age-answer', 'adult'));
   const sheet = await openSignIn(page);
   await sheet.getByLabel('Email').fill(email);
-  await sheet.getByRole('button', { name: 'Email me a sign-in link' }).click();
+  await sheet.getByRole('button', { name: 'Email me a login link' }).click();
   const link = new URL(await linkMailedTo(request, email));
 
   await page.goto(link.pathname + link.search);
-  await page.getByRole('main').getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('main').getByRole('button', { name: 'Log in' }).click();
   await expect(page).toHaveURL('/');
 
   await page.goto(link.pathname + link.search);
-  await page.getByRole('main').getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('main').getByRole('button', { name: 'Log in' }).click();
   await expect(page.getByRole('heading', { name: 'This link has run out' })).toBeVisible();
   await page.getByRole('main').getByLabel('Email').fill(email);
   await page.getByRole('button', { name: 'Send a new link' }).click();
@@ -105,19 +113,14 @@ test('a new Account from a device with no age answer asks the year on the confir
   const email = uniqueEmail('new');
   await page.goto('/');
   const sheet = await openSignIn(page);
-  await sheet.getByLabel('Year', { exact: true }).selectOption('1990');
-  await sheet.getByRole('button', { name: 'Next' }).click();
+  await sheet.getByRole('button', { name: 'I already have an account' }).click();
   await sheet.getByLabel('Email').fill(email);
-  await page.evaluate(() => localStorage.removeItem('age-answer'));
-  await page.route('**/v1/auth/email-link', (route) =>
-    route.continue({ postData: JSON.stringify({ email }) }),
-  );
-  await sheet.getByRole('button', { name: 'Email me a sign-in link' }).click();
+  await sheet.getByRole('button', { name: 'Email me a login link' }).click();
   const link = new URL(await linkMailedTo(request, email));
 
   const otherDevice = await browser.newPage();
   await otherDevice.goto(link.pathname + link.search);
-  await otherDevice.getByRole('main').getByRole('button', { name: 'Sign in' }).click();
+  await otherDevice.getByRole('main').getByRole('button', { name: 'Log in' }).click();
   await expect(
     otherDevice.getByRole('heading', { name: 'What year were you born?' }),
   ).toBeVisible();
@@ -129,6 +132,36 @@ test('a new Account from a device with no age answer asks the year on the confir
     otherDevice.getByRole('banner').getByRole('link', { name: 'Your account' }),
   ).toHaveText('N');
   await otherDevice.close();
+});
+
+test('a returning Player on a new device logs in without the year question, and is not asked again', async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  const email = uniqueEmail('back');
+  await page.goto('/');
+  await signInFromHeader(page, request, email);
+
+  const context = await browser.newContext(testInfo.project.use);
+  const phone = await context.newPage();
+  await blockGameHosts({ page: phone });
+  await useFreshClientIp(phone, testInfo, '192.0.2');
+  await phone.goto('/');
+  const sheet = await openSignIn(phone);
+  await sheet.getByRole('button', { name: 'I already have an account' }).click();
+  await expect(sheet.getByRole('link', { name: 'Continue with Google' })).toHaveAttribute(
+    'href',
+    '/v1/auth/google',
+  );
+  await signInByEmailLink(phone, request, sheet, email);
+  await phone.getByRole('banner').getByRole('link', { name: 'Your account' }).click();
+  await phone.getByRole('button', { name: 'Log out', exact: true }).click();
+  await expect(phone).toHaveURL('/');
+
+  const again = await openSignIn(phone);
+  await expect(again.getByLabel('Email')).toBeVisible();
+  await context.close();
 });
 
 test('public pages are the same HTML signed in and signed out', async ({ playwright, baseURL }) => {

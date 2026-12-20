@@ -34,7 +34,7 @@ export async function linkMailedTo(
 }
 
 export async function openSignIn(page: Page) {
-  await page.getByRole('banner').getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('banner').getByRole('button', { name: 'Log in' }).click();
   return page.getByRole('dialog');
 }
 
@@ -47,10 +47,10 @@ export async function signInByEmailLink(
 ) {
   const mailsBefore = (await mailsTo(request, email)).length;
   await sheet.getByLabel('Email').fill(email);
-  await sheet.getByRole('button', { name: 'Email me a sign-in link' }).click();
+  await sheet.getByRole('button', { name: 'Email me a login link' }).click();
   const link = new URL(await linkMailedTo(request, email, mailsBefore));
   await page.goto(link.pathname + link.search);
-  await page.getByRole('main').getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('main').getByRole('button', { name: 'Log in' }).click();
   await expect(page).toHaveURL(landing);
 }
 
