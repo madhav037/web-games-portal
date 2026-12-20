@@ -70,8 +70,10 @@ export class Env extends SentryEnv {
   VOICE_STUN_URLS: string[] = [];
 
   @Expose()
-  @IsIn(['none', 'shared-secret'], { message: 'VOICE_TURN_PROVIDER must be none or shared-secret' })
-  VOICE_TURN_PROVIDER: 'none' | 'shared-secret' = 'none';
+  @IsIn(['none', 'shared-secret', 'cloudflare'], {
+    message: 'VOICE_TURN_PROVIDER must be none, shared-secret or cloudflare',
+  })
+  VOICE_TURN_PROVIDER: 'none' | 'shared-secret' | 'cloudflare' = 'none';
 
   @Expose()
   @Transform(commaList)
@@ -89,6 +91,20 @@ export class Env extends SentryEnv {
     message: 'VOICE_TURN_SHARED_SECRET is required with VOICE_TURN_PROVIDER=shared-secret',
   })
   VOICE_TURN_SHARED_SECRET?: string;
+
+  @Expose()
+  @ValidateIf((env: Env) => env.VOICE_TURN_PROVIDER === 'cloudflare')
+  @IsString({ message: 'VOICE_TURN_KEY_ID is required with VOICE_TURN_PROVIDER=cloudflare' })
+  VOICE_TURN_KEY_ID?: string;
+
+  @Expose()
+  @ValidateIf((env: Env) => env.VOICE_TURN_PROVIDER === 'cloudflare')
+  @IsString({ message: 'VOICE_TURN_API_TOKEN is required with VOICE_TURN_PROVIDER=cloudflare' })
+  VOICE_TURN_API_TOKEN?: string;
+
+  @Expose()
+  @IsUrl({ protocols: ['http', 'https'], require_protocol: true, require_tld: false })
+  VOICE_TURN_API_URL: string = 'https://rtc.live.cloudflare.com';
 
   @Expose()
   @IsIn(['all', 'relay'], { message: 'VOICE_ICE_POLICY must be all or relay' })

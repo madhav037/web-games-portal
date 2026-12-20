@@ -402,7 +402,7 @@ export class RoomsService implements OnModuleDestroy {
       memberId: userId,
       peers,
     });
-    return { ...this.iceServers.iceConfig(), peers, seatSeconds };
+    return { ...(await this.iceServers.iceConfig()), peers, seatSeconds };
   }
 
   async renewVoice(userId: string, typedCode: string): Promise<void> {
