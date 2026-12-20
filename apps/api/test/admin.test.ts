@@ -36,6 +36,8 @@ interface AdminGame {
   status: string;
   hiddenReason: string | null;
   featured: boolean;
+  swipeFeedSuggested?: boolean;
+  swipeFeedApproved?: boolean | null;
 }
 interface GameText {
   description: string | null;
@@ -725,6 +727,159 @@ describe('Admin API over HTTP', () => {
       expect(await newActions()).toHaveLength(2);
       expect((await purgedSlugs()).slice(jobsBefore)).toHaveLength(2);
       await prisma.game.update({ where: { slug }, data: { sameScreenTwoPlayerOverride: null } });
+    });
+
+    it('approves and turns down a Game for the Swipe feed once, logging and purging each change', async () => {
+      const { cookie } = await enrolledAdmin();
+      const slug = 'golf-orbit';
+      const original = await prisma.game.findUniqueOrThrow({
+        where: { slug },
+        select: { playsOnPhone: true, orientation: true },
+      });
+      await prisma.game.update({
+        where: { slug },
+        data: { playsOnPhone: true, orientation: 'portrait', swipeFeedApproved: null },
+      });
+      const jobsBefore = (await purgedSlugs()).length;
+      const actionsBefore = (await actionsFor(slug)).length;
+      const newActions = async () =>
+        (await actionsFor(slug)).slice(actionsBefore).map(({ action }) => action);
+      const listed = async (swipeFeed: string) =>
+        (
+          (await (
+            await call('GET', `/v1/admin/games?swipeFeed=${swipeFeed}&limit=100`, cookie)
+          ).json()) as Envelope<{ slug: string }[]>
+        ).data.map((game) => game.slug);
+
+      const fresh = await call('GET', `/v1/admin/games/${slug}`, cookie);
+      expect(((await fresh.json()) as Envelope<AdminGame>).data).toMatchObject({
+        swipeFeedSuggested: false,
+        swipeFeedApproved: null,
+      });
+      expect(await listed('approved')).not.toContain(slug);
+      expect(await listed('declined')).not.toContain(slug);
+
+      const approved = await call('POST', `/v1/admin/games/${slug}/swipe-feed`, cookie);
+      expect(approved.status).toBe(200);
+      expect(approved.headers.get('cache-control')).toBe('private, no-store');
+      expect(((await approved.json()) as Envelope<AdminGame>).data).toMatchObject({
+        swipeFeedApproved: true,
+      });
+      expect((await prisma.game.findUniqueOrThrow({ where: { slug } })).swipeFeedApproved).toBe(
+        true,
+      );
+      expect(await newActions()).toEqual(['approveSwipeFeed']);
+      expect((await purgedSlugs()).slice(jobsBefore)).toEqual([[slug]]);
+      expect(await listed('approved')).toContain(slug);
+      expect(await listed('declined')).not.toContain(slug);
+
+      expect((await call('POST', `/v1/admin/games/${slug}/swipe-feed`, cookie)).status).toBe(200);
+      expect(await newActions()).toHaveLength(1);
+      expect((await purgedSlugs()).slice(jobsBefore)).toHaveLength(1);
+
+      const declined = await call('DELETE', `/v1/admin/games/${slug}/swipe-feed`, cookie);
+      expect(declined.status).toBe(200);
+      expect(((await declined.json()) as Envelope<AdminGame>).data).toMatchObject({
+        swipeFeedApproved: false,
+      });
+      expect(await newActions()).toEqual(['approveSwipeFeed', 'removeSwipeFeed']);
+      expect((await purgedSlugs()).slice(jobsBefore)).toEqual([[slug], [slug]]);
+      expect(await listed('declined')).toContain(slug);
+      expect(await listed('approved')).not.toContain(slug);
+
+      expect((await call('DELETE', `/v1/admin/games/${slug}/swipe-feed`, cookie)).status).toBe(200);
+      expect(await newActions()).toHaveLength(2);
+      expect((await purgedSlugs()).slice(jobsBefore)).toHaveLength(2);
+      await prisma.game.update({ where: { slug }, data: { ...original, swipeFeedApproved: null } });
+    });
+
+    it('queues the suggested Games nobody reviewed, drops a reviewed one and names the rules that matched', async () => {
+      const { cookie } = await enrolledAdmin();
+      const queue = async () =>
+        (
+          (await (
+            await call('GET', '/v1/admin/games?swipeFeed=suggested&limit=100', cookie)
+          ).json()) as Envelope<AdminGame[]>
+        ).data;
+      const reasonsOf = async (slug: string) =>
+        (
+          (await (await call('GET', `/v1/admin/games/${slug}`, cookie)).json()) as Envelope<{
+            swipeFeedReasons: unknown;
+          }>
+        ).data.swipeFeedReasons;
+
+      const suggested = await queue();
+      expect(suggested.map((game) => game.slug).sort()).toEqual([
+        'find-the-frog-hidden-objects',
+        'mahjong-lines',
+        'master-chess',
+        'nuts-puzzle-sort-by-color',
+        'tile-valley',
+      ]);
+      expect(suggested.every((game) => game.swipeFeedSuggested)).toBe(true);
+      expect(suggested.every((game) => game.swipeFeedApproved === null)).toBe(true);
+
+      expect(await reasonsOf('mahjong-lines')).toEqual([
+        { rule: 'phone', passed: true, match: null },
+        { rule: 'orientation', passed: true, match: 'portrait' },
+        { rule: 'noClashingControls', passed: true, match: null },
+        { rule: 'tapWords', passed: true, match: 'tap' },
+      ]);
+      expect(await reasonsOf('word-finder')).toContainEqual({
+        rule: 'noClashingControls',
+        passed: false,
+        match: 'swipe',
+      });
+      expect(await reasonsOf('golf-orbit')).toEqual([
+        { rule: 'phone', passed: true, match: null },
+        { rule: 'orientation', passed: false, match: 'landscape' },
+        { rule: 'noClashingControls', passed: true, match: null },
+        { rule: 'tapTag', passed: true, match: 'one-button' },
+        { rule: 'tapWords', passed: true, match: 'tap' },
+      ]);
+
+      expect((await call('POST', '/v1/admin/games/mahjong-lines/swipe-feed', cookie)).status).toBe(
+        200,
+      );
+      expect((await call('DELETE', '/v1/admin/games/tile-valley/swipe-feed', cookie)).status).toBe(
+        200,
+      );
+      expect((await queue()).map((game) => game.slug).sort()).toEqual([
+        'find-the-frog-hidden-objects',
+        'master-chess',
+        'nuts-puzzle-sort-by-color',
+      ]);
+      await prisma.game.updateMany({
+        where: { slug: { in: ['mahjong-lines', 'tile-valley'] } },
+        data: { swipeFeedApproved: null },
+      });
+    });
+
+    it('answers GAME_NOT_SWIPE_READY to approving a landscape-only or desktop-only Game', async () => {
+      const { cookie } = await enrolledAdmin();
+      const slug = 'golf-orbit';
+      const original = await prisma.game.findUniqueOrThrow({
+        where: { slug },
+        select: { playsOnPhone: true, orientation: true },
+      });
+      const jobsBefore = (await purgedSlugs()).length;
+      const actionsBefore = (await actionsFor(slug)).length;
+      for (const data of [
+        { playsOnPhone: true, orientation: 'landscape' as const },
+        { playsOnPhone: false, orientation: 'portrait' as const },
+      ]) {
+        await prisma.game.update({ where: { slug }, data: { ...data, swipeFeedApproved: null } });
+        const response = await call('POST', `/v1/admin/games/${slug}/swipe-feed`, cookie);
+        expect(response.status).toBe(409);
+        expect(await errorCode(response)).toBe('GAME_NOT_SWIPE_READY');
+        expect(
+          (await prisma.game.findUniqueOrThrow({ where: { slug } })).swipeFeedApproved,
+        ).toBeNull();
+      }
+      expect(await actionsFor(slug)).toHaveLength(actionsBefore);
+      expect(await purgedSlugs()).toHaveLength(jobsBefore);
+      expect((await call('DELETE', `/v1/admin/games/${slug}/swipe-feed`, cookie)).status).toBe(200);
+      await prisma.game.update({ where: { slug }, data: { ...original, swipeFeedApproved: null } });
     });
 
     it('refuses a write from another site', async () => {

@@ -5,6 +5,7 @@ import { KeepPlayingSlot } from '../components/home/keep-playing';
 import { KeepPlayingAndMoods } from '../components/home/keep-playing-and-moods';
 import { MosaicSection } from '../components/home/mosaic-section';
 import { NewThisWeek } from '../components/home/new-this-week';
+import { SwipeBand } from '../components/home/swipe-band';
 import { TodaysPick } from '../components/home/todays-pick';
 import { TrendingAndPopular } from '../components/home/trending-and-popular';
 import { TwoPlayerPanel } from '../components/home/two-player-panel';
@@ -12,6 +13,7 @@ import { Button } from '../components/ui/button';
 import { EmptyState } from '../components/ui/empty-state';
 import { JsonLd } from '../components/ui/json-ld';
 import { apiClient, loadOptional } from '../lib/api';
+import { swipeFeedOn } from '../lib/env';
 import { countGames, listRankingsOrNone } from '../lib/games';
 import { isAddedThisWeek } from '../lib/new-games';
 import { pageMetadata } from '../lib/seo';
@@ -98,6 +100,7 @@ export default async function HomePage() {
       <TodaysPick game={pick} now={now} />
       <div className="page-container">
         <KeepPlayingAndMoods Slot={KeepPlayingSlot} className="pt-17 md:pt-22" />
+        {swipeFeedOn() ? <SwipeBand /> : null}
         <div className="mt-10 md:mt-12">
           <NewThisWeek games={newThisWeek} now={now.getTime()} />
         </div>

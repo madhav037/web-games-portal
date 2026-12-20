@@ -11,6 +11,7 @@ import {
   type RankedGame,
   type ReportReason,
   type SimilarGame,
+  type SwipeGame,
 } from '@wgp/api-contract';
 import { unstable_cache } from 'next/cache';
 import { notFound } from 'next/navigation';
@@ -165,6 +166,12 @@ export async function listRankingsOrNone(
     loadOptional('Popular this week', async (api) => (await api.listPopularGames({ limit })).data),
   ]);
   return { trending, popular };
+}
+
+export async function listSwipeFeedOrUnavailable(): Promise<SwipeGame[] | undefined> {
+  return (
+    await loadOptional('The swipe feed', async (api) => [(await api.listSwipeFeed()).data])
+  )[0];
 }
 
 export const listingPageSize = 48;

@@ -9,7 +9,7 @@ import { fieldClassName } from '../ui/field';
 import { Icon } from '../ui/icon';
 import { AdminSkeleton, ErrorLine, Retry } from './admin-states';
 import { useAdminRefusal } from './admin-shell';
-import { FlagPill, StatusPill } from './status-pill';
+import { FlagPill, StatusPill, SwipeFeedMarker } from './status-pill';
 import { gameArt } from '../../lib/thumbnails';
 
 const statusFilters: { label: string; status?: GameStatus }[] = [
@@ -17,6 +17,14 @@ const statusFilters: { label: string; status?: GameStatus }[] = [
   { label: 'Active', status: 'active' },
   { label: 'Hidden', status: 'hidden' },
   { label: 'Broken', status: 'broken' },
+];
+
+const swipeFeedFilters: {
+  label: string;
+  value: NonNullable<ListAdminGamesQuery['swipeFeed']>;
+}[] = [
+  { label: 'Swipe: suggested', value: 'suggested' },
+  { label: 'In swipe feed', value: 'approved' },
 ];
 
 type Listing = { games: AdminGame[]; nextCursor: string | null };
@@ -27,6 +35,7 @@ export function AdminGamesList() {
   const [status, setStatus] = useState<GameStatus>();
   const [featuredOnly, setFeaturedOnly] = useState(false);
   const [sameScreen, setSameScreen] = useState(false);
+  const [swipeFeed, setSwipeFeed] = useState<ListAdminGamesQuery['swipeFeed']>();
   const [listing, setListing] = useState<Listing | 'loading' | 'failed'>('loading');
   const [moreFailed, setMoreFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -41,6 +50,7 @@ export function AdminGamesList() {
           status,
           featured: featuredOnly || undefined,
           sameScreen: sameScreen || undefined,
+          swipeFeed,
         })
         .then(({ data, meta }) => setListing({ games: data, nextCursor: meta.nextCursor }))
         .catch((error: unknown) => {
@@ -51,7 +61,7 @@ export function AdminGamesList() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [q, status, featuredOnly, sameScreen, attempt, refused]);
+  }, [q, status, featuredOnly, sameScreen, swipeFeed, attempt, refused]);
 
   const loadMore = async (current: Listing) => {
     if (!current.nextCursor) return;
@@ -61,6 +71,7 @@ export function AdminGamesList() {
       status,
       featured: featuredOnly || undefined,
       sameScreen: sameScreen || undefined,
+      swipeFeed,
       cursor: current.nextCursor,
     };
     try {
@@ -116,6 +127,17 @@ export function AdminGamesList() {
         >
           Same-screen 2-player
         </Button>
+        {swipeFeedFilters.map((filter) => (
+          <Button
+            key={filter.value}
+            variant={swipeFeed === filter.value ? 'ink' : 'outline'}
+            size="sm"
+            aria-pressed={swipeFeed === filter.value}
+            onClick={() => setSwipeFeed(swipeFeed === filter.value ? undefined : filter.value)}
+          >
+            {filter.label}
+          </Button>
+        ))}
       </div>
       {listing === 'loading' ? (
         <AdminSkeleton />
@@ -167,6 +189,10 @@ export function AdminGamesList() {
                       {game.sameScreenTwoPlayer ? (
                         <FlagPill label="2P" title="Same-screen 2-player" />
                       ) : null}
+                      <SwipeFeedMarker
+                        approved={game.swipeFeedApproved}
+                        suggested={game.swipeFeedSuggested}
+                      />
                     </span>
                   </td>
                   <td className="w-10 p-2">

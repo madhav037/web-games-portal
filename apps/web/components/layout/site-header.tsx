@@ -1,3 +1,5 @@
+import { swipeFeedOn } from '../../lib/env';
+import { swipePath } from '../../lib/swipe-path';
 import { AccountSlot } from '../account/account-slot';
 import { Button } from '../ui/button';
 import { Icon } from '../ui/icon';
@@ -6,15 +8,36 @@ import { TrustLine } from './trust-line';
 import { Wordmark } from './wordmark';
 
 export function SiteHeader() {
+  const swipeFeed = swipeFeedOn();
   return (
     <header className="page-container flex flex-wrap items-center justify-between gap-x-6 gap-y-1 pt-2 pb-3 md:gap-y-3 md:pt-4 md:pb-3">
       <Wordmark />
       <div className="flex items-center gap-1 md:order-last">
+        {swipeFeed ? (
+          <div className="hidden md:block">
+            <Button variant="text" href={swipePath} prefetch={false}>
+              <Icon name="phone" size={18} />
+              Swipe
+            </Button>
+          </div>
+        ) : null}
         <div className="hidden md:block">
           <Button variant="text" href="/library">
             Library
           </Button>
         </div>
+        {swipeFeed ? (
+          <div className="md:hidden">
+            <Button
+              variant="icon"
+              href={swipePath}
+              prefetch={false}
+              aria-label="Swipe through games"
+            >
+              <Icon name="phone" />
+            </Button>
+          </div>
+        ) : null}
         <div className="md:hidden">
           <Button variant="icon" href="/search" aria-label="Search games">
             <Icon name="search" />

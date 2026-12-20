@@ -68,6 +68,22 @@ _Avoid_: Similar game (the looser Play next and "More games like this" rows, whi
 The page at `/games-like/<slug>` listing a Game's Close matches, each with what it shares, built only from Catalog data. It is indexed, linked from the Game page and listed in the sitemap only when the Game has at least 8 Close matches; with fewer it still answers but stays out of search.
 _Avoid_: Alternatives page, similar-games page, recommendations page
 
+**Swipe feed**:
+The phone-first screen, `/swipe`, where a Player moves up through a short, finite list of up to 20 Swipe-feed Games one at a time and can play each in place after one tap. Between Games it is in **browse mode**: the Game's picture fills the screen under one floating info card (title, Category, liked share, Play and the card actions) and the site menu. Only the Game on screen ever runs, and only after the tap; the cards beside it show their Thumbnail copy, and the list ends with an end card. The owner decided it on 2026-12-19; it stays off until the owner switches it on.
+_Avoid_: Shorts, reels, For You, endless feed, the name of any feed app
+
+**Swipe-feed Game**:
+A Game an Admin approved as playable with taps only on a phone held upright, so its controls cannot clash with swiping. Only an Admin's approval puts a Game in; a Game that is Hidden or broken, or that the Feed later marks landscape-only or not for phones, drops out by itself.
+_Avoid_: Tap game, hyper-casual, swipe game
+
+**Swipe suggestion**:
+The Feed sync's guess, from orientation, phone support, Tags and how-to-play text, that a Game might be a Swipe-feed Game. It is a review queue for Admins (the admin Games list marks such a Game "Review" until someone approves or turns it down) and is never shown to Players. GamePix Games are judged by phone and orientation alone, because GamePix sends no Tags or how-to-play text.
+_Avoid_: Candidate flag, auto-approval
+
+**Play mode**:
+The Swipe feed's state while a Game runs: the Game's frame fills the screen and only the **Menu button** stays over it, one small floating button at the bottom that a Player can drag to the left, middle or right. A tap on it returns to **browse mode** (the Game's picture, the info card and the site menu) and keeps the Game; a swipe up on it moves to the next Game. It replaced the Swipe strip on 2026-12-20 (ADR 0034 §3), because a Game's frame keeps every touch that starts on it.
+_Avoid_: Fullscreen, Swipe strip (retired), handle, drag bar
+
 ### Keeping the Catalog healthy
 
 **Broken**:
@@ -119,7 +135,7 @@ _Avoid_: Vote, score, stars, review
 ### Play stats
 
 **Play**:
-One page view in which a Game's frame finished loading, counted once by a `play_start` event. Minutes played are the time the Game was on screen during Plays; time in a hidden tab does not count. A Play is never linked to an Account or a device.
+One page view in which a Game's frame finished loading, counted once by a `play_start` event. A card of the Swipe feed whose Game frame finished loading counts exactly like a Game page view, and playing the same card again after moving away is a new Play. Minutes played are the time the Game was on screen during Plays; time in a hidden tab does not count. A Play is never linked to an Account or a device.
 _Avoid_: Session, launch, view, hit
 
 **Popular**:
@@ -223,7 +239,7 @@ _Avoid_: Support email, contact form, inbox
 ### Running the site
 
 **Admin**:
-An Account the owner has given the admin role from the server, which may open the admin panel after a second check with an authenticator app. An Admin can hide and show Games, feature them, mark Same-screen 2-player Games, replace a Game's description and how-to-play text with our own, resolve Reports, and decide Chat reports (dismiss, give a Strike, hide a message, remove or restore Chat access, reset a Chat name); every change is recorded in the action log.
+An Account the owner has given the admin role from the server, which may open the admin panel after a second check with an authenticator app. An Admin can hide and show Games, feature them, mark Same-screen 2-player Games, replace a Game's description and how-to-play text with our own, approve or turn down Swipe-feed Games, resolve Reports, and decide Chat reports (dismiss, give a Strike, hide a message, remove or restore Chat access, reset a Chat name); every change is recorded in the action log.
 _Avoid_: Moderator, editor, staff, superuser
 
 **Action log**:

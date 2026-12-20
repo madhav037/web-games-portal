@@ -9,6 +9,8 @@ const hiddenSlug = 'word-finder';
 const textSlug = 'nuts-puzzle-sort-by-color';
 const ownDescription = 'Sort the nuts onto matching bolts, one colour per bolt.';
 const sameScreenSlug = 'golf-orbit';
+const swipeSlug = 'mahjong-lines';
+const suggestedSlug = 'master-chess';
 
 async function openSetUp(page: Page, request: APIRequestContext): Promise<string> {
   const email = uniqueEmail('admin');
@@ -248,6 +250,65 @@ test('an admin marks a Game Same-screen 2-player and unmarks it', async ({ page,
   await expect
     .poll(() => linksTo(page, '/two-player', sameScreenSlug), { timeout: 30_000 })
     .toBe(0);
+});
+
+test('an admin approves a Game for the swipe feed and turns it down', async ({ page, request }) => {
+  await turnOnTwoFactor(page, await openSetUp(page, request));
+  const inSwipeFeed = page.getByRole('button', { name: 'In swipe feed' });
+  const swipeMarker = page
+    .getByRole('row', { name: new RegExp(swipeSlug) })
+    .getByTitle('In swipe feed');
+
+  await page.goto(`/admin/games/${sameScreenSlug}`);
+  await page.getByRole('button', { name: 'Approve' }).click();
+  await expect(page.getByText(/swipe feed shows only Games that play on phones/)).toBeVisible();
+
+  await page.goto(`/admin/games/${swipeSlug}`);
+  await page.getByRole('button', { name: 'Approve' }).click();
+  await expect(page.getByText('In swipe feed', { exact: true })).toBeVisible();
+  await expect(page.getByText('Saved. Players see it within minutes.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(0);
+
+  await page.goto('/admin/games');
+  await inSwipeFeed.click();
+  await expect(inSwipeFeed).toHaveAttribute('aria-pressed', 'true');
+  await expect(swipeMarker).toHaveText('In feed');
+
+  await page.goto(`/admin/games/${swipeSlug}`);
+  await page.getByRole('button', { name: 'Turn down' }).click();
+  await expect(page.getByText('Turned down', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Turn down' })).toHaveCount(0);
+
+  await page.goto('/admin/games');
+  await page.getByRole('searchbox').fill(swipeSlug);
+  await expect(page.getByRole('row', { name: new RegExp(swipeSlug) })).toBeVisible();
+  await expect(swipeMarker).toHaveCount(0);
+});
+
+test('the Swipe: suggested filter lists a suggested Game with its reasons', async ({
+  page,
+  request,
+}) => {
+  await turnOnTwoFactor(page, await openSetUp(page, request));
+  const suggested = page.getByRole('button', { name: 'Swipe: suggested' });
+  const row = page.getByRole('row', { name: new RegExp(suggestedSlug) });
+
+  await page.goto('/admin/games');
+  await suggested.click();
+  await expect(suggested).toHaveAttribute('aria-pressed', 'true');
+  await expect(row.getByTitle('Swipe: suggested')).toHaveText('Review');
+  await expect(page.getByRole('row', { name: /sudoku-online/ })).toHaveCount(0);
+
+  await row.getByRole('link').click();
+  await expect(page.getByText('Suggested, not reviewed')).toBeVisible();
+  await expect(
+    page.getByRole('list', { name: 'Swipe feed checks' }).getByRole('listitem'),
+  ).toHaveText([
+    'Passed: Plays on phones',
+    'Passed: Portrait or landscape',
+    'Passed: No swipe, drag, joystick or keyboard words',
+    'Passed: How to play says “tap”',
+  ]);
 });
 
 test('public pages are the same HTML with an admin signed in and signed out', async ({

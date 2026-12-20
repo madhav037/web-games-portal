@@ -6,12 +6,13 @@ import { useEffect, useId, useState } from 'react';
 import { adminApi } from '../../lib/admin';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
+import { Icon } from '../ui/icon';
 import { closeSheet, Sheet } from '../ui/sheet';
 import { Switch } from '../ui/switch';
 import { useAdminRefusal } from './admin-shell';
 import { AdminSkeleton, ErrorLine, Retry } from './admin-states';
 import { GameTextCard } from './game-text-card';
-import { StatusPill } from './status-pill';
+import { StatusPill, SwipeFeedPill, SwipeFeedReasons } from './status-pill';
 import { gameArt } from '../../lib/thumbnails';
 
 type Loaded = AdminGameDetail | 'loading' | 'failed' | 'missing';
@@ -86,7 +87,10 @@ const lockedBecause: Partial<Record<string, string>> = {
   removedFromFeed: 'Its Feed no longer lists it, so the Feed sync hides it.',
 };
 
-function useGameChange(onChange: (game: AdminGameDetail) => void, lockedMessage: string) {
+function useGameChange(
+  onChange: (game: AdminGameDetail) => void,
+  refusals: Partial<Record<string, string>>,
+) {
   const refused = useAdminRefusal();
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -102,9 +106,7 @@ function useGameChange(onChange: (game: AdminGameDetail) => void, lockedMessage:
     } catch (error) {
       if (!refused(error)) {
         setFailure(
-          error instanceof ApiError && error.code === 'GAME_STATUS_LOCKED'
-            ? lockedMessage
-            : 'Couldn’t save that, try again.',
+          (error instanceof ApiError && refusals[error.code]) || 'Couldn’t save that, try again.',
         );
       }
     } finally {
@@ -123,10 +125,9 @@ function StatusCard({
 }) {
   const titleId = useId();
   const [confirming, setConfirming] = useState(false);
-  const { busy, failure, act } = useGameChange(
-    onChange,
-    'This Game can’t be shown again from here.',
-  );
+  const { busy, failure, act } = useGameChange(onChange, {
+    GAME_STATUS_LOCKED: 'This Game can’t be shown again from here.',
+  });
 
   const manual = game.status === 'hidden' && game.hiddenReason === 'manual';
   const locked = game.status === 'hidden' && !manual;
@@ -197,10 +198,10 @@ function WhereItShowsCard({
 }) {
   const featuredHintId = useId();
   const sameScreenHintId = useId();
-  const { busy, saved, failure, act } = useGameChange(
-    onChange,
-    'Only active Games can be featured.',
-  );
+  const { busy, saved, failure, act } = useGameChange(onChange, {
+    GAME_STATUS_LOCKED: 'Only active Games can be featured.',
+    GAME_NOT_SWIPE_READY: `Can’t add ${game.title}: the swipe feed shows only Games that play on phones held upright.`,
+  });
   const featurable = game.status === 'active';
   return (
     <Card>
@@ -246,6 +247,42 @@ function WhereItShowsCard({
             )
           }
         />
+      </div>
+      <div className="grid gap-2 border-t border-skeleton py-2.5">
+        <div>
+          <p className="font-extrabold">Swipe feed</p>
+          <p className="text-sm font-semibold text-soft">
+            Try it on a phone first. Only tap-only Games held upright belong in the feed. Feed syncs
+            keep your choice.
+          </p>
+        </div>
+        <div>
+          <SwipeFeedPill approved={game.swipeFeedApproved} suggested={game.swipeFeedSuggested} />
+        </div>
+        <SwipeFeedReasons checks={game.swipeFeedReasons} />
+        <div className="flex flex-wrap gap-2">
+          {game.swipeFeedApproved === true ? null : (
+            <Button
+              variant="ink"
+              size="sm"
+              disabled={busy}
+              onClick={() => act(() => adminApi().approveSwipeFeed(game.slug))}
+            >
+              <Icon name="check" size={16} />
+              Approve
+            </Button>
+          )}
+          {game.swipeFeedApproved === false ? null : (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={() => act(() => adminApi().turnDownSwipeFeed(game.slug))}
+            >
+              Turn down
+            </Button>
+          )}
+        </div>
       </div>
       {failure ? <ErrorLine>{failure}</ErrorLine> : null}
       <p role="status" className="text-sm font-bold">

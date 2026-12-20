@@ -6,9 +6,12 @@ import {
   ApiOkResponse,
 } from '@nestjs/swagger';
 import { ErrorResponse } from '../../common/api-schemas.js';
+import { Env } from '../../common/env.js';
+import { AppError } from '../../common/errors.js';
 import type { Page } from '../../common/page.js';
 import { CatalogService } from './catalog.service.js';
 import { RankingsService } from './rankings.service.js';
+import { SwipeFeedService } from './swipe-feed.service.js';
 import { type CatalogSummaryDto, CatalogSummaryResponse } from './catalog-summary.dto.js';
 import { CategoryList, type CategorySummaryDto } from './category.dto.js';
 import { ListTagsQuery, type TagDto, TagList, TagResponse } from './tag.dto.js';
@@ -30,6 +33,8 @@ import {
   type SimilarGameDto,
   SimilarGameList,
   SimilarGamesQuery,
+  type SwipeGameDto,
+  SwipeGameList,
 } from './game.dto.js';
 
 const catalogCacheControl = 'public, max-age=60, s-maxage=300, stale-while-revalidate=86400';
@@ -40,6 +45,8 @@ export class CatalogController {
   constructor(
     private readonly catalog: CatalogService,
     private readonly rankings: RankingsService,
+    private readonly swipeFeed: SwipeFeedService,
+    private readonly env: Env,
   ) {}
 
   @Get('games')
@@ -87,6 +94,19 @@ export class CatalogController {
   @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
   listTrendingGames(@Query() { limit }: RankedGamesQuery): Promise<Page<RankedGameDto>> {
     return this.rankings.listTrending(limit);
+  }
+
+  @Get('swipe-feed')
+  @Header('Cache-Control', catalogCacheControl)
+  @ApiOkResponse({
+    description:
+      'The Swipe feed: up to 20 approved, active Games that play on phones and are not landscape-only, by minutes played over the last 7 days, then newest',
+    type: SwipeGameList,
+  })
+  @ApiNotFoundResponse({ description: 'NOT_FOUND while SWIPE_FEED is off', type: ErrorResponse })
+  listSwipeFeed(): Promise<Page<SwipeGameDto>> {
+    if (this.env.SWIPE_FEED === 'off') throw new AppError('NOT_FOUND', 'Not found');
+    return this.swipeFeed.list();
   }
 
   @Get('random-game')

@@ -371,6 +371,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
         <li>Friends list and online presence</li>
         <li>More languages (Spanish, Portuguese, Hindi are candidates)</li>
         <li>Original games, if time allows</li>
+        <li><b>Swipe feed of Games:</b> swipe up through approved tap-only Games one at a time on <code>/swipe</code> (owner's decision, 19 Dec 2026); see below</li>
       </ul>
     </div>
     <div class="panel" style="border-top:4px solid var(--bad)">
@@ -404,6 +405,24 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
       </div>
     </div>
     <p class="small muted">Poki bans chat <i>inside games</i>. Ours sits outside the game, on our own page, private between invited friends.</p>
+  </div>
+  <div class="panel" style="margin-top:1rem">
+    <div class="eyebrow">Phase 2 · Owner's decision, 19 Dec 2026</div>
+    <h3>Swipe feed of Games <span class="chip ok">Decided</span></h3>
+    <p class="small">A phone-first screen, <code>/swipe</code>, where a Player swipes up through Games one at a time, like a short-video feed, and plays each one in place after a tap. Spec #209 (spec 25), ADR 0034. <b>Built</b> on the integration branch <code>209-swipe-feed</code>, behind the <code>SWIPE_FEED</code> switch, which stays off.</p>
+    <div class="flow" role="list" aria-label="How the Swipe feed works">
+      <div class="node" role="listitem"><b>Suggest</b><span>The nightly Feed sync suggests phone, upright, tap-only Games: a review queue, never shown to Players</span></div>
+      <div class="node" role="listitem"><b>Approve</b><span>An Admin tries each on a phone and approves it by hand</span></div>
+      <div class="node hl" role="listitem"><b>Swipe</b><span>One card at a time; a tap loads that one Game from the Feed's own URL</span></div>
+      <div class="node" role="listitem"><b>End</b><span>Up to 20 Games, then "That's all for now": Browse all games, Home, Start again</span></div>
+    </div>
+    <div class="tbl"><table><thead><tr><th>Limit</th><th>Why</th></tr></thead><tbody>
+      <tr><td>Only tap-only Games approved by hand</td><td>Swipe, drag, joystick or keyboard Games fight the swipe that moves the feed; neither Feed sends a controls field</td></tr>
+      <tr><td>One live Game frame, only after a tap</td><td>No hidden or preloaded Game, so no ad runs where nobody looks (invalid traffic, 6.3) and no Game makes a sound by itself</td></tr>
+      <tr><td>A finite session with an end card</td><td>No endless loading, countdown or autoplay (engagement research §4)</td></tr>
+      <tr><td>No feed code on the home page or the Game page</td><td>Players who never open the feed pay nothing for it; a test checks it</td></tr>
+      <tr><td>Behind <code>SWIPE_FEED</code>, off</td><td>On only after Playgama and GamePix confirm in writing that a swipe feed is an allowed placement (Still to check) and the owner approves the first list, by ADR 0034's checklist</td></tr>
+    </tbody></table></div>
   </div>
 </section>
 
@@ -507,7 +526,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
 
   <div class="callout warn" style="margin-top:1rem">
     <h4>Still to check <span class="owner po">Project owner</span></h4>
-    <p class="small">GamePix share and terms (dashboard) · GameMonetize publisher agreement · Gamezop share (sales) · Famobi terms · written answers from each chosen feed: <b>Meta ads allowed?</b> Own site ads allowed? Does GameDistribution's clause cover our health check? No publisher accounts were created during this research.</p>
+    <p class="small">GamePix share and terms (dashboard) · GameMonetize publisher agreement · Gamezop share (sales) · Famobi terms · written answers from each chosen feed: <b>Meta ads allowed?</b> Own site ads allowed? Does GameDistribution's clause cover our health check? <b>Playgama and GamePix: is a swipe feed an allowed placement for your Games?</b> (the Swipe feed stays off until both answer; ask Playgama too whether its gameplay videos may show as muted previews, and how to load one) No publisher accounts were created during this research.</p>
   </div>
 </section>
 

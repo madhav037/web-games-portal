@@ -9,6 +9,7 @@ const healthCheck = /health-check\.spec\.ts/;
 const sentryOff = /sentry-off\.spec\.ts/;
 const consent = /consent\.spec\.ts/;
 const roomsOff = /rooms-off\.spec\.ts/;
+const swipeOff = /swipe-off\.spec\.ts/;
 const specialSpecs = [
   outageSpecs,
   indexingOn,
@@ -19,6 +20,7 @@ const specialSpecs = [
   sentryOff,
   consent,
   roomsOff,
+  swipeOff,
 ];
 
 export default defineConfig({
@@ -70,6 +72,11 @@ export default defineConfig({
     {
       name: 'rooms-off',
       testMatch: roomsOff,
+      use: { ...devices['Desktop Chrome'], serviceWorkers: 'block' },
+    },
+    {
+      name: 'swipe-off',
+      testMatch: swipeOff,
       use: { ...devices['Desktop Chrome'], serviceWorkers: 'block' },
     },
     { name: 'outage-warm', testMatch: 'outage/warm.spec.ts' },

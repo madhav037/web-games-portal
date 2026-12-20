@@ -7,6 +7,7 @@ import {
   Prisma,
   PrismaClient,
   rankSimilarGames,
+  swipeFeedChecks,
 } from '@wgp/db';
 import { AppError } from '../../common/errors.js';
 import { Page } from '../../common/page.js';
@@ -62,12 +63,20 @@ const adminGameFields = {
   hiddenReason: true,
   featured: true,
   sameScreenTwoPlayer: true,
+  swipeFeedSuggested: true,
+  swipeFeedApproved: true,
   updatedAt: true,
 } as const;
 
+const swipeFeedFilters = {
+  suggested: { swipeFeedSuggested: true, swipeFeedApproved: null },
+  approved: { swipeFeedApproved: true },
+  declined: { swipeFeedApproved: false },
+} satisfies Record<NonNullable<ListAdminGamesQuery['swipeFeed']>, Prisma.GameWhereInput>;
+
 export type GameChange = { gameId: string; changed: boolean };
 
-const categoriesBySize = {
+export const categoriesBySize = {
   select: { category: { select: { slug: true, name: true, _count: { select: { games: true } } } } },
 } as const;
 
@@ -136,7 +145,7 @@ const similarGameFields = {
 
 type SimilarGameRow = Prisma.GameGetPayload<{ select: typeof similarGameFields }>;
 
-function mostSpecificFirst(links: SizedCategory[]): CategoryDto[] {
+export function mostSpecificFirst(links: SizedCategory[]): CategoryDto[] {
   return links
     .map(({ category }) => category)
     .sort((a, b) => a._count.games - b._count.games || a.name.localeCompare(b.name))
@@ -486,6 +495,7 @@ export class CatalogService implements OnModuleDestroy {
     status,
     featured,
     sameScreen,
+    swipeFeed,
   }: ListAdminGamesQuery): Promise<Page<AdminGameDto>> {
     const after = cursor === undefined ? undefined : decodeGameCursor(cursor);
     const rows = await this.prisma.game.findMany({
@@ -493,6 +503,7 @@ export class CatalogService implements OnModuleDestroy {
         ...(status && { status }),
         ...(featured !== undefined && { featured }),
         ...(sameScreen !== undefined && { sameScreenTwoPlayer: sameScreen }),
+        ...(swipeFeed && swipeFeedFilters[swipeFeed]),
         ...(q && {
           OR: [
             { title: { contains: q, mode: 'insensitive' } },
@@ -525,6 +536,8 @@ export class CatalogService implements OnModuleDestroy {
           hiddenReason,
           featured,
           sameScreenTwoPlayer,
+          swipeFeedSuggested,
+          swipeFeedApproved,
           updatedAt,
         }) =>
           this.gameImages.wide({
@@ -536,6 +549,8 @@ export class CatalogService implements OnModuleDestroy {
             hiddenReason,
             featured,
             sameScreenTwoPlayer,
+            swipeFeedSuggested,
+            swipeFeedApproved,
             updatedAt,
           }),
       ),
@@ -560,12 +575,25 @@ export class CatalogService implements OnModuleDestroy {
         howToPlay: true,
         descriptionOverride: true,
         howToPlayOverride: true,
-        feed: true,
+        playsOnPhone: true,
+        orientation: true,
+        feed: { select: { name: true } },
+        tags: { select: { tag: { select: { slug: true } } } },
       },
     });
     if (!game) throw new AppError('GAME_NOT_FOUND', 'Game not found');
-    const { feed, ...details } = game;
-    return { ...this.gameImages.wide(details), feedName: feed.name };
+    const { feed, playsOnPhone, orientation, tags, ...details } = game;
+    return {
+      ...this.gameImages.wide(details),
+      feedName: feed.name,
+      swipeFeedReasons: swipeFeedChecks({
+        feedName: feed.name,
+        playsOnPhone,
+        orientation,
+        howToPlay: details.howToPlay,
+        tags: tags.map(({ tag }) => tag.slug),
+      }),
+    };
   }
 
   async hideGame(db: Prisma.TransactionClient, slug: string): Promise<GameChange> {
@@ -662,6 +690,32 @@ export class CatalogService implements OnModuleDestroy {
       data: { sameScreenTwoPlayer: sameScreen, sameScreenTwoPlayerOverride: sameScreen },
     });
     return { gameId, changed: count > 0 };
+  }
+
+  async setSwipeFeedApproved(
+    db: Prisma.TransactionClient,
+    slug: string,
+    approved: boolean,
+  ): Promise<GameChange> {
+    const game = await db.game.findUnique({
+      where: { slug },
+      select: { id: true, playsOnPhone: true, orientation: true },
+    });
+    if (!game) throw new AppError('GAME_NOT_FOUND', 'Game not found');
+    if (approved && !game.playsOnPhone) {
+      throw new AppError('GAME_NOT_SWIPE_READY', 'The Game does not play on phones');
+    }
+    if (approved && game.orientation === 'landscape') {
+      throw new AppError('GAME_NOT_SWIPE_READY', 'The Game is landscape-only');
+    }
+    const { count } = await db.game.updateMany({
+      where: {
+        id: game.id,
+        OR: [{ swipeFeedApproved: !approved }, { swipeFeedApproved: null }],
+      },
+      data: { swipeFeedApproved: approved },
+    });
+    return { gameId: game.id, changed: count > 0 };
   }
 
   async gameIdOf(db: Prisma.TransactionClient, slug: string): Promise<string> {

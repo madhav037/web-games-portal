@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { preconnect } from 'react-dom';
 import { lookOf } from '../../lib/category-looks';
 import { friendRoomsOn } from '../../lib/env';
+import { firstSentence } from '../../lib/first-sentence';
 import { gamesLikePath } from '../../lib/seo';
 import { soundFontVariable } from '../../lib/sound-font';
 import { gamePageGraph } from '../../lib/structured-data';
@@ -13,6 +14,7 @@ import { JsonLd } from '../ui/json-ld';
 import { SectionHeading } from '../ui/section-heading';
 import { ConsentBanner } from '../consent/consent-banner';
 import { PlayWithFriendsButton } from '../rooms/play-with-friends-button';
+import { actionIcons } from './action-icons';
 import { BackToGame } from './back-to-game';
 import { FavoriteButton } from './favorite-button';
 import { FullscreenButton } from './fullscreen-button';
@@ -54,23 +56,11 @@ export function GameView({
       landscape={game.orientation === 'landscape' || game.orientation === null}
       wholePageFullscreen={side !== undefined}
     >
-      <ReportProvider
-        slug={game.slug}
-        doneIcon={<Icon name="check" size={20} className="shrink-0 text-safe" />}
-      >
+      <ReportProvider slug={game.slug} doneIcon={actionIcons.done}>
         <main className={`page-container pb-12 ${soundFontVariable}`}>
           <JsonLd items={gamePageGraph(game)} />
           <GameTopBar>
-            <FavoriteButton
-              slug={game.slug}
-              icon={
-                <Icon
-                  name="heart"
-                  size={20}
-                  className="in-aria-pressed:fill-tomato in-aria-pressed:text-tomato"
-                />
-              }
-            />
+            <FavoriteButton slug={game.slug} icon={actionIcons.heart} />
             <FullscreenButton
               icon={<Icon name="fullscreen" size={20} />}
               compactIcon={<Icon name="fullscreen" size={22} />}
@@ -78,8 +68,8 @@ export function GameView({
             <ShareIconButton
               title={game.title}
               slug={game.slug}
-              icon={<Icon name="share" size={20} />}
-              doneIcon={<Icon name="check" size={20} />}
+              icon={actionIcons.share}
+              doneIcon={actionIcons.shared}
             />
           </GameTopBar>
           <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(280px,340px)] lg:grid-rows-[auto_auto_1fr] lg:gap-x-7">
@@ -89,6 +79,7 @@ export function GameView({
                 game={game}
                 look={lookOf(game.categories[0]?.slug)}
                 picks={picks}
+                hint={firstSentence(game.howToPlay) ?? firstSentence(game.description)}
                 card={stageCard}
                 sidewaysIcon={<Icon name="phone" size={22} className="shrink-0 rotate-90" />}
                 exitFullscreenIcon={<Icon name="exitFullscreen" size={20} />}
