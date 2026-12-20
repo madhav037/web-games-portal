@@ -145,6 +145,12 @@ describe('Friends over HTTP', () => {
   const showPresence = (cookie: string | undefined, show: boolean) =>
     call('PUT', '/v1/me/show-presence', cookie, { show });
 
+  async function signInSharing(chatName: string): Promise<string> {
+    const cookie = await signInNamed(chatName);
+    expect((await showPresence(cookie, true)).status).toBe(204);
+    return cookie;
+  }
+
   async function makeRoom(cookie: string, gameSlug: string): Promise<string> {
     const response = await call('POST', '/v1/rooms', cookie, { gameSlug });
     expect(response.status).toBe(201);
@@ -180,8 +186,8 @@ describe('Friends over HTTP', () => {
   }
 
   async function pairOfFriends(first: string, second: string) {
-    const one = await signInNamed(first);
-    const other = await signInNamed(second);
+    const one = await signInSharing(first);
+    const other = await signInSharing(second);
     const friendOfOne = await befriend(one, other);
     return { one, other, oneId: friendOfOne.friendId, otherId: await newestIdNamed(second) };
   }
@@ -283,7 +289,7 @@ describe('Friends over HTTP', () => {
       chatName: 'Mia',
       presence: { state: 'none' },
     });
-    expect(await friends(leo)).toEqual({ showPresence: true, friends: [friend] });
+    expect(await friends(leo)).toEqual({ showPresence: false, friends: [friend] });
     expect((await friends(mia)).friends).toEqual([
       { friendId: expect.any(String), chatName: 'Leo', presence: { state: 'none' } },
     ]);
@@ -488,7 +494,7 @@ describe('Friends over HTTP', () => {
   });
 
   it('deletes an Account’s friendships, links, Presence and Room invites with it and tells its Friends and its sockets', async () => {
-    const mia = await signInNamed('Mia');
+    const mia = await signInSharing('Mia');
     const miaId = await newestIdNamed('Mia');
     const leo = await signInNamed('Leo');
     const leoId = await newestIdNamed('Leo');
@@ -547,6 +553,38 @@ describe('Friends over HTTP', () => {
     expect(await prisma.friendLink.count({ where: { userId: miaId } })).toBe(0);
     expect(await redis.exists(`presence:${miaId}`, `room-invites:${miaId}`)).toBe(0);
     expect(await roomInvites(leo)).toEqual([]);
+  });
+
+  it('starts a new Account with activity off, so its Friends see none of its signals until it turns it on', async () => {
+    const mia = await signInNamed('Mia');
+    const leo = await signInNamed('Leo');
+    await befriend(mia, leo);
+    const leoId = await newestIdNamed('Leo');
+    expect(
+      (
+        await prisma.user.findUniqueOrThrow({
+          where: { id: leoId },
+          select: { showPresence: true },
+        })
+      ).showPresence,
+    ).toBe(false);
+    expect((await friends(leo)).showPresence).toBe(false);
+    expect((await friends(mia)).showPresence).toBe(false);
+
+    const events = await published(async () => {
+      expectSet(await setPresence(leo));
+      expectSet(await setPresence(leo, { roomCode: await makeRoom(leo, 'golf-orbit') }));
+      expect((await played(leo, 'master-chess')).status).toBe(204);
+      expectSet(await setPresence(mia));
+    }, 0);
+
+    expect(events).toEqual([]);
+    expect(await presenceOf(mia, leoId)).toEqual({ state: 'none' });
+    expect(await redis.exists(`presence:${leoId}`)).toBe(0);
+
+    expect((await showPresence(leo, true)).status).toBe(204);
+    expectSet(await setPresence(leo));
+    expect((await presenceOf(mia, leoId))?.state).toBe('online');
   });
 
   it('sets online and in-room with the Game for 60 s and playing for 10 minutes, and the newest signal wins', async () => {
@@ -613,6 +651,7 @@ describe('Friends over HTTP', () => {
     const { one: mia, other: leo, otherId: leoId } = await pairOfFriends('Mia', 'Leo');
     expect((await friends(leo)).showPresence).toBe(true);
     expectSet(await setPresence(leo));
+    expect((await presenceOf(mia, leoId))?.state).toBe('online');
 
     expect((await showPresence(leo, false)).status).toBe(204);
     expect(await presenceOf(mia, leoId)).toEqual({ state: 'none' });
@@ -639,7 +678,7 @@ describe('Friends over HTTP', () => {
   it('sorts Friends in a room, playing, online, then nothing, each by chat name', async () => {
     const me = await signInNamed('Me');
     const [zed, yan, xia, wes, vic] = await Promise.all(
-      ['Zed', 'yan', 'Xia', 'wes', 'Vic'].map((name) => signInNamed(name)),
+      ['Zed', 'yan', 'Xia', 'wes', 'Vic'].map((name) => signInSharing(name)),
     );
     for (const other of [zed, yan, xia, wes, vic]) await befriend(me, other);
     expectSet(await setPresence(zed, { roomCode: await makeRoom(zed, 'golf-orbit') }));
@@ -657,7 +696,7 @@ describe('Friends over HTTP', () => {
   });
 
   it('publishes presence-changed on users:v1 to the Friends only, and only when the state or Game changes', async () => {
-    const leo = await signInNamed('Leo');
+    const leo = await signInSharing('Leo');
     const mia = await signInNamed('Mia');
     const ada = await signInNamed('Ada');
     await signInNamed('Stranger');
@@ -703,7 +742,7 @@ describe('Friends over HTTP', () => {
   });
 
   it('publishes nothing for an Account without Friends', async () => {
-    const loner = await signInNamed('Loner');
+    const loner = await signInSharing('Loner');
     const { one: mia } = await pairOfFriends('Mia', 'Leo');
 
     const events = await published(async () => {
@@ -715,7 +754,7 @@ describe('Friends over HTTP', () => {
   });
 
   it('publishes friend-added to both Accounts on accept and friend-removed to both on removal', async () => {
-    const mia = await signInNamed('Mia');
+    const mia = await signInSharing('Mia');
     const leo = await signInNamed('Leo');
     const [miaId, leoId] = await Promise.all(['Mia', 'Leo'].map(newestIdNamed));
     expectSet(await setPresence(mia));

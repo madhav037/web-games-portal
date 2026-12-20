@@ -20,7 +20,7 @@ Presence is what a Friend sees about me now: **in a room** (with the Game), **pl
 - the Friends screen calls `PUT /v1/me/presence {}` every 25 seconds while it is visible: `online`, 60-second life
 - the Game page's existing `PUT /v1/me/history/:slug` (Recently played) also sets `playing` with that Game, 10-minute life
 
-A closed tab stops the heartbeats and the key expires, so nobody has to tell the API a Player left. This is the same pattern as Voice seats (ADR 0031 §1). Nothing about Presence is written to Postgres, there is no "last seen" and no history. One setting, `users.show_presence` (default on), stops every signal for that Account.
+A closed tab stops the heartbeats and the key expires, so nobody has to tell the API a Player left. This is the same pattern as Voice seats (ADR 0031 §1). Nothing about Presence is written to Postgres, there is no "last seen" and no history. One setting, `users.show_presence` (default off since 2026-12-20, see Changes), stops every signal for that Account.
 
 "Playing" reuses a call the Game page already makes for signed-in Players, so the Game page gains no code and the first-load rule (ADR 0029 §7) holds. The cost is honesty at the edges: a Friend shows as playing a Game for up to 10 minutes after leaving it. A heartbeat from the Game page would be exact but would put presence code into the first load of every Game page.
 
@@ -58,6 +58,10 @@ Friends have no switch of their own: `FRIEND_ROOMS=off` (ADR 0029 §6, the defau
 - Technical design §9.1, §10, §12, §13 (new §13.4), §15 and §17 and business plan §5.2 and the URL shape were brought up to date with the build by #206, and `docs/diagrams/friends-and-presence.html` shows the flow as built.
 - As built, three details differ from the text above without changing a decision: Presence and the Friend check live in `FriendPresence`, a provider in a controller-free `PresenceModule` that `library` and `rooms` import (so `rooms` asks it, not `FriendsService`, and nothing cycles); Account deletion goes through a friends-owned `FriendErasure`; and the Game page's Recently played call is `PUT /v1/library/history/:slug`.
 - Switching friends on is switching rooms on; the owner's switch-on checklist in ADR 0029 has a "Friends (spec 24, #198)" part.
+
+## Changes
+
+- **2026-12-20 (#232): activity sharing starts off.** The owner decided that a new Account starts with "Show my activity to friends" off, which is safer for younger Players. Migration `20261220034549_show_presence_default_off` changes only the column default of `users.show_presence` to `false`; existing rows keep their value (rooms and friends have never been switched on in production, so no Player is affected). The switch, the signals and who sees them are unchanged. Room invites never depended on Presence and work between Friends who both have it off. The privacy policy's Presence section and the Friends screen and Friend link texts say it starts off.
 
 ## Considered options
 

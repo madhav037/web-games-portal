@@ -37,7 +37,7 @@ test('the privacy policy describes Google Analytics, its _ga cookies and the Con
 }) => {
   await page.goto('/privacy');
 
-  await expect(page.getByText('Last updated December 19, 2026')).toBeVisible();
+  await expect(page.getByText('Last updated December 20, 2026')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Analytics' })).toBeVisible();
   await expect(page.getByText(/sets two more cookies,\s+_ga and _ga_<id>/)).toBeVisible();
   await expect(page.getByText(/Your Consent choice/)).toBeVisible();
@@ -265,7 +265,7 @@ test('the age question carries no Terms line', async ({ page }) => {
   await expect(sheet.getByRole('link', { name: /Terms/ })).toHaveCount(0);
 });
 
-test('the privacy policy says what Friends see as Presence, how briefly it is held and how to turn it off', async ({
+test('the privacy policy says what Friends see as Presence, how briefly it is held, that it starts off and how to turn it on and off', async ({
   page,
 }) => {
   await page.goto('/privacy');
@@ -278,5 +278,8 @@ test('the privacy policy says what Friends see as Presence, how briefly it is he
   await expect(presence.getByText(/only in memory, for at most 10 minutes/)).toBeVisible();
   await expect(presence.getByText(/never\s+stored in our database/)).toBeVisible();
   await expect(presence.getByText(/Show my activity to friends/)).toBeVisible();
+  await expect(
+    presence.getByText(/This starts off: your Friends see nothing until you turn on/),
+  ).toBeVisible();
   await expect(page.getByText('Presence: at most 10 minutes, in memory only.')).toBeVisible();
 });

@@ -373,7 +373,7 @@ function ActivityCard({
           <p id={hintId} className="text-sm text-soft">
             {show
               ? 'Friends see when you’re online, playing a game or in a room. Never when you were last on.'
-              : 'Friends don’t see when you’re on or what you play. You still see theirs.'}
+              : 'Friends don’t see when you’re on or what you play. You still see friends who turn theirs on.'}
           </p>
         </div>
         <Switch

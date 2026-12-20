@@ -423,7 +423,7 @@ test('the Friends page loads the friends code, so the first-load check on / and 
   await expect(page.getByRole('heading', { name: 'Sign in to see your friends' })).toBeVisible();
 });
 
-test('two Accounts: A sees B in a room, then playing, then nothing once B turns activity off, all without reloading', async ({
+test('two Accounts: B starts with activity off, and once B turns it on A sees B in a room, then playing, then nothing once B turns it off, all without reloading', async ({
   page,
   request,
   browser,
@@ -439,6 +439,22 @@ test('two Accounts: A sees B in a room, then playing, then nothing once B turns 
   await expect(row).toBeVisible();
   await expect(row.getByText(/Online|Playing|In a room/)).toHaveCount(0);
   await expect(friendGroup(page, 'Everyone else')).toContainText(leo);
+
+  const renewed = friend.waitForResponse(
+    (response) =>
+      response.request().method() === 'PUT' &&
+      new URL(response.url()).pathname === '/v1/me/presence',
+  );
+  await friend.goto('/friends');
+  const activity = friend.getByRole('switch', { name: 'Show my activity to friends' });
+  await expect(activity).toHaveAttribute('aria-checked', 'false');
+  expect((await renewed).status()).toBe(204);
+  await page.reload();
+  await expect(row).toBeVisible();
+  await expect(row.getByText(/Online|Playing|In a room/)).toHaveCount(0);
+  await activity.click();
+  await expect(activity).toHaveAttribute('aria-checked', 'true');
+  await expect(row.getByText('Online')).toBeVisible({ timeout: 15_000 });
 
   await friend.goto('/game/golf-orbit');
   await friend.getByRole('button', { name: 'Play with friends' }).click();
@@ -468,7 +484,6 @@ test('two Accounts: A sees B in a room, then playing, then nothing once B turns 
   expect(sockets).toEqual([]);
 
   await friend.goto('/friends');
-  const activity = friend.getByRole('switch', { name: 'Show my activity to friends' });
   await expect(activity).toHaveAttribute('aria-checked', 'true');
   await expect(row.getByText('Online')).toBeVisible({ timeout: 15_000 });
   await expect(friendGroup(page, 'Online')).toContainText(leo);
@@ -534,7 +549,7 @@ test('two Accounts: B deletes the Account and disappears from A’s /friends wit
   await friend.context().close();
 });
 
-test('two Accounts: B invites A from the room invite sheet, A sees it on /friends without reloading, and Join puts A in the room', async ({
+test('two Accounts with activity off: B invites A from the room invite sheet, A sees it on /friends without reloading, and Join puts A in the room', async ({
   page,
   request,
   browser,
@@ -547,6 +562,10 @@ test('two Accounts: B invites A from the room invite sheet, A sees it on /friend
   await befriended(page, friend, mia, leo);
   await page.goto('/friends');
   await expectOnlyFriend(page, leo);
+  await expect(page.getByRole('switch', { name: 'Show my activity to friends' })).toHaveAttribute(
+    'aria-checked',
+    'false',
+  );
 
   await friend.goto('/game/golf-orbit');
   await friend.getByRole('button', { name: 'Play with friends' }).click();
