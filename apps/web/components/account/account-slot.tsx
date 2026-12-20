@@ -1,5 +1,6 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { useEffect, useSyncExternalStore } from 'react';
 import { readSignedInLetter, subscribeToSignedIn } from '../../lib/account';
 import { deviceStorage } from '../../lib/device-list';
@@ -12,6 +13,7 @@ export function AccountSlot() {
   const letter = useSyncExternalStore(subscribeToSignedIn, letterSnapshot, () => null);
   const signIn = useSignInSheet();
   const signedIn = letter !== null;
+  const pageHasOwnSignIn = usePathname() === '/sign-in/confirm';
 
   useEffect(() => {
     if (!readSignedInLetter(deviceStorage())) return;
@@ -31,11 +33,13 @@ export function AccountSlot() {
 
   return (
     <div className="flex h-11 w-26 flex-none items-center justify-end">
-      <div className="[html[data-signed-in]_&]:hidden">
-        <Button variant="outline" size="sm" onClick={() => signIn.open()}>
-          Sign in
-        </Button>
-      </div>
+      {pageHasOwnSignIn ? null : (
+        <div className="[html[data-signed-in]_&]:hidden">
+          <Button variant="outline" size="sm" onClick={() => signIn.open()}>
+            Sign in
+          </Button>
+        </div>
+      )}
       <div className="hidden [html[data-signed-in]_&]:block">
         <Button variant="avatar" href="/account" aria-label="Your account">
           {letter}
