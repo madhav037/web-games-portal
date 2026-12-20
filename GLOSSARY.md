@@ -7,7 +7,7 @@ A free, instant-play browser-games portal: players find and play HTML5 games tha
 ### Game supply
 
 **Feed**:
-An external partner catalog of HTML5 games that we embed unmodified from its own URLs, in return for a revenue share (e.g. Playgama, GamePix).
+An external partner catalog of HTML5 games that we embed unmodified from its own URLs, in return for a revenue share (e.g. Playgama, GamePix, GameDistribution).
 _Avoid_: Source, provider, distributor
 
 **Game**:
@@ -43,7 +43,7 @@ A Game hand-picked to appear in the home page's featured row.
 _Avoid_: Promoted, pinned
 
 **Partner ID**:
-The identifier a Feed gives us so plays of its games are attributed to us for revenue share (Playgama calls it `clid`; GamePix calls it `sid`).
+The identifier a Feed gives us so plays of its games are attributed to us for revenue share (Playgama calls it `clid`; GamePix calls it `sid`). GameDistribution has none: it credits plays by the domain it has approved, and its embed URL carries our Game page URL instead (`gd_sdk_referrer_url`).
 _Avoid_: Affiliate code, publisher key
 
 **Thumbnail**:

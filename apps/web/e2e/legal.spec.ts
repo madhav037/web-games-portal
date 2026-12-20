@@ -37,7 +37,7 @@ test('the privacy policy describes Google Analytics, its _ga cookies and the Con
 }) => {
   await page.goto('/privacy');
 
-  await expect(page.getByText('Last updated December 19, 2026')).toBeVisible();
+  await expect(page.getByText('Last updated December 20, 2026')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Analytics' })).toBeVisible();
   await expect(page.getByText(/sets two more cookies,\s+_ga and _ga_<id>/)).toBeVisible();
   await expect(page.getByText(/Your Consent choice/)).toBeVisible();

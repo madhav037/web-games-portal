@@ -8,12 +8,12 @@
   </head>
   <body>
     <main>
-      <h1>Feed sync: from Playgama's and GamePix's catalogs to active Games</h1>
+      <h1>Feed sync: from the Playgama, GamePix and GameDistribution catalogs to active Games</h1>
       <p class="meta">
-        UML activity and ER diagrams · updated 2026-12-11 · source:
+        UML activity and ER diagrams · updated 2026-12-20 · source:
         <code>docs/technical-design.md</code> §7.7 "Playgama Feed sync (spec 3)", "GamePix Feed
-        sync (month 2 spec #106)" and "Thumbnail copies (month 2 spec #151)", §10, ADR 0021,
-        ADR 0025
+        sync (month 2 spec #106)", "GameDistribution Feed sync (spec 27, #231)" and "Thumbnail
+        copies (month 2 spec #151)", §10, ADR 0021, ADR 0025, ADR 0035
       </p>
 
       <p>
@@ -31,7 +31,7 @@
         <svg
           viewBox="0 0 1490 690"
           role="img"
-          aria-label="Activity diagram: a scheduled job starts one Feed's run; GamePix is off without its sid. The Feed's adapter downloads and validates its catalog; the shared sync stops the run when there are no valid entries or under 80% of that Feed's last good run; the adapter applies its filters and maps Categories; the shared sync hides duplicates of active Games from an earlier Feed, writes Games and records the run. After a successful run, when storage is set, a thumbnails job copies art missing a key into R2, writes each key, and queues one cache-purge."
+          aria-label="Activity diagram: a scheduled job starts one Feed's run; GamePix is off without its sid and GameDistribution unless its switch is on. The Feed's adapter downloads and validates its catalog; the shared sync stops the run when there are no valid entries or under 80% of that Feed's last good run; the adapter applies its filters and maps Categories; the shared sync hides duplicates of active Games from an earlier Feed, writes Games and records the run. After a successful run, when storage is set, a thumbnails job copies art missing a key into R2, writes each key, and queues one cache-purge."
         >
           <defs>
             <marker id="arrow-pg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -67,7 +67,7 @@
             <path class="flow dashed" d="M270 204 V238" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-pg)" />
             <circle cx="270" cy="250" r="11" fill="none" stroke="currentColor" stroke-width="1.5" />
             <circle class="solid" cx="270" cy="250" r="6" fill="#1d1d1f" />
-            <text class="label" x="290" y="234">[GamePix, no sid]</text>
+            <text class="label" x="290" y="234">[GamePix no sid, GameDistribution off]</text>
             <text class="label" x="290" y="256">Feed off</text>
           </g>
 
@@ -86,6 +86,11 @@
             <path class="flow dashed" d="M460 82 L400 160" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-pg)" />
             <text class="label" x="318" y="132" text-anchor="end">offset pages</text>
             <text class="label" x="442" y="132">next_url · ?sid=</text>
+            <rect class="object" x="560" y="38" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="630" y="57" text-anchor="middle">GameDistribution list</text>
+            <text class="sub" x="630" y="73" text-anchor="middle">~21,900 Games, off</text>
+            <path class="flow dashed" d="M600 82 L430 160" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-pg)" />
+            <text class="label" x="560" y="112">pages until [] · id = Md5</text>
           </g>
 
           <g data-step="4">
@@ -216,8 +221,8 @@
         <ol class="steps">
           <li>
             <b>A scheduled job starts one Feed's run.</b> Each Feed has its own nightly scheduler,
-            keyed by its name: Playgama at 03:00 UTC, GamePix at 03:30, so the duplicate rule (step 9)
-            always sees Playgama's latest Catalog. <code>pnpm feed-sync</code> queues one job per
+            keyed by its name: Playgama at 03:00 UTC, GamePix at 03:30, GameDistribution at 04:00, so
+            the duplicate rule (step 9) always sees the earlier Feeds' latest Catalog. <code>pnpm feed-sync</code> queues one job per
             configured Feed by hand.
           </li>
           <li>
@@ -225,7 +230,10 @@
             off: the worker registers no GamePix sync, removes any GamePix schedule and logs one line
             at boot, so no GamePix Game is ever written. The owner only gets a <code>sid</code> by
             signing up with GamePix and reading its terms, so setting it is the go-ahead (ADR 0021).
-            Playgama always runs, with a warning when its <code>clid</code> is missing.
+            GameDistribution is off unless <code>GAMEDISTRIBUTION_FEED=on</code>, which also needs
+            <code>SITE_URL</code> or the worker refuses to boot; off, it behaves like GamePix without
+            its <code>sid</code> (ADR 0035). Playgama always runs, with a warning when its
+            <code>clid</code> is missing.
           </li>
           <li>
             <b>The Feed's adapter downloads its catalog,</b> one page at a time with a 60-second
@@ -234,8 +242,10 @@
             download fails if the pages stop before <code>totalCount</code>. GamePix: JSON Feed
             pages with our <code>sid</code>, 96 per page, following each <code>next_url</code>; the
             download fails on a non-2xx page, a page of another shape, an empty page before the
-            last, or a <code>next_url</code> off the feed's origin. Either way a partial catalog never
-            reaches the next steps.
+            last, or a <code>next_url</code> off the feed's origin. GameDistribution: bare JSON arrays,
+            100 per page, until the first empty page; it fails on a non-2xx page, a page that is not
+            an array, or after 1,000 pages, and gives every entry an <code>id</code> copied from its
+            <code>Md5</code>. Either way a partial catalog never reaches the next steps.
           </li>
           <li>
             <b>Each entry is validated</b> against the Feed's own entry shape. An entry with missing
@@ -253,8 +263,10 @@
             bad GamePix night never touches Playgama's Games or runs, and the other way round.
           </li>
           <li>
-            <b>The adapter's filters decide active or Hidden.</b> Both Feeds share the brand and
-            Family-safe word lists. Playgama adds embed URLs off playgama.com; GamePix adds embed
+            <b>The adapter's filters decide active or Hidden.</b> Every Feed shares the brand and
+            Family-safe word lists. GameDistribution adds a missing <code>No Blood</code> label as
+            not Family-safe, embed URLs off gamedistribution.com, and <code>low-quality</code> for
+            entries without <code>-1280x720</code> art or with a <code>Status</code> other than 1 or 2. Playgama adds embed URLs off playgama.com; GamePix adds embed
             URLs off gamepix.com and a quality floor: a <code>quality_score</code> under 0.5 is
             Hidden as <code>low-quality</code> (one constant, provisional). The filter file keys its
             hand lists (lookalikes to hide, the allowlist) by Feed, so ids never collide; the
@@ -262,13 +274,14 @@
           </li>
           <li>
             <b>Categories are mapped.</b> Each Feed has its own versioned mapping file onto our 17
-            Categories: Playgama's genres, GamePix's one <code>category</code> value. Only Playgama
-            sends Tags; they lose a trailing <code>-games</code> and brand, platform and boys/girls
-            Tags are dropped.
+            Categories: Playgama's genres, GamePix's one <code>category</code> value,
+            GameDistribution's <code>Category</code> list. Playgama and GameDistribution send Tags;
+            they lose a trailing <code>-games</code>, brand, platform and boys/girls Tags are
+            dropped, and GameDistribution's rating labels never become Tags.
           </li>
           <li>
             <b>The duplicate rule.</b> The Feed priority is one list in the worker: Playgama, then
-            GamePix. The shared sync loads the titles of the active Games of every earlier Feed and
+            GamePix, then GameDistribution. The shared sync loads the titles of the active Games of every earlier Feed and
             hides an entry with the same slug-normalised title as <code>duplicate</code>, so a Player
             never sees a Game twice and Playgama's URLs never change. Playgama is first, so its runs
             hide nothing this way. When the Playgama copy stops being active, the GamePix copy comes
@@ -279,7 +292,9 @@
             such as <code>backgammon-2</code>) and a published time, spread on a Feed's first run in
             Playgama's newest-first order or GamePix's best-score-first order. Existing Games get the
             Feed's fields overwritten, with the Partner ID on the embed URL (<code>?clid=</code> or
-            <code>sid=</code>). Games missing from the download are Hidden as
+            <code>sid=</code>), or for GameDistribution our Game page
+            (<code>gd_sdk_referrer_url=&lt;SITE_URL&gt;/game/&lt;slug&gt;</code>), which is why the
+            shared sync hands the slug to the adapter. Games missing from the download are Hidden as
             <code>removed-from-feed</code>. Category and Tag links are replaced to match. When a Game's image URL changes, the same
             write clears its Thumbnail copy key (wide or square), so pages show the Feed's new art at
             once and step 13 copies it under a new key. A
@@ -296,8 +311,8 @@
           <li>
             <b>After the run</b>, the worker queues one <code>cache-purge</code> job with the changed
             Games' slugs when anything changed, and on every attempt, ok or failed, one
-            <code>health-check</code> job for that Feed. The health check covers both Feeds, each with
-            its own safety stop (see <code>health-check.html</code>). When the run succeeded and the four
+            <code>health-check</code> job for that Feed. The health check covers Playgama and GamePix, each
+            with its own safety stop, and skips GameDistribution until it consents in writing (see <code>health-check.html</code>). When the run succeeded and the four
             <code>THUMBNAIL_STORAGE_*</code> settings are set, it also queues one
             <code>thumbnails</code> job for that Feed; <code>pnpm thumbnails</code> queues one per
             configured Feed by hand. Without the settings nothing is queued and pages keep the

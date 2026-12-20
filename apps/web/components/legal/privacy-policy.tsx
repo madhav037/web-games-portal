@@ -375,8 +375,9 @@ const sections: LegalSection[] = [
         <li>Sentry, for error reports with personal data removed.</li>
         <li>Google Analytics, only if you choose &ldquo;Allow analytics&rdquo;.</li>
         <li>
-          Playgama and GamePix, the game Feeds. Each game is served by its Feed inside a frame on
-          our page. The Feed&apos;s own ads, cookies and privacy policy apply inside the game.
+          Playgama, GamePix and GameDistribution, the game Feeds. Each game is served by its Feed
+          inside a frame on our page. The Feed&apos;s own ads, cookies and privacy policy apply
+          inside the game.
         </li>
         <li>
           Our hosting: <OwnerPlaceholder>hosting provider</OwnerPlaceholder>, and Cloudflare when it
