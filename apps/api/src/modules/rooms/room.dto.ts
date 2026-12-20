@@ -238,6 +238,37 @@ export class RealtimeTicketResponse {
   data!: RealtimeTicketDto;
 }
 
+@ApiSchema({ name: 'InviteFriend' })
+export class InviteFriendBody {
+  @ApiProperty({ format: 'uuid', description: 'The Friend to invite into this room' })
+  @IsUUID('all')
+  friendId!: string;
+}
+
+@ApiSchema({ name: 'RoomInvite' })
+export class RoomInviteDto {
+  @ApiProperty({ description: 'Join through /r/<roomCode>' })
+  roomCode!: string;
+
+  @ApiProperty()
+  gameSlug!: string;
+
+  @ApiProperty()
+  gameTitle!: string;
+
+  @ApiProperty({ description: "The inviting Friend's chat name" })
+  fromChatName!: string;
+
+  @ApiProperty({ format: 'date-time' })
+  expiresAt!: Date;
+}
+
+@ApiSchema({ name: 'RoomInviteList' })
+export class RoomInviteList {
+  @ApiProperty({ type: [RoomInviteDto], description: 'Open Room invites, newest first' })
+  data!: RoomInviteDto[];
+}
+
 @ApiSchema({ name: 'IceServer' })
 export class IceServerDto {
   @ApiProperty({ type: [String] })

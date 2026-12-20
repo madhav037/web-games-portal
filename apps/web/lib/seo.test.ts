@@ -22,14 +22,18 @@ describe('robots.txt rules', () => {
     expect(robotsRules(false)).toEqual({ rules: [{ userAgent: '*', disallow: '/' }] });
   });
 
-  it('lets every crawler in but the admin pages, Surprise me, room pages and the Swipe feed, names the AI search crawlers and points at the sitemap while indexing is on', () => {
+  it('lets every crawler in but the admin pages, Surprise me, room pages, friends pages and the Swipe feed, names the AI search crawlers and points at the sitemap while indexing is on', () => {
     expect(robotsRules(true, 'https://games.example.com')).toEqual({
       rules: [
-        { userAgent: '*', allow: '/', disallow: ['/admin', '/surprise', '/r/', '/swipe'] },
+        {
+          userAgent: '*',
+          allow: '/',
+          disallow: ['/admin', '/surprise', '/r/', '/friends', '/f/', '/swipe'],
+        },
         {
           userAgent: ['OAI-SearchBot', 'ChatGPT-User', 'PerplexityBot', 'ClaudeBot', 'Applebot'],
           allow: '/',
-          disallow: ['/admin', '/surprise', '/r/', '/swipe'],
+          disallow: ['/admin', '/surprise', '/r/', '/friends', '/f/', '/swipe'],
         },
       ],
       sitemap: 'https://games.example.com/sitemap.xml',

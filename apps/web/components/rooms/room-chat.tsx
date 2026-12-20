@@ -6,6 +6,7 @@ import { Flag, SendHorizontal } from 'lucide-react';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { arrivedFromOthers, mergeMessages, messagesSince } from '../../lib/chat-messages';
 import { roomChatApi } from '../../lib/room-chat-api';
+import type { UserEvent } from '../../lib/friend-presence';
 import type { RoomLink } from '../../lib/room-link';
 import { openRoomSocket, type RoomSocket } from '../../lib/room-socket';
 import { Button } from '../ui/button';
@@ -15,6 +16,11 @@ import { useChatSurface } from './chat-surface';
 
 export type Departure = 'member-left' | 'member-removed';
 
+export interface AccountEvents {
+  onConnect(): void;
+  onEvent(event: UserEvent): void;
+}
+
 export function RoomChat({
   code,
   me,
@@ -23,6 +29,7 @@ export function RoomChat({
   onMembersChanged,
   onDeparted,
   onReport,
+  account,
 }: {
   code: string;
   me: string | undefined;
@@ -31,12 +38,13 @@ export function RoomChat({
   onMembersChanged: () => void;
   onDeparted: (how: Departure) => void;
   onReport: (message: ChatMessage) => void;
+  account?: AccountEvents;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [selected, setSelected] = useState<string>();
   const [reconnecting, setReconnecting] = useState(false);
   const newest = useRef<string>(undefined);
-  const handlers = useRef({ me, onMembersChanged, onDeparted });
+  const handlers = useRef({ me, onMembersChanged, onDeparted, account });
   const log = useRef<HTMLDivElement>(null);
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const countingArrivals = useRef(false);
@@ -45,8 +53,8 @@ export function RoomChat({
   const mutedNow = useRef(muted);
 
   useEffect(() => {
-    handlers.current = { me, onMembersChanged, onDeparted };
-  }, [me, onMembersChanged, onDeparted]);
+    handlers.current = { me, onMembersChanged, onDeparted, account };
+  }, [me, onMembersChanged, onDeparted, account]);
 
   useEffect(() => {
     mutedNow.current = muted;
@@ -85,7 +93,9 @@ export function RoomChat({
         connectedOnce = true;
         setReconnecting(false);
         void catchUp();
+        handlers.current.account?.onConnect();
       },
+      onUserEvent: (event) => handlers.current.account?.onEvent(event),
       onDisconnect: () => {
         if (connectedOnce) link.deliver({ connection: 'lost' });
         setReconnecting(connectedOnce);

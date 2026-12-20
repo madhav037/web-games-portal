@@ -4,6 +4,8 @@ import { friendRoomsOn } from '../../lib/env';
 import { pageMetadata } from '../../lib/seo';
 import { siteName } from '../../lib/site';
 
+export const dynamic = 'force-dynamic';
+
 export function generateMetadata(): Metadata {
   return pageMetadata({
     path: '/account',

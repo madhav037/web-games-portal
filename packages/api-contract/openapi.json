@@ -5047,6 +5047,193 @@
         ]
       }
     },
+    "/v1/rooms/{code}/invites": {
+      "post": {
+        "operationId": "RoomsController_invite",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteFriend"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Invites a Friend for 10 minutes; answers the same and delivers nothing to a non-Friend, a removed or current Member, a Friend without Chat access, or the same Friend again within 10 minutes"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "NOT_ROOM_MEMBER, or REMOVED_FROM_ROOM for a removed member, or CHAT_SUSPENDED while chat is paused or removed for the Account; `details` holds `until` with the end of a pause",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ROOM_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "ROOM_CLOSED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED: 30 invites an hour",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Rooms"
+        ]
+      }
+    },
+    "/v1/me/room-invites": {
+      "get": {
+        "operationId": "RoomsController_invites",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The signed-in Account's open Room invites",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomInviteList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Rooms"
+        ]
+      }
+    },
+    "/v1/me/room-invites/{code}": {
+      "delete": {
+        "operationId": "RoomsController_dismissInvite",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The Room invite is gone; an unknown one changes nothing"
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Rooms"
+        ]
+      }
+    },
     "/v1/rooms/{code}/voice": {
       "post": {
         "operationId": "RoomsController_joinVoice",
@@ -5483,7 +5670,7 @@
         ],
         "responses": {
           "204": {
-            "description": "Neither Account sees the other's messages or connects to the other in Voice in any room; the blocked Account is not told. Blocking again changes nothing"
+            "description": "Neither Account sees the other's messages or connects to the other in Voice in any room, a friendship between them ends as if removed, and Room invites between them are dropped; the blocked Account is not told. Blocking again changes nothing"
           },
           "400": {
             "description": "VALIDATION_FAILED, also for blocking yourself",
@@ -5506,7 +5693,7 @@
             }
           },
           "404": {
-            "description": "REPORT_TARGET_NOT_FOUND for an Account never in a room with you",
+            "description": "REPORT_TARGET_NOT_FOUND for an Account that is not a Friend and was never in a room with you",
             "content": {
               "application/json": {
                 "schema": {
@@ -5602,6 +5789,678 @@
           "Blocks"
         ]
       }
+    },
+    "/v1/friend-links": {
+      "post": {
+        "operationId": "FriendsController_createLink",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "A single-use Friend link that lasts 7 days",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedFriendLinkResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CHAT_SUSPENDED while chat is paused or removed for the Account; `details` holds `until` with the end of a pause",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CHAT_NAME_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED above 20 links a day per Account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Friends"
+        ]
+      }
+    },
+    "/v1/friend-links/{code}": {
+      "get": {
+        "operationId": "FriendsController_readLink",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Friend link as the signed-in Account sees it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendLinkResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FRIEND_LINK_NOT_FOUND for an unknown, used or expired link, or when either Account blocked the other",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED above 60 link reads an hour per Account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Friends"
+        ]
+      }
+    },
+    "/v1/friend-links/{code}/accept": {
+      "post": {
+        "operationId": "FriendsController_accept",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The two Accounts are Friends and the link is used up; when they already were, the link is kept",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptedFriendLinkResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED for your own link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CHAT_SUSPENDED while chat is paused or removed for the Account; `details` holds `until` with the end of a pause",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FRIEND_LINK_NOT_FOUND for an unknown, used or expired link, or when either Account blocked the other",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CHAT_NAME_REQUIRED, or FRIEND_LIMIT_REACHED when either Account has 200 Friends",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED above 30 accepts, declines and removals an hour per Account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Friends"
+        ]
+      }
+    },
+    "/v1/friend-links/{code}/decline": {
+      "post": {
+        "operationId": "FriendsController_decline",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeclineFriendLink"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The link is deleted, and with `block` the sender is blocked; the sender is not told"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED for your own link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "FRIEND_LINK_NOT_FOUND for an unknown, used or expired link, or when either Account blocked the other",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "BLOCK_LIMIT_REACHED with `block`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED above 30 accepts, declines and removals an hour per Account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Friends"
+        ]
+      }
+    },
+    "/v1/me/friend-links": {
+      "get": {
+        "operationId": "FriendsController_openLinks",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The signed-in Account's open Friend links, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenFriendLinksResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Friends"
+        ]
+      }
+    },
+    "/v1/me/friend-links/{code}": {
+      "delete": {
+        "operationId": "FriendsController_cancelLink",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The link stops working; another Account's or an unknown code changes nothing"
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Friends"
+        ]
+      }
+    },
+    "/v1/me/friends": {
+      "get": {
+        "operationId": "FriendsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The signed-in Account's Friends",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Friends"
+        ]
+      }
+    },
+    "/v1/me/friends/{friendId}": {
+      "delete": {
+        "operationId": "FriendsController_remove",
+        "parameters": [
+          {
+            "name": "friendId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The two Accounts are no longer Friends, on both lists"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED above 30 accepts, declines and removals an hour per Account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Friends"
+        ]
+      }
+    },
+    "/v1/me/presence": {
+      "put": {
+        "operationId": "FriendsController_setPresence",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPresence"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Renews Presence: in-room with the Game for a Member of that open room, else online; sets nothing while show_presence is off"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Friends"
+        ]
+      }
+    },
+    "/v1/me/show-presence": {
+      "put": {
+        "operationId": "FriendsController_setShowPresence",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShowPresence"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Off clears my Presence for every Friend at once"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Friends"
+        ]
+      }
+    },
+    "/v1/me/realtime-ticket": {
+      "post": {
+        "operationId": "FriendsController_ticket",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "A ticket for a realtime socket that is in no room",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RealtimeTicketResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Friends"
+        ]
+      }
     }
   },
   "info": {
@@ -5629,6 +6488,8 @@
           "NOT_ROOM_OWNER",
           "NOT_ROOM_MEMBER",
           "CHAT_NAME_REQUIRED",
+          "FRIEND_LINK_NOT_FOUND",
+          "FRIEND_LIMIT_REACHED",
           "VOICE_OFF",
           "VOICE_SEAT_GONE",
           "VOICE_FULL",
@@ -8177,6 +9038,64 @@
           "data"
         ]
       },
+      "InviteFriend": {
+        "type": "object",
+        "properties": {
+          "friendId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The Friend to invite into this room"
+          }
+        },
+        "required": [
+          "friendId"
+        ]
+      },
+      "RoomInvite": {
+        "type": "object",
+        "properties": {
+          "roomCode": {
+            "type": "string",
+            "description": "Join through /r/<roomCode>"
+          },
+          "gameSlug": {
+            "type": "string"
+          },
+          "gameTitle": {
+            "type": "string"
+          },
+          "fromChatName": {
+            "type": "string",
+            "description": "The inviting Friend's chat name"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "roomCode",
+          "gameSlug",
+          "gameTitle",
+          "fromChatName",
+          "expiresAt"
+        ]
+      },
+      "RoomInviteList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Open Room invites, newest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoomInvite"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "IceServer": {
         "type": "object",
         "properties": {
@@ -8321,6 +9240,232 @@
         },
         "required": [
           "data"
+        ]
+      },
+      "CreatedFriendLink": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "8 lowercase characters without lookalikes"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "The Friend link to send"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "url",
+          "expiresAt"
+        ]
+      },
+      "CreatedFriendLinkResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CreatedFriendLink"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "FriendLink": {
+        "type": "object",
+        "properties": {
+          "fromChatName": {
+            "type": "string",
+            "description": "The sender's chat name"
+          },
+          "own": {
+            "type": "boolean",
+            "description": "The signed-in Account made this link"
+          },
+          "alreadyFriends": {
+            "type": "boolean",
+            "description": "The signed-in Account and the sender are already Friends"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fromChatName",
+          "own",
+          "alreadyFriends",
+          "expiresAt"
+        ]
+      },
+      "FriendLinkResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/FriendLink"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "PresenceState": {
+        "type": "string",
+        "enum": [
+          "in-room",
+          "playing",
+          "online",
+          "none"
+        ]
+      },
+      "Presence": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PresenceState"
+              }
+            ]
+          },
+          "gameSlug": {
+            "type": "string",
+            "description": "The Game, for in-room and playing"
+          },
+          "gameTitle": {
+            "type": "string"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When this state ends unless it is renewed; absent for none"
+          }
+        },
+        "required": [
+          "state"
+        ]
+      },
+      "Friend": {
+        "type": "object",
+        "properties": {
+          "friendId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "chatName": {
+            "type": "string"
+          },
+          "presence": {
+            "$ref": "#/components/schemas/Presence"
+          }
+        },
+        "required": [
+          "friendId",
+          "chatName",
+          "presence"
+        ]
+      },
+      "AcceptedFriendLink": {
+        "type": "object",
+        "properties": {
+          "friend": {
+            "$ref": "#/components/schemas/Friend"
+          }
+        },
+        "required": [
+          "friend"
+        ]
+      },
+      "AcceptedFriendLinkResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AcceptedFriendLink"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "DeclineFriendLink": {
+        "type": "object",
+        "properties": {
+          "block": {
+            "type": "boolean",
+            "description": "Also block the sender"
+          }
+        }
+      },
+      "OpenFriendLinksResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Open Friend links, newest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreatedFriendLink"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "FriendList": {
+        "type": "object",
+        "properties": {
+          "showPresence": {
+            "type": "boolean",
+            "description": "The signed-in Account shares its Presence"
+          },
+          "friends": {
+            "description": "Friends with a chat name, in a room, playing, online, then the rest, each by chat name",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Friend"
+            }
+          }
+        },
+        "required": [
+          "showPresence",
+          "friends"
+        ]
+      },
+      "FriendListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/FriendList"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "SetPresence": {
+        "type": "object",
+        "properties": {
+          "roomCode": {
+            "type": "string",
+            "description": "The open room the signed-in Account is a Member of; without it, online"
+          }
+        }
+      },
+      "ShowPresence": {
+        "type": "object",
+        "properties": {
+          "show": {
+            "type": "boolean",
+            "description": "Show my activity to Friends"
+          }
+        },
+        "required": [
+          "show"
         ]
       }
     }

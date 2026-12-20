@@ -105,6 +105,10 @@ const sections: LegalSection[] = [
             if you use friend rooms: your chat name, the rooms you are in and the messages you send
             there, as the Friend rooms section explains.
           </li>
+          <li>
+            if you add friends: who your Friends are, the Friend links you made and whether your
+            Friends see your activity, as the Friends and Presence sections explain.
+          </li>
         </ul>
         <p>
           When you sign in, the Recently played games and Guest Ratings on your device are added to
@@ -252,6 +256,59 @@ const sections: LegalSection[] = [
     ),
   },
   {
+    id: 'friends',
+    title: 'Friends and Friend links',
+    body: (
+      <>
+        <p>
+          You add a Friend by sending them a Friend link from your Friends page. Nobody can find you
+          by searching, and there are no suggestions. A Friend link works once and stops after 7
+          days. Anyone who opens it while signed in sees your chat name, so send it only to someone
+          you know.
+        </p>
+        <p>
+          For each Friend link we keep its code, who made it, when it was made and when it stops
+          working. A link is deleted when it is used, and an expired link is deleted the next night.
+          For Friends we keep which two Accounts are Friends and since when. Friends see each
+          other&apos;s chat name, never an email.
+        </p>
+        <p>
+          When you invite a Friend into a room, we hold the invite (the room, who sent it and when
+          it stops) only in memory for 10 minutes. It is never stored in our database, and it goes
+          when it is dismissed, the room closes or you stop being Friends.
+        </p>
+        <p>
+          When you delete your Account, your Friends, your Friend links, your Presence and the Room
+          invites sent to you are deleted at once, you leave your Friends&apos; lists, and the
+          invites you sent stop showing.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'presence',
+    title: 'Presence: what your Friends see',
+    body: (
+      <>
+        <p>
+          Your Friends see what you are doing right now: in a room (with its game), playing a game,
+          online on your Friends page, or nothing. They never see a room&apos;s code, when you were
+          last on, or anything you did before.
+        </p>
+        <p>
+          We hold this only in memory, for at most 10 minutes: 1 minute for online and in a room,
+          renewed while the page stays open, and 10 minutes after you open a game. It is never
+          stored in our database and there is no history. To deliver it live, your Friends page
+          keeps a connection open to our chat server, which passes it on and keeps nothing.
+        </p>
+        <p>
+          Turn off &quot;Show my activity to friends&quot; on your Friends page and your Friends see
+          nothing at once; you still see theirs.
+        </p>
+      </>
+    ),
+  },
+  {
     id: 'voice',
     title: 'Voice in friend rooms',
     body: (
@@ -345,15 +402,18 @@ const sections: LegalSection[] = [
             decides them, the report itself 180 days after that. Blocks: until you unblock or delete
             your Account. Strikes: 180 days.
           </li>
+          <li>Friend links: until used, or deleted the night after they stop working.</li>
+          <li>Friends: until either of you removes the other or deletes your Account.</li>
+          <li>Presence: at most 10 minutes, in memory only.</li>
           <li>Voice: never recorded; your place in Voice lasts 45 seconds unless renewed.</li>
           <li>Your Account: until you delete it.</li>
         </ul>
         <p>
           You can delete your Account yourself on the{' '}
           <TextLink href="/account">Account page</TextLink>. That removes your email address,
-          sign-in methods, Favorites, Recently played, Ratings and friend-room chat at once, ends
-          every session and unties your Challenge links from you. An empty record with no email
-          stays behind so the deletion is final.
+          sign-in methods, Favorites, Recently played, Ratings, friend-room chat, Friends and Friend
+          links at once, ends every session and unties your Challenge links from you. An empty
+          record with no email stays behind so the deletion is final.
         </p>
       </>
     ),

@@ -4,6 +4,7 @@ import { Clock } from '../../common/clock.js';
 import { RateLimiter } from '../../common/rate-limiter.js';
 import type { ActiveSession } from '../auth/sessions.service.js';
 import { CatalogService } from '../catalog/catalog.service.js';
+import { FriendPresence } from '../friends/friend-presence.js';
 import type { OwnRatingDto } from '../ratings/ratings.dto.js';
 import { RatingsService } from '../ratings/ratings.service.js';
 import type { LibraryDto } from './library.dto.js';
@@ -19,6 +20,7 @@ export class LibraryService implements OnModuleDestroy {
     private readonly rateLimiter: RateLimiter,
     private readonly clock: Clock,
     private readonly ratings: RatingsService,
+    private readonly presence: FriendPresence,
   ) {}
 
   async read(userId: string): Promise<LibraryDto> {
@@ -50,6 +52,7 @@ export class LibraryService implements OnModuleDestroy {
       create: { userId, gameId, lastPlayedAt, playCount: 1 },
       update: { lastPlayedAt, playCount: { increment: 1 } },
     });
+    await this.presence.signal(userId, 'playing', gameId);
   }
 
   async merge(

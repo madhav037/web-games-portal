@@ -1,4 +1,5 @@
 import type { ChatMessage, RoomChatApiClient } from '@wgp/api-contract/room-chat';
+import { openRealtimeSocket, type RealtimeHandlers } from './realtime-socket';
 
 export type RoomEvent =
   | { v: 1; type: 'message'; roomId: string; message: ChatMessage }
@@ -36,10 +37,7 @@ export interface IncomingSignal {
   data: unknown;
 }
 
-export interface RoomSocketHandlers {
-  onConnect(): void;
-  onDisconnect(): void;
-  onEvent(event: RoomEvent): void;
+export interface RoomSocketHandlers extends RealtimeHandlers<RoomEvent> {
   onSignal(signal: IncomingSignal): void;
 }
 
@@ -48,47 +46,21 @@ export interface RoomSocket {
   sendSignal(signal: OutgoingSignal): void;
 }
 
-const retryMs = 2_000;
-
 export async function openRoomSocket(
   api: Pick<RoomChatApiClient, 'getRealtimeTicket'>,
   code: string,
-  handlers: RoomSocketHandlers,
+  { onSignal, ...handlers }: RoomSocketHandlers,
 ): Promise<RoomSocket> {
-  const [{ io }, first] = await Promise.all([
-    import('socket.io-client'),
-    api.getRealtimeTicket(code),
-  ]);
-  let unused: string | undefined = first.ticket;
-  const address = new URL(first.url);
-  const socket = io(address.origin, {
-    path: `${address.pathname.replace(/\/$/, '')}/socket.io/`,
-    transports: ['websocket'],
-    reconnectionDelayMax: retryMs,
-    auth: (send) => {
-      const ticket = unused;
-      unused = undefined;
-      (ticket ? Promise.resolve(ticket) : api.getRealtimeTicket(code).then((next) => next.ticket))
-        .then((value) => send({ ticket: value }))
-        .catch(() => send({}));
+  const socket = await openRealtimeSocket(
+    () => api.getRealtimeTicket(code),
+    'room-event',
+    handlers,
+    {
+      'voice-signal': (signal) => onSignal(signal as IncomingSignal),
     },
-  });
-  let retry: ReturnType<typeof setTimeout> | undefined;
-  socket.on('connect', handlers.onConnect);
-  socket.on('disconnect', handlers.onDisconnect);
-  socket.on('connect_error', () => {
-    handlers.onDisconnect();
-    if (!socket.active) retry = setTimeout(() => socket.connect(), retryMs);
-  });
-  socket.on('room-event', handlers.onEvent);
-  socket.on('voice-signal', handlers.onSignal);
+  );
   return {
-    close() {
-      clearTimeout(retry);
-      socket.disconnect();
-    },
-    sendSignal(signal) {
-      socket.emit('voice-signal', signal);
-    },
+    close: socket.close,
+    sendSignal: (signal) => socket.emit('voice-signal', signal),
   };
 }

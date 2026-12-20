@@ -12,6 +12,7 @@ import {
 } from '../../lib/account';
 import { browserApi } from '../../lib/browser-api';
 import { deviceStorage } from '../../lib/device-list';
+import { friendsPath } from '../../lib/friend-path';
 import { refreshLibrary } from '../../lib/library-mirror';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
@@ -132,7 +133,7 @@ export function AccountPanel({ friendRooms }: { friendRooms: boolean }) {
                 <li>Your email address</li>
                 <li>Your Favorites and Recently played</li>
                 <li>Your Ratings</li>
-                {friendRooms ? <li>Your chat name, chat messages and blocks</li> : null}
+                {friendRooms ? <li>Your Friends, chat name, chat messages and blocks</li> : null}
                 <li>Every sign-in, on every device</li>
               </ul>
               <p className="text-sm text-soft">
@@ -155,6 +156,18 @@ export function AccountPanel({ friendRooms }: { friendRooms: boolean }) {
           </Card>
         ) : (
           <>
+            {friendRooms ? (
+              <Card>
+                <h2 className="text-display-sm">Friends</h2>
+                <p className="text-soft">People you added with a friend link.</p>
+                <div>
+                  <Button variant="outline" href={friendsPath}>
+                    <Icon name="friends" size={20} />
+                    Open Friends
+                  </Button>
+                </div>
+              </Card>
+            ) : null}
             <Card>
               <div className="flex flex-wrap gap-2.5">
                 <Button variant="outline" onClick={() => void signOut()}>

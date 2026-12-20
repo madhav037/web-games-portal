@@ -1,6 +1,6 @@
 import { type APIRequestContext, expect, test } from '@playwright/test';
 import { blockGameHosts } from './block-game-hosts';
-import { linkMailedTo, uniqueEmail } from './sign-in-steps';
+import { linkMailedTo, signInFromHeader, uniqueEmail } from './sign-in-steps';
 import { apiBaseUrl } from './site';
 
 test.beforeEach(blockGameHosts);
@@ -44,4 +44,23 @@ test('with FRIEND_ROOMS off a real room link shows the Game not-found page', asy
 
   expect(response?.status()).toBe(404);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('This game has left the arcade');
+});
+
+for (const path of ['/friends', '/f/abcdefgh']) {
+  test(`with FRIEND_ROOMS off ${path} shows the not-found page with a 404 status`, async ({
+    page,
+  }) => {
+    const response = await page.goto(path);
+
+    expect(response?.status()).toBe(404);
+  });
+}
+
+test('with FRIEND_ROOMS off the account page has no Friends link', async ({ page, request }) => {
+  await page.goto('/');
+  await signInFromHeader(page, request, uniqueEmail('rooms-off-account'));
+  await page.goto('/account');
+
+  await expect(page.getByRole('button', { name: 'Sign out everywhere' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open Friends' })).toHaveCount(0);
 });

@@ -20,10 +20,13 @@ import {
   hiddenFrom,
   parseGrant,
   parseRoomEvent,
+  parseUserEvent,
   parseVoiceSignal,
   privateTo,
   roomEventsChannel,
+  type TicketGrant,
   ticketKey,
+  userEventsChannel,
 } from './room-events.js';
 
 export interface Realtime {
@@ -35,9 +38,7 @@ const context = 'Realtime';
 const signalLimit = 60;
 const signalWindowMs = 10_000;
 
-interface SocketGrant {
-  roomId: string;
-  userId: string;
+interface SocketGrant extends TicketGrant {
   voicePeers: Set<string>;
   signalTimes: number[];
 }
@@ -81,7 +82,7 @@ export async function startRealtime(
   });
   const relayed = new Counter({
     name: metricNames.realtimeEvents,
-    help: 'rooms:v1 events relayed to this instance, by type',
+    help: 'rooms:v1 and users:v1 events relayed to this instance, by type',
     labelNames: ['type'],
     registers: [registry],
   });
@@ -128,13 +129,20 @@ export async function startRealtime(
   io.on('connection', (socket) => {
     const grant = socket.data as SocketGrant;
     const { roomId, userId } = grant;
-    void socket.join([`room:${roomId}`, memberRoom(roomId, userId), `account:${userId}`]);
+    void socket.join(
+      roomId ? [`room:${roomId}`, memberRoom(roomId, userId), `user:${userId}`] : `user:${userId}`,
+    );
     sockets.inc();
     logger.log({ event: 'realtime-join', userId, roomId }, context);
     socket.on('disconnect', () => sockets.dec());
     socket.on('voice-signal', (raw: unknown) => {
       const signal = parseVoiceSignal(raw);
-      if (!signal || !grant.voicePeers.has(signal.to) || !withinSignalLimit(grant, Date.now())) {
+      if (
+        !roomId ||
+        !signal ||
+        !grant.voicePeers.has(signal.to) ||
+        !withinSignalLimit(grant, Date.now())
+      ) {
         return;
       }
       io.to(memberRoom(roomId, signal.to)).emit('voice-signal', {
@@ -146,7 +154,18 @@ export async function startRealtime(
     });
   });
 
-  events.on('message', (_channel: string, raw: string) => {
+  const relayToUsers = (raw: string) => {
+    const event = parseUserEvent(raw);
+    if (!event) return;
+    relayed.inc({ type: event.type });
+    const { to, ...forUsers } = event;
+    const accounts = to.map((id) => `user:${id}`);
+    if (event.type === 'account-closed') io.local.in(accounts).disconnectSockets(true);
+    else io.local.to(accounts).emit('user-event', forUsers);
+  };
+
+  events.on('message', (channel: string, raw: string) => {
+    if (channel === userEventsChannel) return relayToUsers(raw);
     const event = parseRoomEvent(raw);
     if (!event) return;
     relayed.inc({ type: event.type });
@@ -166,7 +185,7 @@ export async function startRealtime(
     const { relayed: forRoom, skipped } = hiddenFrom(event);
     io.local
       .to(room)
-      .except(skipped.map((id) => `account:${id}`))
+      .except(skipped.map((id) => `user:${id}`))
       .emit('room-event', forRoom);
     const memberId = departedMember(event);
     if (!memberId) return;
@@ -179,7 +198,7 @@ export async function startRealtime(
         }
       });
   });
-  await events.subscribe(roomEventsChannel);
+  await events.subscribe(roomEventsChannel, userEventsChannel);
 
   await new Promise<void>((resolve, reject) => {
     http.once('error', reject).listen(port, () => resolve());

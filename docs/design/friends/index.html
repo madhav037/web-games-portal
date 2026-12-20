@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spec 24 friends variants</title><link rel="stylesheet" href="../friend-rooms/rooms.css">
+<style>
+main{max-width:1500px;margin:0 auto;padding:24px 16px}
+h2{font-size:var(--text-display-lg);margin:24px 0 8px} h3{font-size:var(--text-display-sm);margin:20px 0 8px} h3 a{font:800 .875rem var(--font-sans);color:var(--color-cobalt)}
+.pick{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px}
+.pick a{padding:10px 14px;border-radius:999px;border:var(--line) solid var(--color-ink);color:var(--color-ink);text-decoration:none;font:800 .875rem/1 var(--font-sans)}
+.pick a[aria-current='true']{background:var(--color-bar);color:var(--color-white);border-color:var(--color-bar)}
+.pair{display:flex;gap:24px;align-items:flex-start;overflow-x:auto}
+iframe{border:var(--line) solid var(--color-ink);border-radius:var(--radius-md);background:var(--color-ground)}
+.phone{width:390px;height:780px;flex:none}
+.desk{width:768px;height:520px;flex:none;overflow:hidden}
+.desk iframe{width:1440px;height:975px;transform:scale(.5333);transform-origin:0 0}
+<h1 class="display" style="font-size:var(--text-display-xl)">Friends: design variants</h1>
+<p class="soft" style="margin-top:8px">Ticket #199, spec 24 (#198). Pick a screen or state; every variant shows at 390 px (phone) and 1440 px (desktop, scaled down). Open a variant on its own to resize it and step through its states from the bar at its top. README.md has the research §4 checklist and the provisional pick.</p>
+<nav class="pick" aria-label="Screens and states" id="pick"></nav>
+<div id="out"></div>
+</main>
+<script>
+const win = globalThis;
+const screens = [
+  ['list', 'Friends screen', 'friends', [['a', 'A · One column'], ['b', 'B · List and side card'], ['c', 'C · Grouped by Presence']]],
+  ['invite', 'Friends: Room invite', 'friends'],
+  ['menu', 'Friends: row actions', 'friends'],
+  ['remove', 'Friends: Remove confirm', 'friends'],
+  ['block', 'Friends: Block confirm', 'friends'],
+  ['add', 'Add a friend', 'friends'],
+  ['copied', 'Add a friend: Link copied', 'friends'],
+  ['name', 'Add a friend: chat-name prompt', 'friends'],
+  ['paused', 'Friends: chat paused', 'friends'],
+  ['off', 'Friends: activity off', 'friends'],
+  ['empty', 'Friends: empty', 'friends'],
+  ['account', 'Entry points (account page)', 'friends'],
+  ['request', 'Friend link: request', 'link', [['a', 'A · Card'], ['b', 'B · Sun band'], ['c', 'C · Two-step decline']]],
+  ['choice', 'Friend link: decline step (C only)', 'link'],
+  ['guest', 'Friend link: Guest', 'link'],
+  ['name', 'Friend link: chat-name prompt', 'link'],
+  ['accepted', 'Friend link: accepted', 'link'],
+  ['declined', 'Friend link: declined', 'link'],
+  ['own', 'Friend link: your own link', 'link'],
+  ['gone', 'Friend link: no longer works', 'link'],
+  ['already', 'Friend link: already friends', 'link'],
+  ['limit', 'Friend link: 200-friend limit', 'link'],
+  ['paused', 'Friend link: chat paused', 'link'],
+  ['sheet', 'Room: invite sheet with Friends', 'room', [['a', 'A · In the Sheet'], ['b', 'B · Sheet tabs'], ['c', 'C · Panel view']]],
+  ['sent', 'Room: invite sent', 'room'],
+  ['nofriends', 'Room: no friends yet', 'room'],
+  ['paused', 'Room: chat paused', 'room'],
+  ['card', 'Room: Room invite card', 'room'],
+  ['dock', 'Room: invite, drawer closed', 'room'],
+];
+const names = {};
+screens.forEach(([, , file, v]) => { if (v) names[file] = v; });
+const id = ([state, , file]) => `${file}:${state}`;
+const show = () => {
+  const hit = screens.find((s) => id(s) === win.location.hash.slice(1)) || screens[0];
+  const [state, label, file] = hit;
+  win.document.getElementById('pick').innerHTML = screens.map((s) => `<a href="#${id(s)}"${s === hit ? ' aria-current="true"' : ''}>${s[1]}</a>`).join('');
+  win.document.getElementById('out').innerHTML = `<h2>${label}</h2>` + names[file].map(([v, l]) => `<article><h3>${l} <a href="${file}-${v}.html#${state}">open</a></h3><div class="pair"><iframe title="${l}, phone" src="${file}-${v}.html#${state}" class="phone"></iframe><div class="desk"><iframe title="${l}, desktop" src="${file}-${v}.html#${state}"></iframe></div></div></article>`).join('');
+};
+show();
+win.addEventListener('hashchange', show);
+</script></body></html>

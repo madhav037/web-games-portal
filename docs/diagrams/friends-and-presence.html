@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Friends and presence · Web Games Portal</title>
+    <link rel="stylesheet" href="assets/diagram.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Friends and presence: Friend links, live Presence and Room invites</h1>
+      <p class="meta">
+        UML sequence and state machine diagrams · updated 2026-12-20 (as built, #200–#205, with the owner's screen picks #203 and #220) · source: spec #198, ADR 0033,
+        ADR 0029, ADR 0030, ADR 0031, <code>docs/technical-design.md</code> §9.1, §13.4 (T17)
+      </p>
+
+      <p>
+        Two Accounts become Friends only through a Friend link one of them sends. After that, each sees
+        the other's Presence live and can invite the other into a Friend room. The first figure follows
+        Ana adding Ben. The second shows Ben's Presence reaching Ana and Ben inviting Ana into his room:
+        the API decides everything and keeps Presence and invites only in Redis, and
+        <code>realtime</code> only routes events to the Accounts the API names. The third shows the
+        life of one Friend link. Press <b>Play</b> to walk a flow, or click any step.
+      </p>
+
+      <h2>1. Ana adds Ben with a Friend link</h2>
+      <figure class="diagram" data-animated>
+<svg viewBox="0 0 900 520" role="img" aria-label="Sequence diagram: Ana's browser asks the API for a Friend link; the API checks her chat name and chat access and stores the link in Postgres for 7 days; Ana shares /f/code through her own chat app; Ben opens it, signs in if needed, and his browser reads the link from the API, which answers with Ana's chat name or a not-found answer for unknown, used, expired or blocked links; Ben accepts; the API locks both Accounts, deletes the link and creates the friendship in one transaction, then publishes one friend-added event per side on users:v1; realtime emits each as user-event to that Account's sockets.">
+<defs>
+<marker id="arrow-fp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor" /></marker>
+<marker id="open-fp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10" fill="none" stroke="currentColor" stroke-width="1.5" /></marker>
+</defs>
+<g class="participants">
+<rect class="object" x="10" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+<text class="name" x="80" y="29" text-anchor="middle">Ana's browser</text>
+<text class="sub" x="80" y="45" text-anchor="middle">/friends</text>
+<rect class="object" x="190" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+<text class="name" x="260" y="29" text-anchor="middle">api</text>
+<text class="sub" x="260" y="45" text-anchor="middle">friends</text>
+<rect class="object" x="370" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+<text class="name" x="440" y="29" text-anchor="middle">Postgres</text>
+<text class="sub" x="440" y="45" text-anchor="middle">friend_links</text>
+<rect class="object" x="550" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+<text class="name" x="620" y="29" text-anchor="middle">Redis · realtime</text>
+<text class="sub" x="620" y="45" text-anchor="middle">users:v1</text>
+<rect class="object" x="730" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+<text class="name" x="800" y="29" text-anchor="middle">Ben's browser</text>
+<text class="sub" x="800" y="45" text-anchor="middle">/f/&lt;code&gt;</text>
+<line class="lane" x1="80" y1="54" x2="80" y2="510" stroke="#d6d3cb" stroke-dasharray="6 4" />
+<line class="lane" x1="260" y1="54" x2="260" y2="510" stroke="#d6d3cb" stroke-dasharray="6 4" />
+<line class="lane" x1="440" y1="54" x2="440" y2="510" stroke="#d6d3cb" stroke-dasharray="6 4" />
+<line class="lane" x1="620" y1="54" x2="620" y2="510" stroke="#d6d3cb" stroke-dasharray="6 4" />
+<line class="lane" x1="800" y1="54" x2="800" y2="510" stroke="#d6d3cb" stroke-dasharray="6 4" />
+</g>
+<g data-step="1">
+<path class="flow" d="M80 90 H258" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-fp)" />
+<text class="label" x="170" y="82" text-anchor="middle">POST /v1/friend-links</text>
+</g>
+<g data-step="2">
+<path class="flow" d="M260 130 H438" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-fp)" />
+<text class="label" x="350" y="122" text-anchor="middle">insert link · 7 days</text>
+</g>
+<g data-step="3">
+<path class="flow dashed" d="M260 170 H82" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-fp)" />
+<text class="label" x="170" y="162" text-anchor="middle">{ code, url }</text>
+</g>
+<g data-step="4">
+<path class="flow dashed" d="M80 210 H798" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#open-fp)" />
+<text class="label" x="440" y="202" text-anchor="middle">/f/&lt;code&gt; through Ana's own chat app</text>
+</g>
+<g data-step="5">
+<path class="flow" d="M800 260 H262" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-fp)" />
+<text class="label" x="530" y="252" text-anchor="middle">GET /v1/friend-links/:code (signed in)</text>
+</g>
+<g data-step="6">
+<path class="flow dashed" d="M260 300 H798" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-fp)" />
+<text class="label" x="530" y="292" text-anchor="middle">{ fromChatName, own, alreadyFriends } or FRIEND_LINK_NOT_FOUND</text>
+</g>
+<g data-step="7">
+<path class="flow" d="M800 350 H262" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-fp)" />
+<text class="label" x="530" y="342" text-anchor="middle">POST …/accept (or …/decline { block? })</text>
+</g>
+<g data-step="8">
+<path class="flow" d="M260 390 H438" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-fp)" />
+<text class="label" x="350" y="382" text-anchor="middle">lock · delete link + friendship</text>
+</g>
+<g data-step="9">
+<path class="flow" d="M260 440 H618" stroke="#1d1d1f" fill="none" marker-end="url(#open-fp)" />
+<text class="label" x="440" y="432" text-anchor="middle">friend-added to [Ana] and to [Ben]</text>
+</g>
+<g data-step="10">
+<path class="flow" d="M620 480 H82" stroke="#1d1d1f" fill="none" marker-end="url(#open-fp)" />
+<path class="dashed" d="M620 480 H798" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#open-fp)" />
+<text class="label" x="350" y="472" text-anchor="middle">user-event to user:Ana and user:Ben</text>
+</g>
+</svg>
+        <figcaption>
+          Boxes across the top are the participants; dashed vertical lines are their lifelines. Solid
+          arrows with a filled head are calls; an open head is a message that does not wait for an
+          answer (a Redis publish, a socket emit, a link sent in another app); dashed arrows are
+          responses. Browser calls to the API pass through <code>web</code>'s <code>/v1</code>
+          forwarding, left out to keep the picture small. Time runs top to bottom.
+        </figcaption>
+        <ol class="steps">
+<li><b>Ana taps Add a friend</b>, beside the heading of her Friends screen. The API checks she is signed in, has normal Chat access (<code>CHAT_SUSPENDED</code>, checked first, so a paused Account is not asked for a name it cannot use), has a Chat name (<code>CHAT_NAME_REQUIRED</code>; the page then asks for one in spec 21's chat-name Sheet) and has made fewer than 20 links today (<code>RATE_LIMITED</code>). There is no search and no suggestion anywhere: this link is the only way to become Friends (ADR 0033 §1).</li>
+<li><b>The API stores the Friend link</b> in <code>friend_links</code> with an 8-character code from the Challenge link alphabet and a 7-day expiry.</li>
+<li><b>The API answers with the code, the URL <code>/f/&lt;code&gt;</code> and the expiry.</b> A "Your friend link" card appears at the top of Ana's Friends screen, with no dialog; the link also joins "Links waiting to be opened" at the end of the page, with Cancel.</li>
+<li><b>Ana sends the link through her own chat app</b>: Share opens the system share sheet on phones, Copy link shows "Link copied". The page at <code>/f/&lt;code&gt;</code> is the same HTML for everyone and its preview card ("A friend link on …") names nobody.</li>
+<li><b>Ben opens the link.</b> As a Guest he sees "A friend sent you a friend link" with no name, signs in through the existing sign-in Sheet and comes back to the same link. Signed in, his browser reads the link from the API (60 reads an hour).</li>
+<li><b>The API answers with Ana's Chat name</b> and whether the link is Ben's own or they are already Friends, or with <code>FRIEND_LINK_NOT_FOUND</code> when the link is unknown, used, cancelled, expired, or when either of them has blocked the other. The answer is the same in every one of those cases, so a link never reveals a block. The page puts the title in a sun band: "Ana wants to be friends", or "This link no longer works".</li>
+<li><b>Ben taps Accept</b> under the band. Decline deletes the link without telling Ana; "Decline and block", under those two, also blocks her through spec 22's block. Accepts, declines and removals share one limit of 30 an hour.</li>
+<li><b>In one transaction the API locks both Accounts, checks again for a block and for the 200-Friend limit</b> (<code>FRIEND_LIMIT_REACHED</code>, "Friends list full", the link kept), <b>deletes the link and creates the friendship</b>: one <code>friendships</code> row with the smaller Account ID first. Two accepts at once cannot both win.</li>
+<li><b>The API publishes two <code>friend-added</code> events</b> on the Redis channel <code>users:v1</code>, one to Ana naming Ben and one to Ben naming Ana, each with the other's Presence.</li>
+<li><b>Every <code>realtime</code> instance emits each event as <code>user-event</code> to the sockets it holds in <code>user:Ana</code> or <code>user:Ben</code></b>, with the <code>to</code> list removed. If Ana has her Friends screen open, Ben appears in the right Presence group without a reload, and a screen reader hears "Ben is now your friend".</li>
+        </ol>
+      </figure>
+
+      <h2>2. Ben's Presence reaches Ana, and Ben invites her into his room</h2>
+      <figure class="diagram" data-animated>
+<svg viewBox="0 0 900 560" role="img" aria-label="Sequence diagram: Ana's Friends screen gets a ticket without a room and connects to realtime, joining user:Ana; Ben in his room sends a presence heartbeat with the room code every 25 seconds; the API checks he is a member and writes presence:Ben in Redis for 60 seconds; the state changed, so it publishes presence-changed on users:v1 to Ben's friends; realtime emits it to user:Ana; Ben taps Invite beside Ana; the API checks the friendship (a block always ends it) and both Accounts' chat access, stores the invite in room-invites:Ana for 10 minutes and publishes room-invite to Ana; realtime emits it; Ana taps Join and opens the room's invite link, joining through the normal room join.">
+<defs>
+<marker id="arrow-fq" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor" /></marker>
+<marker id="open-fq" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10" fill="none" stroke="currentColor" stroke-width="1.5" /></marker>
+</defs>
+<g class="participants">
+<rect class="object" x="10" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+<text class="name" x="80" y="29" text-anchor="middle">Ana's browser</text>
+<text class="sub" x="80" y="45" text-anchor="middle">/friends</text>
+<rect class="object" x="190" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+<text class="name" x="260" y="29" text-anchor="middle">realtime</text>
+<text class="sub" x="260" y="45" text-anchor="middle">user:&lt;id&gt; rooms</text>
+<rect class="object" x="370" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+<text class="name" x="440" y="29" text-anchor="middle">Redis</text>
+<text class="sub" x="440" y="45" text-anchor="middle">presence · invites</text>
+<rect class="object" x="550" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+<text class="name" x="620" y="29" text-anchor="middle">api</text>
+<text class="sub" x="620" y="45" text-anchor="middle">friends · rooms</text>
+<rect class="object" x="730" y="10" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+<text class="name" x="800" y="29" text-anchor="middle">Ben's browser</text>
+<text class="sub" x="800" y="45" text-anchor="middle">/r/&lt;code&gt;</text>
+<line class="lane" x1="80" y1="54" x2="80" y2="550" stroke="#d6d3cb" stroke-dasharray="6 4" />
+<line class="lane" x1="260" y1="54" x2="260" y2="550" stroke="#d6d3cb" stroke-dasharray="6 4" />
+<line class="lane" x1="440" y1="54" x2="440" y2="550" stroke="#d6d3cb" stroke-dasharray="6 4" />
+<line class="lane" x1="620" y1="54" x2="620" y2="550" stroke="#d6d3cb" stroke-dasharray="6 4" />
+<line class="lane" x1="800" y1="54" x2="800" y2="550" stroke="#d6d3cb" stroke-dasharray="6 4" />
+</g>
+<g data-step="1">
+<path class="flow" d="M80 90 H258" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-fq)" />
+<text class="label" x="170" y="82" text-anchor="middle">connect, ticket (no room)</text>
+</g>
+<g data-step="2">
+<path class="flow" d="M800 140 H622" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-fq)" />
+<text class="label" x="710" y="132" text-anchor="middle">PUT /v1/me/presence · 25 s</text>
+</g>
+<g data-step="3">
+<path class="flow" d="M620 180 H442" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-fq)" />
+<text class="label" x="530" y="172" text-anchor="middle">SET presence:Ben · 60 s</text>
+</g>
+<g data-step="4">
+<path class="flow" d="M620 220 H442" stroke="#1d1d1f" fill="none" marker-end="url(#open-fq)" />
+<text class="label" x="530" y="212" text-anchor="middle">presence-changed to [Ana]</text>
+</g>
+<g data-step="5">
+<path class="flow" d="M440 260 H262" stroke="#1d1d1f" fill="none" marker-end="url(#open-fq)" />
+<text class="label" x="350" y="252" text-anchor="middle">users:v1</text>
+</g>
+<g data-step="6">
+<path class="flow" d="M260 300 H82" stroke="#1d1d1f" fill="none" marker-end="url(#open-fq)" />
+<text class="label" x="170" y="292" text-anchor="middle">user-event to user:Ana</text>
+</g>
+<g data-step="7">
+<path class="flow" d="M800 350 H622" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-fq)" />
+<text class="label" x="710" y="342" text-anchor="middle">POST …/invites</text>
+</g>
+<g data-step="8">
+<path class="flow" d="M620 390 H442" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-fq)" />
+<text class="label" x="530" y="382" text-anchor="middle">ZADD invite · 10 min</text>
+</g>
+<g data-step="9">
+<path class="flow" d="M620 430 H262" stroke="#1d1d1f" fill="none" marker-end="url(#open-fq)" />
+<text class="label" x="440" y="422" text-anchor="middle">room-invite to [Ana] via users:v1</text>
+</g>
+<g data-step="10">
+<path class="flow" d="M260 470 H82" stroke="#1d1d1f" fill="none" marker-end="url(#open-fq)" />
+<text class="label" x="170" y="462" text-anchor="middle">user-event to user:Ana</text>
+</g>
+<g data-step="11">
+<path class="flow" d="M80 520 H618" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-fq)" />
+<text class="label" x="350" y="512" text-anchor="middle">Join → /r/&lt;code&gt; · POST …/members</text>
+</g>
+</svg>
+        <figcaption>
+          The same notation as figure 1. Ben's socket and Ana's both live in <code>realtime</code>; only
+          Ana's matters here. The publish and the emit are drawn as two steps because they cross Redis
+          between the API and every <code>realtime</code> instance.
+        </figcaption>
+        <ol class="steps">
+<li><b>Ana's Friends screen connects to <code>realtime</code>.</b> It asks the API for a ticket without a room (<code>POST /v1/me/realtime-ticket</code>, 60 seconds, use once, ADR 0029 §2), and <code>realtime</code> joins the socket to <code>user:Ana</code>. Every socket, room sockets included, joins its Account's <code>user:&lt;id&gt;</code> room. The screen also renews Ana's own <code>online</code> Presence every 25 seconds while it is visible.</li>
+<li><b>Ben is in a Friend room.</b> His room panel sends <code>PUT /v1/me/presence { roomCode }</code> every 25 seconds, whether or not the tab is visible. Had he only opened a Game page, the Game page's existing Recently played call (<code>PUT /v1/library/history/:slug</code>) would have set "playing" for 10 minutes instead; the Game page gains no code (ADR 0033 §2).</li>
+<li><b>The API checks Ben is a Member of that open room and writes <code>presence:Ben</code></b> in Redis with <code>SET … EX … GET</code>: <code>in-room</code> with the room's Game, for 60 seconds, the old value coming back in the same command. A code he is not a Member of answers 204 and sets nothing. When Ben closes the tab the heartbeats stop and the key expires. Nothing goes to Postgres. With "Show my activity to friends" off, with rooms switched off, or for a Hidden Game, nothing is written at all.</li>
+<li><b>Because the state changed, the API publishes <code>presence-changed</code></b> with <code>to</code> = Ben's Friends. A plain renewal publishes nothing. The room's code is never in the event.</li>
+<li><b>Redis delivers it on <code>users:v1</code> to every <code>realtime</code> instance.</b></li>
+<li><b><code>realtime</code> emits it as <code>user-event</code> to the sockets in <code>user:Ana</code></b>, without the <code>to</code> list and to nobody not named in it. On Ana's screen Ben moves into the "Playing now" group with "In a room · <i>Game</i>", and a screen reader hears it politely. The Presence carries <code>until</code>, so her screen drops it if no renewal comes; it also refetches the list after any reconnect.</li>
+<li><b>Ben taps Invite beside Ana</b> in the "Your friends" tab of his room's invite Sheet (the "Send the link" tab opens first).</li>
+<li><b>The API checks and stores the Room invite.</b> Ben must be a Member of the open room with normal Chat access (30 invite attempts an hour). If Ana is not his Friend (a block either way always ends a friendship), Ana was removed from this room, is already in it, has lost Chat access, or already has an invite to this room from the last 10 minutes, the API answers 204 and stores nothing, so Ben learns nothing. Otherwise it adds the invite to <code>room-invites:Ana</code> for 10 minutes, keeping at most 20.</li>
+<li><b>The API publishes <code>room-invite</code> to Ana</b> on <code>users:v1</code>.</li>
+<li><b><code>realtime</code> emits it to <code>user:Ana</code></b>: a sun card "Ben invited you to play <i>Game</i>" with Join and Dismiss appears at the top of her Friends screen, or pinned above the chat if she is in another room, and is announced politely. It goes away at expiry. No push, no email, no badge, nothing on any other page.</li>
+<li><b>Ana taps Join</b>, a plain link to the room's Invite link. She joins through spec 21's normal join, with its cap of 8, removal and closed-room checks; joining drops the invite and publishes <code>room-invite-gone</code> to her other tabs. Dismiss does the same without joining.</li>
+        </ol>
+      </figure>
+
+      <h2>3. One Friend link, and the friendship it makes</h2>
+      <figure class="diagram" data-animated>
+<svg viewBox="0 70 900 250" role="img" aria-label="State machine of a Friend link: it starts Open; Accept leads to Friends; Decline, Cancel or a block either way leads to Gone; after 7 days it is Expired and the nightly job deletes it; Friends ends on Remove, Block or Account deletion.">
+<defs><marker id="arrow-fs" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor" /></marker></defs>
+<circle class="solid" cx="30" cy="120" r="8" fill="#1d1d1f" stroke="#1d1d1f" />
+<rect class="box" x="70" y="95" width="150" height="50" rx="14" fill="#fff" stroke="#1d1d1f" />
+<text class="name" x="145" y="117" text-anchor="middle">Open</text>
+<text class="sub" x="145" y="134" text-anchor="middle">friend_links row</text>
+<rect class="box" x="400" y="95" width="150" height="50" rx="14" fill="#fff" stroke="#1d1d1f" />
+<text class="name" x="475" y="117" text-anchor="middle">Friends</text>
+<text class="sub" x="475" y="134" text-anchor="middle">friendships row</text>
+<rect class="box" x="70" y="250" width="150" height="50" rx="14" fill="#fff" stroke="#1d1d1f" />
+<text class="name" x="145" y="272" text-anchor="middle">Expired</text>
+<text class="sub" x="145" y="289" text-anchor="middle">after 7 days</text>
+<rect class="box" x="400" y="250" width="150" height="50" rx="14" fill="#fff" stroke="#1d1d1f" />
+<text class="name" x="475" y="272" text-anchor="middle">Gone</text>
+<text class="sub" x="475" y="289" text-anchor="middle">row deleted</text>
+<circle class="flow" cx="820" cy="275" r="10" fill="none" stroke="#1d1d1f" />
+<circle class="solid" cx="820" cy="275" r="5" fill="#1d1d1f" stroke="#1d1d1f" />
+<g data-step="1">
+<path class="flow" d="M38 120 H68" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-fs)" />
+<text class="label" x="20" y="160" text-anchor="start">Add a friend</text>
+</g>
+<g data-step="2">
+<path class="flow" d="M220 120 H398" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-fs)" />
+<text class="label" x="309" y="112" text-anchor="middle">Accept / delete link</text>
+</g>
+<g data-step="3">
+<path class="flow" d="M200 145 L420 250" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-fs)" />
+<text class="label" x="320" y="185" text-anchor="start">Decline · Cancel · Block</text>
+</g>
+<g data-step="4">
+<path class="flow" d="M145 145 V248" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-fs)" />
+<text class="label" x="155" y="200" text-anchor="start">7 days pass</text>
+</g>
+<g data-step="5">
+<path class="flow" d="M220 275 H398" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-fs)" />
+<text class="label" x="309" y="267" text-anchor="middle">nightly chat-retention</text>
+</g>
+<g data-step="6">
+<path class="flow" d="M550 120 H820 V263" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-fs)" />
+<text class="label" x="685" y="112" text-anchor="middle">Remove · Block · Account deleted</text>
+</g>
+<g data-step="7">
+<path class="flow" d="M550 275 H808" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-fs)" />
+</g>
+</svg>
+        <figcaption>
+          State machine: rounded boxes are states, the filled circle is where a link starts, the ringed
+          circle is the end, and each arrow is a transition labelled <code>event / action</code>.
+        </figcaption>
+        <ol class="steps">
+<li><b>Add a friend makes an Open link.</b> It works for one person only.</li>
+<li><b>Accept turns it into a friendship.</b> The link row is deleted and the <code>friendships</code> row created in the same transaction, so a link can never make two friendships.</li>
+<li><b>Decline, "Decline and block" or Cancel delete the link.</b> The sender is not told about a Decline; the link simply stops being open. While either Account has blocked the other, the link answers as if it did not exist.</li>
+<li><b>After 7 days an unused link expires</b> and answers <code>FRIEND_LINK_NOT_FOUND</code>.</li>
+<li><b>The nightly <code>chat-retention</code> job deletes expired links</b> in batches; running it twice changes nothing.</li>
+<li><b>A friendship ends</b> when either Friend removes the other (Remove on the row), either blocks the other (Block on the row or in a room), or either deletes the Account. Each side gets <code>friend-removed</code> and the row leaves the list without a reload; a block also drops Room invites between the two. Remove and Block look the same to the other Account. Deleting an Account deletes its friendships, links, Presence and the invites sent to it, tells every former Friend at once and disconnects its sockets (<code>account-closed</code>). Losing Chat access does not end a friendship: the Account keeps its Friends but cannot make new ones or send or receive Room invites (ADR 0033 §5).</li>
+<li><b>Nothing is left behind:</b> deleted links, friendships, Presence keys and Room invites leave no history.</li>
+        </ol>
+      </figure>
+    </main>
+    <script src="assets/player.js"></script>
+  </body>
+</html>

@@ -49,5 +49,10 @@ export async function deleteOldChat(
     WHERE closed_at IS NULL AND COALESCE(last_message_at, created_at) < ${cutoff}
     RETURNING id::text`;
   await prisma.$executeRaw`DELETE FROM rooms WHERE closed_at < ${cutoff}`;
+  await inBatches(
+    () => prisma.$executeRaw`
+      DELETE FROM friend_links
+      WHERE id IN (SELECT id FROM friend_links WHERE expires_at <= ${now} LIMIT ${batchSize})`,
+  );
   return closed.map(({ id }) => id);
 }

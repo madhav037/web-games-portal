@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { prismaProvider } from '../../common/prisma.js';
 import { RateLimiter } from '../../common/rate-limiter.js';
 import { redisProvider } from '../../common/redis.js';
+import { FriendErasure } from '../friends/friend-erasure.js';
 import { RatingTotals } from '../ratings/rating-totals.js';
 import { RealtimeChannel } from '../rooms/realtime-channel.js';
 import { RoomDepartures } from '../rooms/room-departures.js';
@@ -19,6 +20,7 @@ import { UsersService } from './users.service.js';
     RatingTotals,
     RealtimeChannel,
     RoomDepartures,
+    FriendErasure,
     VoiceSeats,
     prismaProvider,
     redisProvider,

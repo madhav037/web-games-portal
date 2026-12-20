@@ -74,6 +74,17 @@ Switching Voice off again is `ROOM_VOICE=off` in the API: Join voice disappears 
 
 Switching off again is `FRIEND_ROOMS=off` in both; stored rooms, messages, chat reports, blocks and strikes stay, `chat-retention` keeps deleting them on time, and the admin Chat reports queue stays open for reports already made.
 
+#### Friends (spec 24, #198)
+
+Friends have no switch of their own: they ride on `FRIEND_ROOMS` (ADR 0033 §6), so once spec 24 is in `main`, item 10 above switches friends on together with rooms. So Friends 1 and 2 are done before item 10 when spec 24 is already in `main`. If rooms are switched on first, merging spec 24 into `main` switches friends on at once, so Friends 2 is answered before that merge and Friends 4 runs right after it.
+
+- [ ] **Friends 1.** **Friends list and online presence** (spec #198: tickets #199–#206 and the owner's design picks #220) is merged into `main`, with spec 22 (#182) already there, since friends rely on its blocks and Chat access.
+- [ ] **Friends 2.** The 21 provisional decisions on #198, the design picks and open calls in #199's done comment (the owner's picks of 2026-12-20 on #203 and #220 already answer the screens), and the build decisions in the done comments of #200–#205 and #220 are answered (keep or change), and ADR 0033's status is updated from the answers.
+- [ ] **Friends 3.** Nothing new to set in production: friends use the API's existing Redis, `realtime`'s existing `REALTIME_PUBLIC_URL` and `WEB_ORIGIN` (items 5–7), and the new `users:v1` channel needs no configuration. If Alloy scrapes the API (item 8), `wgp_friend_actions_total{action}` arrives with it; it has no alert.
+- [ ] **Friends 4.** After `FRIEND_ROOMS=on` (item 10), a smoke test in two browsers signed in as different Accounts: A makes a Friend link on `/friends` and B accepts it on `/f/<code>`; both list each other; B opens a room and A sees "In a room · <Game>" under "Playing now" without reloading; B invites A from the room's "Your friends" tab and A joins through the card; A removes B and A leaves B's list without a reload; B makes a new link and A accepts it, then A blocks B from the row, both lists empty, and B's next link reads "This link no longer works" for A.
+
+Switching friends off is switching rooms off. With `FRIEND_ROOMS=off` every friends endpoint answers 404 and `/friends` and `/f/` show the not-found page; stored friendships and open Friend links stay, `chat-retention` keeps deleting expired links, and Presence and Room invites expire from Redis within 10 minutes.
+
 ## Considered options
 
 - **`realtime` checks and saves messages** (the §13.1 sketch). Rejected: it puts business logic and Postgres writes in a fourth app, duplicates the rate limiter and error handling, and makes a Go move bigger.

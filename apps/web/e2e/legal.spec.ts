@@ -264,3 +264,19 @@ test('the age question carries no Terms line', async ({ page }) => {
   await expect(sheet.getByRole('heading', { name: 'What year were you born?' })).toBeVisible();
   await expect(sheet.getByRole('link', { name: /Terms/ })).toHaveCount(0);
 });
+
+test('the privacy policy says what Friends see as Presence, how briefly it is held and how to turn it off', async ({
+  page,
+}) => {
+  await page.goto('/privacy');
+
+  const presence = page.locator('section', {
+    has: page.getByRole('heading', { name: 'Presence: what your Friends see' }),
+  });
+  await expect(presence.getByText(/in a room \(with its game\), playing a game/)).toBeVisible();
+  await expect(presence.getByText(/never see a room's code/)).toBeVisible();
+  await expect(presence.getByText(/only in memory, for at most 10 minutes/)).toBeVisible();
+  await expect(presence.getByText(/never\s+stored in our database/)).toBeVisible();
+  await expect(presence.getByText(/Show my activity to friends/)).toBeVisible();
+  await expect(page.getByText('Presence: at most 10 minutes, in memory only.')).toBeVisible();
+});

@@ -6,19 +6,22 @@ import { RateLimiter } from '../../common/rate-limiter.js';
 import { redisProvider } from '../../common/redis.js';
 import { AuthModule } from '../auth/auth.module.js';
 import { CatalogModule } from '../catalog/catalog.module.js';
+import { PresenceModule } from '../friends/presence.module.js';
 import { ReportsModule } from '../reports/reports.module.js';
 import { UsersModule } from '../users/users.module.js';
 import { BlocksController } from './blocks.controller.js';
 import { IceServersProvider } from './ice-servers.js';
+import { RoomInvites } from './room-invites.js';
 import { RoomsController } from './rooms.controller.js';
 import { RoomsService } from './rooms.service.js';
 import { VoicePeers } from './voice-peers.js';
 
 @Module({
-  imports: [AuthModule, CatalogModule, ReportsModule, UsersModule],
+  imports: [AuthModule, CatalogModule, PresenceModule, ReportsModule, UsersModule],
   controllers: [RoomsController, BlocksController],
   providers: [
     RoomsService,
+    RoomInvites,
     VoicePeers,
     RateLimiter,
     prismaProvider,
@@ -29,5 +32,6 @@ import { VoicePeers } from './voice-peers.js';
       inject: [Env, Clock],
     },
   ],
+  exports: [RoomsService, VoicePeers],
 })
 export class RoomsModule {}

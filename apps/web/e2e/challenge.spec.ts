@@ -181,6 +181,9 @@ test.describe('sharing on desktop', () => {
     const picker = page.getByRole('dialog', { name: 'Pick your message' });
     await expect(picker.getByRole('button')).toHaveText(presetLines);
     await expect(picker.getByRole('button', { pressed: true })).toHaveText('Play this with me');
+    await picker.evaluate((opened) =>
+      Promise.all(opened.getAnimations().map((animation) => animation.finished)),
+    );
 
     await picker.getByRole('button', { name: 'Your turn next!' }).click();
     await expect(picker).toBeHidden();

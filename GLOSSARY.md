@@ -160,6 +160,24 @@ _Avoid_: Cookie consent (as a noun for the stored answer), opt-in flag
 The footer link that reopens the Consent choice so a Player can change it. Turning analytics off stops GA4 at once and removes its cookies.
 _Avoid_: Privacy settings, preferences
 
+### Friends
+
+**Friend**:
+An Account you are connected to after one of you sent a Friend link and the other accepted it. Friends see each other's Chat name and Presence and can invite each other into a Friend room. Either can remove the other, and a Block ends it. There is no way to find a Friend by search or suggestion.
+_Avoid_: Contact, follower, buddy, Member (that is someone in a room)
+
+**Friend link**:
+A link, `/f/<code>`, that one Account sends to one person to become Friends. It works once, lasts 7 days and can be cancelled. Unlike an Invite link it leads to no room, and unlike a Challenge link it needs an Account.
+_Avoid_: Friend request, friend code, Invite link, Challenge link
+
+**Presence**:
+What your Friends see about you right now: in a room playing a Game, playing a Game, online, or nothing. It lasts a minute after your last signal (ten after opening a Game page), is never stored and has no "last seen"; one setting turns it off.
+_Avoid_: Status, activity feed, last seen, online status
+
+**Room invite**:
+A Member of a Friend room asking one Friend to join it, shown to that Friend on the Friends screen or in the room they are in, for 10 minutes. Joining goes through the room's Invite link.
+_Avoid_: Invite link (that is the room's address), notification, ping
+
 ### Play with friends
 
 **Challenge link**:
@@ -195,7 +213,7 @@ Hiding one Member's messages, and silencing their Voice, for yourself only, kept
 _Avoid_: Block (that hides messages both ways, in every room), Mic off (that stops your own microphone), ignore, silence
 
 **Block**:
-Stopping messages between your Account and another Account in every Friend room, both ways: neither sees the other's messages, and the two never hear each other in Voice, from then on. The blocked Account is not told, and either can still join a room. Undone from the member list or the account page.
+Stopping messages between your Account and another Account in every Friend room, both ways: neither sees the other's messages, and the two never hear each other in Voice, from then on. A Block also ends a friendship between the two, stops a Friend link working between them and drops any Room invite between them; it can be made from a room, from a Friend's row on the Friends screen, or by declining a Friend link. The blocked Account is not told and sees the same as a removal, and either can still join a room. Undone from the member list or the account page; undoing it does not bring the friendship back.
 _Avoid_: Mute (that hides one Member for you, in one room, in this browser), ban, ignore
 
 **Chat report**:
@@ -207,7 +225,7 @@ An Admin's decision that a Chat report was right. It hides the reported messages
 _Avoid_: Warning, point, ban
 
 **Chat access**:
-Whether an Account may create, join, chat and talk in Voice in Friend rooms: normal, paused until a set time, or removed until an Admin restores it. Losing it never stops the Account playing Games.
+Whether an Account may create, join, chat and talk in Voice in Friend rooms, make or accept a Friend link, and send or receive a Room invite: normal, paused until a set time, or removed until an Admin restores it. Losing it never stops the Account playing Games, and it keeps its Friends, can remove or block them, and still shows its Presence.
 _Avoid_: Chat ban, mute, suspension (in UI copy say "chat is paused")
 
 **Voice**:

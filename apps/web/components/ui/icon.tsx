@@ -22,6 +22,7 @@ import {
   ThumbsDown,
   ThumbsUp,
   Trash2,
+  UserMinus,
   Users,
   X,
 } from 'lucide-react';
@@ -53,6 +54,7 @@ const glyphs = {
   phone: Smartphone,
   star: Star,
   friends: Users,
+  unfriend: UserMinus,
 };
 
 export type IconName = keyof typeof glyphs;

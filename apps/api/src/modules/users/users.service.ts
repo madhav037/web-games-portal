@@ -1,7 +1,9 @@
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@wgp/db';
 import { Clock } from '../../common/clock.js';
+import { FriendErasure } from '../friends/friend-erasure.js';
 import { RatingTotals } from '../ratings/rating-totals.js';
+import { RealtimeChannel } from '../rooms/realtime-channel.js';
 import { RoomDepartures } from '../rooms/room-departures.js';
 
 export interface GoogleAccount {
@@ -19,6 +21,8 @@ export class UsersService implements OnModuleDestroy {
     private readonly clock: Clock,
     private readonly ratingTotals: RatingTotals,
     private readonly roomDepartures: RoomDepartures,
+    private readonly friendErasure: FriendErasure,
+    private readonly realtime: RealtimeChannel,
   ) {}
 
   async exists(email: string): Promise<boolean> {
@@ -41,6 +45,18 @@ export class UsersService implements OnModuleDestroy {
       select: { id: true, chatName: true },
     });
     return new Map(users.flatMap(({ id, chatName }) => (chatName ? [[id, chatName]] : [])));
+  }
+
+  async showsPresence(id: string): Promise<boolean> {
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      select: { showPresence: true },
+    });
+    return user?.showPresence ?? false;
+  }
+
+  async setShowPresence(id: string, showPresence: boolean): Promise<void> {
+    await this.prisma.user.update({ where: { id }, data: { showPresence } });
   }
 
   async setChatName(id: string, chatName: string): Promise<void> {
@@ -115,6 +131,7 @@ export class UsersService implements OnModuleDestroy {
       select: { gameId: true },
     });
     await this.roomDepartures.leaveAll(id);
+    await this.friendErasure.erase(id);
     const now = this.clock.now();
     await this.prisma.$transaction([
       this.prisma.userBlock.deleteMany({ where: { OR: [{ userId: id }, { blockedUserId: id }] } }),
@@ -151,6 +168,7 @@ export class UsersService implements OnModuleDestroy {
       }),
     ]);
     await this.ratingTotals.forget(rated.map(({ gameId }) => gameId));
+    await this.realtime.publishToUsers({ v: 1, type: 'account-closed', to: [id] });
   }
 
   async onModuleDestroy(): Promise<void> {

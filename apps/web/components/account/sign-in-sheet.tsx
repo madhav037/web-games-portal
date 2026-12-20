@@ -13,7 +13,7 @@ import { AgeQuestion, ageQuestion, NoAccountYet } from './age-question';
 import { EmailLinkForm } from './email-link-form';
 import { FannedArt, type FanGame } from './fanned-art';
 
-export type SignInReason = 'heart' | 'room';
+export type SignInReason = 'heart' | 'room' | 'friends';
 
 type Step =
   { name: 'age' } | { name: 'refused' } | { name: 'email' } | { name: 'sent'; email: string };
@@ -41,6 +41,10 @@ const reasons: Record<SignInReason, { title: string; line: string }> = {
   room: {
     title: 'Sign in to play with friends',
     line: "Rooms and their chat need an account. Friends see your chat name, never your email. It's free, with no password.",
+  },
+  friends: {
+    title: 'Sign in to add friends',
+    line: "Friends need an account. Friends see your chat name, never your email. It's free, with no password.",
   },
 };
 

@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { type Browser, expect, type Page, test, type TestInfo } from '@playwright/test';
+import { friendsMarker } from '../components/friends/friends-marker';
 import { roomPanelMarker } from '../components/rooms/room-panel-marker';
 import { voiceMarker } from '../components/rooms/voice/voice-marker';
 import { reportViewMarker } from '../components/rooms/report-view-marker';
@@ -235,7 +236,9 @@ test('when the owner deletes their Account, the friend sees them leave and becom
   await page.goto('/account');
   await page.getByRole('button', { name: 'Delete my account' }).click();
   const confirm = page.getByRole('group', { name: 'Delete your account?' });
-  await expect(confirm.getByText('Your chat name, chat messages and blocks')).toBeVisible();
+  await expect(
+    confirm.getByText('Your Friends, chat name, chat messages and blocks'),
+  ).toBeVisible();
   await confirm.getByRole('button', { name: 'Delete my account' }).click();
   await expect(page.getByRole('heading', { name: 'Your account is deleted' })).toBeVisible();
 
@@ -389,7 +392,9 @@ async function firstLoadScripts(page: Page, path: string): Promise<string[]> {
 }
 
 for (const path of ['/', '/game/golf-orbit']) {
-  test(`${path} loads no room chat or voice code and opens no WebSocket`, async ({ page }) => {
+  test(`${path} loads no room chat, voice or friends code and opens no WebSocket`, async ({
+    page,
+  }) => {
     const sockets: string[] = [];
     page.on('websocket', (socket) => sockets.push(socket.url()));
 
@@ -400,6 +405,7 @@ for (const path of ['/', '/game/golf-orbit']) {
       expect(script).not.toContain(roomPanelMarker);
       expect(script).not.toContain(voiceMarker);
       expect(script).not.toContain(reportViewMarker);
+      expect(script).not.toContain(friendsMarker);
       expect(script).not.toContain('engine.io');
     }
     expect(sockets).toEqual([]);

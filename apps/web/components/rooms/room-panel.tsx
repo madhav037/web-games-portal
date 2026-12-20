@@ -13,15 +13,7 @@ import {
   Mic,
   Users,
 } from 'lucide-react';
-import {
-  type FormEvent,
-  type KeyboardEvent,
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useState,
-} from 'react';
+import { type KeyboardEvent, useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { forgetSignedIn } from '../../lib/account';
 import { rememberAfterSignIn } from '../../lib/after-sign-in';
 import { suspendedAccess } from '../../lib/chat-access';
@@ -32,11 +24,15 @@ import { roomsApi } from '../../lib/rooms-api';
 import { deviceStorage } from '../../lib/device-list';
 import { roomPath } from '../../lib/room-path';
 import { useDeviceList } from '../../lib/use-device-list';
+import { useRenewedPresence } from '../../lib/use-renewed-presence';
+import { useRoomInvites } from '../../lib/use-room-invites';
 import { useSignedIn } from '../../lib/use-signed-in';
 import { useSignInSheet } from '../account/use-sign-in-sheet';
+import { RoomInviteCards } from '../friends/room-invite-card';
 import { Button } from '../ui/button';
-import { Field, fieldClassName } from '../ui/field';
+import { InlineConfirm } from '../ui/inline-confirm';
 import { ChatAccessNotice, chatAccessTitle } from './chat-access-notice';
+import { ChatNameForm } from './chat-name-form';
 import { ChatSurface, useChatSurface } from './chat-surface';
 import { InviteSheet } from './invite-sheet';
 import { OpeningRoom, PanelFrame } from './panel-frame';
@@ -179,7 +175,12 @@ export function RoomPanel({ code, gameSlug }: { code: string; gameSlug: string }
           onDeparted={(how) => void depart(how)}
         />
       </ChatSurface>
-      <InviteSheet code={code} />
+      <InviteSheet
+        code={code}
+        memberIds={
+          view.name === 'room' ? view.room.members.map((member) => member.memberId) : undefined
+        }
+      />
     </>
   );
 }
@@ -201,7 +202,7 @@ function RoomView({
 }) {
   if (view.name === 'loading') return <OpeningRoom marker={roomPanelMarker} />;
   if (view.name === 'guest') return <GuestCard code={code} />;
-  if (view.name === 'chat-name') return <ChatNameForm onSaved={onEnter} />;
+  if (view.name === 'chat-name') return <RoomChatName onSaved={onEnter} />;
   if (view.name === 'suspended') {
     return (
       <PanelFrame title={chatAccessTitle(view.access)} marker={roomPanelMarker}>
@@ -266,60 +267,14 @@ function GuestCard({ code }: { code: string }) {
   );
 }
 
-function ChatNameForm({ onSaved }: { onSaved: () => void }) {
-  const id = useId();
-  const [saving, setSaving] = useState(false);
-  const [failure, setFailure] = useState<string>();
-
-  const save = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const chatName = String(new FormData(event.currentTarget).get('chatName')).trim();
-    setSaving(true);
-    setFailure(undefined);
-    try {
-      await roomsApi().setChatName(chatName);
-      onSaved();
-    } catch (error) {
-      setSaving(false);
-      setFailure(
-        error instanceof ApiError && error.code === 'VALIDATION_FAILED'
-          ? 'Use 2 to 20 letters, numbers, spaces, - or _.'
-          : "Couldn't save the name, try again.",
-      );
-    }
-  };
-
+function RoomChatName({ onSaved }: { onSaved: () => void }) {
   return (
     <PanelFrame title="Pick a chat name" marker={roomPanelMarker}>
-      <p className="text-soft">
-        Friends in this room see this name, never your email. You can change it later.
-      </p>
-      <form onSubmit={save} className="grid gap-3.5">
-        {failure ? (
-          <p role="alert" className="text-sm font-bold">
-            {failure}
-          </p>
-        ) : null}
-        <Field id={id} label="Chat name">
-          <input
-            id={id}
-            name="chatName"
-            required
-            minLength={2}
-            maxLength={20}
-            pattern="[A-Za-z0-9_\-][A-Za-z0-9 _\-]*[A-Za-z0-9_\-]"
-            autoComplete="nickname"
-            aria-describedby={`${id}-hint`}
-            className={fieldClassName}
-          />
-        </Field>
-        <p id={`${id}-hint`} className="text-sm text-soft">
-          2 to 20 letters, numbers, spaces, - or _
-        </p>
-        <Button variant="ink" size="sm" type="submit" disabled={saving}>
-          Join the chat
-        </Button>
-      </form>
+      <ChatNameForm
+        hint="Friends in this room see this name, never your email. You can change it later."
+        submitLabel="Join the chat"
+        onSaved={onSaved}
+      />
     </PanelFrame>
   );
 }
@@ -338,6 +293,17 @@ function Room({
   const [tab, setTab] = useState<RoomTab>('chat');
   const [link] = useState(roomLink);
   const [reporting, setReporting] = useState<ReportTarget>();
+  useRenewedPresence({ roomCode: code });
+  const roomInvites = useRoomInvites(code);
+  const chatSurface = useChatSurface();
+  const announce = chatSurface?.announce;
+  useEffect(() => {
+    if (roomInvites.announcement) announce?.(roomInvites.announcement);
+  }, [roomInvites.announcement, announce]);
+  const account = useMemo(
+    () => ({ onConnect: roomInvites.refetch, onEvent: roomInvites.apply }),
+    [roomInvites.refetch, roomInvites.apply],
+  );
   const muted = mutedIn(useDeviceList(roomMutes) ?? [], code);
   const blocked = useMemo(
     () => new Set(room.members.filter((member) => member.blocked).map((member) => member.memberId)),
@@ -346,7 +312,7 @@ function Room({
   const hidden = useMemo(() => new Set([...muted, ...blocked]), [muted, blocked]);
   const tabsId = useId();
   const me = room.members.find((member) => member.you)?.memberId;
-  const openChat = useChatSurface()?.openChat;
+  const openChat = chatSurface?.openChat;
 
   const setBlock = async (memberId: string, block: boolean) => {
     try {
@@ -435,7 +401,9 @@ function Room({
           hidden={tab !== 'chat' || reporting !== undefined}
           className="grid gap-3.5"
         >
+          <RoomInviteCards invites={roomInvites.invites} onDismiss={roomInvites.dismiss} />
           <RoomChat
+            account={account}
             code={code}
             me={me}
             muted={hidden}
@@ -683,29 +651,16 @@ function MemberList({
               </div>
             ) : null}
             {confirming === member.memberId ? (
-              <div
-                role="group"
-                aria-label={`Remove ${member.chatName}`}
-                className="grid gap-2 rounded-md bg-skeleton p-3 text-sm font-bold"
+              <InlineConfirm
+                label={`Remove ${member.chatName}`}
+                confirmLabel={`Remove ${member.chatName}`}
+                busy={busy}
+                onConfirm={() => void remove(member.memberId)}
+                onCancel={() => setConfirming(undefined)}
               >
-                <p>
-                  Remove {member.chatName} from this room? They can&apos;t come back through this
-                  link.
-                </p>
-                <span className="flex flex-wrap gap-2">
-                  <Button
-                    variant="ink"
-                    size="sm"
-                    disabled={busy}
-                    onClick={() => void remove(member.memberId)}
-                  >
-                    Remove {member.chatName}
-                  </Button>
-                  <Button variant="outline" size="sm" onClick={() => setConfirming(undefined)}>
-                    Cancel
-                  </Button>
-                </span>
-              </div>
+                Remove {member.chatName} from this room? They can&apos;t come back through this
+                link.
+              </InlineConfirm>
             ) : null}
           </li>
         ))}

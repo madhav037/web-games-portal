@@ -39,12 +39,15 @@ import {
   ChatMessageResponse,
   CreateRoomBody,
   type CreatedRoomDto,
+  InviteFriendBody,
   CreatedRoomResponse,
   ListChatMessagesQuery,
   type RealtimeTicketDto,
   RealtimeTicketResponse,
   type RoomDto,
   RoomMemberParams,
+  type RoomInviteDto,
+  RoomInviteList,
   RoomResponse,
   type RoomStatusDto,
   RoomStatusResponse,
@@ -264,6 +267,55 @@ export class RoomsController {
   ): Promise<RealtimeTicketDto> {
     const { userId } = await signedInAccount(this.sessions, request, response);
     return this.rooms.ticket(userId, code);
+  }
+
+  @Post('rooms/:code/invites')
+  @HttpCode(204)
+  @Header('Cache-Control', 'private, no-store')
+  @ApiNoContentResponse({
+    description:
+      'Invites a Friend for 10 minutes; answers the same and delivers nothing to a non-Friend, a removed or current Member, a Friend without Chat access, or the same Friend again within 10 minutes',
+  })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
+  @ApiUnauthorizedResponse(notSignedIn)
+  @ApiForbiddenResponse(notMemberOrSuspended)
+  @ApiNotFoundResponse(roomNotFound)
+  @ApiGoneResponse({ description: 'ROOM_CLOSED', type: ErrorResponse })
+  @ApiTooManyRequestsResponse(rateLimited('30 invites an hour'))
+  async invite(
+    @Param('code') code: string,
+    @Body() { friendId }: InviteFriendBody,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<void> {
+    const { userId } = await signedInAccount(this.sessions, request, response);
+    await this.rooms.invite(userId, code, friendId);
+  }
+
+  @Get('me/room-invites')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOkResponse({ description: "The signed-in Account's open Room invites", type: RoomInviteList })
+  @ApiUnauthorizedResponse(notSignedIn)
+  async invites(
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<RoomInviteDto[]> {
+    const { userId } = await signedInAccount(this.sessions, request, response);
+    return this.rooms.invites(userId);
+  }
+
+  @Delete('me/room-invites/:code')
+  @HttpCode(204)
+  @Header('Cache-Control', 'private, no-store')
+  @ApiNoContentResponse({ description: 'The Room invite is gone; an unknown one changes nothing' })
+  @ApiUnauthorizedResponse(notSignedIn)
+  async dismissInvite(
+    @Param('code') code: string,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<void> {
+    const { userId } = await signedInAccount(this.sessions, request, response);
+    await this.rooms.dismissInvite(userId, code);
   }
 
   @Post('rooms/:code/voice')

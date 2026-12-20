@@ -1,6 +1,5 @@
 import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { PrismaClient } from '@wgp/db';
-import { randomBytes } from 'node:crypto';
 import { Clock } from '../../common/clock.js';
 import { Counter, metricNames, Registry } from '@wgp/observability';
 import { Env } from '../../common/env.js';
@@ -17,6 +16,7 @@ import { IceServersProvider } from './ice-servers.js';
 import { checkMessage, isSafeChatName } from './message-safety.js';
 import { RealtimeChannel } from './realtime-channel.js';
 import { activeMember, RoomDepartures } from './room-departures.js';
+import { RoomInvites } from './room-invites.js';
 import { VoicePeers } from './voice-peers.js';
 import { seatSeconds, VoiceSeats } from './voice-seats.js';
 import type {
@@ -26,6 +26,7 @@ import type {
   ListChatMessagesQuery,
   RealtimeTicketDto,
   RoomDto,
+  RoomInviteDto,
   RoomStatusDto,
   VoiceSeatDto,
 } from './room.dto.js';
@@ -39,7 +40,8 @@ const reportLimit: RateLimit = { name: 'chat-report', max: 10, windowSeconds: 36
 const voiceJoinLimit: RateLimit = { name: 'voice-join', max: 20, windowSeconds: 3600 };
 const evidenceLength = 20;
 
-type RoomAction = 'create' | 'join' | 'message' | 'leave' | 'remove' | 'voice-join' | 'voice-leave';
+type RoomAction =
+  'create' | 'join' | 'message' | 'leave' | 'remove' | 'invite' | 'voice-join' | 'voice-leave';
 
 const roomNotFound = () => new AppError('ROOM_NOT_FOUND', 'Room not found');
 const roomClosed = () => new AppError('ROOM_CLOSED', 'This room has closed');
@@ -63,6 +65,7 @@ export class RoomsService implements OnModuleDestroy {
     private readonly blocks: UserBlocks,
     private readonly iceServers: IceServersProvider,
     private readonly chatAccess: ChatAccessService,
+    private readonly roomInvites: RoomInvites,
     private readonly voicePeers: VoicePeers,
     registry: Registry,
   ) {
@@ -178,6 +181,7 @@ export class RoomsService implements OnModuleDestroy {
         memberId: userId,
       });
     }
+    await this.roomInvites.drop(userId, room);
     return this.status(userId, room.code);
   }
 
@@ -351,9 +355,34 @@ export class RoomsService implements OnModuleDestroy {
   async ticket(userId: string, typedCode: string): Promise<RealtimeTicketDto> {
     await this.chatAccess.ensureChatAllowed(userId);
     const room = await this.openMemberRoom(userId, typedCode);
-    const ticket = randomBytes(32).toString('base64url');
-    await this.realtime.storeTicket(ticket, { roomId: room.id, userId });
+    const ticket = await this.realtime.issueTicket({ roomId: room.id, userId });
     return { ticket, url: this.env.REALTIME_PUBLIC_URL };
+  }
+
+  async invite(userId: string, typedCode: string, friendId: string): Promise<void> {
+    await this.chatAccess.ensureChatAllowed(userId);
+    const room = await this.openMemberRoom(userId, typedCode);
+    if (await this.roomInvites.send(userId, room, friendId)) {
+      this.logAction(userId, room.id, 'invite');
+    }
+  }
+
+  invites(userId: string): Promise<RoomInviteDto[]> {
+    return this.roomInvites.list(userId);
+  }
+
+  dismissInvite(userId: string, typedCode: string): Promise<void> {
+    return this.roomInvites.dismiss(userId, typedCode);
+  }
+
+  async memberGameId(userId: string, typedCode: string): Promise<string | null> {
+    const code = normaliseShortCode(typedCode);
+    if (!code) return null;
+    const member = await this.prisma.roomMember.findFirst({
+      where: { userId, ...activeMember, room: { code, closedAt: null } },
+      select: { room: { select: { gameId: true } } },
+    });
+    return member?.room.gameId ?? null;
   }
 
   async joinVoice(userId: string, typedCode: string): Promise<VoiceSeatDto> {
