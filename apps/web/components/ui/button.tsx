@@ -77,7 +77,7 @@ export function buttonClassName({
   segment,
 }: ButtonLook): string {
   return [
-    'inline-flex items-center justify-center gap-2 rounded-full font-bold motion-press motion-safe:hover:-translate-y-0.5',
+    'inline-flex items-center justify-center gap-2 rounded-full font-bold motion-press motion-safe:hover:-translate-y-0.5 disabled:opacity-45',
     variants[variant],
     variant === 'ink' || variant === 'sun' || variant === 'sun-flat' || variant === 'outline'
       ? sizes[size]

@@ -16,7 +16,7 @@ export function RoomInviteCards({
       {invites.map((invite) => (
         <li
           key={invite.roomCode}
-          className="grid gap-2.5 rounded-lg border-line border-on-brand p-4 sun-surface"
+          className="grid grid-cols-1 gap-2.5 rounded-lg border-line border-on-brand p-4 wrap-anywhere sun-surface"
         >
           <p className="font-display text-lg leading-tight font-bold">{inviteLine(invite)}</p>
           <p className="text-sm">

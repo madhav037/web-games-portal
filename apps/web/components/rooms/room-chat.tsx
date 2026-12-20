@@ -2,10 +2,11 @@
 
 import { ApiError } from '@wgp/api-contract/api-error';
 import type { ChatMessage } from '@wgp/api-contract/room-chat';
-import { Flag, SendHorizontal } from 'lucide-react';
-import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
+import { ArrowDown, Flag, SendHorizontal } from 'lucide-react';
+import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { arrivedFromOthers, mergeMessages, messagesSince } from '../../lib/chat-messages';
 import { roomChatApi } from '../../lib/room-chat-api';
+import { useOnline } from '../../lib/use-online';
 import type { UserEvent } from '../../lib/friend-presence';
 import type { RoomLink } from '../../lib/room-link';
 import { openRoomSocket, type RoomSocket } from '../../lib/room-socket';
@@ -13,6 +14,8 @@ import { Button } from '../ui/button';
 import { fieldClassName } from '../ui/field';
 import { bubbleClassName, ChatNotice } from './chat-parts';
 import { useChatSurface } from './chat-surface';
+
+const nearNewestPx = 48;
 
 export type Departure = 'member-left' | 'member-removed';
 
@@ -26,6 +29,7 @@ export function RoomChat({
   me,
   muted,
   link,
+  note,
   onMembersChanged,
   onDeparted,
   onReport,
@@ -35,6 +39,7 @@ export function RoomChat({
   me: string | undefined;
   link: RoomLink;
   muted: ReadonlySet<string>;
+  note: string | undefined;
   onMembersChanged: () => void;
   onDeparted: (how: Departure) => void;
   onReport: (message: ChatMessage) => void;
@@ -46,11 +51,20 @@ export function RoomChat({
   const newest = useRef<string>(undefined);
   const handlers = useRef({ me, onMembersChanged, onDeparted, account });
   const log = useRef<HTMLDivElement>(null);
+  const online = useOnline();
+  const following = useRef(true);
+  const [behind, setBehind] = useState(false);
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const countingArrivals = useRef(false);
   const noteArrived = useChatSurface()?.noteArrived;
   const shown = messages.filter((message) => !muted.has(message.memberId));
   const mutedNow = useRef(muted);
+
+  const toNewest = useCallback(() => {
+    following.current = true;
+    setBehind(false);
+    log.current?.scrollTo({ top: log.current.scrollHeight });
+  }, []);
 
   useEffect(() => {
     handlers.current = { me, onMembersChanged, onDeparted, account };
@@ -69,17 +83,22 @@ export function RoomChat({
       );
     }
     countingArrivals.current = historyLoaded;
-    newest.current = messages.at(-1)?.id;
-    log.current?.scrollTo({ top: log.current.scrollHeight });
-  }, [messages, historyLoaded, me, noteArrived]);
+    const arrived = messages.at(-1);
+    const isNew = arrived !== undefined && arrived.id !== newest.current;
+    newest.current = arrived?.id;
+    if (following.current || (isNew && arrived.memberId === me)) toNewest();
+    else if (isNew && !mutedNow.current.has(arrived.memberId)) setBehind(true);
+  }, [messages, historyLoaded, me, noteArrived, toNewest]);
 
   useEffect(() => {
     const list = log.current;
     if (!list) return;
-    const resized = new ResizeObserver(() => list.scrollTo({ top: list.scrollHeight }));
+    const resized = new ResizeObserver(() => {
+      if (following.current) toNewest();
+    });
     resized.observe(list);
     return () => resized.disconnect();
-  }, []);
+  }, [toNewest]);
 
   useEffect(() => {
     const api = roomChatApi();
@@ -141,9 +160,13 @@ export function RoomChat({
 
   return (
     <>
-      {reconnecting ? (
-        <p role="status" className="rounded-md bg-skeleton px-4 py-2 text-sm font-bold">
-          Reconnecting…
+      {!online || reconnecting || note ? (
+        <p role="status" className="flex-none rounded-md bg-skeleton px-4 py-2 text-sm font-bold">
+          {!online
+            ? "You're offline. New messages show up when you're back."
+            : reconnecting
+              ? 'Reconnecting…'
+              : note}
         </p>
       ) : null}
       <div
@@ -151,6 +174,10 @@ export function RoomChat({
         role="log"
         aria-live="off"
         aria-label="Messages"
+        onScroll={({ currentTarget: { scrollHeight, scrollTop, clientHeight } }) => {
+          following.current = scrollHeight - scrollTop - clientHeight < nearNewestPx;
+          if (following.current) setBehind(false);
+        }}
         className="flex max-h-96 min-h-40 flex-col gap-2.5 overflow-y-auto overscroll-contain in-data-sheet:max-h-none in-data-sheet:min-h-0 in-data-sheet:flex-1 in-data-sheet:*:first:mt-auto"
       >
         {shown.length === 0 ? (
@@ -172,6 +199,14 @@ export function RoomChat({
           ))
         )}
       </div>
+      {behind ? (
+        <span className="-mt-1 flex-none justify-self-center in-data-sheet:self-center">
+          <Button variant="outline" size="sm" onClick={toNewest}>
+            <ArrowDown size={18} strokeWidth={2.5} aria-hidden="true" />
+            New messages
+          </Button>
+        </span>
+      ) : null}
       <Composer
         code={code}
         onSent={(message) => setMessages((held) => mergeMessages(held, [message]))}
@@ -244,6 +279,8 @@ const refusals: Record<string, string> = {
 };
 const slowDown = 'Slow down a little. You can send again in a few seconds.';
 const messageWindowMs = 10_000;
+const longestMessage = 500;
+const countFrom = 450;
 
 type Notice = { tone: 'refused' | 'slow'; text: string };
 
@@ -282,10 +319,11 @@ function Composer({ code, onSent }: { code: string; onSent: (message: ChatMessag
     event.preventDefault();
     setSending(true);
     setNotice(undefined);
+    setDraft('');
     try {
       onSent(await roomChatApi().sendMessage(code, draft.trim()));
-      setDraft('');
     } catch (error) {
+      setDraft((typed) => (typed ? `${draft} ${typed}`.slice(0, longestMessage) : draft));
       setNotice(noticeFor(error));
     } finally {
       setSending(false);
@@ -304,7 +342,7 @@ function Composer({ code, onSent }: { code: string; onSent: (message: ChatMessag
           id={id}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
-          maxLength={500}
+          maxLength={longestMessage}
           autoComplete="off"
           placeholder="Message"
           className={`${fieldClassName} min-w-0 flex-1`}
@@ -319,6 +357,13 @@ function Composer({ code, onSent }: { code: string; onSent: (message: ChatMessag
           <SendHorizontal size={20} strokeWidth={2.5} aria-hidden="true" />
         </Button>
       </form>
+      {draft.length >= countFrom ? (
+        <p role="status" className="text-sm font-bold text-soft">
+          {draft.length >= longestMessage
+            ? `That is the longest a message can be: ${longestMessage} letters.`
+            : `${draft.length} of ${longestMessage} letters`}
+        </p>
+      ) : null}
       {notice ? <ChatNotice tone={notice.tone}>{notice.text}</ChatNotice> : null}
     </div>
   );

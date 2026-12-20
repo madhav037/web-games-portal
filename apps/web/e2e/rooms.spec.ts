@@ -47,7 +47,7 @@ test('two Accounts: one makes a room, the other joins from the link, and both se
   const code = await makeRoom(page, request);
   await pickChatName(page, 'Mia');
   await showMembers(page);
-  await expect(panel(page).getByRole('listitem')).toHaveText([/^Mia\s*You\s*Owner$/]);
+  await expect(panel(page).getByRole('listitem')).toHaveText([/^Mia\s*You\s*Owner\s*Change name$/]);
   await expect(panel(page)).toContainText('1 of 8 in this room');
 
   const friend = await friendPage(browser, testInfo);
@@ -60,7 +60,7 @@ test('two Accounts: one makes a room, the other joins from the link, and both se
   await showMembers(friend);
   await expect(panel(friend).getByRole('listitem')).toHaveText([
     /^Mia\s*Owner\s*Mute\s*Mia: hide messages and voice$/,
-    /^Leo\s*You$/,
+    /^Leo\s*You\s*Change name$/,
   ]);
   await expect(roomTab(friend, 'Friends')).toHaveAccessibleName('Friends 2');
   await memberMenu(friend, 'Mia');
@@ -73,7 +73,7 @@ test('two Accounts: one makes a room, the other joins from the link, and both se
   await page.reload();
   await showMembers(page);
   await expect(panel(page).getByRole('listitem')).toHaveText([
-    /^Mia\s*You\s*Owner$/,
+    /^Mia\s*You\s*Owner\s*Change name$/,
     /^Leo\s*Mute\s*Leo: hide messages and voice\s*Remove$/,
   ]);
 
@@ -210,7 +210,7 @@ test('the owner removes the friend, whose panel shows the removed state at once 
   await expect(removedCard(friend)).toBeVisible();
   await expect(friend.getByLabel('Message your friends')).toHaveCount(0);
   await expect(panel(page)).toContainText('1 of 8 in this room');
-  await expect(panel(page).getByRole('listitem')).toHaveText([/^Mia\s*You\s*Owner$/]);
+  await expect(panel(page).getByRole('listitem')).toHaveText([/^Mia\s*You\s*Owner\s*Change name$/]);
   const sent = await friend.request.post(`/v1/rooms/${code}/messages`, {
     data: { body: 'let me back in' },
     headers: { origin: new URL(friend.url()).origin },
@@ -246,7 +246,9 @@ test('when the owner deletes their Account, the friend sees them leave and becom
   await confirm.getByRole('button', { name: 'Delete my account' }).click();
   await expect(page.getByRole('heading', { name: 'Your account is deleted' })).toBeVisible();
 
-  await expect(panel(friend).getByRole('listitem')).toHaveText([/^Leo\s*You\s*Owner$/]);
+  await expect(panel(friend).getByRole('listitem')).toHaveText([
+    /^Leo\s*You\s*Owner\s*Change name$/,
+  ]);
   await expect(panel(friend)).toContainText('1 of 8 in this room');
   await friend.reload();
   await showMembers(friend, false);
@@ -403,7 +405,7 @@ test('an unknown room code shows the Game not-found page with a 404 status', asy
   const response = await page.goto('/r/zzzz2345');
 
   expect(response?.status()).toBe(404);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('This game has left the arcade');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('No room here');
 });
 
 async function firstLoadScripts(page: Page, path: string): Promise<string[]> {
@@ -924,7 +926,7 @@ test('an admin hides a message and gives a strike: the messages leave the open r
   await expect(messages(page)).not.toContainText('second nasty line');
   await expect(panel(page)).toContainText('1 of 8 in this room');
   await showMembers(page);
-  await expect(panel(page).getByRole('listitem')).toHaveText([/^Mia\s*You\s*Owner$/]);
+  await expect(panel(page).getByRole('listitem')).toHaveText([/^Mia\s*You\s*Owner\s*Change name$/]);
 
   const paused = chatAccessCard(friend, 'Chat is paused');
   await expect(paused).toContainText('Chat comes back');

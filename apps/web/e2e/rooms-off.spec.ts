@@ -43,7 +43,7 @@ test('with FRIEND_ROOMS off a real room link shows the Game not-found page', asy
   const response = await page.goto(`/r/${code}`);
 
   expect(response?.status()).toBe(404);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('This game has left the arcade');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('No room here');
 });
 
 for (const path of ['/friends', '/f/abcdefgh']) {

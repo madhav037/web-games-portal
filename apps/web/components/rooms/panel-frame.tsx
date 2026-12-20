@@ -22,13 +22,13 @@ export function PanelFrame({
       aria-labelledby="room-panel-title"
       data-panel={marker}
       data-sheet={surface?.inDrawer || undefined}
-      className={`bg-panel ${
+      className={`group/panel bg-panel ${
         surface?.inDrawer
           ? 'flex h-full flex-col gap-2.5 rounded-t-lg border-t-line border-ink px-4 pt-3 pb-[max(--spacing(3),env(safe-area-inset-bottom))] shadow-float'
           : 'mt-6.5 grid content-start gap-3.5 rounded-lg border-line border-ink p-5 lg:mt-0'
       }`}
     >
-      <div className="flex items-start justify-between gap-2 in-data-sheet:[@container(max-height:15rem)]:hidden">
+      <div className="flex items-start justify-between gap-2 in-data-sheet:[@container(max-height:15rem)]:group-has-[input:focus]/panel:hidden">
         <h2 id="room-panel-title" className="text-display-md">
           {title}
           {subtitle ? (

@@ -44,7 +44,11 @@ export function useChatSurface(): ChatSurface | null {
 }
 
 const wideQuery = '(min-width: 1024px)';
-const besideQuery = '(min-width: 640px)';
+const besideQueries = {
+  fullscreen: '(min-width: 640px)',
+  drawer: '(min-width: 640px) and (max-height: 500px)',
+};
+const besideWidth = '22.5rem';
 const touchQuery = '(pointer: coarse)';
 const burstQuietMs = 1500;
 const roomUnderStagePx = 280;
@@ -79,18 +83,22 @@ function useSheetBox(
   const [box, setBox] = useState<CSSProperties>();
 
   useEffect(() => {
-    if (!active) return;
+    if (!open || placement === 'column') return;
     const viewport = window.visualViewport;
     const place = () => {
       const visible = viewport?.height ?? window.innerHeight;
       const visibleBottom = (viewport?.offsetTop ?? 0) + visible;
       const fullscreen = placement === 'fullscreen';
       const stageBottom = Math.max(stage.current?.getBoundingClientRect().bottom ?? 0, 0);
-      const height =
-        fullscreen && matchMedia(besideQuery).matches
-          ? visible
-          : sheetHeight(visible, fullscreen ? 0 : Math.min(visibleBottom - stageBottom, visible));
-      setBox({ top: visibleBottom - height, height });
+      const beside = matchMedia(besideQueries[placement]).matches;
+      const height = beside
+        ? visible
+        : sheetHeight(visible, fullscreen ? 0 : Math.min(visibleBottom - stageBottom, visible));
+      setBox({
+        top: visibleBottom - height,
+        height,
+        width: beside ? besideWidth : undefined,
+      });
     };
     const frame = requestAnimationFrame(place);
     window.addEventListener('scroll', place, { passive: true });
@@ -104,7 +112,7 @@ function useSheetBox(
       viewport?.removeEventListener('resize', place);
       viewport?.removeEventListener('scroll', place);
     };
-  }, [active, placement, stage]);
+  }, [open, placement, stage]);
 
   return active ? box : undefined;
 }
@@ -120,7 +128,15 @@ function UnreadBadge({ count }: { count: number }) {
   ) : null;
 }
 
-export function ChatSurface({ children }: { children: ReactNode }) {
+export function ChatSurface({
+  status,
+  news,
+  children,
+}: {
+  status?: string;
+  news?: string;
+  children: ReactNode;
+}) {
   const { stage, fullscreen, fullscreenTools, fullscreenBadge } = useGameSession();
   const wide = useWide();
   const placement: Placement = fullscreen !== 'off' ? 'fullscreen' : wide ? 'column' : 'drawer';
@@ -138,6 +154,7 @@ export function ChatSurface({ children }: { children: ReactNode }) {
   const unreadId = useId();
   const sheetBox = useSheetBox(stage, placement, open);
   const [voice, showVoice] = useState<VoiceControl>();
+  const [readNews, setReadNews] = useState<string>();
 
   useEffect(() => {
     shown.current = open;
@@ -179,12 +196,13 @@ export function ChatSurface({ children }: { children: ReactNode }) {
 
   const closeChat = () => {
     setOpenIn(undefined);
+    setReadNews(news);
     opener.current?.focus();
   };
 
   const closeOnEscape = useEffectEvent((event: KeyboardEvent) => {
     const target = event.target instanceof Node ? event.target : null;
-    if (event.key !== 'Escape') return;
+    if (event.key !== 'Escape' || drawer.current?.querySelector('[data-confirm]')) return;
     if (target !== document.body && !drawer.current?.contains(target)) return;
     event.stopPropagation();
     closeChat();
@@ -236,7 +254,9 @@ export function ChatSurface({ children }: { children: ReactNode }) {
               aria-hidden="true"
               className="min-w-0 flex-1 truncate font-sans text-sm opacity-85"
             >
-              {unread.newest ? `${unread.newest.chatName}: ${unread.newest.body}` : 'Tap to open'}
+              {unread.newest
+                ? `${unread.newest.chatName}: ${unread.newest.body}`
+                : ((news === readNews ? undefined : news) ?? status ?? 'Tap to open')}
             </span>
             <UnreadBadge count={unread.count} />
           </button>
@@ -297,9 +317,9 @@ export function ChatSurface({ children }: { children: ReactNode }) {
         style={sheetBox}
         className={
           placement === 'drawer'
-            ? 'fixed inset-x-0 bottom-0 z-40 outline-none [container-type:size] motion-safe:animate-sheet-up'
+            ? 'fixed right-0 bottom-0 z-40 w-full outline-none [container-type:size] motion-safe:animate-sheet-up'
             : placement === 'fullscreen'
-              ? 'fixed right-0 bottom-0 z-60 w-full outline-none [container-type:size] motion-safe:animate-sheet-up sm:w-90'
+              ? 'fixed right-0 bottom-0 z-60 w-full outline-none [container-type:size] motion-safe:animate-sheet-up'
               : undefined
         }
       >

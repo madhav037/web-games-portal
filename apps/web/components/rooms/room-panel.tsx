@@ -13,11 +13,20 @@ import {
   Mic,
   Users,
 } from 'lucide-react';
-import { type KeyboardEvent, useCallback, useEffect, useId, useMemo, useState } from 'react';
+import {
+  type KeyboardEvent,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { forgetSignedIn } from '../../lib/account';
 import { rememberAfterSignIn } from '../../lib/after-sign-in';
 import { suspendedAccess } from '../../lib/chat-access';
 import { roomChatApi } from '../../lib/room-chat-api';
+import { membersNote } from '../../lib/room-changes';
 import { roomLink } from '../../lib/room-link';
 import { gamePath } from '../../lib/game-path';
 import { mutedIn, roomMutes, toggleMute } from '../../lib/room-mutes';
@@ -44,6 +53,7 @@ import { roomPanelMarker } from './room-panel-marker';
 import { VoiceBar } from './voice-bar';
 
 const roomCapacity = 8;
+const noteShownMs = 15_000;
 
 type Notice = { title: string; line: string; next?: 'new-room' | 'rejoin'; alone?: true };
 
@@ -51,7 +61,7 @@ type View =
   | { name: 'loading' }
   | { name: 'guest' }
   | { name: 'chat-name' }
-  | { name: 'room'; room: RoomStatus }
+  | { name: 'room'; room: RoomStatus; note?: string }
   | { name: 'suspended'; access: ChatAccess; voice: boolean }
   | { name: 'notice'; notice: Notice };
 
@@ -152,7 +162,13 @@ export function RoomPanel({ code, gameSlug }: { code: string; gameSlug: string }
   const refreshMembers = useCallback(async () => {
     try {
       const settled = settledView(await roomsApi().getRoomStatus(code));
-      if (settled) setView((shown) => (shown.name === 'room' ? settled : shown));
+      if (!settled) return;
+      setView((shown) => {
+        if (shown.name !== 'room') return shown;
+        if (settled.name !== 'room') return settled;
+        const note = membersNote(shown.room.members, settled.room.members) ?? shown.note;
+        return { ...settled, note };
+      });
     } catch {
       return;
     }
@@ -176,9 +192,20 @@ export function RoomPanel({ code, gameSlug }: { code: string; gameSlug: string }
     [code],
   );
 
+  const note = view.name === 'room' ? view.note : undefined;
+
+  useEffect(() => {
+    if (!note) return;
+    const timer = setTimeout(
+      () => setView((shown) => (shown.name === 'room' ? { ...shown, note: undefined } : shown)),
+      noteShownMs,
+    );
+    return () => clearTimeout(timer);
+  }, [note]);
+
   return (
     <>
-      <ChatSurface>
+      <ChatSurface status={view.name === 'notice' ? view.notice.title : undefined} news={note}>
         <RoomView
           code={code}
           gameSlug={gameSlug}
@@ -259,6 +286,7 @@ function RoomView({
     <Room
       code={code}
       room={view.room}
+      note={view.note}
       onMembersChanged={onMembersChanged}
       onDeparted={onDeparted}
     />
@@ -302,11 +330,13 @@ function RoomChatName({ onSaved }: { onSaved: () => void }) {
 function Room({
   code,
   room,
+  note,
   onMembersChanged,
   onDeparted,
 }: {
   code: string;
   room: RoomStatus;
+  note: string | undefined;
   onMembersChanged: () => void;
   onDeparted: (how: Departure) => void;
 }) {
@@ -314,6 +344,7 @@ function Room({
   const [link] = useState(roomLink);
   const [reporting, setReporting] = useState<ReportTarget>();
   const [leaving, setLeaving] = useState(false);
+  const leaveButton = useRef<HTMLButtonElement>(null);
   useRenewedPresence({ roomCode: code });
   const roomInvites = useRoomInvites(code);
   const chatSurface = useChatSurface();
@@ -381,7 +412,12 @@ function Room({
               <ArrowLeft size={20} strokeWidth={2.5} aria-hidden="true" />
             </Button>
           ) : (
-            <Button variant="text" aria-expanded={leaving} onClick={() => setLeaving(!leaving)}>
+            <Button
+              ref={leaveButton}
+              variant="text"
+              aria-expanded={leaving}
+              onClick={() => setLeaving(!leaving)}
+            >
               <LogOut size={18} strokeWidth={2.5} aria-hidden="true" />
               Leave<span className="sr-only"> room</span>
             </Button>
@@ -393,7 +429,10 @@ function Room({
             code={code}
             room={room}
             onLeft={() => onDeparted('member-left')}
-            onCancel={() => setLeaving(false)}
+            onCancel={() => {
+              setLeaving(false);
+              leaveButton.current?.focus();
+            }}
           />
         ) : null}
         {reporting ? (
@@ -441,6 +480,7 @@ function Room({
             me={me}
             muted={hidden}
             link={link}
+            note={note}
             onMembersChanged={onMembersChanged}
             onDeparted={onDeparted}
             onReport={(message) =>
@@ -541,7 +581,7 @@ function RoomTabs({
       role="tablist"
       aria-label="Room"
       onKeyDown={step}
-      className="flex flex-none gap-1 border-b-line border-skeleton pb-1.5 in-data-sheet:[@container(max-height:23rem)]:hidden"
+      className="flex flex-none gap-1 border-b-line border-skeleton pb-1.5 in-data-sheet:[@container(max-height:23rem)]:group-has-[input:focus]/panel:hidden"
     >
       {tabs.map(({ name, label, icon: TabIcon }) => (
         <button
@@ -581,6 +621,7 @@ function MemberList({
 }) {
   const [confirming, setConfirming] = useState<string>();
   const [opened, setOpened] = useState<string>();
+  const [renaming, setRenaming] = useState(false);
   const moreId = useId();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
@@ -658,7 +699,15 @@ function MemberList({
                   </span>
                 ) : null}
               </span>
-              {member.you ? null : member.blocked ? (
+              {member.you ? (
+                <Button
+                  variant="text"
+                  aria-expanded={renaming}
+                  onClick={() => setRenaming(!renaming)}
+                >
+                  Change name
+                </Button>
+              ) : member.blocked ? (
                 <Button
                   variant="outline"
                   size="sm"
@@ -703,6 +752,16 @@ function MemberList({
                 </Button>
               ) : null}
             </span>
+            {member.you && renaming ? (
+              <ChatNameForm
+                hint="Friends see your new name on your next message."
+                submitLabel="Save name"
+                onSaved={() => {
+                  setRenaming(false);
+                  onMembersChanged();
+                }}
+              />
+            ) : null}
             {opened === member.memberId && !member.you && !member.blocked ? (
               <div
                 id={`${moreId}-${member.memberId}`}

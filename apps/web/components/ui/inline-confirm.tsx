@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useEffectEvent } from 'react';
 import { Button } from './button';
 
 export function InlineConfirm({
@@ -16,9 +16,19 @@ export function InlineConfirm({
   onCancel: () => void;
   children: ReactNode;
 }) {
+  const cancelOnEscape = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key === 'Escape' && !busy) onCancel();
+  });
+
+  useEffect(() => {
+    document.addEventListener('keydown', cancelOnEscape);
+    return () => document.removeEventListener('keydown', cancelOnEscape);
+  }, []);
+
   return (
     <div
       role="group"
+      data-confirm
       aria-label={label}
       className="grid gap-2 rounded-md bg-skeleton p-3 text-sm font-bold"
     >
