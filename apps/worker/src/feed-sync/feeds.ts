@@ -1,6 +1,12 @@
 import type { Env } from '../common/env.js';
 import type { CatalogSource, FeedAdapter } from './feed-adapter.js';
 import {
+  GAMEDISTRIBUTION,
+  GAMEDISTRIBUTION_FEED_URL,
+  gamedistributionAdapter,
+  gamedistributionCatalogSource,
+} from './gamedistribution-source.js';
+import {
   GAMEPIX,
   GAMEPIX_FEED_URL,
   gamepixAdapter,
@@ -8,8 +14,8 @@ import {
 } from './gamepix-source.js';
 import { PLAYGAMA, playgamaAdapter, playgamaCatalogSource } from './playgama-source.js';
 
-// shortcut: Playgama wins duplicates until GamePix's revenue share is known, reorder once it is
-export const feedPriority = [PLAYGAMA, GAMEPIX];
+// shortcut: Playgama wins duplicates until GamePix's revenue share is known and GameDistribution's 33% is the lowest known, reorder once the shares are known
+export const feedPriority = [PLAYGAMA, GAMEPIX, GAMEDISTRIBUTION];
 
 export interface ConfiguredFeed {
   name: string;
@@ -42,11 +48,35 @@ export function configuredFeeds(
       ),
     });
   }
+  const gamedistributionSiteUrl = gamedistributionOn(env) ? env.SITE_URL : undefined;
+  if (gamedistributionSiteUrl) {
+    feeds.push({
+      name: GAMEDISTRIBUTION,
+      cron: '0 4 * * *',
+      adapter: gamedistributionAdapter(
+        downloads[GAMEDISTRIBUTION] ??
+          gamedistributionCatalogSource(env.GAMEDISTRIBUTION_FEED_URL || GAMEDISTRIBUTION_FEED_URL),
+        gamedistributionSiteUrl,
+      ),
+    });
+  }
   return feeds;
 }
 
+const gamedistributionOn = (env: Env) => env.GAMEDISTRIBUTION_FEED === 'on';
+
 export function feedsOff(env: Env): { name: string; reason: string }[] {
-  return env.GAMEPIX_SID
-    ? []
-    : [{ name: GAMEPIX, reason: 'The GamePix Feed is off because GAMEPIX_SID is not set' }];
+  return [
+    ...(env.GAMEPIX_SID
+      ? []
+      : [{ name: GAMEPIX, reason: 'The GamePix Feed is off because GAMEPIX_SID is not set' }]),
+    ...(gamedistributionOn(env)
+      ? []
+      : [
+          {
+            name: GAMEDISTRIBUTION,
+            reason: 'The GameDistribution Feed is off because GAMEDISTRIBUTION_FEED is not on',
+          },
+        ]),
+  ];
 }

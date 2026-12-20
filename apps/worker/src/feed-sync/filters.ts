@@ -1,5 +1,6 @@
 import { type HiddenReason, normalisedPadded } from '@wgp/db';
 import type { FilterReason } from './feed-adapter.js';
+import type { GamedistributionEntry } from './gamedistribution-source.js';
 import type { GamepixEntry } from './gamepix-source.js';
 import type { PlaygamaEntry } from './playgama-source.js';
 
@@ -113,6 +114,10 @@ export const handLists = {
     hiddenAsBrandIds: new Set<string>(),
     allowlistIds: new Set<string>(),
   },
+  GameDistribution: {
+    hiddenAsBrandIds: new Set<string>(),
+    allowlistIds: new Set<string>(),
+  },
 } satisfies Record<string, HandLists>;
 
 export const gamepixQualityFloor = 0.5;
@@ -183,6 +188,46 @@ export function gamepixFilterReason(
     return 'unsupportedHost';
   }
   return (entry.quality_score ?? qualityFloor) < qualityFloor ? 'lowQuality' : null;
+}
+
+const gamedistributionRatingLabels = ['No Blood', 'Kids Friendly', 'No Cruelty'];
+
+export function gamedistributionTags(entry: GamedistributionEntry): string[] {
+  return (entry.tags ?? []).filter((tag) => !gamedistributionRatingLabels.includes(tag));
+}
+
+export function artOfSize(entry: GamedistributionEntry, size: string): string | undefined {
+  const fileName = new RegExp(`-${size}\\.jpe?g$`);
+  return (entry.assets ?? []).find((asset) => fileName.test(new URL(asset).pathname));
+}
+
+export const wideArt = (entry: GamedistributionEntry) => artOfSize(entry, '1280x720');
+
+const gamedistributionGoodStatuses = new Set([1, 2]);
+
+export function gamedistributionFilterReason(
+  entry: GamedistributionEntry,
+  lists: HandLists = handLists.GameDistribution,
+): FilterReason | null {
+  if (lists.allowlistIds.has(entry.id)) {
+    return null;
+  }
+  const tags = gamedistributionTags(entry);
+  if (lists.hiddenAsBrandIds.has(entry.id) || mentions([entry.title, ...tags], brandPhrases)) {
+    return 'brand';
+  }
+  if (
+    mentions([entry.title, ...tags, ...(entry.categories ?? [])], notFamilySafePhrases) ||
+    !entry.tags?.includes('No Blood')
+  ) {
+    return 'notFamilySafe';
+  }
+  if (!onDomain(entry.url, 'gamedistribution.com')) {
+    return 'unsupportedHost';
+  }
+  return wideArt(entry) && gamedistributionGoodStatuses.has(entry.status ?? 0)
+    ? null
+    : 'lowQuality';
 }
 
 const kebabCase = /^[a-z0-9]+(-[a-z0-9]+)*$/;

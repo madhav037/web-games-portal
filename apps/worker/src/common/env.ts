@@ -72,6 +72,21 @@ export class Env extends SentryEnv {
   GAMEPIX_GAME_ORIGIN?: string;
 
   @Expose()
+  @ValidateIf((env: Env) => Boolean(env.GAMEDISTRIBUTION_FEED))
+  @IsIn(['on', 'off'])
+  GAMEDISTRIBUTION_FEED?: string;
+
+  @Expose()
+  @ValidateIf((env: Env) => Boolean(env.GAMEDISTRIBUTION_FEED_URL))
+  @IsUrl(httpUrl)
+  GAMEDISTRIBUTION_FEED_URL?: string;
+
+  @Expose()
+  @ValidateIf((env: Env) => Boolean(env.GAMEDISTRIBUTION_GAME_ORIGIN))
+  @IsUrl(httpUrl)
+  GAMEDISTRIBUTION_GAME_ORIGIN?: string;
+
+  @Expose()
   @ValidateIf((env: Env) => Boolean(env.WEB_INTERNAL_URL))
   @IsUrl(httpUrl)
   WEB_INTERNAL_URL?: string;
@@ -82,7 +97,11 @@ export class Env extends SentryEnv {
   REVALIDATE_SECRET?: string;
 
   @Expose()
-  @ValidateIf((env: Env) => Boolean(env.SITE_URL))
+  @ValidateIf((env: Env) => Boolean(env.SITE_URL) || env.GAMEDISTRIBUTION_FEED === 'on')
+  @IsNotEmpty({
+    message:
+      'SITE_URL must be set while GAMEDISTRIBUTION_FEED is on, because GameDistribution embed URLs carry our Game page URL',
+  })
   @IsUrl(httpUrl)
   SITE_URL?: string;
 

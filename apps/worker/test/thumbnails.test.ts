@@ -18,7 +18,10 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { type FakeS3, startFakeS3 } from '../../../infra/ci/fake-s3.mjs';
 import { loadEnv, thumbnailStorageSettings } from '../src/common/env.js';
 import { queueJob } from '../src/queue-job.js';
-import { copyThumbnails as copyThumbnailsOf } from '../src/thumbnails/copy-thumbnails.js';
+import {
+  copyThumbnails as copyThumbnailsOf,
+  imageOriginOverride,
+} from '../src/thumbnails/copy-thumbnails.js';
 import { S3ObjectStorage } from '../src/thumbnails/object-storage.js';
 import { createWorker } from '../src/worker.js';
 
@@ -643,5 +646,28 @@ describe('thumbnails job', () => {
       expect(await queues.thumbnails.getJobCountByTypes('waiting')).toBe(1);
       await queues.thumbnails.obliterate({ force: true });
     });
+  });
+});
+
+describe('image origin override', () => {
+  const required = {
+    DATABASE_URL: 'postgresql://wgp:wgp@localhost:5432/wgp',
+    REDIS_URL: 'redis://localhost:6379',
+  };
+
+  it('downloads GameDistribution art from GAMEDISTRIBUTION_GAME_ORIGIN when set, and from the art URL itself when not', () => {
+    expect(imageOriginOverride(loadEnv(required), 'GameDistribution')).toBeUndefined();
+    expect(
+      imageOriginOverride(
+        loadEnv({ ...required, GAMEDISTRIBUTION_GAME_ORIGIN: '' }),
+        'GameDistribution',
+      ),
+    ).toBeUndefined();
+    expect(
+      imageOriginOverride(
+        loadEnv({ ...required, GAMEDISTRIBUTION_GAME_ORIGIN: 'http://127.0.0.1:3009' }),
+        'GameDistribution',
+      ),
+    ).toBe('http://127.0.0.1:3009');
   });
 });
