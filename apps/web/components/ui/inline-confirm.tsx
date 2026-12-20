@@ -30,7 +30,7 @@ export function InlineConfirm({
       role="group"
       data-confirm
       aria-label={label}
-      className="grid gap-2 rounded-md bg-skeleton p-3 text-sm font-bold"
+      className="grid grid-cols-1 gap-2 rounded-md bg-skeleton p-3 text-sm font-bold wrap-anywhere"
     >
       <p>{children}</p>
       <span className="flex flex-wrap gap-2">

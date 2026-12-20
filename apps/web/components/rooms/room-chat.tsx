@@ -6,7 +6,6 @@ import { ArrowDown, Flag, SendHorizontal } from 'lucide-react';
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { arrivedFromOthers, mergeMessages, messagesSince } from '../../lib/chat-messages';
 import { roomChatApi } from '../../lib/room-chat-api';
-import { useOnline } from '../../lib/use-online';
 import type { UserEvent } from '../../lib/friend-presence';
 import type { RoomLink } from '../../lib/room-link';
 import { openRoomSocket, type RoomSocket } from '../../lib/room-socket';
@@ -29,7 +28,8 @@ export function RoomChat({
   me,
   muted,
   link,
-  note,
+  nameOf,
+  onReconnecting,
   onMembersChanged,
   onDeparted,
   onReport,
@@ -39,7 +39,8 @@ export function RoomChat({
   me: string | undefined;
   link: RoomLink;
   muted: ReadonlySet<string>;
-  note: string | undefined;
+  nameOf: (memberId: string) => string | undefined;
+  onReconnecting: (reconnecting: boolean) => void;
   onMembersChanged: () => void;
   onDeparted: (how: Departure) => void;
   onReport: (message: ChatMessage) => void;
@@ -47,11 +48,9 @@ export function RoomChat({
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [selected, setSelected] = useState<string>();
-  const [reconnecting, setReconnecting] = useState(false);
   const newest = useRef<string>(undefined);
-  const handlers = useRef({ me, onMembersChanged, onDeparted, account });
+  const handlers = useRef({ me, nameOf, onReconnecting, onMembersChanged, onDeparted, account });
   const log = useRef<HTMLDivElement>(null);
-  const online = useOnline();
   const following = useRef(true);
   const [behind, setBehind] = useState(false);
   const [historyLoaded, setHistoryLoaded] = useState(false);
@@ -67,8 +66,8 @@ export function RoomChat({
   }, []);
 
   useEffect(() => {
-    handlers.current = { me, onMembersChanged, onDeparted, account };
-  }, [me, onMembersChanged, onDeparted, account]);
+    handlers.current = { me, nameOf, onReconnecting, onMembersChanged, onDeparted, account };
+  }, [me, nameOf, onReconnecting, onMembersChanged, onDeparted, account]);
 
   useEffect(() => {
     mutedNow.current = muted;
@@ -118,19 +117,25 @@ export function RoomChat({
       onConnect: () => {
         if (connectedOnce) link.deliver({ connection: 'back' });
         connectedOnce = true;
-        setReconnecting(false);
+        handlers.current.onReconnecting(false);
+        handlers.current.onMembersChanged();
         void catchUp();
         handlers.current.account?.onConnect();
       },
       onUserEvent: (event) => handlers.current.account?.onEvent(event),
       onDisconnect: () => {
         if (connectedOnce) link.deliver({ connection: 'lost' });
-        setReconnecting(connectedOnce);
+        handlers.current.onReconnecting(connectedOnce);
       },
       onSignal: (signal) => link.deliver({ signal }),
       onEvent: (event) => {
         link.deliver({ event });
-        if (event.type === 'message') return take([event.message]);
+        if (event.type === 'message') {
+          const { memberId, chatName } = event.message;
+          const known = handlers.current.nameOf(memberId);
+          if (known !== undefined && known !== chatName) handlers.current.onMembersChanged();
+          return take([event.message]);
+        }
         if (event.type === 'message-hidden') {
           return setMessages((held) => held.filter((message) => message.id !== event.messageId));
         }
@@ -149,7 +154,7 @@ export function RoomChat({
         socket = opened;
         link.attach(opened.sendSignal);
       },
-      () => setReconnecting(true),
+      () => handlers.current.onReconnecting(true),
     );
     return () => {
       closed = true;
@@ -160,15 +165,6 @@ export function RoomChat({
 
   return (
     <>
-      {!online || reconnecting || note ? (
-        <p role="status" className="flex-none rounded-md bg-skeleton px-4 py-2 text-sm font-bold">
-          {!online
-            ? "You're offline. New messages show up when you're back."
-            : reconnecting
-              ? 'Reconnecting…'
-              : note}
-        </p>
-      ) : null}
       <div
         ref={log}
         role="log"
@@ -284,6 +280,14 @@ const countFrom = 450;
 
 type Notice = { tone: 'refused' | 'slow'; text: string };
 
+function lengthLine(length: number): string {
+  if (length < longestMessage) return `${length} of ${longestMessage} letters`;
+  const over = length - longestMessage;
+  return over === 0
+    ? `That is the longest a message can be: ${longestMessage} letters.`
+    : `${over} ${over === 1 ? 'letter' : 'letters'} too long. A message can be ${longestMessage}.`;
+}
+
 function noticeFor(error: unknown): Notice {
   if (error instanceof ApiError && error.code === 'RATE_LIMITED') {
     return { tone: 'slow', text: slowDown };
@@ -323,7 +327,7 @@ function Composer({ code, onSent }: { code: string; onSent: (message: ChatMessag
     try {
       onSent(await roomChatApi().sendMessage(code, draft.trim()));
     } catch (error) {
-      setDraft((typed) => (typed ? `${draft} ${typed}`.slice(0, longestMessage) : draft));
+      setDraft((typed) => (typed ? `${draft} ${typed}` : draft));
       setNotice(noticeFor(error));
     } finally {
       setSending(false);
@@ -352,16 +356,19 @@ function Composer({ code, onSent }: { code: string; onSent: (message: ChatMessag
           size="lg"
           type="submit"
           aria-label="Send"
-          disabled={sending || draft.trim() === '' || notice?.tone === 'slow'}
+          disabled={
+            sending ||
+            draft.trim() === '' ||
+            draft.length > longestMessage ||
+            notice?.tone === 'slow'
+          }
         >
           <SendHorizontal size={20} strokeWidth={2.5} aria-hidden="true" />
         </Button>
       </form>
       {draft.length >= countFrom ? (
         <p role="status" className="text-sm font-bold text-soft">
-          {draft.length >= longestMessage
-            ? `That is the longest a message can be: ${longestMessage} letters.`
-            : `${draft.length} of ${longestMessage} letters`}
+          {lengthLine(draft.length)}
         </p>
       ) : null}
       {notice ? <ChatNotice tone={notice.tone}>{notice.text}</ChatNotice> : null}

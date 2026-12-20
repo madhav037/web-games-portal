@@ -8,6 +8,7 @@ import { Button } from '../ui/button';
 import { Icon } from '../ui/icon';
 import { closeSheet, Sheet } from '../ui/sheet';
 import { FriendsPanel } from './invite-friends-panel';
+import { PlayWithFriendsButton } from './play-with-friends-button';
 
 type Opened = 'on-arrival' | 'later' | null;
 
@@ -36,11 +37,33 @@ const tabs: { id: Tab; label: string }[] = [
   { id: 'friends', label: 'Your friends' },
 ];
 
-export function InviteSheet({ code, memberIds }: { code: string; memberIds?: string[] }) {
+export function InviteSheet({
+  code,
+  memberIds,
+  newRoomFor,
+}: {
+  code: string;
+  memberIds?: string[];
+  newRoomFor?: string;
+}) {
   const [opened, close] = useInviteHash();
   const [tab, setTab] = useState<Tab>('link');
   const baseId = useId();
   if (!opened) return null;
+  if (newRoomFor) {
+    return (
+      <Sheet titleId="invite-title" title="This room has closed" onClose={close}>
+        <p className="mt-2 mb-3.5 text-soft">
+          Its link only opens the game now. Start a new room to invite your friends.
+        </p>
+        <PlayWithFriendsButton
+          slug={newRoomFor}
+          icon={<Icon name="friends" size={20} />}
+          label="Start a new room"
+        />
+      </Sheet>
+    );
+  }
 
   const title = opened === 'on-arrival' ? 'Your room is ready' : 'Invite friends';
   if (!memberIds) {

@@ -42,13 +42,15 @@ export function PanelFrame({
           </div>
         ) : null}
       </div>
-      {surface?.inDrawer ? (
-        <div className="-m-1.5 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-1.5">
-          {children}
-        </div>
-      ) : (
-        children
-      )}
+      <div
+        className={
+          surface?.inDrawer
+            ? '-m-1.5 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-1.5'
+            : 'contents'
+        }
+      >
+        {children}
+      </div>
     </section>
   );
 }

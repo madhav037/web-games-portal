@@ -34,6 +34,7 @@ import { roomsApi } from '../../lib/rooms-api';
 import { deviceStorage } from '../../lib/device-list';
 import { roomPath } from '../../lib/room-path';
 import { useDeviceList } from '../../lib/use-device-list';
+import { useOnline } from '../../lib/use-online';
 import { useRenewedPresence } from '../../lib/use-renewed-presence';
 import { useRoomInvites } from '../../lib/use-room-invites';
 import { useSignedIn } from '../../lib/use-signed-in';
@@ -193,6 +194,8 @@ export function RoomPanel({ code, gameSlug }: { code: string; gameSlug: string }
   );
 
   const note = view.name === 'room' ? view.note : undefined;
+  const online = useOnline();
+  const notice = view.name === 'notice' ? view.notice : undefined;
 
   useEffect(() => {
     if (!note) return;
@@ -205,7 +208,7 @@ export function RoomPanel({ code, gameSlug }: { code: string; gameSlug: string }
 
   return (
     <>
-      <ChatSurface status={view.name === 'notice' ? view.notice.title : undefined} news={note}>
+      <ChatSurface status={online ? notice?.title : "You're offline"} news={note}>
         <RoomView
           code={code}
           gameSlug={gameSlug}
@@ -217,6 +220,7 @@ export function RoomPanel({ code, gameSlug }: { code: string; gameSlug: string }
       </ChatSurface>
       <InviteSheet
         code={code}
+        newRoomFor={notice === notices.ROOM_CLOSED || notice === leftLast ? gameSlug : undefined}
         memberIds={
           view.name === 'room' ? view.room.members.map((member) => member.memberId) : undefined
         }
@@ -344,6 +348,7 @@ function Room({
   const [link] = useState(roomLink);
   const [reporting, setReporting] = useState<ReportTarget>();
   const [leaving, setLeaving] = useState(false);
+  const [reconnecting, setReconnecting] = useState(false);
   const leaveButton = useRef<HTMLButtonElement>(null);
   useRenewedPresence({ roomCode: code });
   const roomInvites = useRoomInvites(code);
@@ -445,14 +450,17 @@ function Room({
             onDone={() => setReporting(undefined)}
           />
         ) : (
-          <RoomTabs id={tabsId} tab={tab} count={room.members.length} onPick={setTab} />
+          <>
+            <RoomTabs id={tabsId} tab={tab} count={room.members.length} onPick={setTab} />
+            <RoomNews reconnecting={reconnecting} note={note} />
+          </>
         )}
         <div
           id={`${tabsId}-friends`}
           role="tabpanel"
           aria-labelledby={`${tabsId}-friends-tab`}
           hidden={tab !== 'friends' || reporting !== undefined}
-          className="grid gap-3.5 in-data-sheet:flex-none"
+          className="grid grid-cols-1 gap-3.5 wrap-anywhere in-data-sheet:flex-none"
         >
           <MemberList
             code={code}
@@ -480,7 +488,8 @@ function Room({
             me={me}
             muted={hidden}
             link={link}
-            note={note}
+            nameOf={(id) => room.members.find(({ memberId }) => memberId === id)?.chatName}
+            onReconnecting={setReconnecting}
             onMembersChanged={onMembersChanged}
             onDeparted={onDeparted}
             onReport={(message) =>
@@ -491,6 +500,23 @@ function Room({
       </PanelFrame>
     </>
   );
+}
+
+function RoomNews({ reconnecting, note }: { reconnecting: boolean; note: string | undefined }) {
+  const online = useOnline();
+  const line = !online
+    ? "You're offline. New messages show up when you're back."
+    : reconnecting
+      ? 'Reconnecting…'
+      : note;
+  return line ? (
+    <p
+      role="status"
+      className="flex-none rounded-md bg-skeleton px-4 py-2 text-sm font-bold wrap-anywhere"
+    >
+      {line}
+    </p>
+  ) : null;
 }
 
 const chatPanelClassName =
@@ -669,9 +695,9 @@ function MemberList({
           {failure}
         </p>
       ) : null}
-      <ul aria-label="Members" className="grid gap-2">
+      <ul aria-label="Members" className="grid grid-cols-1 gap-2">
         {room.members.map((member) => (
-          <li key={member.memberId} className="grid gap-2">
+          <li key={member.memberId} className="grid grid-cols-1 gap-2">
             <span className="flex min-h-11 flex-wrap items-center gap-2 font-display text-lg font-bold">
               <span className="mr-auto flex flex-wrap items-center gap-2">
                 {member.chatName}

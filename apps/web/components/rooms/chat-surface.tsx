@@ -45,10 +45,10 @@ export function useChatSurface(): ChatSurface | null {
 
 const wideQuery = '(min-width: 1024px)';
 const besideQueries = {
-  fullscreen: '(min-width: 640px)',
-  drawer: '(min-width: 640px) and (max-height: 500px)',
+  fullscreen: '(min-width: 640px), (min-width: 560px) and (max-height: 500px)',
+  drawer: '(min-width: 560px) and (max-height: 500px)',
 };
-const besideWidth = '22.5rem';
+const besideWidth = 'min(22.5rem, 56vw)';
 const touchQuery = '(pointer: coarse)';
 const burstQuietMs = 1500;
 const roomUnderStagePx = 280;
@@ -91,9 +91,8 @@ function useSheetBox(
       const fullscreen = placement === 'fullscreen';
       const stageBottom = Math.max(stage.current?.getBoundingClientRect().bottom ?? 0, 0);
       const beside = matchMedia(besideQueries[placement]).matches;
-      const height = beside
-        ? visible
-        : sheetHeight(visible, fullscreen ? 0 : Math.min(visibleBottom - stageBottom, visible));
+      const underStage = fullscreen || stageBottom === 0 ? 0 : visibleBottom - stageBottom;
+      const height = beside ? visible : sheetHeight(visible, underStage);
       setBox({
         top: visibleBottom - height,
         height,
@@ -254,9 +253,10 @@ export function ChatSurface({
               aria-hidden="true"
               className="min-w-0 flex-1 truncate font-sans text-sm opacity-85"
             >
-              {unread.newest
-                ? `${unread.newest.chatName}: ${unread.newest.body}`
-                : ((news === readNews ? undefined : news) ?? status ?? 'Tap to open')}
+              {status ??
+                (unread.newest
+                  ? `${unread.newest.chatName}: ${unread.newest.body}`
+                  : ((news === readNews ? undefined : news) ?? 'Tap to open'))}
             </span>
             <UnreadBadge count={unread.count} />
           </button>
