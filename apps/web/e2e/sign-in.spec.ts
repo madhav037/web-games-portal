@@ -54,6 +54,7 @@ test('signs in through the emailed link, shows the avatar and signs out', async 
   await page.goto(new URL(link).pathname + new URL(link).search);
   await expect(page.getByRole('heading', { name: 'Sign in to Playnest' })).toBeVisible();
   await expect(page.getByRole('main').locator('[aria-hidden="true"] img')).toHaveCount(3);
+  await expect(page.getByRole('button', { name: 'Sign in' })).toHaveCount(1);
   await page.getByRole('main').getByRole('button', { name: 'Sign in' }).click();
 
   await expect(page).toHaveURL('/');
