@@ -106,7 +106,9 @@ const connectionsMade = (page: Page) =>
   );
 
 const tile = (page: Page, chatName: string) =>
-  tiles(page).getByRole('listitem', { name: new RegExp(`^${chatName}`) });
+  tiles(page)
+    .getByRole('listitem')
+    .and(page.locator(`[aria-label^="${chatName}"]`));
 
 async function expectConnected(page: Page, chatNames: string[]) {
   for (const chatName of chatNames) {

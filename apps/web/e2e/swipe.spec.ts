@@ -576,7 +576,7 @@ test.describe('card actions', () => {
 
     await card(page, first.title).getByRole('link', { name: first.title }).click();
 
-    await expect(page).toHaveURL(new RegExp(`/game/${first.slug}$`));
+    await expect(page).toHaveURL((url) => url.href.endsWith(`/game/${first.slug}`));
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(first.title);
   });
 
@@ -610,9 +610,8 @@ test.describe('card actions', () => {
       await expect(
         page.getByRole('status').filter({ hasText: 'Link copied' }).first(),
       ).toBeAttached();
-      expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(
-        new RegExp(`/game/${first.slug}$`),
-      );
+      const copied = await page.evaluate(() => navigator.clipboard.readText());
+      expect(copied.endsWith(`/game/${first.slug}`)).toBe(true);
     });
   });
 });

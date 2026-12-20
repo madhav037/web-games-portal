@@ -97,8 +97,14 @@ async function expectOnlyFriend(page: Page, chatName: string) {
   await expect(friendRows(page).getByText(chatName, { exact: true }).first()).toBeVisible();
 }
 
-const friendGroup = (page: Page, title: string) =>
-  page.getByRole('list', { name: new RegExp(`^${title} \\d+$`) });
+const friendGroupNames = {
+  Online: /^Online \d+$/,
+  'Playing now': /^Playing now \d+$/,
+  'Everyone else': /^Everyone else \d+$/,
+};
+
+const friendGroup = (page: Page, title: keyof typeof friendGroupNames) =>
+  page.getByRole('list', { name: friendGroupNames[title] });
 
 test('two Accounts: A makes a Friend link, B opens it and accepts, and both see each other on /friends', async ({
   page,
@@ -597,7 +603,7 @@ test('two Accounts with activity off: B invites A from the room invite sheet, A 
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
   await card.getByRole('link', { name: /^Join/ }).click();
-  await expect(page).toHaveURL(new RegExp(`/r/${code}$`));
+  await expect(page).toHaveURL((url) => url.href.endsWith(`/r/${code}`));
   if ((page.viewportSize()?.width ?? 0) < 1024) {
     await page.getByRole('button', { name: /^(Room chat|Chat)$/ }).click();
   }
