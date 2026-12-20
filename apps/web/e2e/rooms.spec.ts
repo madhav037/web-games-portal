@@ -896,3 +896,23 @@ test('an admin removes chat access now: the member leaves the room live, sees ch
   await friend.context().close();
   await admin.context().close();
 });
+
+test('the chat box hint fits its field at 1280 px and 390 px', async ({ page, request }) => {
+  const width = (page.viewportSize()?.width ?? 0) < 1024 ? 390 : 1280;
+  await page.setViewportSize({ width, height: 844 });
+  await makeRoom(page, request);
+  await pickChatName(page, 'Mia');
+  const field = panel(page).getByLabel('Message your friends');
+  await expect(field).toBeVisible();
+  const room = await field.evaluate((input: HTMLInputElement) => {
+    const style = getComputedStyle(input);
+    const context = document.createElement('canvas').getContext('2d');
+    if (!context) return { text: Infinity, inner: 0 };
+    context.font = style.font;
+    return {
+      text: context.measureText(input.placeholder).width,
+      inner: input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+    };
+  });
+  expect(room.text).toBeLessThanOrEqual(room.inner);
+});
