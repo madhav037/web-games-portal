@@ -19,6 +19,7 @@ import { rememberAfterSignIn } from '../../lib/after-sign-in';
 import { suspendedAccess } from '../../lib/chat-access';
 import { roomChatApi } from '../../lib/room-chat-api';
 import { roomLink } from '../../lib/room-link';
+import { gamePath } from '../../lib/game-path';
 import { mutedIn, roomMutes, toggleMute } from '../../lib/room-mutes';
 import { roomsApi } from '../../lib/rooms-api';
 import { deviceStorage } from '../../lib/device-list';
@@ -44,7 +45,7 @@ import { VoiceBar } from './voice-bar';
 
 const roomCapacity = 8;
 
-type Notice = { title: string; line: string; next?: 'new-room' | 'rejoin' };
+type Notice = { title: string; line: string; next?: 'new-room' | 'rejoin'; alone?: true };
 
 type View =
   | { name: 'loading' }
@@ -76,6 +77,14 @@ const leftRoom: Notice = {
   title: 'You left this room',
   line: 'The game still plays here. You can join the chat again through the same link.',
   next: 'rejoin',
+  alone: true,
+};
+
+const leftLast: Notice = {
+  title: 'You left this room',
+  line: 'You were the last one, so the room has closed. The game still plays here.',
+  next: 'new-room',
+  alone: true,
 };
 
 const departures: Record<Departure, Notice> = {
@@ -157,7 +166,11 @@ export function RoomPanel({ code, gameSlug }: { code: string; gameSlug: string }
       setView(
         room && room.chatAccess.state !== 'ok'
           ? { name: 'suspended', access: room.chatAccess, voice: room.voiceEnabled }
-          : { name: 'notice', notice: departures[how] },
+          : {
+              name: 'notice',
+              notice:
+                how === 'member-left' && room?.status === 'closed' ? leftLast : departures[how],
+            },
       );
     },
     [code],
@@ -211,7 +224,7 @@ function RoomView({
     );
   }
   if (view.name === 'notice') {
-    const { title, line, next } = view.notice;
+    const { title, line, next, alone } = view.notice;
     return (
       <PanelFrame title={title} marker={roomPanelMarker}>
         <p className="text-soft">{line}</p>
@@ -229,6 +242,13 @@ function RoomView({
           <span>
             <Button variant="outline" size="sm" onClick={onEnter}>
               Join again
+            </Button>
+          </span>
+        ) : null}
+        {alone ? (
+          <span>
+            <Button variant="text" href={gamePath(gameSlug)}>
+              Keep playing on your own
             </Button>
           </span>
         ) : null}
@@ -293,6 +313,7 @@ function Room({
   const [tab, setTab] = useState<RoomTab>('chat');
   const [link] = useState(roomLink);
   const [reporting, setReporting] = useState<ReportTarget>();
+  const [leaving, setLeaving] = useState(false);
   useRenewedPresence({ roomCode: code });
   const roomInvites = useRoomInvites(code);
   const chatSurface = useChatSurface();
@@ -359,9 +380,22 @@ function Room({
             >
               <ArrowLeft size={20} strokeWidth={2.5} aria-hidden="true" />
             </Button>
-          ) : null
+          ) : (
+            <Button variant="text" aria-expanded={leaving} onClick={() => setLeaving(!leaving)}>
+              <LogOut size={18} strokeWidth={2.5} aria-hidden="true" />
+              Leave<span className="sr-only"> room</span>
+            </Button>
+          )
         }
       >
+        {leaving && !reporting ? (
+          <LeaveRoom
+            code={code}
+            room={room}
+            onLeft={() => onDeparted('member-left')}
+            onCancel={() => setLeaving(false)}
+          />
+        ) : null}
         {reporting ? (
           <ReportView
             key={reporting.message?.id ?? reporting.memberId}
@@ -379,7 +413,7 @@ function Room({
           role="tabpanel"
           aria-labelledby={`${tabsId}-friends-tab`}
           hidden={tab !== 'friends' || reporting !== undefined}
-          className="grid gap-3.5"
+          className="grid gap-3.5 in-data-sheet:flex-none"
         >
           <MemberList
             code={code}
@@ -391,7 +425,6 @@ function Room({
               setTab('chat');
               setReporting(member);
             }}
-            onLeft={() => onDeparted('member-left')}
           />
         </div>
         <div
@@ -399,7 +432,7 @@ function Room({
           role="tabpanel"
           aria-labelledby={`${tabsId}-chat-tab`}
           hidden={tab !== 'chat' || reporting !== undefined}
-          className="grid gap-3.5"
+          className={chatPanelClassName}
         >
           <RoomInviteCards invites={roomInvites.invites} onDismiss={roomInvites.dismiss} />
           <RoomChat
@@ -417,6 +450,63 @@ function Room({
         </div>
       </PanelFrame>
     </>
+  );
+}
+
+const chatPanelClassName =
+  'grid gap-3.5 in-data-sheet:flex in-data-sheet:min-h-0 in-data-sheet:flex-1 in-data-sheet:flex-col in-data-sheet:gap-2.5';
+
+function leavingLine({ members, owner }: RoomStatus): string {
+  const heir = members.find((member) => !member.you);
+  if (!heir) return 'Leave this room? You are the last one here, so it closes for good.';
+  return owner
+    ? `Leave this room? ${heir.chatName} becomes the owner. You can come back through the same link.`
+    : 'Leave this room? Your friends stay, and you can come back through the same link.';
+}
+
+function LeaveRoom({
+  code,
+  room,
+  onLeft,
+  onCancel,
+}: {
+  code: string;
+  room: RoomStatus;
+  onLeft: () => void;
+  onCancel: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  const leave = async () => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await roomChatApi().leaveRoom(code);
+      onLeft();
+    } catch {
+      setBusy(false);
+      setFailed(true);
+    }
+  };
+
+  return (
+    <div className="grid flex-none gap-2">
+      {failed ? (
+        <p role="alert" className="text-sm font-bold">
+          Couldn&apos;t leave the room, try again.
+        </p>
+      ) : null}
+      <InlineConfirm
+        label="Leave room"
+        confirmLabel="Leave room"
+        busy={busy}
+        onConfirm={() => void leave()}
+        onCancel={onCancel}
+      >
+        {leavingLine(room)}
+      </InlineConfirm>
+    </div>
   );
 }
 
@@ -451,7 +541,7 @@ function RoomTabs({
       role="tablist"
       aria-label="Room"
       onKeyDown={step}
-      className="flex gap-1 border-b-line border-skeleton pb-1.5"
+      className="flex flex-none gap-1 border-b-line border-skeleton pb-1.5 in-data-sheet:[@container(max-height:23rem)]:hidden"
     >
       {tabs.map(({ name, label, icon: TabIcon }) => (
         <button
@@ -481,7 +571,6 @@ function MemberList({
   onMembersChanged,
   onBlock,
   onReport,
-  onLeft,
 }: {
   code: string;
   room: RoomStatus;
@@ -489,7 +578,6 @@ function MemberList({
   onMembersChanged: () => void;
   onBlock: (memberId: string, block: boolean) => Promise<boolean>;
   onReport: (member: RoomMember) => void;
-  onLeft: () => void;
 }) {
   const [confirming, setConfirming] = useState<string>();
   const [opened, setOpened] = useState<string>();
@@ -533,19 +621,8 @@ function MemberList({
 
   const blockedNames = room.members.filter((member) => member.blocked).map((m) => m.chatName);
 
-  const leave = async () => {
-    if (await act(() => roomChatApi().leaveRoom(code), "Couldn't leave the room, try again.")) {
-      onLeft();
-    }
-  };
-
   return (
     <>
-      <p className="text-sm text-soft">
-        Mute: hide messages and voice from someone, on this device. Block: neither of you sees the
-        other&apos;s messages or hears the other in Voice, in any room. Nobody is told. Only the
-        room owner can remove someone.
-      </p>
       {failure ? (
         <p role="alert" className="text-sm font-bold">
           {failure}
@@ -670,12 +747,11 @@ function MemberList({
           {name}&apos;s messages are hidden because you blocked {name}.
         </p>
       ))}
-      <span>
-        <Button variant="text" disabled={busy} onClick={() => void leave()}>
-          <LogOut size={18} strokeWidth={2.5} aria-hidden="true" />
-          Leave room
-        </Button>
-      </span>
+      <p className="text-sm text-soft">
+        Mute: hide messages and voice from someone, on this device. Block: neither of you sees the
+        other&apos;s messages or hears the other in Voice, in any room. Nobody is told. Only the
+        room owner can remove someone.
+      </p>
     </>
   );
 }

@@ -5,6 +5,7 @@ import { MessageCircle, Mic, MicOff } from 'lucide-react';
 import {
   createContext,
   type CSSProperties,
+  type MouseEvent,
   type ReactNode,
   type RefObject,
   use,
@@ -23,6 +24,7 @@ import { Button, buttonClassName } from '../ui/button';
 import { Icon } from '../ui/icon';
 
 type Placement = 'column' | 'drawer' | 'fullscreen';
+type Unread = { count: number; newest?: ChatMessage };
 
 export type VoiceControl = { micOff: boolean; toggleMic: () => void };
 
@@ -42,8 +44,12 @@ export function useChatSurface(): ChatSurface | null {
 }
 
 const wideQuery = '(min-width: 1024px)';
+const besideQuery = '(min-width: 640px)';
+const touchQuery = '(pointer: coarse)';
 const burstQuietMs = 1500;
-const keyboardFallbackPx = 280;
+const roomUnderStagePx = 280;
+const sheetShare = 0.6;
+const sheetMinPx = 360;
 
 function subscribeWide(onChange: () => void): () => void {
   const query = matchMedia(wideQuery);
@@ -59,20 +65,32 @@ function useWide(): boolean {
   );
 }
 
-function useUnderStage(
+function sheetHeight(visible: number, underStage: number): number {
+  if (underStage >= roomUnderStagePx) return underStage;
+  return Math.max(Math.min(visible, sheetMinPx), visible * sheetShare);
+}
+
+function useSheetBox(
   stage: RefObject<HTMLDivElement | null>,
-  active: boolean,
+  placement: Placement,
+  open: boolean,
 ): CSSProperties | undefined {
+  const active = open && placement !== 'column';
   const [box, setBox] = useState<CSSProperties>();
 
   useEffect(() => {
     if (!active) return;
     const viewport = window.visualViewport;
     const place = () => {
-      const visibleBottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight);
+      const visible = viewport?.height ?? window.innerHeight;
+      const visibleBottom = (viewport?.offsetTop ?? 0) + visible;
+      const fullscreen = placement === 'fullscreen';
       const stageBottom = Math.max(stage.current?.getBoundingClientRect().bottom ?? 0, 0);
-      const top = visibleBottom - stageBottom < keyboardFallbackPx ? 0 : stageBottom;
-      setBox({ top, height: visibleBottom - top });
+      const height =
+        fullscreen && matchMedia(besideQuery).matches
+          ? visible
+          : sheetHeight(visible, fullscreen ? 0 : Math.min(visibleBottom - stageBottom, visible));
+      setBox({ top: visibleBottom - height, height });
     };
     const frame = requestAnimationFrame(place);
     window.addEventListener('scroll', place, { passive: true });
@@ -86,9 +104,9 @@ function useUnderStage(
       viewport?.removeEventListener('resize', place);
       viewport?.removeEventListener('scroll', place);
     };
-  }, [active, stage]);
+  }, [active, placement, stage]);
 
-  return box;
+  return active ? box : undefined;
 }
 
 function UnreadBadge({ count }: { count: number }) {
@@ -103,21 +121,22 @@ function UnreadBadge({ count }: { count: number }) {
 }
 
 export function ChatSurface({ children }: { children: ReactNode }) {
-  const { stage, fullscreen, fullscreenTools } = useGameSession();
+  const { stage, fullscreen, fullscreenTools, fullscreenBadge } = useGameSession();
   const wide = useWide();
   const placement: Placement = fullscreen !== 'off' ? 'fullscreen' : wide ? 'column' : 'drawer';
   const [openIn, setOpenIn] = useState<Placement>();
   const open = placement === 'column' || openIn === placement;
-  const [unread, setUnread] = useState<{ count: number; newest?: ChatMessage }>({ count: 0 });
+  const [unread, setUnread] = useState<Unread>({ count: 0 });
   const [announcement, setAnnouncement] = useState({ text: '', key: 0 });
   const shown = useRef(open);
   const burst = useRef<ChatMessage[]>([]);
   const burstTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const opener = useRef<HTMLElement | null>(null);
   const drawer = useRef<HTMLDivElement>(null);
+  const tapped = useRef(false);
   const drawerId = useId();
   const unreadId = useId();
-  const underStage = useUnderStage(stage, placement === 'drawer' && open);
+  const sheetBox = useSheetBox(stage, placement, open);
   const [voice, showVoice] = useState<VoiceControl>();
 
   useEffect(() => {
@@ -129,6 +148,7 @@ export function ChatSurface({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!open || placement === 'column') return;
     const box = drawer.current;
+    if (tapped.current) return box?.focus();
     (box?.querySelector<HTMLElement>('input, textarea') ?? box?.querySelector('button'))?.focus();
   }, [open, placement]);
 
@@ -150,7 +170,8 @@ export function ChatSurface({ children }: { children: ReactNode }) {
     setAnnouncement((held) => ({ text, key: held.key + 1 }));
   }, []);
 
-  const openChat = () => {
+  const openChat = (event?: MouseEvent) => {
+    tapped.current = event !== undefined && event.detail > 0 && matchMedia(touchQuery).matches;
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setOpenIn(placement);
     setUnread({ count: 0 });
@@ -254,19 +275,31 @@ export function ChatSurface({ children }: { children: ReactNode }) {
             fullscreenTools,
           )
         : null}
+      {placement === 'fullscreen' && fullscreenBadge
+        ? createPortal(
+            <>
+              {voice && !voice.micOff ? (
+                <span className="size-2.5 flex-none rounded-full bg-safe" />
+              ) : null}
+              <UnreadBadge count={unread.count} />
+            </>,
+            fullscreenBadge,
+          )
+        : null}
       <div
         ref={drawer}
         id={drawerId}
         role={placement === 'column' ? undefined : 'dialog'}
         aria-modal={placement === 'column' ? undefined : false}
         aria-label={placement === 'column' ? undefined : 'Room chat'}
+        tabIndex={placement === 'column' ? undefined : -1}
         hidden={!open}
-        style={placement === 'drawer' ? underStage : undefined}
+        style={sheetBox}
         className={
           placement === 'drawer'
-            ? 'fixed inset-x-0 bottom-0 z-40 motion-safe:animate-sheet-up'
+            ? 'fixed inset-x-0 bottom-0 z-40 outline-none [container-type:size] motion-safe:animate-sheet-up'
             : placement === 'fullscreen'
-              ? 'fixed inset-y-0 right-0 z-60 w-[min(22.5rem,100%)] motion-safe:animate-sheet-up'
+              ? 'fixed right-0 bottom-0 z-60 w-full outline-none [container-type:size] motion-safe:animate-sheet-up sm:w-90'
               : undefined
         }
       >

@@ -74,6 +74,14 @@ export function RoomChat({
   }, [messages, historyLoaded, me, noteArrived]);
 
   useEffect(() => {
+    const list = log.current;
+    if (!list) return;
+    const resized = new ResizeObserver(() => list.scrollTo({ top: list.scrollHeight }));
+    resized.observe(list);
+    return () => resized.disconnect();
+  }, []);
+
+  useEffect(() => {
     const api = roomChatApi();
     let socket: RoomSocket | undefined;
     let closed = false;
@@ -143,14 +151,15 @@ export function RoomChat({
         role="log"
         aria-live="off"
         aria-label="Messages"
-        className="grid max-h-96 min-h-40 content-start gap-2.5 overflow-y-auto"
+        className="flex max-h-96 min-h-40 flex-col gap-2.5 overflow-y-auto overscroll-contain in-data-sheet:max-h-none in-data-sheet:min-h-0 in-data-sheet:flex-1 in-data-sheet:*:first:mt-auto"
       >
         {shown.length === 0 ? (
           <p className="text-sm font-bold text-soft">No messages yet. Say hi to your friends.</p>
         ) : (
-          shown.map((message) => (
+          shown.map((message, index) => (
             <ChatLine
               key={message.id}
+              sameSender={shown[index - 1]?.memberId === message.memberId}
               message={message}
               mine={message.memberId === me}
               selected={selected === message.id}
@@ -173,12 +182,14 @@ export function RoomChat({
 
 function ChatLine({
   message,
+  sameSender,
   mine,
   selected,
   onSelect,
   onReport,
 }: {
   message: ChatMessage;
+  sameSender: boolean;
   mine: boolean;
   selected: boolean;
   onSelect: (selected: boolean) => void;
@@ -186,9 +197,13 @@ function ChatLine({
 }) {
   const actionsId = useId();
   return (
-    <div className={mine ? 'max-w-[85%] justify-self-end' : 'max-w-[85%] justify-self-start'}>
+    <div className={`max-w-[85%] ${mine ? 'self-end' : 'self-start'}`}>
       <p
-        className={`mx-1 mb-0.5 font-display text-xs font-semibold text-soft ${mine ? 'text-right' : ''}`}
+        className={
+          sameSender
+            ? 'sr-only'
+            : `mx-1 mb-0.5 font-display text-xs font-semibold text-soft ${mine ? 'text-right' : ''}`
+        }
       >
         {message.chatName}
       </p>
@@ -279,7 +294,7 @@ function Composer({ code, onSent }: { code: string; onSent: (message: ChatMessag
   };
 
   return (
-    <div className="grid gap-2 border-t-line border-skeleton pt-3">
+    <div className="grid flex-none gap-2 border-t-line border-skeleton pt-3 in-data-sheet:pt-2.5">
       <form onSubmit={send} className="flex gap-2">
         <label htmlFor={id} className="sr-only">
           Message your friends

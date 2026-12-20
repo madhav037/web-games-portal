@@ -117,9 +117,13 @@ function LinkPanel({ code }: { code: string }) {
   };
 
   return (
-    <div className="mt-2 grid gap-3.5">
+    <div className="mt-2 grid grid-cols-1 gap-3.5">
       <p className="text-soft">
         Send this link to up to 7 friends. Only people with the link can join.
+      </p>
+      <p className="text-sm text-soft">
+        Everyone plays on their own screen and talks in the room. To meet inside an online game,
+        share that game&apos;s own room code in the chat.
       </p>
       <div className="flex items-center gap-2 rounded-md border-line border-ink bg-panel p-1.5 pl-3.5">
         <span className="min-w-0 flex-1 truncate font-bold">{url}</span>

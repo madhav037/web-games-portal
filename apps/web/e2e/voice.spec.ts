@@ -24,6 +24,7 @@ import {
   panel,
   pickChatName,
   say,
+  showFullscreenControls,
   showMembers,
   voiceBar,
 } from './room-steps';
@@ -529,13 +530,14 @@ test('the Voice bar sits right under the Game (and above the Chat dock on phones
   const pills = page.getByRole('group', { name: 'Room' });
   const pillMic = pills.getByRole('button', { name: 'Mic off' });
   const pillChat = pills.getByRole('button', { name: 'Chat' });
-  await expect(pillMic).toBeInViewport();
-  await expect(pillChat).toBeInViewport();
+  await showFullscreenControls(page);
   const mic = await box(pillMic);
   expect(mic.x + mic.width).toBeLessThanOrEqual((await box(pillChat)).x);
   await expect(pillMic).toHaveAttribute('aria-pressed', 'true');
+  await showFullscreenControls(page);
   await pillMic.click();
   await expect(pillMic).toHaveAttribute('aria-pressed', 'false');
+  await showFullscreenControls(page);
   await page.getByRole('button', { name: 'Exit fullscreen' }).click();
   await expect(barMic).toHaveAttribute('aria-pressed', 'false');
   expect((await probe(page)).tracksLive).toEqual(['live']);
