@@ -1,6 +1,6 @@
-# TURN relay for room Voice: Cloudflare Realtime TURN, recommended
+# TURN relay for room Voice: Cloudflare Realtime TURN
 
-Status: **Proposed** (spec #190, spec 23, planned 2026-12-19; nothing bought, no account or key created). The owner keeps or changes this; until then Voice is built and tested with no TURN at all, and `ROOM_VOICE` stays `off`. This answers the open item "TURN: self-hosted coturn vs managed TURN service" in technical design §23.
+Status: **Accepted** by the owner on 2026-12-20 (comment on #196): Cloudflare Realtime TURN is the Voice relay, as recommended below. Proposed in spec #190 (spec 23) on 2026-12-19. No account or key exists yet; the owner creates the TURN key later, following `infra/turn/cloudflare-turn.md`. Ticket #196 builds the `cloudflare` provider. `VOICE_ICE_POLICY` stays a setting and its production value is **not chosen yet** (the default stays `all`); `ROOM_VOICE` stays `off`. This answers the open item "TURN: self-hosted coturn vs managed TURN service" in technical design §23.
 
 ## Context
 
@@ -34,6 +34,8 @@ Every figure here is an estimate; the owner confirms the prices at sign-up and m
 We also recommend **`VOICE_ICE_POLICY=relay` in production** once TURN is set up: Members never learn each other's IP address, at a cost of ~$0–5 a month with Cloudflare [E]. It changes T18's "audio goes player-to-player" rationale, so it is the owner's call.
 
 ## What the owner does if this is kept
+
+The full runbook is `infra/turn/cloudflare-turn.md`. The request and answer format the provider uses is **PROVISIONAL**: the build session could not reach developers.cloudflare.com, so the owner checks it there before switching Voice on.
 
 1. In the Cloudflare dashboard, create a Realtime TURN key (no code or agent does this).
 2. Put the key ID and API token in the production API's env under the names the follow-up ticket of #190 adds (`VOICE_TURN_PROVIDER=cloudflare`, `VOICE_TURN_KEY_ID`, `VOICE_TURN_API_TOKEN`), and `VOICE_STUN_URLS=stun:stun.cloudflare.com:3478`.

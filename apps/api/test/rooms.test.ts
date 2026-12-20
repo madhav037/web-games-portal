@@ -7,6 +7,7 @@ import { captureLogs } from '@wgp/observability/testing';
 import { Redis } from 'ioredis';
 import { createHmac, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { startFakeCloudflareTurn } from '../../../infra/ci/fake-cloudflare-turn.mjs';
 import { type FakeResend, startFakeResend } from '../../../infra/ci/fake-resend.mjs';
 import { createApp } from '../src/app.js';
 import { signInByEmail } from './sign-in.js';
@@ -1161,6 +1162,81 @@ describe('Friend rooms over HTTP', () => {
         expect(JSON.stringify(seat)).not.toContain(secret);
       } finally {
         await turn?.close();
+      }
+    });
+
+    it('hands out a Cloudflare TURN credential per seat and falls back to STUN only, logging no token, when Cloudflare fails', async () => {
+      const { owner, friend, code } = await roomWithFriend();
+      const cloudflare = await startFakeCloudflareTurn({ apiToken: 'cf-test-api-token' });
+      let turn: INestApplication | undefined;
+      try {
+        turn = await createApp(
+          testEnv(api.postgres.getConnectionUri(), api.redis.getConnectionUrl(), {
+            FRIEND_ROOMS: 'on',
+            ROOM_VOICE: 'on',
+            RESEND_BASE_URL: resend.url,
+            RESEND_API_KEY: 're_test_fake',
+            RESEND_FROM: 'playnest <sign-in@example.com>',
+            VOICE_STUN_URLS: 'stun:stun.cloudflare.com:3478',
+            VOICE_TURN_PROVIDER: 'cloudflare',
+            VOICE_TURN_KEY_ID: cloudflare.keyId,
+            VOICE_TURN_API_TOKEN: cloudflare.apiToken,
+            VOICE_TURN_API_URL: cloudflare.url,
+          }),
+        );
+        await turn.listen(0);
+        const baseUrl = await turn.getUrl();
+        const takeSeat = async (cookie: string) => {
+          const response = await call(
+            'POST',
+            `/v1/rooms/${code}/voice`,
+            cookie,
+            undefined,
+            baseUrl,
+          );
+          expect(response.status).toBe(200);
+          return ((await response.json()) as { data: VoiceSeat }).data;
+        };
+
+        const seat = await takeSeat(owner);
+        let fallback: VoiceSeat | undefined;
+        const lines = await captureLogs(async () => {
+          cloudflare.failNext(503);
+          fallback = await takeSeat(friend);
+        });
+
+        expect(cloudflare.requests.map((request) => request.body)).toEqual([
+          { ttl: 600 },
+          { ttl: 600 },
+        ]);
+        expect(seat.iceTransportPolicy).toBe('all');
+        expect(seat.iceServers).toEqual([
+          { urls: ['stun:stun.cloudflare.com:3478'] },
+          {
+            urls: expect.arrayContaining([
+              'turn:turn.cloudflare.com:3478?transport=udp',
+            ]) as unknown,
+            username: 'fake-username-1',
+            credential: 'fake-credential-1',
+          },
+        ]);
+        expect(fallback?.iceServers).toEqual([{ urls: ['stun:stun.cloudflare.com:3478'] }]);
+        expect(lines.filter((line) => line.event === 'turn-credentials-failed')).toEqual([
+          expect.objectContaining({
+            level: 'warn',
+            context: 'Voice',
+            provider: 'cloudflare',
+            reason: 'status-503',
+            requestId: expect.any(String) as unknown,
+          }),
+        ]);
+        const logged = JSON.stringify(lines);
+        expect(logged).not.toContain(cloudflare.apiToken);
+        expect(logged).not.toContain('fake-credential');
+        expect(JSON.stringify([seat, fallback])).not.toContain(cloudflare.apiToken);
+      } finally {
+        await turn?.close();
+        await cloudflare.stop();
       }
     });
   });
