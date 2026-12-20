@@ -2,6 +2,7 @@ import { applyMigrations, createPrismaClient, type PrismaClient } from '@wgp/db'
 import { syncFeed } from '@wgp/worker/feed-sync';
 import { PLAYGAMA, playgamaAdapter } from '@wgp/worker/playgama-source';
 import playgamaSample from '@wgp/worker/playgama-sample' with { type: 'json' };
+import { Redis } from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type FakeResend, startFakeResend } from '../../../infra/ci/fake-resend.mjs';
 import { type StartedApi, startApi, webOrigin } from './start-api.js';
@@ -97,6 +98,22 @@ describe('Signing out everywhere and deleting the Account over HTTP', () => {
     expect((await me(phone)).status).toBe(401);
     expect((await me(someoneElse)).status).toBe(200);
     expect(await prisma.session.count({ where: { user: { email } } })).toBe(0);
+  });
+
+  it('tells realtime to end the live connections of the Account when it signs out everywhere', async () => {
+    const email = freshEmail();
+    const cookie = await signIn(email);
+    const { id } = await userOf(email);
+    const subscriber = new Redis(api.redis.getConnectionUrl());
+    const events: unknown[] = [];
+    try {
+      subscriber.on('message', (_channel: string, raw: string) => events.push(JSON.parse(raw)));
+      await subscriber.subscribe('users:v1');
+      expect((await call('POST', '/v1/auth/sign-out-everywhere', cookie)).status).toBe(204);
+      await expect.poll(() => events).toEqual([{ v: 1, type: 'account-closed', to: [id] }]);
+    } finally {
+      subscriber.disconnect();
+    }
   });
 
   it('answers NOT_SIGNED_IN to sign out everywhere and to deletion without a session', async () => {

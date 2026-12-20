@@ -112,8 +112,11 @@ export class RoomsController {
   }
 
   @Get('rooms/:code')
-  @Header('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=86400')
-  @ApiOkResponse({ description: "The room's Game, the same for everyone", type: RoomResponse })
+  @Header('Cache-Control', 'public, max-age=10, s-maxage=30')
+  @ApiOkResponse({
+    description: "The room's Game and whether the room is still open, the same for everyone",
+    type: RoomResponse,
+  })
   @ApiNotFoundResponse(roomNotFound)
   read(@Param('code') code: string): Promise<RoomDto> {
     return this.rooms.read(code);

@@ -11,7 +11,7 @@ export type RoomEvent =
   | { v: 1; type: 'message'; roomId: string; message: ChatMessageDto; hiddenFrom: string[] }
   | {
       v: 1;
-      type: 'member-joined' | 'member-left' | 'member-removed';
+      type: 'member-joined' | 'member-left' | 'member-removed' | 'messages-erased';
       roomId: string;
       memberId: string;
     }

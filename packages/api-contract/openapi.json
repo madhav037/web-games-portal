@@ -4388,7 +4388,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The room's Game, the same for everyone",
+            "description": "The room's Game and whether the room is still open, the same for everyone",
             "content": {
               "application/json": {
                 "schema": {
@@ -8787,6 +8787,13 @@
           "data"
         ]
       },
+      "RoomState": {
+        "type": "string",
+        "enum": [
+          "open",
+          "closed"
+        ]
+      },
       "Room": {
         "type": "object",
         "properties": {
@@ -8795,11 +8802,19 @@
           },
           "gameSlug": {
             "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RoomState"
+              }
+            ]
           }
         },
         "required": [
           "code",
-          "gameSlug"
+          "gameSlug",
+          "status"
         ]
       },
       "RoomResponse": {
@@ -8811,13 +8826,6 @@
         },
         "required": [
           "data"
-        ]
-      },
-      "RoomState": {
-        "type": "string",
-        "enum": [
-          "open",
-          "closed"
         ]
       },
       "RoomMember": {

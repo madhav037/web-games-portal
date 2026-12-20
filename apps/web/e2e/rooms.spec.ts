@@ -251,6 +251,8 @@ test('when the owner deletes their Account, the friend sees them leave and becom
     /^Leo\s*You\s*Owner\s*Change name$/,
   ]);
   await expect(panel(friend)).toContainText('1 of 8 in this room');
+  await showMembers(friend, false);
+  await expect(messages(friend)).not.toContainText('deleting myself');
   await friend.reload();
   await showMembers(friend, false);
   await expect(messages(friend)).not.toContainText('deleting myself');

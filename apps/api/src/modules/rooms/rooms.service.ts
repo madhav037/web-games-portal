@@ -46,6 +46,8 @@ type RoomAction =
 const roomNotFound = () => new AppError('ROOM_NOT_FOUND', 'Room not found');
 const roomClosed = () => new AppError('ROOM_CLOSED', 'This room has closed');
 
+const stateOf = ({ closedAt }: { closedAt: Date | null }) => (closedAt ? 'closed' : 'open');
+
 @Injectable()
 export class RoomsService implements OnModuleDestroy {
   private readonly logger = new Logger('Rooms');
@@ -92,7 +94,11 @@ export class RoomsService implements OnModuleDestroy {
 
   async read(typedCode: string): Promise<RoomDto> {
     const room = await this.find(typedCode);
-    return { code: room.code, gameSlug: await this.catalog.gameSlug(room.gameId) };
+    return {
+      code: room.code,
+      gameSlug: await this.catalog.gameSlug(room.gameId),
+      status: stateOf(room),
+    };
   }
 
   async status(userId: string, typedCode: string): Promise<RoomStatusDto> {
@@ -120,7 +126,7 @@ export class RoomsService implements OnModuleDestroy {
     return {
       code: room.code,
       gameSlug,
-      status: room.closedAt ? 'closed' : 'open',
+      status: stateOf(room),
       member,
       owner: room.ownerUserId === userId,
       removed: own?.removedAt != null,

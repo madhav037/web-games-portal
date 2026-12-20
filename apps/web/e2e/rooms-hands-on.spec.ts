@@ -3,6 +3,7 @@ import { blockGameHosts } from './block-game-hosts';
 import {
   chatDrawer,
   cuttableRealtime,
+  friendPage,
   joinAsFriend,
   leaveRoom,
   makeRoom,
@@ -290,6 +291,46 @@ test('the longest chat name stays inside a 320 px screen, in the list and in its
   await panel(page).getByRole('button', { name: 'Remove' }).first().click();
   expect(await spilling(panel(page))).toEqual([]);
   await friend.context().close();
+});
+
+test('logging out everywhere ends an open room on the other device, which then asks to log in', async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  const code = await makeRoom(page, request);
+  await pickChatName(page, 'Mia');
+  const friend = await joinAsFriend(browser, testInfo, request, code);
+  await say(page, 'before the log out');
+  await expect(messages(friend)).toContainText('before the log out');
+
+  const ended = await friend.request.post('/v1/auth/sign-out-everywhere', {
+    headers: { origin: new URL(friend.url()).origin },
+  });
+  expect(ended.status()).toBe(204);
+  await expect(
+    friend.getByRole('region', { name: 'Log in to chat with your friends' }),
+  ).toBeVisible();
+  await say(page, 'only for members');
+  await expect(friend.getByText('only for members')).toHaveCount(0);
+  await friend.context().close();
+});
+
+test('a guest who opens the link of a closed room is told that it has closed', async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  const code = await makeRoom(page, request);
+  await pickChatName(page, 'Mia');
+  await leaveRoom(page, 'You are the last one here');
+  const guest = await friendPage(browser, testInfo);
+  await guest.goto(`/r/${code}`);
+  await expect(guest.getByText('This room has closed').first()).toBeVisible();
+  await openChatOnPhones(guest);
+  const card = guest.getByRole('region', { name: 'This room has closed' });
+  await expect(card.getByRole('button', { name: 'Start a new room' })).toBeVisible();
+  await guest.context().close();
 });
 
 test('Escape closes the Leave question and puts the focus back on Leave', async ({

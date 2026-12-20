@@ -125,7 +125,11 @@ export function RoomChat({
       },
       onUserEvent: (event) => handlers.current.account?.onEvent(event),
       onDisconnect: () => {
-        if (connectedOnce) link.deliver({ connection: 'lost' });
+        if (closed) return;
+        if (connectedOnce) {
+          link.deliver({ connection: 'lost' });
+          handlers.current.onMembersChanged();
+        }
         handlers.current.onReconnecting(true);
       },
       onSignal: (signal) => link.deliver({ signal }),
@@ -139,6 +143,9 @@ export function RoomChat({
         }
         if (event.type === 'message-hidden') {
           return setMessages((held) => held.filter((message) => message.id !== event.messageId));
+        }
+        if (event.type === 'messages-erased') {
+          return setMessages((held) => held.filter(({ memberId }) => memberId !== event.memberId));
         }
         const { me: self, onMembersChanged: refresh, onDeparted: depart } = handlers.current;
         if (

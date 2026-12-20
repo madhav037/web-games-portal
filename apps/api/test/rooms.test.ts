@@ -236,7 +236,9 @@ describe('Friend rooms over HTTP', () => {
 
       expect(response.status).toBe(200);
       expect(response.headers.get('cache-control')).toMatch(/^public/);
-      expect(await response.json()).toEqual({ data: { code, gameSlug: 'golf-orbit' } });
+      expect(await response.json()).toEqual({
+        data: { code, gameSlug: 'golf-orbit', status: 'open' },
+      });
     }
     for (const unknown of ['abcdefgh', 'short', 'o0l1io0l']) {
       const response = await call('GET', `/v1/rooms/${unknown}`);
@@ -782,9 +784,9 @@ describe('Friend rooms over HTTP', () => {
 
     const events = await published(async () => {
       expect((await call('DELETE', '/v1/me', owner)).status).toBe(204);
-    }, 5);
+    }, 7);
 
-    expect(events).toHaveLength(5);
+    expect(events).toHaveLength(7);
     expect(events).toEqual(
       expect.arrayContaining([
         { v: 1, type: 'member-left', roomId: shared?.id, memberId: ownerId },
@@ -792,6 +794,8 @@ describe('Friend rooms over HTTP', () => {
         { v: 1, type: 'member-left', roomId: single?.id, memberId: ownerId },
         { v: 1, type: 'room-closed', roomId: single?.id },
         { v: 1, type: 'member-left', roomId: other?.id, memberId: ownerId },
+        { v: 1, type: 'messages-erased', roomId: shared?.id, memberId: ownerId },
+        { v: 1, type: 'messages-erased', roomId: other?.id, memberId: ownerId },
       ]),
     );
     expect(await prisma.chatMessage.count({ where: { userId: ownerId } })).toBe(0);
@@ -810,9 +814,9 @@ describe('Friend rooms over HTTP', () => {
       owner: true,
       members: [{ chatName: 'Ava', owner: true, you: true }],
     });
-    expect(
-      (await prisma.room.findUniqueOrThrow({ where: { code: alone } })).closedAt,
-    ).not.toBeNull();
+    expect(await (await call('GET', `/v1/rooms/${alone}`)).json()).toMatchObject({
+      data: { status: 'closed' },
+    });
   });
 
   describe('Voice seats', () => {
