@@ -1,6 +1,14 @@
 import { ApiError } from '@wgp/api-contract';
 import { describe, expect, it } from 'vitest';
-import { adminGate, groupedKey, ordinal, statusReason, strikeOutcome, timeAgo } from './admin';
+import {
+  adminGate,
+  groupedKey,
+  ordinal,
+  statusReason,
+  strikeOutcome,
+  swipeFeedCheckLabel,
+  timeAgo,
+} from './admin';
 import { isAdminPath } from './admin-path';
 
 describe('admin helpers', () => {
@@ -16,6 +24,26 @@ describe('admin helpers', () => {
     expect(statusReason('hidden', 'brand')).toBe('Brand filter');
     expect(statusReason('hidden', 'notFamilySafe')).toBe('Family-safe filter');
     expect(statusReason('broken', null)).toBe('Health check');
+  });
+
+  it('words each Swipe feed check, passed or failed', () => {
+    const label = (
+      rule: Parameters<typeof swipeFeedCheckLabel>[0]['rule'],
+      passed: boolean,
+      match: string | null = null,
+    ) => swipeFeedCheckLabel({ rule, passed, match });
+    expect(label('phone', true)).toBe('Plays on phones');
+    expect(label('phone', false)).toBe('Not on phones');
+    expect(label('orientation', true, 'portrait')).toBe('Portrait');
+    expect(label('orientation', true, 'both')).toBe('Portrait or landscape');
+    expect(label('orientation', false, 'landscape')).toBe('Landscape only');
+    expect(label('orientation', false)).toBe('No orientation from the Feed');
+    expect(label('noClashingControls', true)).toBe('No swipe, drag, joystick or keyboard words');
+    expect(label('noClashingControls', false, 'arrow keys')).toBe('How to play says “arrow keys”');
+    expect(label('tapTag', true, 'clicker')).toBe('Tag: clicker');
+    expect(label('tapTag', false)).toBe('No tap Tag');
+    expect(label('tapWords', true, 'tap')).toBe('How to play says “tap”');
+    expect(label('tapWords', false)).toBe('How to play doesn’t say tap or click');
   });
 
   it('turns an admin API refusal into the screen to show', () => {

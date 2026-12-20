@@ -179,6 +179,13 @@
   @apply rounded-sm bg-white font-display leading-[1.1] font-bold text-on-brand;
 }
 
+@utility toast-bar {
+  @apply fixed bottom-23 left-1/2 z-30 w-max -translate-x-1/2;
+  & > * {
+    @apply flex items-center gap-1 rounded-full bg-bar py-0.5 pr-0.5 pl-4.5 font-extrabold text-white shadow-float;
+  }
+}
+
 @utility sun-surface {
   background-color: var(--color-sun);
   color: var(--color-on-brand);
@@ -244,4 +251,8 @@
   :focus-visible {
     @apply focus-ring;
   }
+}
+
+body:has(> [data-swipe-feed]) > :not([data-swipe-feed]) {
+  display: none;
 }

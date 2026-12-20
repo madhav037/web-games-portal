@@ -17,7 +17,7 @@ export function generateMetadata(): Metadata {
 
 export default function AccountPage() {
   return (
-    <main className="page-container max-w-160 py-4 md:py-6">
+    <main className="page-container py-4 md:py-6">
       <h1 className="mb-4 text-display-xl">Account</h1>
       <AccountPanel friendRooms={friendRoomsOn()} />
     </main>

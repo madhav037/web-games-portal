@@ -6,6 +6,7 @@ import { gamePath } from './game-path';
 import { friendLinksPrefix, friendsPath } from './friend-path';
 import { roomsPrefix } from './room-path';
 import { siteName, siteTagline } from './site';
+import { swipePath } from './swipe-path';
 
 export const socialCard = {
   url: '/social-card.png',
@@ -32,7 +33,7 @@ const aiSearchCrawlers = [
 
 const indexingSwitch = () => readSiteIndexing(process.env.SITE_INDEXING);
 
-const hiddenPaths = ['/admin', '/surprise', roomsPrefix, friendsPath, friendLinksPrefix];
+const hiddenPaths = ['/admin', '/surprise', roomsPrefix, friendsPath, friendLinksPrefix, swipePath];
 
 export function robotsRules(indexing = indexingSwitch(), siteUrl?: string): MetadataRoute.Robots {
   if (!indexing) return { rules: [{ userAgent: '*', disallow: '/' }] };

@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Swipe feed · Web Games Portal</title>
+    <link rel="stylesheet" href="assets/diagram.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Swipe feed: from an Admin's approval to one Game playing on a phone</h1>
+      <p class="meta">
+        UML sequence and state machine diagrams · updated 2026-12-19 · source: spec #209 (spec 25), #217,
+        ADR 0034, ADR 0025, ADR 0017, ADR 0011, <code>docs/research/engagement-psychology.md</code>
+        §4
+      </p>
+
+      <p>
+        The Swipe feed shows a short, finite list of Games one at a time on <code>/swipe</code>.
+        The first figure follows a Game from the Feed sync's suggestion, through an Admin's
+        approval, to a Player tapping the picture or Play and moving on with the Menu button. The second shows the
+        life of one card, and why at most one Game frame ever runs. Press <b>Play</b> to walk each
+        flow, or click any step below.
+      </p>
+
+      <h2>1. Suggested, approved, listed, played</h2>
+      <figure class="diagram" data-animated>
+        <svg
+          viewBox="0 0 1060 710"
+          role="img"
+          aria-label="Sequence diagram: the worker's Feed sync marks a Game as suggested in Postgres; an Admin approves it through the API, which writes the approval and an action log row and queues a cache purge that refreshes web's cached reads; a Player opens /swipe, web reads the cached swipe-feed list from the API, which reads approved, active, phone, upright Games by 7-day minutes from Postgres; the page shows posters only; the Player taps the picture or Play and one Game frame loads from the Feed's own URL; play events go to the API; a swipe up on the Menu button, a swipe over the picture or an arrow key removes the frame and sends the last play time; an end card closes the list."
+        >
+          <defs>
+            <marker id="arrow-sf" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="currentColor" />
+            </marker>
+            <marker id="open-sf" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10" fill="none" stroke="currentColor" stroke-width="1.5" />
+            </marker>
+          </defs>
+
+          <g class="participants">
+            <rect class="object" x="15" y="10" width="130" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="80" y="29" text-anchor="middle">Admin</text>
+            <text class="sub" x="80" y="45" text-anchor="middle">admin panel</text>
+            <rect class="object" x="165" y="10" width="130" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="230" y="29" text-anchor="middle">Player</text>
+            <text class="sub" x="230" y="45" text-anchor="middle">phone · /swipe</text>
+            <rect class="object" x="315" y="10" width="130" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="380" y="29" text-anchor="middle">web</text>
+            <text class="sub" x="380" y="45" text-anchor="middle">cached reads</text>
+            <rect class="object" x="465" y="10" width="130" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="530" y="29" text-anchor="middle">api</text>
+            <text class="sub" x="530" y="45" text-anchor="middle">admin · catalog</text>
+            <rect class="object" x="615" y="10" width="130" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="680" y="29" text-anchor="middle">worker</text>
+            <text class="sub" x="680" y="45" text-anchor="middle">sync · purge</text>
+            <rect class="object" x="765" y="10" width="130" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="830" y="29" text-anchor="middle">Postgres</text>
+            <text class="sub" x="830" y="45" text-anchor="middle">games</text>
+            <rect class="object" x="915" y="10" width="130" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="980" y="29" text-anchor="middle">Feed host</text>
+            <text class="sub" x="980" y="45" text-anchor="middle">Game frame</text>
+            <line class="lane" x1="80" y1="54" x2="80" y2="700" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="230" y1="54" x2="230" y2="700" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="380" y1="54" x2="380" y2="700" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="530" y1="54" x2="530" y2="700" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="680" y1="54" x2="680" y2="700" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="830" y1="54" x2="830" y2="700" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="980" y1="54" x2="980" y2="700" stroke="#d6d3cb" stroke-dasharray="6 4" />
+          </g>
+
+          <g data-step="1">
+            <path class="flow" d="M680 100 H828" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-sf)" />
+            <text class="label" x="755" y="90" text-anchor="middle">swipe_feed_suggested</text>
+            <text class="label" x="755" y="118" text-anchor="middle">every Feed sync</text>
+          </g>
+          <g data-step="2">
+            <path class="flow" d="M80 150 H528" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-sf)" />
+            <text class="label" x="305" y="142" text-anchor="middle">POST /v1/admin/games/:slug/swipe-feed</text>
+            <text class="label" x="305" y="168" text-anchor="middle">through web /v1 · after the second check</text>
+          </g>
+          <g data-step="3">
+            <path class="flow" d="M530 200 H828" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-sf)" />
+            <text class="label" x="680" y="190" text-anchor="middle">approved = true + action log row</text>
+            <text class="label" x="455" y="214" text-anchor="middle">Redis swipe list deleted</text>
+          </g>
+          <g data-step="4">
+            <path class="flow" d="M530 240 H678" stroke="#1d1d1f" fill="none" marker-end="url(#open-sf)" />
+            <text class="label" x="605" y="232" text-anchor="middle">cache-purge job</text>
+            <path class="flow" d="M680 272 H382" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-sf)" />
+            <text class="label" x="455" y="264" text-anchor="middle">revalidate reads</text>
+          </g>
+          <g data-step="5">
+            <path class="flow" d="M230 330 H378" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-sf)" />
+            <text class="label" x="305" y="322" text-anchor="middle">GET /swipe</text>
+          </g>
+          <g data-step="6">
+            <path class="flow" d="M380 370 H528" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-sf)" />
+            <text class="label" x="455" y="362" text-anchor="middle">GET /v1/swipe-feed</text>
+            <path class="flow" d="M530 400 H828" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-sf)" />
+            <text class="label" x="680" y="392" text-anchor="middle">approved, active, phone, upright</text>
+            <text class="label" x="680" y="418" text-anchor="middle">by 7-day minutes · up to 20</text>
+            <path class="flow dashed" d="M378 445 H232" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#open-sf)" />
+            <text class="label" x="305" y="437" text-anchor="middle">same HTML for all</text>
+            <text class="label" x="305" y="461" text-anchor="middle">posters only</text>
+          </g>
+          <g data-step="7">
+            <path class="flow" d="M230 500 H978" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-sf)" />
+            <text class="label" x="605" y="490" text-anchor="middle">tap picture or Play → one Game frame from the Feed's own URL</text>
+          </g>
+          <g data-step="8">
+            <path class="flow" d="M230 550 H528" stroke="#1d1d1f" fill="none" marker-end="url(#open-sf)" />
+            <text class="label" x="380" y="540" text-anchor="middle">POST /v1/events · play_start, play_time</text>
+          </g>
+          <g data-step="9">
+            <path class="flow" d="M230 605 H528" stroke="#1d1d1f" fill="none" marker-end="url(#open-sf)" />
+            <text class="label" x="380" y="595" text-anchor="middle">swipe up on Menu button, or ↓: frame removed</text>
+            <text class="label" x="380" y="623" text-anchor="middle">last play_time</text>
+          </g>
+          <g data-step="10">
+            <rect class="box" x="160" y="648" width="300" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="310" y="667" text-anchor="middle">End card after the last Game</text>
+            <text class="sub" x="310" y="683" text-anchor="middle">Browse all · Home · Start again</text>
+          </g>
+        </svg>
+        <figcaption>
+          Boxes across the top are the participants; dashed vertical lines are their lifelines. Solid
+          arrows with a filled head are calls; an open head is a message that does not wait for an
+          answer (a beacon, a queued job); dashed arrows are responses. The box at the bottom is a
+          note on the Player's screen. Time runs top to bottom.
+        </figcaption>
+        <ol class="steps">
+          <li>
+            <b>The Feed sync suggests.</b> On every run the worker recomputes
+            <code>swipe_feed_suggested</code>: the Game plays on phones, is portrait or both, its
+            how-to-play text names no swipe, drag, joystick, arrow-key or keyboard control, and a Tag
+            or its how-to-play text says tap or click (GamePix Games by phone and orientation alone).
+            The rule lives in <code>@wgp/db</code>, so the API can show an Admin which checks passed.
+            A suggestion is a queue for Admins only: the admin Games list marks it "Review" until
+            someone decides. It never shows a Game to Players (ADR 0034 §1).
+          </li>
+          <li>
+            <b>An Admin approves.</b> After trying the Game on a phone, an Admin presses Approve on
+            the Game's admin page. The request goes through <code>web</code>'s <code>/v1</code>
+            forwarding like every admin call, after the authenticator check. It works whatever
+            <code>SWIPE_FEED</code> says, so the first list is ready before the feed is switched
+            on.
+          </li>
+          <li>
+            <b>The API stores it.</b> In one transaction it sets <code>swipe_feed_approved</code> to
+            true and writes one action log row (<code>approve-swipe-feed</code>), then deletes the
+            Redis copy of the swipe list so the change shows at once. A Game that does
+            not play on phones or is landscape-only is refused with
+            <code>GAME_NOT_SWIPE_READY</code>. Turning a Game down sets the column to false; the
+            Feed sync never writes it.
+          </li>
+          <li>
+            <b>The cache is refreshed.</b> The API queues the existing <code>cache-purge</code> job,
+            and the worker tells <code>web</code> that its cached catalog reads, the swipe list
+            among them, are stale, the same path every admin change takes.
+          </li>
+          <li>
+            <b>A Player opens <code>/swipe</code>.</b> It is reached only from plain links with
+            prefetch off (a "Swipe through games" band on the home page and a "Swipe" link in the
+            site header), so the home page and the Game page never download the feed's code. With
+            <code>SWIPE_FEED=off</code> the page is not found and no link to it is shown.
+          </li>
+          <li>
+            <b><code>web</code> reads the list through the cached public client</b> (ADR 0011). The
+            API answers up to 20 Games that are approved, active, play on phones and are not
+            landscape-only, ordered by minutes played over 7 days from
+            <code>game_stats_daily</code>, then newest. The ordered ids stay in Redis for 5 minutes,
+            and every read re-checks each Game, so one turned down or Hidden leaves at once. The server HTML is the same for everyone and
+            holds posters only. In the browser, Games on the device's Recently played list move to
+            the end.
+          </li>
+          <li>
+            <b>The Player taps Play and one frame loads.</b> Only the card on screen gets a frame,
+            from the Feed's own URL, unmodified. The next card shows our Thumbnail copy (ADR 0025).
+            Nothing loads a Game early, so no ad runs where nobody is looking, and no Game makes a
+            sound before the Player chose it.
+          </li>
+          <li>
+            <b>The Play is counted as usual.</b> When the frame finishes loading, the existing play
+            session sends <code>play_start</code> with a fresh view id, then
+            <code>play_time</code> every 60 seconds while it is on screen (ADR 0017). The Game also
+            enters Recently played.
+          </li>
+          <li>
+            <b>The Player moves on with the Menu button.</b> A touch that starts on the Game's frame
+            never reaches our page, so while a Game runs everything is hidden except one small
+            floating Menu button (44 px target, draggable to the left, middle or right). A tap on it
+            brings the info card and menu back and keeps the Game; a swipe up on it moves on.
+            Previous / Next and the arrow keys do the same for keyboards and screen readers. The
+            frame is removed at once and the last visible time is sent.
+          </li>
+          <li>
+            <b>The list ends.</b> After the last Game an end card offers Browse all games, Home and
+            Start again as equal choices. There is no endless loading, no countdown and no Game that
+            starts by itself (research §4).
+          </li>
+        </ol>
+      </figure>
+
+      <h2>2. The life of one card</h2>
+      <figure class="diagram" data-animated>
+        <svg
+          viewBox="0 -10 1100 310"
+          role="img"
+          aria-label="State machine of one card: waiting with its Thumbnail copy, on screen with its picture, info card and Play, loading one frame, playing; a tap on the Menu button shows the card again with the frame kept, and Keep playing returns; moving on removes the frame and ends the card's Play; a card that leaves before Play goes back to waiting."
+        >
+          <defs>
+            <marker id="arrow-sc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="currentColor" />
+            </marker>
+          </defs>
+
+          <g class="states">
+            <rect class="box" x="60" y="120" width="180" height="60" rx="24" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="150" y="147" text-anchor="middle">Waiting</text>
+            <text class="sub" x="150" y="164" text-anchor="middle">Thumbnail copy only</text>
+            <rect class="box" x="300" y="120" width="180" height="60" rx="24" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="390" y="147" text-anchor="middle">On screen</text>
+            <text class="sub" x="390" y="164" text-anchor="middle">picture + info card</text>
+            <rect class="box" x="540" y="120" width="180" height="60" rx="24" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="630" y="147" text-anchor="middle">Loading</text>
+            <text class="sub" x="630" y="164" text-anchor="middle">the one frame</text>
+            <rect class="box" x="780" y="120" width="180" height="60" rx="24" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="870" y="147" text-anchor="middle">Playing</text>
+            <text class="sub" x="870" y="164" text-anchor="middle">play_time while seen</text>
+            <circle class="box" cx="1050" cy="150" r="13" fill="#fff" stroke="#1d1d1f" />
+            <circle class="solid" cx="1050" cy="150" r="7" fill="#1d1d1f" />
+          </g>
+
+          <g data-step="1">
+            <circle class="solid" cx="20" cy="150" r="8" fill="#1d1d1f" />
+            <path class="flow" d="M28 150 H58" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-sc)" />
+            <text class="label" x="10" y="108">list read</text>
+          </g>
+          <g data-step="2">
+            <path class="flow" d="M240 150 H298" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-sc)" />
+            <text class="label" x="270" y="96" text-anchor="middle">swiped on</text>
+            <text class="label" x="270" y="110" text-anchor="middle">screen</text>
+          </g>
+          <g data-step="3">
+            <path class="flow" d="M480 150 H538" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-sc)" />
+            <text class="label" x="510" y="96" text-anchor="middle">tap picture or Play /</text>
+            <text class="label" x="510" y="110" text-anchor="middle">add frame</text>
+          </g>
+          <g data-step="4">
+            <path class="flow" d="M720 150 H778" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-sc)" />
+            <text class="label" x="750" y="96" text-anchor="middle">loaded /</text>
+            <text class="label" x="750" y="110" text-anchor="middle">play_start</text>
+          </g>
+          <g data-step="5">
+            <path class="flow" d="M960 150 H1035" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-sc)" />
+            <text class="label" x="998" y="82" text-anchor="middle">moves on /</text>
+            <text class="label" x="998" y="96" text-anchor="middle">remove frame,</text>
+            <text class="label" x="998" y="110" text-anchor="middle">last play_time</text>
+          </g>
+          <g data-step="6">
+            <path class="flow" d="M390 180 V250 H150 V182" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-sc)" />
+            <text class="label" x="270" y="268" text-anchor="middle">leaves before Play</text>
+            <path class="flow dashed" d="M630 180 V240 H1050 V165" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-sc)" />
+            <text class="label" x="840" y="258" text-anchor="middle">leaves while loading / remove frame, no Play</text>
+          </g>
+          <g data-step="7">
+            <path class="flow" d="M835 120 C835 40 905 40 905 118" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-sc)" />
+            <text class="label" x="870" y="30" text-anchor="middle">tap Menu / card back, frame kept; Keep playing / card away</text>
+          </g>
+        </svg>
+        <figcaption>
+          UML state machine. Rounded boxes are the states of one card; the filled circle is where a
+          card starts and the bull's-eye where its frame ends. Arrows are labelled
+          <code>event / action</code>. The dashed arrow is the rarer path.
+        </figcaption>
+        <ol class="steps">
+          <li>
+            <b>Every card starts waiting.</b> When the list is read, each card holds only its title
+            and our Thumbnail copy. Only the cards beside the one on screen load their image, and no
+            card loads its Game.
+          </li>
+          <li>
+            <b>The card is swiped on screen.</b> One card fills the screen at a time: the Feed's
+            muted gameplay clip where there is one (never under reduced motion or Save-Data), or our
+            Thumbnail copy over a blurred copy of itself, with one floating info card (title,
+            Category, liked share, Play, Like, Dislike, Favorite, Share, Report) and the site menu.
+          </li>
+          <li>
+            <b>The Player taps the picture or Play.</b> The page adds the card's Game frame, and the
+            info card and menu slide away. No other card has one, so at most one Game runs on the
+            page at any moment.
+          </li>
+          <li>
+            <b>The frame finishes loading.</b> That is the Play: the existing play session sends
+            <code>play_start</code> and then counts visible time, like on the Game page.
+          </li>
+          <li>
+            <b>The Player moves on.</b> A swipe up on the Menu button, a swipe over the picture
+            while the card shows, Previous / Next or an arrow key moves to the next card. As soon as the playing card leaves the screen its frame is
+            removed and the last visible time is sent. Coming back shows the poster again, and Play
+            starts a new Play.
+          </li>
+          <li>
+            <b>The rarer paths.</b> A card that leaves before Play simply waits again. A card that
+            leaves while its frame is still loading loses the frame and counts no Play, because no
+            <code>play_start</code> was sent.
+          </li>
+          <li>
+            <b>Back to the card.</b> A tap on the Menu button (or Escape) brings the info card and
+            the menu back over the running Game, which keeps its frame and shows "Keep playing". A
+            tap on the picture or Keep playing hides them again.
+          </li>
+        </ol>
+      </figure>
+    </main>
+    <script src="assets/player.js"></script>
+  </body>
+</html>

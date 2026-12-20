@@ -3,7 +3,7 @@
 > **Purpose of this file:** the single source of truth for the business side of the project: market understanding, what we build, how we make money, how we grow, and the month-by-month plan for the first 6 months.
 > **Audience:** humans (project owner and developer) and AI agents working on the project.
 > **Companion file:** `technical-design.md` (architecture and every technical decision).
-> **Last updated:** 2026-12-19 (Voice in friend rooms built in spec 23, behind a switch that stays off; earlier: cookie consent and GA4 built in month 2 spec 17; earlier: month 2 deliverable 2: "games like X" built as spec 15, B11 partly settled as provisional; earlier: accounts grilled: month 2 deliverable 1 split into specs 8–10; spec 7 deferred until there is a server; earlier: spec 6 widened) · **Project working name:** TBD (placeholder: "the portal")
+> **Last updated:** 2026-12-19 (Swipe feed of Games, the owner's decision of 2026-12-19, built in spec 25 behind `SWIPE_FEED`, off: 5.2, and the placement question to Playgama and GamePix: 6.8; earlier: Voice in friend rooms built in spec 23, behind a switch that stays off; earlier: cookie consent and GA4 built in month 2 spec 17; earlier: month 2 deliverable 2: "games like X" built as spec 15, B11 partly settled as provisional; earlier: accounts grilled: month 2 deliverable 1 split into specs 8–10; spec 7 deferred until there is a server; earlier: spec 6 widened) · **Project working name:** TBD (placeholder: "the portal")
 
 ---
 
@@ -206,6 +206,12 @@ Checked on 2026-11-28:
 - **Friends list and online presence.** **Built**, behind the rooms switch that stays off: spec 24 (#198, ADR 0033, provisional until the owner answers its decisions) adds Friends made only through a single-use Friend link (`/f/<code>`, 7 days) that a Player sends through their own chat apps, with no search or suggestions; a Friends screen (`/friends`) grouped by live Presence (in a room, playing, online, else nothing, with no "last seen" and a switch to hide it); inviting a Friend into a Friend room for 10 minutes; and the spec 22 safety rules (a block ends a friendship, a Player whose chat is paused cannot add friends or send invites). Friends switch on with `FRIEND_ROOMS` (technical design §13.4).
 - Languages beyond English (Spanish, Portuguese, Hindi are candidates).
 - Original games, if time allows.
+- **Swipe feed of Games (owner's decision, 2026-12-19; spec #209, spec 25, ADR 0034):** a phone-first screen, `/swipe`, where a Player swipes up through Games one at a time, like a short-video feed, and plays each one in place after a tap. **Built** on the integration branch `209-swipe-feed`, behind the `SWIPE_FEED` switch, which stays off. Its limits, set by the owner:
+  - **Only tap-only Games approved by hand.** A Game enters the feed only when an Admin approves it after trying it on a phone: it must play on phones, held upright, with taps only, because a Game played with swipes, drags, a joystick or a keyboard fights the swipe that moves the feed. The nightly Feed sync only *suggests* Games (a review queue in the admin panel; neither Playgama nor GamePix sends a controls field), and a suggestion never shows a Game to Players.
+  - **One live Game.** A Game's frame is created only for the card on screen and only after the Player taps it; no Game is preloaded, kept running off screen or hidden, so no ad runs where nobody is looking (invalid traffic, 6.3). The next card shows our Thumbnail copy only.
+  - **A finite session.** Up to 20 Games, ordered by minutes played over the last 7 days, then an end card ("That's all for now": Browse all games, Home, Start again). No endless loading, no countdown, no Game that starts by itself (engagement research §4).
+  - **Nothing for everyone else.** The home page and the Game page load none of the feed's code; a test checks it.
+  - **Behind `SWIPE_FEED`, off.** It reaches Players only after Playgama and GamePix confirm in writing that a swipe feed is an allowed placement (6.8) and the owner approves the first list of Games, by the switch-on checklist in ADR 0034. Plays in the feed count like any other Play, so rankings and our numbers stay comparable.
 
 ### 5.3 Friend rooms: private chat and voice (`DECIDED`, phase 2)
 
@@ -344,6 +350,7 @@ H5 Games Ads (interstitial and rewarded ads inside our own HTML5 games) is **by 
 | Gamezop share | Sales contact | Project owner |
 | Famobi terms | Contact | Project owner |
 | Written answers from each chosen feed: Meta ads allowed? Our own site ads allowed? (GameDistribution) does the health check need consent? | Email after sign-up | Project owner |
+| **Playgama and GamePix: is a swipe feed an allowed placement for your Games?** The Swipe feed (5.2, spec #209) shows one approved Game at a time on our own page, from the Feed's own URL, unmodified, loaded only after a Player's tap. It stays off until both answer yes (or no Game from a Feed that says no is approved). Ask Playgama in the same email whether its gameplay videos may be shown as muted previews on a card, and how to load one from its `playgama_id` | Email (partners@playgama.com; GamePix after sign-up) | Project owner |
 
 No publisher accounts were created during this research. Every finding comes from public pages and feeds.
 

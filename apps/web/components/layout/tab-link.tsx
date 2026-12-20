@@ -13,7 +13,7 @@ export function TabLink({ href, children }: { href: string; children: ReactNode 
     <Link
       href={href}
       aria-current={current ? 'page' : undefined}
-      className={`flex min-h-11 flex-col items-center gap-px rounded-md pt-1.5 pb-1 text-xs font-extrabold ${current ? 'sun-surface' : 'text-white'}`}
+      className={`flex min-h-11 flex-col items-center gap-px rounded-md pt-1.5 pb-1 text-xs font-extrabold ${current ? 'sun-surface' : ''}`}
     >
       {children}
     </Link>

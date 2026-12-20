@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { ConfirmSignIn } from '../../../components/account/confirm-sign-in';
+import { listPicksOrNone } from '../../../lib/games';
 import { pageMetadata } from '../../../lib/seo';
 import { siteName } from '../../../lib/site';
 
@@ -15,10 +16,10 @@ export function generateMetadata(): Metadata {
   };
 }
 
-export default function ConfirmSignInPage() {
+export default async function ConfirmSignInPage() {
   return (
-    <main className="page-container grid place-items-center py-6 md:py-8">
-      <ConfirmSignIn />
+    <main className="page-container py-4 md:py-6">
+      <ConfirmSignIn art={await listPicksOrNone(3)} />
     </main>
   );
 }

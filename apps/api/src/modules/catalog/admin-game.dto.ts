@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional, ApiSchema } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
-import type { GameStatus, HiddenReason } from '@wgp/db';
+import { type GameStatus, type HiddenReason, type SwipeFeedRule, swipeFeedRules } from '@wgp/db';
 import {
   IsBoolean,
   IsIn,
@@ -23,6 +23,8 @@ const hiddenReasons = [
   'removedFromFeed',
   'manual',
 ] as const satisfies HiddenReason[];
+
+const swipeFeedReviews = ['suggested', 'approved', 'declined'] as const;
 
 @ApiSchema({ name: 'AdminGame' })
 export class AdminGameDto {
@@ -55,12 +57,44 @@ export class AdminGameDto {
   @ApiProperty()
   sameScreenTwoPlayer!: boolean;
 
+  @ApiProperty({ description: 'The Feed sync suggests the Game for the Swipe feed' })
+  swipeFeedSuggested!: boolean;
+
+  @ApiProperty({
+    type: Boolean,
+    nullable: true,
+    description: 'true: approved for the Swipe feed; false: turned down; null: not reviewed',
+  })
+  swipeFeedApproved!: boolean | null;
+
   @ApiProperty({ type: String, format: 'date-time' })
   updatedAt!: Date;
 }
 
+@ApiSchema({ name: 'SwipeFeedCheck' })
+export class SwipeFeedCheckDto {
+  @ApiProperty({ enum: swipeFeedRules, enumName: 'SwipeFeedRule' })
+  rule!: SwipeFeedRule;
+
+  @ApiProperty()
+  passed!: boolean;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The orientation, or the Tag or word that matched',
+  })
+  match!: string | null;
+}
+
 @ApiSchema({ name: 'AdminGameDetail' })
 export class AdminGameDetailDto extends AdminGameDto {
+  @ApiProperty({
+    type: [SwipeFeedCheckDto],
+    description: "The Swipe feed suggestion's rules, checked on read from the Feed's data",
+  })
+  swipeFeedReasons!: SwipeFeedCheckDto[];
+
   @ApiProperty({ type: String, nullable: true, description: "The Feed's description" })
   description!: string | null;
 
@@ -127,6 +161,15 @@ export class ListAdminGamesQuery {
   @BooleanQuery()
   @IsBoolean()
   sameScreen?: boolean;
+
+  @ApiPropertyOptional({
+    enum: swipeFeedReviews,
+    description:
+      'suggested: suggested by the Feed sync and not reviewed; approved: approved for the Swipe feed; declined: turned down',
+  })
+  @IsOptional()
+  @IsIn(swipeFeedReviews)
+  swipeFeed?: (typeof swipeFeedReviews)[number];
 }
 
 export const gameTextMaxLength = 2000;

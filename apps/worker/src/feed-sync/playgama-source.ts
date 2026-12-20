@@ -12,7 +12,7 @@ import {
   ValidateNested,
   validateSync,
 } from 'class-validator';
-import type { GameOrientation } from '@wgp/db';
+import { type GameOrientation, isSwipeFeedSuggestion } from '@wgp/db';
 import { categorySlugs } from './categories.js';
 import {
   addUnseen,
@@ -163,18 +163,26 @@ function orientationOf(screen: PlaygamaEntry['screenOrientation']): GameOrientat
 
 function feedOwnedFields(entry: PlaygamaEntry, clid: string | undefined): FeedOwnedFields {
   const mobileReady = entry.mobileReady ?? [];
-  return {
-    title: entry.title,
-    description: entry.description ?? null,
+  const facts = {
+    feedName: PLAYGAMA,
     howToPlay: entry.howToPlayText ?? null,
     orientation: orientationOf(entry.screenOrientation),
     playsOnPhone: mobileReady.includes('For Android') || mobileReady.includes('For IOS'),
+    tags: tagSlugs(entry.tags ?? []),
+  };
+  return {
+    title: entry.title,
+    description: entry.description ?? null,
+    howToPlay: facts.howToPlay,
+    orientation: facts.orientation,
+    playsOnPhone: facts.playsOnPhone,
     playsOnPc: mobileReady.includes('For Desktop'),
     hasInGamePurchases: entry.inGamePurchases === 'Yes',
     embedUrl: clid ? withSearchParam(entry.gameURL, 'clid', clid) : entry.gameURL,
     thumbnailUrl: entry.images.find((image) => !isSquareArt(image)) ?? entry.images[0],
     squareThumbnailUrl: entry.images.find(isSquareArt) ?? null,
     sameScreenTwoPlayer: isSameScreenTwoPlayer(entry),
+    swipeFeedSuggested: isSwipeFeedSuggestion(facts),
   };
 }
 

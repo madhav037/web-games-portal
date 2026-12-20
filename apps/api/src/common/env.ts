@@ -54,6 +54,10 @@ export class Env extends SentryEnv {
   FRIEND_ROOMS: 'on' | 'off' = 'off';
 
   @Expose()
+  @IsIn(['on', 'off'], { message: 'SWIPE_FEED must be on or off' })
+  SWIPE_FEED: 'on' | 'off' = 'off';
+
+  @Expose()
   @IsIn(['on', 'off'], { message: 'ROOM_VOICE must be on or off' })
   ROOM_VOICE: 'on' | 'off' = 'off';
 

@@ -104,7 +104,7 @@ export function ReportProblem({
 
   if (report.phase === 'sent') {
     return (
-      <div className="mt-2">
+      <div>
         <p className="font-display font-bold text-soft">
           <Done>Reported, thanks</Done>
         </p>
@@ -117,7 +117,7 @@ export function ReportProblem({
 
   const failed = report.phase === 'failed' && report.from === 'list';
   return (
-    <div className="mt-2">
+    <div>
       <Button
         variant="text"
         aria-expanded={open}

@@ -1,4 +1,10 @@
-import { ApiProperty, ApiPropertyOptional, ApiSchema, PickType } from '@nestjs/swagger';
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  ApiSchema,
+  IntersectionType,
+  PickType,
+} from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   type CategorySlug,
@@ -340,4 +346,27 @@ export class RankedGamesQuery {
   @Min(1)
   @Max(24)
   limit: number = 12;
+}
+
+@ApiSchema({ name: 'SwipeGame' })
+export class SwipeGameDto extends IntersectionType(
+  SimilarGameDto,
+  PickType(GameDetailDto, ['howToPlay', 'orientation', 'likedPercent'] as const),
+) {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'The Feed’s own muted gameplay clip shown as the card’s picture, or null to show the Thumbnail copy',
+  })
+  previewVideoUrl!: string | null;
+}
+
+@ApiSchema({ name: 'SwipeGameList' })
+export class SwipeGameList {
+  @ApiProperty({ type: [SwipeGameDto] })
+  data!: SwipeGameDto[];
+
+  @ApiProperty({ description: '`nextCursor` is always null: the Swipe feed is one short page' })
+  meta!: PageMeta;
 }

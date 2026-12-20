@@ -719,6 +719,63 @@ describe('feed-sync job', () => {
     ).toMatchObject({ status: 'ok', added: 0, updated: 0 });
   });
 
+  const swipeSuggested = async () =>
+    (
+      await prisma.game.findMany({
+        where: { swipeFeedSuggested: true },
+        orderBy: { feedGameId: 'asc' },
+        select: { feedGameId: true },
+      })
+    ).map(({ feedGameId }) => feedGameId);
+
+  it('suggests the phone, upright, tap-only Games for the swipe feed, never writes the approval and changes nothing on a second run', async () => {
+    await syncFeed('Playgama');
+    await prisma.game.update({
+      where: { slug: 'golf-orbit' },
+      data: { swipeFeedApproved: true },
+    });
+    await prisma.game.update({
+      where: { slug: 'word-finder' },
+      data: { swipeFeedSuggested: true, swipeFeedApproved: false },
+    });
+
+    await syncFeed('Playgama');
+    const afterFirstRun = await prisma.game.findMany({ orderBy: { id: 'asc' } });
+    await syncFeed('Playgama');
+
+    expect(await swipeSuggested()).toEqual(['117445', '118123', '118432', '86262', '99734']);
+    expect(
+      (
+        await prisma.game.findMany({
+          where: { swipeFeedApproved: { not: null } },
+          orderBy: { feedGameId: 'asc' },
+          select: { feedGameId: true, swipeFeedApproved: true },
+        })
+      ).map(({ feedGameId, swipeFeedApproved }) => [feedGameId, swipeFeedApproved]),
+    ).toEqual([
+      ['117406', true],
+      ['118618', false],
+    ]);
+    expect(await prisma.game.findMany({ orderBy: { id: 'asc' } })).toEqual(afterFirstRun);
+    expect(
+      await prisma.feedSyncRun.findFirstOrThrow({ orderBy: { startedAt: 'desc' } }),
+    ).toMatchObject({ status: 'ok', added: 0, updated: 0 });
+  });
+
+  it('clears the swipe-feed suggestion when the Feed adds a clashing word, goes landscape-only or drops phones', async () => {
+    await syncFeed('Playgama');
+    const changes: Record<string, Partial<PlaygamaEntry>> = {
+      '117445': { howToPlayText: 'Tap a tile, then drag it onto the stack' },
+      '118432': { screenOrientation: { horizontal: true, vertical: false } },
+      '86262': { mobileReady: ['For Desktop'] },
+    };
+    catalog = playgamaSample.map((entry) => ({ ...entry, ...changes[entry.id] }));
+
+    await syncFeed('Playgama');
+
+    expect(await swipeSuggested()).toEqual(['118123', '99734']);
+  });
+
   it('hides a Game missing from the download as removed-from-feed and recomputes it when it returns', async () => {
     const kept = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((id) => playgamaEntry(id));
     const returning = [playgamaEntry('i'), playgamaEntry('j', { title: 'Casino Royale' })];
@@ -1915,6 +1972,19 @@ describe('feed-sync job', () => {
           uncategorised: 2,
           warning: null,
         }),
+      ]);
+    });
+
+    it('suggests the portrait GamePix Games for the swipe feed from phone and orientation alone', async () => {
+      await syncFeed('GamePix');
+
+      expect(await swipeSuggested()).toEqual([
+        '40101',
+        '40104',
+        '40107',
+        '40108',
+        '40110',
+        '40111',
       ]);
     });
 

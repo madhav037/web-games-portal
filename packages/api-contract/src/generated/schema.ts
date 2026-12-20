@@ -68,6 +68,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/swipe-feed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CatalogController_listSwipeFeed"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/random-game": {
         parameters: {
             query?: never;
@@ -900,6 +916,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/games/{slug}/swipe-feed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AdminController_approveSwipeFeed"];
+        delete: operations["AdminController_turnDownSwipeFeed"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/rooms": {
         parameters: {
             query?: never;
@@ -1337,7 +1369,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
-        ErrorCode: "VALIDATION_FAILED" | "NOT_FOUND" | "GAME_NOT_FOUND" | "TAG_NOT_FOUND" | "CHALLENGE_NOT_FOUND" | "ROOM_NOT_FOUND" | "ROOM_FULL" | "ROOM_CLOSED" | "REMOVED_FROM_ROOM" | "NOT_ROOM_OWNER" | "NOT_ROOM_MEMBER" | "CHAT_NAME_REQUIRED" | "FRIEND_LINK_NOT_FOUND" | "FRIEND_LIMIT_REACHED" | "VOICE_OFF" | "VOICE_SEAT_GONE" | "VOICE_FULL" | "MESSAGE_BLOCKED" | "REPORT_TARGET_NOT_FOUND" | "BLOCK_LIMIT_REACHED" | "CHAT_SUSPENDED" | "NOT_SIGNED_IN" | "FORBIDDEN_ORIGIN" | "AGE_REQUIRED" | "LINK_EXPIRED" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE" | "EMAIL_NOT_SENT" | "SECOND_FACTOR_SETUP_REQUIRED" | "SECOND_FACTOR_REQUIRED" | "SECOND_FACTOR_INVALID" | "ADMIN_NOT_CONFIGURED" | "GAME_STATUS_LOCKED";
+        ErrorCode: "VALIDATION_FAILED" | "NOT_FOUND" | "GAME_NOT_FOUND" | "TAG_NOT_FOUND" | "CHALLENGE_NOT_FOUND" | "ROOM_NOT_FOUND" | "ROOM_FULL" | "ROOM_CLOSED" | "REMOVED_FROM_ROOM" | "NOT_ROOM_OWNER" | "NOT_ROOM_MEMBER" | "CHAT_NAME_REQUIRED" | "FRIEND_LINK_NOT_FOUND" | "FRIEND_LIMIT_REACHED" | "VOICE_OFF" | "VOICE_SEAT_GONE" | "VOICE_FULL" | "MESSAGE_BLOCKED" | "REPORT_TARGET_NOT_FOUND" | "BLOCK_LIMIT_REACHED" | "CHAT_SUSPENDED" | "NOT_SIGNED_IN" | "FORBIDDEN_ORIGIN" | "AGE_REQUIRED" | "LINK_EXPIRED" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE" | "EMAIL_NOT_SENT" | "SECOND_FACTOR_SETUP_REQUIRED" | "SECOND_FACTOR_REQUIRED" | "SECOND_FACTOR_INVALID" | "ADMIN_NOT_CONFIGURED" | "GAME_STATUS_LOCKED" | "GAME_NOT_SWIPE_READY";
         ErrorDetail: {
             field: string;
             message: string;
@@ -1472,6 +1504,45 @@ export interface components {
         RankedGameList: {
             data: components["schemas"]["RankedGame"][];
             /** @description `nextCursor` is always null: a ranking is one short page */
+            meta: components["schemas"]["PageMeta"];
+        };
+        SwipeGame: {
+            slug: string;
+            title: string;
+            /** Format: uri */
+            embedUrl: string;
+            /** Format: uri */
+            thumbnailUrl: string;
+            /** @description srcset of our Thumbnail copy at every width; null while the art comes from the Feed */
+            thumbnailSrcSet: string | null;
+            /**
+             * Format: uri
+             * @description Square art for tiles; fall back to thumbnailUrl when missing
+             */
+            squareThumbnailUrl?: string | null;
+            /** @description srcset of our Thumbnail copy of the square art at every width; null while it comes from the Feed or is missing */
+            squareThumbnailSrcSet: string | null;
+            /** Format: date-time */
+            publishedAt: string;
+            /**
+             * Format: date-time
+             * @description When the Feed last changed the Game
+             */
+            updatedAt: string;
+            /** @description Hand-picked for the home page */
+            featured: boolean;
+            /** @description The Game’s most specific Category */
+            category: components["schemas"]["Category"] | null;
+            howToPlay: string | null;
+            orientation: components["schemas"]["GameOrientation"] | null;
+            /** @description The whole-number share of Likes among Ratings; null below 20 Ratings */
+            likedPercent: number | null;
+            /** @description The Feed’s own muted gameplay clip shown as the card’s picture, or null to show the Thumbnail copy */
+            previewVideoUrl: string | null;
+        };
+        SwipeGameList: {
+            data: components["schemas"]["SwipeGame"][];
+            /** @description `nextCursor` is always null: the Swipe feed is one short page */
             meta: components["schemas"]["PageMeta"];
         };
         RandomGameResponse: {
@@ -1792,12 +1863,24 @@ export interface components {
             hiddenReason: components["schemas"]["HiddenReason"] | null;
             featured: boolean;
             sameScreenTwoPlayer: boolean;
+            /** @description The Feed sync suggests the Game for the Swipe feed */
+            swipeFeedSuggested: boolean;
+            /** @description true: approved for the Swipe feed; false: turned down; null: not reviewed */
+            swipeFeedApproved: boolean | null;
             /** Format: date-time */
             updatedAt: string;
         };
         AdminGameList: {
             data: components["schemas"]["AdminGame"][];
             meta: components["schemas"]["PageMeta"];
+        };
+        /** @enum {string} */
+        SwipeFeedRule: "phone" | "orientation" | "noClashingControls" | "tapTag" | "tapWords";
+        SwipeFeedCheck: {
+            rule: components["schemas"]["SwipeFeedRule"];
+            passed: boolean;
+            /** @description The orientation, or the Tag or word that matched */
+            match: string | null;
         };
         AdminGameDetail: {
             slug: string;
@@ -1810,8 +1893,14 @@ export interface components {
             hiddenReason: components["schemas"]["HiddenReason"] | null;
             featured: boolean;
             sameScreenTwoPlayer: boolean;
+            /** @description The Feed sync suggests the Game for the Swipe feed */
+            swipeFeedSuggested: boolean;
+            /** @description true: approved for the Swipe feed; false: turned down; null: not reviewed */
+            swipeFeedApproved: boolean | null;
             /** Format: date-time */
             updatedAt: string;
+            /** @description The Swipe feed suggestion's rules, checked on read from the Feed's data */
+            swipeFeedReasons: components["schemas"]["SwipeFeedCheck"][];
             /** @description The Feed's description */
             description: string | null;
             /** @description The Feed's how-to-play text */
@@ -2359,6 +2448,44 @@ export interface operations {
             };
             /** @description VALIDATION_FAILED */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    CatalogController_listSwipeFeed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Swipe feed: up to 20 approved, active Games that play on phones and are not landscape-only, by minutes played over the last 7 days, then newest */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwipeGameList"];
+                };
+            };
+            /** @description NOT_FOUND while SWIPE_FEED is off */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4296,6 +4423,8 @@ export interface operations {
                 featured?: boolean;
                 /** @description true: only Same-screen 2-player Games; false: only the rest */
                 sameScreen?: boolean;
+                /** @description suggested: suggested by the Feed sync and not reviewed; approved: approved for the Swipe feed; declined: turned down */
+                swipeFeed?: "suggested" | "approved" | "declined";
             };
             header?: never;
             path?: never;
@@ -5553,6 +5682,149 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description The Game is not a Same-screen 2-player Game whatever the Feed sync hand list says */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminGameResponse"];
+                };
+            };
+            /** @description NOT_SIGNED_IN */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SECOND_FACTOR_SETUP_REQUIRED, SECOND_FACTOR_REQUIRED, or FORBIDDEN_ORIGIN for a write from another site */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND for an Account that is not an admin */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ADMIN_NOT_CONFIGURED when the server has no ADMIN_TOTP_KEY */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AdminController_approveSwipeFeed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Game is approved for the Swipe feed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminGameResponse"];
+                };
+            };
+            /** @description NOT_SIGNED_IN */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SECOND_FACTOR_SETUP_REQUIRED, SECOND_FACTOR_REQUIRED, or FORBIDDEN_ORIGIN for a write from another site */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND for an Account that is not an admin */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GAME_NOT_SWIPE_READY for a Game that does not play on phones or is landscape-only */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ADMIN_NOT_CONFIGURED when the server has no ADMIN_TOTP_KEY */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AdminController_turnDownSwipeFeed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Game is turned down for the Swipe feed */
             200: {
                 headers: {
                     [name: string]: unknown;

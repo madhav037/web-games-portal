@@ -8,18 +8,18 @@ Open `index.html` in a browser: every variant is shown side by side at phone wid
 
 Screenshots are in `shots/`, named `<screen>-<variant>-<state>-<phone|desktop>.jpg`. They were taken without the web fonts, so the text is in the system fallback face.
 
-## Provisional pick
+## Picks
 
-The owner is away, so the run chose a **provisional** pick so the build tickets can proceed. Each is logged as "owner: keep / change"; changing one later only changes the build ticket that uses it.
+The run first chose a **provisional** pick for each screen while the owner was away. The owner reviewed them on 2026-12-20 (spec #221): the sign-in sheet, the confirm page, the Library and the account page changed to the variants below (built in #224), and the header, the heart and the tab name were confirmed as built. The "Why" text of a changed screen describes what is built now.
 
 | Screen | Pick | Why |
 | --- | --- | --- |
-| Sign-in sheet | **A · Plain sheet** | It is the existing Sheet primitive with nothing added, so it costs nothing new to build and looks like the What next sheet players already know. The year step is a plain list with no default, no hint of a cutoff and no age wording, which is the neutral screen the spec asks for. The under-13 answer is kind, mentions no age and keeps play open with one sun "Keep playing" button. |
-| Confirm page | **A · Card** | It keeps the normal header and tab bar, so back, home and the games stay one tap away (research §4, "Stopping": never a page with no exit). It uses no hard press shadow, which DESIGN.md keeps for Play and "Play this with me". The same card holds every state: sign in, the age question for a new Account, the remembered refusal and the expired link with a resend form. |
+| Sign-in sheet | **B · Band sheet** (owner's pick, 2026-12-20; was A) | A tomato band with three fanned game tiles and "Your games, on every device" tops the sign-in and "Check your email" steps (a heart or room opener keeps its own title in the band). The year step and the under-13 answer keep the plain sheet header with no art and their neutral wording, and the year stays the native list A built (B's typed field is not built). The art is our picks, else the newest Games, fetched when the sheet opens. |
+| Confirm page | **B · Pick band** (owner's pick, 2026-12-20; was A) | The step sits in a rounded tomato band beside three fanned picks (under it on phones), with the normal header, tab bar and footer around it, in every state. Its sun buttons are flat: the press shadow stays on the Play disc and "Play this with me" only. |
 | Header, signed in | **A · Pill to disc** | The slot is a fixed 104 × 44 px box in everyone's HTML; the island only swaps an outline "Sign in" pill for a 44 px sun disc with the first letter. Nothing moves and there is no menu script to load, so it fits "no cost to LCP". Desktop has no tab bar, so A adds a plain "Library" link before the slot for everyone. |
 | Heart | **A · Top bar** | A 44 px icon button in the Game top bar, before fullscreen and share: always in the same place, it never changes width between states (unlike B's "Favorite"/"Saved" label) and pushes nothing down. It only acts on a tap, so it never prompts on its own during or after play. |
-| Library page | **A · Stacked** | Favorites and Recently played are both on screen with no tab to find (B hides one list). A Guest sees the sign-in card exactly where user story 29 puts it, above the device's Recently played. It reuses the panel card and GameGrid, with no new band. |
-| Account page | **A · Cards** | Each action says what it does ("Signing out clears Recently played on this device"). Deletion opens a confirm sheet that lists exactly what is erased, with equal-weight "Keep my account" and "Delete my account" buttons and no guilt line (research §4, "Declining a prompt"). |
+| Library page | **B · Tabs** (owner's pick, 2026-12-20; was A) | Two tabs, Recently played (first) and Favorites, are links that put the tab in the URL (`/library?tab=favorites`), so Back works. A Guest sees the sun sign-in band above either tab; the Favorites tab shows nothing else for a Guest. The device copy and its outage line stay as built. |
+| Account page | **C · With Library** (owner's pick, 2026-12-20; was A) | The sun profile card comes first: the letter, the email, the real Favorites and Recently played counts and "Open your Library". Beside it (under it on phones): the sign-out card, the Blocked players row (spec 22), then a quiet "Delete my account" link whose confirmation replaces those cards and takes focus, with equal-weight "Keep my account" and "Delete my account". |
 | Tab that opens `/library` | **"Library"** | It is the GLOSSARY word for Favorites plus Recently played, so the tab, the page `h1` and the docs say the same thing. "Recent" no longer fits once Favorites live there, and GLOSSARY says to avoid "My games" and "Collection". The icon is a shelf of books (lucide `library`). |
 
 ## The variants
@@ -81,7 +81,7 @@ Every variant passes:
 - **No confirmshaming.** "Not now", "Back to playing", "Keep my account" are plain; the delete confirmation has equal-weight buttons.
 - **No fake counts.** The only counts are the Account's own Favorites and Recently played (account C), which are real.
 - **No nagging or guilt.** No "you'll lose your games" message; the Guest card says what signing in adds, once, on the Library page only.
-- **Labelled and keyboard-reachable.** Sheets are labelled dialogs (`alertdialog` for deletion) with a 44 px close button; every control is a button, link or labelled field of at least 44 px; the heart is a toggle with `aria-pressed` and an "Add to / Remove from Favorites" name; the toast and outage lines are live regions.
+- **Labelled and keyboard-reachable.** Sheets are labelled dialogs with a 44 px close button, and the deletion confirmation is a labelled group (`alertdialog` sheet in A and B, inline group that takes focus in C); every control is a button, link or labelled field of at least 44 px; the heart is a toggle with `aria-pressed` and an "Add to / Remove from Favorites" name; the toast and outage lines are live regions.
 - **Cacheable pages.** The header slot, the heart and the Library card are the same in everyone's HTML; the email, the letter and the lists are filled in the browser.
 
 ## Decisions the docs did not settle (owner: keep / change)
@@ -97,8 +97,8 @@ Every variant passes:
 
 ## Notes for the build tickets
 
-1. **Sign-in sheet A:** reuse the What next sheet's `Sheet`; the year is a native `select`; the refusal and the 13+ answer are kept on the device as the spec says.
+1. **Sign-in sheet B (built in #224):** the `Sheet` takes a `band` (tomato, with the close button on a sun disc) for the sign-in and sent steps; `FannedArt` draws the tiles; the year is a native `select`; the refusal and the 13+ answer are kept on the device as the spec says.
 2. **Header A:** the slot is a fixed-size box in `SiteHeader`; the island sets a flag on `<html>` before paint (the `RecentGamesFlag` pattern) so the disc shows at once, then confirms with `GET /v1/me`.
 3. **Heart A:** a `Button` `icon` in `GameTopBar`, outlined on desktop like share; filled `tomato` when saved.
-4. **Library A:** `/recent` becomes `/library` with the existing `RecentGamesGrid` under a new Favorites `GameGrid`; the tab label and icon change in `tab-bar.tsx`.
-5. **Account A:** the email comes from `GET /v1/me` in the browser; deletion confirms in a `Sheet` as an `alertdialog`.
+4. **Library B (built in #224):** `/recent` becomes `/library`; `LibraryView` reads `?tab=` and shows either `RecentGamesGrid` or the Favorites `GameGrid`; the tab label and icon change in `tab-bar.tsx`.
+5. **Account C (built in #224):** the email comes from `GET /v1/me` and the counts from `GET /v1/library`, both in the browser; deletion confirms inline in a labelled group that takes focus.

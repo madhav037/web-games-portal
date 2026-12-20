@@ -6,6 +6,7 @@ import { devicesOf } from '../../lib/plays-on';
 import { Chip } from '../ui/chip';
 import { ClampedText } from '../ui/clamped-text';
 import { Icon } from '../ui/icon';
+import { actionIcons } from './action-icons';
 import { RatingButtons } from './rating-buttons';
 import { ReportProblem } from './report-problem';
 import { PlayWithMeButton } from './share-button';
@@ -37,15 +38,21 @@ export async function GameHeading({
               {category.name}
             </Chip>
           ) : null}
+          {game.likedPercent === null ? null : (
+            <span className="inline-flex items-center gap-1.5 text-sm font-extrabold">
+              <Icon name="like" size={16} />
+              {`${game.likedPercent}% liked`}
+            </span>
+          )}
           <span className="text-sm font-bold text-soft">{platformLine(game)}</span>
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <RatingButtons
           slug={game.slug}
-          likedPercent={game.likedPercent}
-          likeIcon={<Icon name="like" size={20} className="in-aria-pressed:fill-current" />}
-          dislikeIcon={<Icon name="dislike" size={20} className="in-aria-pressed:fill-current" />}
+          likeIcon={actionIcons.like}
+          dislikeIcon={actionIcons.dislike}
+          closeIcon={actionIcons.close}
         />
         {friendsAction}
         <PlayWithMeButton
@@ -64,13 +71,15 @@ export async function GameHeading({
 
 export async function ReportControl({ picks }: { picks: SimilarGame[] }) {
   return (
-    <ReportProblem
-      reasons={await listReportReasonsOrNone()}
-      picks={picks}
-      icon={<Icon name="report" size={20} />}
-      reasonIcon={<Icon name="chevron" size={20} className="shrink-0 -rotate-90" />}
-      thanksIcon={<Icon name="check" size={24} className="shrink-0 text-safe" />}
-    />
+    <div className="mt-2">
+      <ReportProblem
+        reasons={await listReportReasonsOrNone()}
+        picks={picks}
+        icon={actionIcons.report}
+        reasonIcon={actionIcons.reason}
+        thanksIcon={actionIcons.thanks}
+      />
+    </div>
   );
 }
 

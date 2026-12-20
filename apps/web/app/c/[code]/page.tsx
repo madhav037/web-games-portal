@@ -38,7 +38,7 @@ export default async function ChallengePage({ params }: Params) {
     <GameView
       game={game}
       similar={similar}
-      banner={<ChallengeRibbon code={challenge.code} message={challenge.message} />}
+      stageCard={<ChallengeRibbon code={challenge.code} message={challenge.message} />}
     />
   );
 }

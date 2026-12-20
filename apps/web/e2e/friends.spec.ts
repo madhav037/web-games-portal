@@ -523,9 +523,9 @@ test('two Accounts: B deletes the Account and disappears from A’s /friends wit
   await expectOnlyFriend(page, leo);
 
   await friend.goto('/account');
-  await friend.getByRole('button', { name: 'Delete account…' }).click();
+  await friend.getByRole('button', { name: 'Delete my account' }).click();
   await friend
-    .getByRole('alertdialog', { name: 'Delete your account?' })
+    .getByRole('group', { name: 'Delete your account?' })
     .getByRole('button', { name: 'Delete my account' })
     .click();
   await expect(friend.getByRole('heading', { name: 'Your account is deleted' })).toBeVisible();

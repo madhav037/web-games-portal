@@ -6,7 +6,7 @@ import { apiBaseUrl } from './site';
 
 test.beforeEach(blockGameHosts);
 
-test('robots.txt lets every crawler in but the admin pages, Surprise me, rooms and friends pages, and names the AI search crawlers', async ({
+test('robots.txt lets every crawler in but the admin pages, Surprise me, rooms, friends pages and the Swipe feed, and names the AI search crawlers', async ({
   request,
 }) => {
   const robots = await (await request.get('/robots.txt')).text();
@@ -18,11 +18,13 @@ test('robots.txt lets every crawler in but the admin pages, Surprise me, rooms a
     'Disallow: /r/',
     'Disallow: /friends',
     'Disallow: /f/',
+    'Disallow: /swipe',
     'Disallow: /admin',
     'Disallow: /surprise',
     'Disallow: /r/',
     'Disallow: /friends',
     'Disallow: /f/',
+    'Disallow: /swipe',
   ]);
   for (const crawler of [
     'OAI-SearchBot',
@@ -137,6 +139,7 @@ test('the pages sitemap lists home, browse, the two-player page, Categories and 
     '/terms',
     '/contact',
     '/friends',
+    '/swipe',
   ]) {
     expect(urls).not.toContain(at(path));
   }

@@ -12,6 +12,7 @@ export type AdminGameDetail = Schemas['AdminGameDetail'];
 export type GameText = Schemas['GameText'];
 export type GameStatus = Schemas['GameStatus'];
 export type HiddenReason = Schemas['HiddenReason'];
+export type SwipeFeedCheck = Schemas['SwipeFeedCheck'];
 export type ListAdminGamesQuery = NonNullable<
   paths['/v1/admin/games']['get']['parameters']['query']
 >;
@@ -145,6 +146,16 @@ export function createAdminApiClient(options: ClientOptions) {
     async unmarkSameScreen(slug: string): Promise<AdminGameDetail> {
       return unwrap(
         await client.DELETE('/v1/admin/games/{slug}/same-screen', { params: { path: { slug } } }),
+      ).data;
+    },
+    async approveSwipeFeed(slug: string): Promise<AdminGameDetail> {
+      return unwrap(
+        await client.POST('/v1/admin/games/{slug}/swipe-feed', { params: { path: { slug } } }),
+      ).data;
+    },
+    async turnDownSwipeFeed(slug: string): Promise<AdminGameDetail> {
+      return unwrap(
+        await client.DELETE('/v1/admin/games/{slug}/swipe-feed', { params: { path: { slug } } }),
       ).data;
     },
   };

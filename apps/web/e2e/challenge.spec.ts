@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, type APIRequestContext, type Page, test } from '@playwright/test';
 import { blockGameHosts } from './block-game-hosts';
 import { apiBaseUrl } from './site';
@@ -45,6 +46,59 @@ test('a Challenge link opens the Game page with the ribbon, counted once, under 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Golf Orbit');
 });
 
+const friendCard = (page: Page) => page.getByRole('region', { name: 'Message from a friend' });
+
+test('the card sits on the Game until the Player presses into it, and stays gone', async ({
+  page,
+  request,
+}) => {
+  const code = await createChallenge(request, 'golf-orbit');
+  await page.goto(`/c/${code}`);
+  await expect(page.getByText('Loading Golf Orbit')).toBeHidden();
+  const stage = page
+    .locator('div', { has: page.locator('iframe[title="Play Golf Orbit"]') })
+    .last();
+  await expect(stage.getByRole('region', { name: 'Message from a friend' })).toBeVisible();
+
+  await page.locator('iframe[title="Play Golf Orbit"]').click();
+
+  await expect(friendCard(page)).toBeHidden();
+  await page.getByRole('heading', { level: 1 }).click();
+  await expect(friendCard(page)).toBeHidden();
+});
+
+test('the card shares no layout space: the Game sits where it does without a Challenge', async ({
+  page,
+  request,
+}) => {
+  const code = await createChallenge(request, 'golf-orbit');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const frameTop = async (path: string) => {
+    await page.goto(path);
+    return (await page.locator('iframe[title="Play Golf Orbit"]').boundingBox())?.y;
+  };
+
+  expect(await frameTop(`/c/${code}`)).toBe(await frameTop('/game/golf-orbit'));
+});
+
+test('axe finds nothing on a Challenge page that the Game page does not already have', async ({
+  page,
+  request,
+}) => {
+  const code = await createChallenge(request, 'golf-orbit');
+  const violationsOf = async (path: string) => {
+    await page.goto(path);
+    await expect(page.getByText('Loading Golf Orbit')).toBeHidden();
+    return (await new AxeBuilder({ page }).analyze()).violations.map(({ id }) => id);
+  };
+
+  const game = await violationsOf('/game/golf-orbit');
+  await expect(friendCard(page)).toHaveCount(0);
+  const challenge = await violationsOf(`/c/${code}`);
+  await expect(friendCard(page)).toBeVisible();
+  expect(challenge).toEqual(game);
+});
+
 test('an unknown Challenge link shows the Game not-found page with a 404 status', async ({
   page,
 }) => {
@@ -56,6 +110,18 @@ test('an unknown Challenge link shows the Game not-found page with a 404 status'
 
 test.describe('on desktop', () => {
   test.skip(({ isMobile }) => isMobile, 'desktop layout only');
+
+  test('Fullscreen takes the card away for good', async ({ page, request }) => {
+    await page.goto(`/c/${await createChallenge(request, 'golf-orbit')}`);
+    await expect(friendCard(page)).toBeVisible();
+
+    await page.getByRole('button', { name: 'Fullscreen', exact: true }).click();
+    await expect(friendCard(page)).toBeHidden();
+    await page.getByRole('button', { name: 'Exit fullscreen' }).click();
+    await expect(page.getByRole('button', { name: 'Exit fullscreen' })).toBeHidden();
+
+    await expect(friendCard(page)).toBeHidden();
+  });
 
   test('Play this with me copies a Challenge link that opens this Game', async ({
     page,

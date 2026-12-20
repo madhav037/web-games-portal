@@ -1,7 +1,10 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { blockGameHosts } from './block-game-hosts';
 import { comparable, signedInCookie } from './same-html';
 import { linkMailedTo, openSignIn, uniqueEmail, useFreshClientIp } from './sign-in-steps';
+
+const fannedArt = (sheet: ReturnType<Page['getByRole']>) =>
+  sheet.locator('[aria-hidden="true"] img');
 
 test.beforeEach(async ({ page }, testInfo) => {
   await blockGameHosts({ page });
@@ -20,6 +23,7 @@ test('under 13 gets a kind answer, can keep playing and is not asked again', asy
 
   await expect(sheet.getByRole('heading', { name: 'Thanks for telling us' })).toBeVisible();
   await expect(sheet.getByRole('textbox')).toHaveCount(0);
+  await expect(fannedArt(sheet)).toHaveCount(0);
   await sheet.getByRole('button', { name: 'Keep playing' }).click();
   await expect(sheet).toBeHidden();
 
@@ -35,8 +39,11 @@ test('signs in through the emailed link, shows the avatar and signs out', async 
   const email = uniqueEmail('sam');
   await page.goto('/');
   const sheet = await openSignIn(page);
+  await expect(fannedArt(sheet)).toHaveCount(0);
   await sheet.getByLabel('Year', { exact: true }).selectOption('1990');
   await sheet.getByRole('button', { name: 'Next' }).click();
+  await expect(sheet).toHaveAccessibleName('Your games, on every device');
+  await expect(fannedArt(sheet)).toHaveCount(3);
   await sheet.getByLabel('Email').fill(email);
   await sheet.getByRole('button', { name: 'Email me a sign-in link' }).click();
   await expect(sheet.getByRole('heading', { name: 'Check your email' })).toBeVisible();
@@ -46,6 +53,7 @@ test('signs in through the emailed link, shows the avatar and signs out', async 
   expect(new URL(link).pathname).toBe('/sign-in/confirm');
   await page.goto(new URL(link).pathname + new URL(link).search);
   await expect(page.getByRole('heading', { name: 'Sign in to Playnest' })).toBeVisible();
+  await expect(page.getByRole('main').locator('[aria-hidden="true"] img')).toHaveCount(3);
   await page.getByRole('main').getByRole('button', { name: 'Sign in' }).click();
 
   await expect(page).toHaveURL('/');
