@@ -40,8 +40,9 @@ export function useRoomInvites(exceptRoom?: string): RoomInvites {
       }
       setNow(Date.now());
       setHeld((invites) => applyInviteEvent(invites, event));
+      if (event.type === 'friend-removed') refetch();
     },
-    [exceptRoom],
+    [exceptRoom, refetch],
   );
 
   const dismiss = useCallback((code: string) => {

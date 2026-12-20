@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { type Browser, expect, type Page, test, type TestInfo } from '@playwright/test';
 import { friendsMarker } from '../components/friends/friends-marker';
 import { blockGameHosts } from './block-game-hosts';
+import { memberMenu, openChatOnPhones, panel, showMembers } from './room-steps';
 import { runSql } from './run-sql';
 import {
   signInByEmailLink,
@@ -606,5 +607,147 @@ test('two Accounts with activity off: B invites A from the room invite sheet, A 
   await expect(page.getByRole('list', { name: 'Room invites' })).toHaveCount(0);
   await page.goto('/friends');
   await expectOnlyFriend(page, leo);
+  await expect(page.getByRole('list', { name: 'Room invites' })).toHaveCount(0);
+});
+
+const openLinkRows = (page: Page) =>
+  page.getByRole('list', { name: 'Links waiting to be opened' }).getByRole('listitem');
+
+test('two Accounts: once B accepts one of two open links, that link leaves A’s link card and open links without reloading, and the other stays', async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  const [mia, leo] = [uniqueName('Mia'), uniqueName('Leo')];
+  await signedIn(page, request, 'used-link-a');
+  const kept = await makeFriendLink(page, mia);
+  await page.getByRole('button', { name: 'Add a friend' }).click();
+  await expect(openLinkRows(page)).toHaveCount(2);
+  const used = await shownLink(page);
+  expect(used).not.toBe(kept);
+
+  const friend = await newPlayer(browser, testInfo);
+  await signedIn(friend, request, 'used-link-b');
+  await friend.goto(used);
+  await friend.getByRole('button', { name: 'Accept' }).click();
+  await nameInSheet(friend, leo, 'Save and accept');
+  await expect(linkHeading(friend, `You and ${mia} are friends`)).toBeVisible();
+
+  await expectOnlyFriend(page, leo);
+  await expect(page.getByRole('heading', { level: 2, name: 'Your friend link' })).toHaveCount(0);
+  await expect(openLinkRows(page)).toHaveCount(1);
+  await expect(openLinkRows(page)).toContainText(kept);
+});
+
+async function inviteFromNewRoom(page: Page, chatName: string) {
+  await page.goto('/game/golf-orbit');
+  await page.getByRole('button', { name: 'Play with friends' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Your room is ready' });
+  await sheet.getByRole('tab', { name: 'Your friends' }).click();
+  const row = sheet
+    .getByRole('tabpanel', { name: 'Your friends' })
+    .getByRole('listitem')
+    .filter({ hasText: chatName });
+  await row.getByRole('button', { name: `Invite ${chatName}` }).click();
+  await expect(row.getByText('Invited')).toBeVisible();
+}
+
+const inviteCard = (page: Page, chatName: string) =>
+  page
+    .getByRole('list', { name: 'Room invites' })
+    .getByRole('listitem')
+    .filter({ hasText: `${chatName} invited you to play Golf Orbit` });
+
+test('two Accounts: A blocks B on /friends and B’s Room invite leaves at once', async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  const [mia, leo] = [uniqueName('Mia'), uniqueName('Leo')];
+  await signedIn(page, request, 'block-invite-a');
+  const friend = await newPlayer(browser, testInfo);
+  await signedIn(friend, request, 'block-invite-b');
+  await befriended(page, friend, mia, leo);
+  await page.goto('/friends');
+  await expectOnlyFriend(page, leo);
+
+  await inviteFromNewRoom(friend, mia);
+  await expect(inviteCard(page, leo)).toBeVisible({ timeout: 15_000 });
+
+  await friendRows(page)
+    .getByRole('button', { name: `Block ${leo}` })
+    .click();
+  await page
+    .getByRole('group', { name: `Block ${leo}` })
+    .getByRole('button', { name: 'Block' })
+    .click();
+  await expect(page.getByRole('heading', { name: 'No friends here yet' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Room invites' })).toHaveCount(0);
+});
+
+test('two Accounts: A blocks B inside a room and B’s invite to another room leaves the room panel at once', async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  const [mia, leo] = [uniqueName('Mia'), uniqueName('Leo')];
+  await signedIn(page, request, 'room-block-invite-a');
+  const friend = await newPlayer(browser, testInfo);
+  await signedIn(friend, request, 'room-block-invite-b');
+  await befriended(page, friend, mia, leo);
+
+  await page.goto('/game/golf-orbit');
+  await page.getByRole('button', { name: 'Play with friends' }).click();
+  const ready = page.getByRole('dialog', { name: 'Your room is ready' });
+  await ready.getByRole('button', { name: 'Start playing' }).click();
+  await expect(ready).toBeHidden();
+  const code = /\/r\/([a-hjkmnp-z2-9]{8})/.exec(page.url())?.[1] ?? '';
+  await friend.goto(`/r/${code}`);
+  await openChatOnPhones(page);
+  await expect(panel(page)).toContainText('2 of 8 in this room', { timeout: 15_000 });
+
+  const elsewhere = await friend.context().newPage();
+  await blockGameHosts({ page: elsewhere });
+  await useFreshClientIp(elsewhere, testInfo, '203.0.113');
+  await inviteFromNewRoom(elsewhere, mia);
+  await expect(inviteCard(page, leo)).toBeVisible({ timeout: 15_000 });
+
+  await showMembers(page);
+  await memberMenu(page, leo);
+  await panel(page)
+    .getByRole('button', { name: `Block ${leo}` })
+    .click();
+  await expect(panel(page).getByRole('button', { name: `Unblock ${leo}` })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Room invites' })).toHaveCount(0);
+});
+
+test('two Accounts: B blocks A after inviting A, and the invite leaves A’s /friends without reloading', async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  const [mia, leo] = [uniqueName('Mia'), uniqueName('Leo')];
+  await signedIn(page, request, 'blocked-inviter-a');
+  const friend = await newPlayer(browser, testInfo);
+  await signedIn(friend, request, 'blocked-inviter-b');
+  await befriended(page, friend, mia, leo);
+  await page.goto('/friends');
+  await expectOnlyFriend(page, leo);
+
+  await inviteFromNewRoom(friend, mia);
+  await expect(inviteCard(page, leo)).toBeVisible({ timeout: 15_000 });
+
+  await friend.goto('/friends');
+  await friendRows(friend)
+    .getByRole('button', { name: `Block ${mia}` })
+    .click();
+  await friend
+    .getByRole('group', { name: `Block ${mia}` })
+    .getByRole('button', { name: 'Block' })
+    .click();
+  await expect(page.getByRole('heading', { name: 'No friends here yet' })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Room invites' })).toHaveCount(0);
 });

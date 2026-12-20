@@ -111,7 +111,7 @@
 <li><b>Ben taps Accept</b> under the band. Decline deletes the link without telling Ana; "Decline and block", under those two, also blocks her through spec 22's block. Accepts, declines and removals share one limit of 30 an hour.</li>
 <li><b>In one transaction the API locks both Accounts, checks again for a block and for the 200-Friend limit</b> (<code>FRIEND_LIMIT_REACHED</code>, "Friends list full", the link kept), <b>deletes the link and creates the friendship</b>: one <code>friendships</code> row with the smaller Account ID first. Two accepts at once cannot both win.</li>
 <li><b>The API publishes two <code>friend-added</code> events</b> on the Redis channel <code>users:v1</code>, one to Ana naming Ben and one to Ben naming Ana, each with the other's Presence.</li>
-<li><b>Every <code>realtime</code> instance emits each event as <code>user-event</code> to the sockets it holds in <code>user:Ana</code> or <code>user:Ben</code></b>, with the <code>to</code> list removed. If Ana has her Friends screen open, Ben appears in the right Presence group without a reload, and a screen reader hears "Ben is now your friend".</li>
+<li><b>Every <code>realtime</code> instance emits each event as <code>user-event</code> to the sockets it holds in <code>user:Ana</code> or <code>user:Ben</code></b>, with the <code>to</code> list removed. If Ana has her Friends screen open, Ben appears in the right Presence group without a reload, and a screen reader hears "Ben is now your friend". The event does not say which of her links Ben used, so the screen reads her open links again: the used one leaves "Links waiting to be opened" and the "Your friend link" card, and her other open links stay.</li>
         </ol>
       </figure>
 
