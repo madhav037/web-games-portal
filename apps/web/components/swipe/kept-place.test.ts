@@ -14,6 +14,7 @@ describe('the kept place in the swipe feed', () => {
       },
     };
     vi.stubGlobal('history', fake);
+    vi.stubGlobal('performance', { getEntriesByType: () => [{ type: 'navigate' }] });
   });
 
   it('is nothing on a first visit', () => {
@@ -37,6 +38,16 @@ describe('the kept place in the swipe feed', () => {
 
     expect(slugsOf(kept)).toEqual(['b', 'c', 'd']);
     expect(kept?.current).toBe(1);
+  });
+
+  it('is forgotten when the page is reloaded, so the feed starts fresh', async () => {
+    vi.resetModules();
+    const fresh = await import('./kept-place');
+    vi.stubGlobal('performance', { getEntriesByType: () => [{ type: 'reload' }] });
+    fresh.keepPlace(games('c', 'a', 'b'), 1);
+
+    expect(fresh.keptPlace(games('a', 'b', 'c'))).toBeUndefined();
+    expect(fresh.keptPlace(games('a', 'b', 'c'))?.current).toBe(1);
   });
 
   it('keeps the end card at the end', () => {

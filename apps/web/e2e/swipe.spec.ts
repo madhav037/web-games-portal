@@ -238,6 +238,8 @@ test.describe('on a touch phone', () => {
     });
     const here = card(page, first.title);
     const clear = async (message: Locator, width: number) => {
+      await expect(message).toBeVisible();
+      await page.waitForTimeout(600);
       const box = await message.boundingBox();
       if (!box) throw new Error('No message');
       expect(box.x, `left at ${width}`).toBeGreaterThanOrEqual(0);
