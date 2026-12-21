@@ -269,6 +269,13 @@ export class RoomsService implements OnModuleDestroy {
       ]);
     }
     await this.users.setChatName(userId, chatName);
+    const rooms = await this.prisma.roomMember.findMany({
+      where: { userId, ...activeMember },
+      select: { roomId: true },
+    });
+    for (const { roomId } of rooms) {
+      await this.realtime.publish({ v: 1, type: 'member-renamed', roomId, memberId: userId });
+    }
   }
 
   async leave(userId: string, typedCode: string): Promise<void> {

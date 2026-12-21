@@ -5,7 +5,8 @@ export type RoomEvent =
   | { v: 1; type: 'message'; roomId: string; message: ChatMessage }
   | {
       v: 1;
-      type: 'member-joined' | 'member-left' | 'member-removed' | 'messages-erased';
+      type:
+        'member-joined' | 'member-left' | 'member-removed' | 'member-renamed' | 'messages-erased';
       roomId: string;
       memberId: string;
     }

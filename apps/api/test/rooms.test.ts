@@ -338,6 +338,25 @@ describe('Friend rooms over HTTP', () => {
     expect((await view(cookie, code)).chatName).toBe('Leo_the-2nd');
   });
 
+  it('tells the rooms a member is in, and only those, that the chat name changed', async () => {
+    const { owner, friend, code } = await roomWithFriend();
+    const left = await makeRoom(owner);
+    expect((await join(friend, left)).status).toBe(200);
+    expect((await call('DELETE', `/v1/rooms/${left}/members/me`, friend)).status).toBe(204);
+    const friendId = await memberIdOf(friend, code);
+    const shared = await prisma.room.findUniqueOrThrow({ where: { code } });
+
+    const events = await published(async () => {
+      expect((await call('PUT', '/v1/me/chat-name', friend, { chatName: 'Robby' })).status).toBe(
+        204,
+      );
+    });
+
+    expect(events).toEqual([
+      { v: 1, type: 'member-renamed', roomId: shared.id, memberId: friendId },
+    ]);
+  });
+
   it('answers NOT_SIGNED_IN to a Guest setting a chat name', async () => {
     const response = await call('PUT', '/v1/me/chat-name', undefined, { chatName: 'Guest' });
 

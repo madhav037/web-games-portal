@@ -169,7 +169,7 @@ test('a member whose connection comes back sees who left meanwhile, also on the 
   await friend.context().close();
 });
 
-test('a new chat name reaches the Friends tab of the others with the next message', async ({
+test('a new chat name reaches the Friends tab of the others at once', async ({
   page,
   request,
   browser,
@@ -186,6 +186,7 @@ test('a new chat name reaches the Friends tab of the others with the next messag
   await panel(friend).getByLabel('Chat name', { exact: true }).fill('Robby');
   await panel(friend).getByRole('button', { name: 'Save name' }).click();
   await expect(panel(friend).getByRole('list', { name: 'Members' })).toContainText('Robby');
+  await expect(members).toContainText('Robby');
   await showMembers(friend, false);
   await say(friend, 'new name, same me');
   await expect(members).toContainText('Robby');
