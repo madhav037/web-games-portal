@@ -126,7 +126,7 @@ export function RoomChat({
       onUserEvent: (event) => handlers.current.account?.onEvent(event),
       onDisconnect: () => {
         if (connectedOnce) link.deliver({ connection: 'lost' });
-        handlers.current.onReconnecting(connectedOnce);
+        handlers.current.onReconnecting(true);
       },
       onSignal: (signal) => link.deliver({ signal }),
       onEvent: (event) => {
