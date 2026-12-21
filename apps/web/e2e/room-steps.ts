@@ -139,6 +139,7 @@ export async function cuttableRealtime(page: Page) {
     sockets.push(socket);
   });
   return {
+    connected: () => sockets.length,
     async cut() {
       open = false;
       await Promise.all(sockets.splice(0).map((socket) => socket.close()));

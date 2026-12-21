@@ -393,6 +393,7 @@ test.describe('on a phone', () => {
     await makeRoom(page, request);
     await pickChatName(page, 'Mia');
     await chatDrawer(page).getByRole('button', { name: 'Close room chat' }).tap();
+    await expect.poll(realtime.connected).toBeGreaterThan(0);
     await realtime.cut();
     await expect(openChatButton(page)).toContainText('Reconnecting…');
     realtime.restore();
