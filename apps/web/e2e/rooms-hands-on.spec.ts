@@ -58,6 +58,29 @@ test('what a member types while the last message is still sending stays, and a r
   await expect(panel(page).getByRole('button', { name: 'Send' })).toBeDisabled();
 });
 
+test('a message lost on the way comes back while the next one is being typed', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(60_000);
+  await makeRoom(page, request);
+  await pickChatName(page, 'Mia');
+  const field = panel(page).getByLabel('Message your friends');
+  await page.route('**/v1/rooms/*/messages', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue();
+    await new Promise((done) => setTimeout(done, 700));
+    await route.abort('connectionreset');
+  });
+  for (const attempt of [1, 2, 3, 4]) {
+    await field.fill(`lost ${attempt}`);
+    await panel(page).getByRole('button', { name: 'Send' }).click();
+    await field.pressSequentially(' then more words', { delay: 60 });
+    await expect(panel(page)).toContainText("Couldn't send that");
+    await expect(field).toHaveValue(new RegExp(`^lost ${attempt} `));
+    await expect(field).toHaveValue(/then more words$/);
+  }
+});
+
 test('a new message does not move a member who is reading old ones, and one tap goes to the newest', async ({
   page,
   request,
@@ -328,9 +351,13 @@ test.describe('on a phone', () => {
     await makeRoom(page, request);
     await pickChatName(page, 'Mia');
     await chatDrawer(page).getByRole('button', { name: 'Close room chat' }).tap();
-    await page.setViewportSize({ width: 568, height: 320 });
+    for (const width of [568, 480]) {
+      await page.setViewportSize({ width, height: 320 });
+      await openChatButton(page).tap();
+      await expect.poll(async () => (await chatDrawer(page).boundingBox())?.x).toBeGreaterThan(200);
+      await chatDrawer(page).getByRole('button', { name: 'Close room chat' }).tap();
+    }
     await openChatButton(page).tap();
-    await expect.poll(async () => (await chatDrawer(page).boundingBox())?.x).toBeGreaterThan(200);
     await expect(panel(page).getByLabel('Message your friends')).toBeInViewport({ ratio: 1 });
   });
 
@@ -359,6 +386,33 @@ test.describe('on a phone', () => {
       }
       await chatDrawer(page).getByRole('button', { name: 'Close room chat' }).tap();
     }
+  });
+
+  test('the chat bar says when the live connection is gone too', async ({ page, request }) => {
+    const realtime = await cuttableRealtime(page);
+    await makeRoom(page, request);
+    await pickChatName(page, 'Mia');
+    await chatDrawer(page).getByRole('button', { name: 'Close room chat' }).tap();
+    await realtime.cut();
+    await expect(openChatButton(page)).toContainText('Reconnecting…');
+    realtime.restore();
+    await expect(openChatButton(page)).toContainText('Tap to open', { timeout: 20_000 });
+  });
+
+  test('closing the chat leaves the page where it was, also after it moved behind the chat', async ({
+    page,
+    request,
+  }) => {
+    await makeRoom(page, request);
+    await pickChatName(page, 'Mia');
+    await chatDrawer(page).getByRole('button', { name: 'Close room chat' }).tap();
+    await openChatButton(page).evaluate((button) => button.scrollIntoView({ block: 'start' }));
+    await openChatButton(page).tap();
+    await page.evaluate(() => scrollBy(0, 600));
+    const moved = await page.evaluate(() => scrollY);
+    await chatDrawer(page).getByRole('button', { name: 'Close room chat' }).tap();
+    await expect(chatDrawer(page)).toBeHidden();
+    expect(await page.evaluate(() => scrollY)).toBe(moved);
   });
 
   test('the chat bar says when the phone is offline', async ({ page, request, context }) => {
@@ -391,7 +445,7 @@ test.describe('on a phone', () => {
   });
 
   test('the header of a Game stays on one line on common phones', async ({ page }) => {
-    for (const width of [360, 375, 390]) {
+    for (const width of [320, 344, 360, 375, 390]) {
       await page.setViewportSize({ width, height: 800 });
       await page.goto('/game/golf-orbit');
       const height = (await page.locator('main header').first().boundingBox())?.height ?? Infinity;

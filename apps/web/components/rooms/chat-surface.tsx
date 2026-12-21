@@ -45,8 +45,8 @@ export function useChatSurface(): ChatSurface | null {
 
 const wideQuery = '(min-width: 1024px)';
 const besideQueries = {
-  fullscreen: '(min-width: 640px), (min-width: 560px) and (max-height: 500px)',
-  drawer: '(min-width: 560px) and (max-height: 500px)',
+  fullscreen: '(min-width: 640px), (min-width: 480px) and (max-height: 500px)',
+  drawer: '(min-width: 480px) and (max-height: 500px)',
 };
 const besideWidth = 'min(22.5rem, 56vw)';
 const touchQuery = '(pointer: coarse)';
@@ -196,7 +196,7 @@ export function ChatSurface({
   const closeChat = () => {
     setOpenIn(undefined);
     setReadNews(news);
-    opener.current?.focus();
+    opener.current?.focus({ preventScroll: true });
   };
 
   const closeOnEscape = useEffectEvent((event: KeyboardEvent) => {

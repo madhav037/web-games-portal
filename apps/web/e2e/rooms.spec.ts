@@ -7,6 +7,7 @@ import { reportViewMarker } from '../components/rooms/report-view-marker';
 import { signInAsAdmin } from './admin-steps';
 import { blockGameHosts } from './block-game-hosts';
 import {
+  blockInRoom,
   chatDrawer,
   controlsTab,
   cuttableRealtime,
@@ -765,7 +766,7 @@ test('three Accounts: A blocks B, so neither sees the other while C sees both, a
     .include('section[aria-labelledby="room-panel-title"]')
     .analyze();
   expect(menuViolations.violations.map(({ id }) => id)).toEqual([]);
-  await panel(page).getByRole('button', { name: 'Block Leo' }).click();
+  await blockInRoom(page, 'Leo');
   const members = panel(page).getByRole('list', { name: 'Members' });
   await expect(members.getByRole('listitem').filter({ hasText: 'Leo' })).toContainText('Blocked');
   await expect(panel(page).getByRole('button', { name: 'Unblock Leo' })).toBeVisible();

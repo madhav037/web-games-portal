@@ -6,6 +6,7 @@ import { ArrowDown, Flag, SendHorizontal } from 'lucide-react';
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { arrivedFromOthers, mergeMessages, messagesSince } from '../../lib/chat-messages';
 import { roomChatApi } from '../../lib/room-chat-api';
+import { withReturned } from '../../lib/returned-draft';
 import type { UserEvent } from '../../lib/friend-presence';
 import type { RoomLink } from '../../lib/room-link';
 import { openRoomSocket, type RoomSocket } from '../../lib/room-socket';
@@ -305,6 +306,13 @@ function Composer({ code, onSent }: { code: string; onSent: (message: ChatMessag
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState<Notice>();
   const field = useRef<HTMLInputElement>(null);
+  const returning = useRef<string>(undefined);
+
+  useEffect(() => {
+    if (returning.current !== undefined && draft.startsWith(returning.current)) {
+      returning.current = undefined;
+    }
+  }, [draft]);
   const inDrawer = useChatSurface()?.inDrawer;
 
   useEffect(() => {
@@ -327,7 +335,8 @@ function Composer({ code, onSent }: { code: string; onSent: (message: ChatMessag
     try {
       onSent(await roomChatApi().sendMessage(code, draft.trim()));
     } catch (error) {
-      setDraft((typed) => (typed ? `${draft} ${typed}` : draft));
+      returning.current = draft;
+      setDraft((typed) => withReturned(typed, draft));
       setNotice(noticeFor(error));
     } finally {
       setSending(false);
@@ -345,7 +354,9 @@ function Composer({ code, onSent }: { code: string; onSent: (message: ChatMessag
           ref={field}
           id={id}
           value={draft}
-          onChange={(event) => setDraft(event.target.value)}
+          onChange={({ target: { value } }) =>
+            setDraft(returning.current ? withReturned(value, returning.current) : value)
+          }
           maxLength={longestMessage}
           autoComplete="off"
           placeholder="Message"

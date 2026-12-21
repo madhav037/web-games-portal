@@ -12,6 +12,7 @@ import { voiceMarker } from '../components/rooms/voice/voice-marker';
 import { signInAsAdmin } from './admin-steps';
 import { blockGameHosts } from './block-game-hosts';
 import {
+  blockInRoom,
   chatDrawer,
   closeChatOnPhones,
   cuttableRealtime,
@@ -190,9 +191,11 @@ async function joinNamed(
 async function setBlock(page: Page, chatName: string, block: boolean) {
   await showMembers(page);
   if (block) await memberMenu(page, chatName);
-  await panel(page)
-    .getByRole('button', { name: `${block ? 'Block' : 'Unblock'} ${chatName}` })
-    .click();
+  if (block) await blockInRoom(page, chatName);
+  else
+    await panel(page)
+      .getByRole('button', { name: `Unblock ${chatName}` })
+      .click();
   await expect(
     panel(page).getByRole('button', { name: `${block ? 'Unblock' : 'Block'} ${chatName}` }),
   ).toBeVisible();

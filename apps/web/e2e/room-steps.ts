@@ -114,6 +114,16 @@ export async function showMembers(page: Page, shown = true) {
   await expect(tab).toHaveAttribute('aria-selected', 'true');
 }
 
+export async function blockInRoom(page: Page, chatName: string) {
+  await panel(page)
+    .getByRole('button', { name: `Block ${chatName}` })
+    .click();
+  const ask = panel(page).getByRole('group', { name: `Block ${chatName}` });
+  await expect(ask).toContainText("you'll leave each other's friends list");
+  await ask.getByRole('button', { name: 'Block', exact: true }).click();
+  await expect(panel(page).getByRole('button', { name: `Unblock ${chatName}` })).toBeVisible();
+}
+
 export async function memberMenu(page: Page, chatName: string) {
   const more = panel(page).getByRole('button', { name: `More for ${chatName}` });
   if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click();

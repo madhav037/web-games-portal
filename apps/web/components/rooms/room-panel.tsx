@@ -195,7 +195,9 @@ export function RoomPanel({ code, gameSlug }: { code: string; gameSlug: string }
 
   const note = view.name === 'room' ? view.note : undefined;
   const online = useOnline();
+  const [reconnecting, setReconnecting] = useState(false);
   const notice = view.name === 'notice' ? view.notice : undefined;
+  const inRoom = view.name === 'room';
 
   useEffect(() => {
     if (!note) return;
@@ -208,12 +210,19 @@ export function RoomPanel({ code, gameSlug }: { code: string; gameSlug: string }
 
   return (
     <>
-      <ChatSurface status={online ? notice?.title : "You're offline"} news={note}>
+      <ChatSurface
+        status={
+          !online ? "You're offline" : inRoom && reconnecting ? 'Reconnecting…' : notice?.title
+        }
+        news={note}
+      >
         <RoomView
           code={code}
           gameSlug={gameSlug}
           view={view}
           onEnter={() => void enter()}
+          reconnecting={reconnecting}
+          onReconnecting={setReconnecting}
           onMembersChanged={() => void refreshMembers()}
           onDeparted={(how) => void depart(how)}
         />
@@ -234,6 +243,8 @@ function RoomView({
   gameSlug,
   view,
   onEnter,
+  reconnecting,
+  onReconnecting,
   onMembersChanged,
   onDeparted,
 }: {
@@ -241,6 +252,8 @@ function RoomView({
   gameSlug: string;
   view: View;
   onEnter: () => void;
+  reconnecting: boolean;
+  onReconnecting: (reconnecting: boolean) => void;
   onMembersChanged: () => void;
   onDeparted: (how: Departure) => void;
 }) {
@@ -291,6 +304,8 @@ function RoomView({
       code={code}
       room={view.room}
       note={view.note}
+      reconnecting={reconnecting}
+      onReconnecting={onReconnecting}
       onMembersChanged={onMembersChanged}
       onDeparted={onDeparted}
     />
@@ -335,12 +350,16 @@ function Room({
   code,
   room,
   note,
+  reconnecting,
+  onReconnecting,
   onMembersChanged,
   onDeparted,
 }: {
   code: string;
   room: RoomStatus;
   note: string | undefined;
+  reconnecting: boolean;
+  onReconnecting: (reconnecting: boolean) => void;
   onMembersChanged: () => void;
   onDeparted: (how: Departure) => void;
 }) {
@@ -348,7 +367,6 @@ function Room({
   const [link] = useState(roomLink);
   const [reporting, setReporting] = useState<ReportTarget>();
   const [leaving, setLeaving] = useState(false);
-  const [reconnecting, setReconnecting] = useState(false);
   const leaveButton = useRef<HTMLButtonElement>(null);
   useRenewedPresence({ roomCode: code });
   const roomInvites = useRoomInvites(code);
@@ -489,7 +507,7 @@ function Room({
             muted={hidden}
             link={link}
             nameOf={(id) => room.members.find(({ memberId }) => memberId === id)?.chatName}
-            onReconnecting={setReconnecting}
+            onReconnecting={onReconnecting}
             onMembersChanged={onMembersChanged}
             onDeparted={onDeparted}
             onReport={(message) =>
@@ -646,6 +664,7 @@ function MemberList({
   onReport: (member: RoomMember) => void;
 }) {
   const [confirming, setConfirming] = useState<string>();
+  const [blocking, setBlocking] = useState<string>();
   const [opened, setOpened] = useState<string>();
   const [renaming, setRenaming] = useState(false);
   const moreId = useId();
@@ -800,8 +819,8 @@ function MemberList({
                 <Button
                   variant="outline"
                   size="sm"
-                  disabled={busy}
-                  onClick={() => void block(member, true)}
+                  aria-expanded={blocking === member.memberId}
+                  onClick={() => setBlocking(member.memberId)}
                 >
                   <Ban size={18} strokeWidth={2.5} aria-hidden="true" />
                   Block {member.chatName}
@@ -811,6 +830,21 @@ function MemberList({
                   {member.chatName}, in every room. {member.chatName} isn&rsquo;t told.
                 </p>
               </div>
+            ) : null}
+            {blocking === member.memberId && !member.blocked ? (
+              <InlineConfirm
+                label={`Block ${member.chatName}`}
+                confirmLabel="Block"
+                busy={busy}
+                onConfirm={() =>
+                  void block(member, true).then((done) => done && setBlocking(undefined))
+                }
+                onCancel={() => setBlocking(undefined)}
+              >
+                Block {member.chatName}? If you are friends, you&apos;ll leave each other&apos;s
+                friends list. Neither of you sees the other&apos;s messages or hears the other in
+                Voice, in any room. {member.chatName} isn&apos;t told.
+              </InlineConfirm>
             ) : null}
             {confirming === member.memberId ? (
               <InlineConfirm
