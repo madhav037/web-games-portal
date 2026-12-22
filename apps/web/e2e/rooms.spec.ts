@@ -799,6 +799,9 @@ test('three Accounts: A blocks B, so neither sees the other while C sees both, a
   await blockedRow.click();
   const blockedSheet = page.getByRole('dialog', { name: 'Blocked players' });
   const blocked = blockedSheet.getByRole('list', { name: 'Blocked players' });
+  await blockedSheet.evaluate((sheet) =>
+    Promise.all(sheet.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+  );
   const sheetViolations = await new AxeBuilder({ page }).include('dialog').analyze();
   expect(sheetViolations.violations.map(({ id }) => id)).toEqual([]);
   await expect(blocked).toHaveText(/Leo/);

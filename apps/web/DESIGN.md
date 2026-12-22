@@ -326,7 +326,7 @@ The display ramp (20 to 72 px) applies to headings. Text sizes snap to Tailwind 
 
 **Desktop navigation [8.2].** A top bar holds the wordmark (left), the search field (grows, max 560 px) and the trust line (right). Under it is a sideways row of all 17 Category chips. There is no left rail.
 
-**Game page [8.2].** The tab bar is hidden. A slim top bar holds back, the wordmark, fullscreen and share.
+**Game page [8.2].** The tab bar is hidden. A slim top bar holds back, the wordmark, fullscreen and share. Below 380 px the wordmark drops out so the bar stays on one line.
 
 **Game page as shipped (spec 5, #29), checked against Poki and CrazyGames on 2026-12-02.** Games come first and text comes last, because players scan for the next game and almost nobody reads a description:
 
