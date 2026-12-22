@@ -24,12 +24,12 @@ function SignInCard() {
           Keep your games on every device
         </h2>
         <p className="mt-1.5">
-          Sign in to save Favorites and see Recently played on your phone and laptop. Free, no
+          Log in to save Favorites and see Recently played on your phone and laptop. Free, no
           password.
         </p>
       </div>
       <Button variant="ink" onClick={() => signIn.open()}>
-        Sign in
+        Log in
       </Button>
       {signIn.sheet}
     </section>

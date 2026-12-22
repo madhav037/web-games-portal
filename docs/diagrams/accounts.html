@@ -151,7 +151,7 @@
         </figcaption>
         <ol class="steps">
           <li>
-            <b>Before the first sign-in on this device, the sign-in sheet asks "What year were you born?"</b> with no hint at the cutoff. Under 13 gets no Account and the refusal is remembered on the device; 13 or older is remembered too and travels with the sign-in, so a new Account stores only "13+ confirmed", never the year.
+            <b>Before the first sign-in on this device, the sign-in sheet asks "What year were you born?"</b> with no hint at the cutoff. Under 13 gets no Account and the refusal is remembered on the device; 13 or older is remembered too and travels with the sign-in, so a new Account stores only "13+ confirmed", never the year. "I already have an account" skips the question; it then comes back only if the login would create a new Account.
           </li>
           <li>
             <b>Google: the browser opens <code>/v1/auth/google</code> on the site's own origin.</b> There is no <code>api</code> subdomain: two quick-tunnel hostnames would be different sites and the cookie would never travel between them (ADR 0016).
@@ -181,7 +181,7 @@
             <b>The answer is always "Check your email"</b>, whether or not an Account exists, so the form never reveals who has one. Sign-up and sign-in are the same flow.
           </li>
           <li>
-            <b>The link opens <code>/sign-in/confirm</code>, and a "Sign in" button POSTs the token.</b> Mail scanners that open links cannot burn it, and nobody can sign a Player into someone else's Account with a mailed link (login CSRF). It works on any device.
+            <b>The link opens <code>/sign-in/confirm</code>, and a "Log in" button POSTs the token.</b> Mail scanners that open links cannot burn it, and nobody can sign a Player into someone else's Account with a mailed link (login CSRF). It works on any device.
           </li>
           <li>
             <b>Redis returns and deletes the token's hash in one step</b>, so the link works once; an unknown or used token signs nobody in.
@@ -196,7 +196,7 @@
             <b>The API sets the host-only <code>__Host-session</code> cookie</b>: <code>HttpOnly; Secure; SameSite=Lax; Path=/</code>. Writes are also refused when <code>Origin</code> or <code>Sec-Fetch-Site</code> is not our site, instead of a CSRF token.
           </li>
           <li>
-            <b>The header island asks who is signed in.</b> Every page's HTML carries the same "Sign in" slot; the island swaps in a first-letter avatar from a device hint at once and confirms here, so the header never costs LCP.
+            <b>The header island asks who is signed in.</b> Every page's HTML carries the same "Log in" slot; the island swaps in a first-letter avatar from a device hint at once and confirms here, so the header never costs LCP.
           </li>
           <li>
             <b>Personal answers are <code>private, no-store</code></b> and go through the browser's own client, never the server's cached client (ADR 0011); the service worker caches nothing under <code>/v1</code>. Next comes the merge in figure 2.
@@ -313,7 +313,7 @@
             <b>When the API answers again</b>, the mirror refreshes and taps work.
           </li>
           <li>
-            <b>Sign-out, "Sign out everywhere" and Account deletion end sessions</b>: the API deletes the session rows and their Redis entries at once, so a cached session never outlives sign-out. Deletion also erases email, identities, Favorites, play history, Ratings, chat name, chat messages and room places (rooms it owns pass to the earliest-joined member or close, and <code>member-left</code> drops its sockets at once), and keeps the <code>users</code> row as a tombstone.
+            <b>Sign-out, "Log out everywhere" and Account deletion end sessions</b>: the API deletes the session rows and their Redis entries at once, so a cached session never outlives sign-out. Deletion also erases email, identities, Favorites, play history, Ratings, chat name, chat messages and room places (rooms it owns pass to the earliest-joined member or close, and <code>member-left</code> drops its sockets at once), and keeps the <code>users</code> row as a tombstone.
           </li>
           <li>
             <b>The browser clears the device lists</b>, because family devices are shared. The device is a fresh Guest again.

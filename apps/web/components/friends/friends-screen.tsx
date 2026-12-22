@@ -319,9 +319,9 @@ function FriendsBody({
   if (view.name === 'guest') {
     return (
       <Card className="justify-items-center text-center">
-        <h2 className="text-display-sm">Sign in to see your friends</h2>
+        <h2 className="text-display-sm">Log in to see your friends</h2>
         <p className="text-soft">
-          Friends are for signed-in players. They see your chat name, never your email.
+          Friends are for logged-in players. They see your chat name, never your email.
         </p>
         <FriendsSignIn returnTo={friendsPath} />
       </Card>

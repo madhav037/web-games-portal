@@ -17,7 +17,7 @@ import { FannedArt, type FanGame } from './fanned-art';
 type Step = 'ready' | 'age' | 'refused' | 'expired' | 'resent';
 
 const titles: Record<Step, string> = {
-  ready: `Sign in to ${siteName}`,
+  ready: `Log in to ${siteName}`,
   age: ageQuestion,
   refused: 'Thanks for telling us',
   expired: 'This link has run out',
@@ -71,9 +71,9 @@ export function ConfirmSignIn({ art }: { art: FanGame[] }) {
         ) : null}
         {step === 'ready' ? (
           <>
-            <p>Tap the button to finish signing in on this device.</p>
+            <p>Tap the button to finish logging in on this device.</p>
             <Button variant="sun-flat" onClick={() => void signIn()} disabled={signingIn}>
-              Sign in
+              Log in
             </Button>
             <p className="text-sm">Didn't ask for this? Close the page and nothing happens.</p>
           </>
@@ -94,7 +94,7 @@ export function ConfirmSignIn({ art }: { art: FanGame[] }) {
         ) : null}
         {step === 'expired' ? (
           <>
-            <p>Sign-in links work once, for 15 minutes. Send yourself a new one.</p>
+            <p>Login links work once, for 15 minutes. Send yourself a new one.</p>
             <EmailLinkForm submitLabel="Send a new link" onSent={() => setStep('resent')} />
           </>
         ) : null}

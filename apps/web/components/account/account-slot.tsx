@@ -36,7 +36,7 @@ export function AccountSlot() {
       {pageHasOwnSignIn ? null : (
         <div className="[html[data-signed-in]_&]:hidden">
           <Button variant="outline" size="sm" onClick={() => signIn.open()}>
-            Sign in
+            Log in
           </Button>
         </div>
       )}

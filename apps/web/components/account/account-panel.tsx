@@ -86,7 +86,7 @@ export function AccountPanel({ friendRooms }: { friendRooms: boolean }) {
   if (state.name === 'guest') {
     return (
       <Card>
-        <p>You're not signed in on this device. Tap "Sign in" at the top to sign in.</p>
+        <p>You're not logged in on this device. Tap "Log in" at the top to log in.</p>
       </Card>
     );
   }
@@ -95,7 +95,7 @@ export function AccountPanel({ friendRooms }: { friendRooms: boolean }) {
       <Card>
         <h2 className="text-display-lg">Your account is deleted</h2>
         <p>
-          Everything listed is erased and you're signed out on every device. The games are all still
+          Everything listed is erased and you're logged out on every device. The games are all still
           here.
         </p>
         <div>
@@ -134,7 +134,7 @@ export function AccountPanel({ friendRooms }: { friendRooms: boolean }) {
                 <li>Your Favorites and Recently played</li>
                 <li>Your Ratings</li>
                 {friendRooms ? <li>Your Friends, chat name, chat messages and blocks</li> : null}
-                <li>Every sign-in, on every device</li>
+                <li>Every login, on every device</li>
               </ul>
               <p className="text-sm text-soft">
                 Challenge links you sent keep working, without your name. This can't be undone.
@@ -172,15 +172,15 @@ export function AccountPanel({ friendRooms }: { friendRooms: boolean }) {
               <div className="flex flex-wrap gap-2.5">
                 <Button variant="outline" onClick={() => void signOut()}>
                   <Icon name="signOut" size={20} />
-                  Sign out
+                  Log out
                 </Button>
                 <Button variant="outline" onClick={() => void signOutEverywhere()}>
                   <Icon name="devices" size={20} />
-                  Sign out everywhere
+                  Log out everywhere
                 </Button>
               </div>
               <p className="text-sm text-soft">
-                Signing out clears Recently played on this device, so the next person doesn't see
+                Logging out clears Recently played on this device, so the next person doesn't see
                 your games.
               </p>
             </Card>

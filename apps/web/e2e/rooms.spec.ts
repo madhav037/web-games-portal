@@ -340,7 +340,7 @@ test('a Guest who taps Play with friends signs in and lands in a new room with i
   const sheet = page.getByRole('dialog');
   await sheet.getByLabel('Year', { exact: true }).selectOption('1990');
   await sheet.getByRole('button', { name: 'Next' }).click();
-  await expect(sheet.getByRole('heading', { name: 'Sign in to play with friends' })).toBeVisible();
+  await expect(sheet.getByRole('heading', { name: 'Log in to play with friends' })).toBeVisible();
   await signInByEmailLink(page, request, sheet, uniqueEmail('guest-owner'), roomUrlWithInvite);
 
   await expect(page.getByRole('dialog', { name: 'Your room is ready' })).toBeVisible();
@@ -362,9 +362,9 @@ test('a Guest on a room link plays the Game and sees the sign-in panel', async (
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Golf Orbit');
   await expect(page.getByRole('button', { name: /^Play/ }).first()).toBeVisible();
   await openChatOnPhones(page);
-  const guest = page.getByRole('region', { name: 'Sign in to chat with your friends' });
+  const guest = page.getByRole('region', { name: 'Log in to chat with your friends' });
   await expect(guest).toContainText('The game works without an account');
-  await guest.getByRole('button', { name: 'Sign in' }).click();
+  await guest.getByRole('button', { name: 'Log in' }).click();
   await expect(
     page.getByRole('dialog').and(page.locator('[aria-labelledby="sign-in-title"]')),
   ).toBeVisible();

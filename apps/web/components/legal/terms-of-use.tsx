@@ -58,7 +58,7 @@ const sections: LegalSection[] = [
     body: (
       <ul>
         <li>Accounts are for people 13 and older. The age screen asks before anyone makes one.</li>
-        <li>One Account is for one person. Keep access to your email and sign-in to yourself.</li>
+        <li>One Account is for one person. Keep access to your email and login to yourself.</li>
         <li>
           You can delete your Account at any time on the{' '}
           <TextLink href="/account">Account page</TextLink>.

@@ -8,8 +8,8 @@ export function generateMetadata(): Metadata {
   return {
     ...pageMetadata({
       path: '/sign-in/confirm',
-      title: `Sign in: ${siteName}`,
-      description: `Finish signing in to ${siteName} on this device.`,
+      title: `Log in: ${siteName}`,
+      description: `Finish logging in to ${siteName} on this device.`,
       indexable: false,
     }),
     referrer: 'no-referrer',

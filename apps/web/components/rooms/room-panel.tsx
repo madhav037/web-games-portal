@@ -248,9 +248,9 @@ function RoomView({
 function GuestCard({ code }: { code: string }) {
   const signInSheet = useSignInSheet();
   return (
-    <PanelFrame title="Sign in to chat with your friends" marker={roomPanelMarker}>
+    <PanelFrame title="Log in to chat with your friends" marker={roomPanelMarker}>
       <p className="text-soft">
-        The game works without an account. Chat is for friends who are signed in.
+        The game works without an account. Chat is for friends who are logged in.
       </p>
       <Button
         variant="ink"
@@ -260,7 +260,7 @@ function GuestCard({ code }: { code: string }) {
           signInSheet.open('room');
         }}
       >
-        Sign in
+        Log in
       </Button>
       {signInSheet.sheet}
     </PanelFrame>
