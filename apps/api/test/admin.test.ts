@@ -1186,6 +1186,120 @@ describe('Admin API over HTTP', () => {
     });
   });
 
+  describe('analytics reports waiting', () => {
+    interface Waiting {
+      openGameReports: number;
+      openChatReports: number;
+      oldestGameReportAt: string | null;
+      oldestChatReportAt: string | null;
+    }
+    const waiting = (cookie?: string) => call('GET', '/v1/admin/analytics/waiting', cookie);
+    const hoursAgo = (hours: number) => new Date(clock.now().getTime() - hours * hour);
+
+    async function waitingNow(cookie: string): Promise<Waiting> {
+      const response = await waiting(cookie);
+      expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toBe('private, no-store');
+      return ((await response.json()) as Envelope<Waiting>).data;
+    }
+
+    it('answers non-admins with the guard', async () => {
+      const guest = await waiting();
+      expect(guest.status).toBe(401);
+      expect(await errorCode(guest)).toBe('NOT_SIGNED_IN');
+      expect(guest.headers.get('cache-control')).toMatch(/no-store/);
+
+      const { cookie: playerCookie } = await player();
+      const listed = await waiting(playerCookie);
+      expect(listed.status).toBe(404);
+      expect(await errorCode(listed)).toBe('NOT_FOUND');
+
+      const { cookie: unverified } = await admin();
+      expect(await errorCode(await waiting(unverified))).toBe('SECOND_FACTOR_SETUP_REQUIRED');
+
+      const { email } = await enrolledAdmin();
+      const newSession = await signInByEmail(call, resend, email);
+      const refused = await waiting(newSession);
+      expect(refused.status).toBe(403);
+      expect(await errorCode(refused)).toBe('SECOND_FACTOR_REQUIRED');
+    });
+
+    it('counts only open reports and chat reports, with the oldest open one of each', async () => {
+      const { cookie } = await enrolledAdmin();
+      await prisma.report.deleteMany();
+      await prisma.chatReport.deleteMany();
+
+      expect(await waitingNow(cookie)).toEqual({
+        openGameReports: 0,
+        openChatReports: 0,
+        oldestGameReportAt: null,
+        oldestChatReportAt: null,
+      });
+
+      const { id: gameId } = await prisma.game.findFirstOrThrow({ select: { id: true } });
+      await prisma.report.createMany({
+        data: [
+          { targetType: 'game', gameId, reason: 'stuck', createdAt: hoursAgo(3) },
+          { targetType: 'game', gameId, reason: 'other', createdAt: hoursAgo(1) },
+          {
+            targetType: 'game',
+            gameId,
+            reason: 'notLoading',
+            status: 'resolved',
+            createdAt: hoursAgo(9),
+          },
+        ],
+      });
+      expect(await waitingNow(cookie)).toEqual({
+        openGameReports: 2,
+        openChatReports: 0,
+        oldestGameReportAt: hoursAgo(3).toISOString(),
+        oldestChatReportAt: null,
+      });
+
+      const [reporter, reported, other] = await Promise.all(
+        [player(), player(), player()].map(async (account) => {
+          const { email } = await account;
+          return (await prisma.user.findUniqueOrThrow({ where: { email } })).id;
+        }),
+      );
+      const chatReport = (
+        reportedUserId: string | undefined,
+        createdAt: Date,
+        status: 'open' | 'dismissed' | 'upheld' = 'open',
+      ) => ({
+        reporterUserId: reporter ?? '',
+        reportedUserId: reportedUserId ?? '',
+        reason: 'spam' as const,
+        status,
+        createdAt,
+      });
+      await prisma.chatReport.createMany({
+        data: [
+          chatReport(reported, hoursAgo(5)),
+          chatReport(other, hoursAgo(2)),
+          chatReport(other, hoursAgo(20), 'dismissed'),
+          chatReport(reported, hoursAgo(30), 'upheld'),
+        ],
+      });
+      expect(await waitingNow(cookie)).toEqual({
+        openGameReports: 2,
+        openChatReports: 2,
+        oldestGameReportAt: hoursAgo(3).toISOString(),
+        oldestChatReportAt: hoursAgo(5).toISOString(),
+      });
+
+      await prisma.report.updateMany({ data: { status: 'resolved' } });
+      await prisma.chatReport.updateMany({ data: { status: 'dismissed' } });
+      expect(await waitingNow(cookie)).toEqual({
+        openGameReports: 0,
+        openChatReports: 0,
+        oldestGameReportAt: null,
+        oldestChatReportAt: null,
+      });
+    });
+  });
+
   describe('the admin commands', () => {
     it('grants, resets and revokes the admin role without logging the email', async () => {
       const { cookie, email } = await player();

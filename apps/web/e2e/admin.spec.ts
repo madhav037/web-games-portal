@@ -4,6 +4,7 @@ import { type APIRequestContext, expect, type Page, test } from '@playwright/tes
 import { adminAnalyticsMarker } from '../components/admin/analytics/admin-analytics-marker';
 import { codeFor, grantAdmin, signInAsAdmin } from './admin-steps';
 import { blockGameHosts } from './block-game-hosts';
+import { fakeGa4, settle } from './fake-ga4';
 import { runSql } from './run-sql';
 import { comparable, signedInCookie } from './same-html';
 import { signInFromHeader, uniqueEmail, useFreshClientIp } from './sign-in-steps';
@@ -449,4 +450,54 @@ test('a Player who opens /admin/analytics sees the not-found page', async ({ pag
   await page.goto('/admin/analytics');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wrong turn');
   await expect(page.getByRole('heading', { name: 'Analytics' })).toHaveCount(0);
+});
+
+test('the Analytics page shows the reports waiting with links to their queues, says GA4 is not set up and asks no Google host', async ({
+  page,
+  request,
+}) => {
+  await signInAsAdmin(page, request);
+  runSql(`
+    UPDATE reports SET status = 'resolved' WHERE status = 'open';
+    UPDATE chat_reports SET status = 'dismissed' WHERE status = 'open';
+    INSERT INTO reports (target_type, game_id, reason, created_at)
+    SELECT 'game', id, reason::report_reason, now() - ago * interval '1 hour'
+    FROM games, (VALUES ('stuck', 3), ('other', 1)) AS seeded (reason, ago)
+    WHERE slug = '${hiddenSlug}';
+    INSERT INTO chat_reports (reporter_user_id, reported_user_id, reason, created_at)
+    SELECT (SELECT id FROM users ORDER BY id LIMIT 1), (SELECT id FROM users ORDER BY id DESC LIMIT 1),
+      'spam', now() - interval '2 days'`);
+  const traffic = await fakeGa4(page);
+
+  await page.goto('/admin/analytics');
+
+  const waiting = page.getByRole('region', { name: 'Reports waiting' });
+  const gameReports = waiting.getByRole('link', { name: /^Game reports/ });
+  const chatReports = waiting.getByRole('link', { name: /^Chat reports/ });
+  await expect(gameReports).toHaveText(/Oldest came in 3 hours ago\s*2 waiting$/);
+  await expect(chatReports).toHaveText(/Oldest came in 2 days ago\s*1 waiting$/);
+  const visitors = page.getByRole('region', { name: 'Visitors' });
+  await expect(visitors).toContainText(
+    'Google Analytics is not set up yet; the owner adds the measurement ID.',
+  );
+  await expect(visitors.getByRole('link')).toHaveCount(0);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await settle(page);
+  expect(traffic.googleRequests).toEqual([]);
+
+  await gameReports.click();
+  await expect(page).toHaveURL('/admin/reports');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Reports');
+  await page.goBack();
+  await chatReports.click();
+  await expect(page).toHaveURL('/admin/chat-reports');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Chat reports');
+
+  runSql(`
+    UPDATE reports SET status = 'resolved' WHERE status = 'open';
+    UPDATE chat_reports SET status = 'dismissed' WHERE status = 'open';`);
+  await page.goto('/admin/analytics');
+  await expect(waiting.getByRole('link', { name: /^Game reports/ })).toHaveText(
+    /Nothing waiting\s*0 waiting$/,
+  );
 });

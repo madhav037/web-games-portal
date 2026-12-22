@@ -97,3 +97,34 @@ export class AdminAnalyticsDailyResponse {
   @ApiProperty()
   meta!: AdminAnalyticsMeta;
 }
+
+@ApiSchema({ name: 'AdminAnalyticsWaiting' })
+export class AdminAnalyticsWaitingDto {
+  @ApiProperty({ type: 'integer', description: 'Game reports waiting for review' })
+  openGameReports!: number;
+
+  @ApiProperty({ type: 'integer', description: 'Chat reports waiting for review' })
+  openChatReports!: number;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'When the oldest open Game report was made; null when none wait',
+  })
+  oldestGameReportAt!: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'When the oldest open chat report was made; null when none wait',
+  })
+  oldestChatReportAt!: string | null;
+}
+
+@ApiSchema({ name: 'AdminAnalyticsWaitingResponse' })
+export class AdminAnalyticsWaitingResponse {
+  @ApiProperty()
+  data!: AdminAnalyticsWaitingDto;
+}

@@ -41,6 +41,8 @@ import {
   type AdminAnalyticsDailyDto,
   AdminAnalyticsDailyResponse,
   type AdminAnalyticsMeta,
+  type AdminAnalyticsWaitingDto,
+  AdminAnalyticsWaitingResponse,
   AnalyticsRangeQuery,
 } from './admin-analytics.dto.js';
 import { AdminAnalyticsService } from './admin-analytics.service.js';
@@ -509,5 +511,19 @@ export class AdminController {
   ): Promise<WithMeta<AdminAnalyticsDailyDto, AdminAnalyticsMeta>> {
     await this.access.admit(request, response, 'panel');
     return this.analytics.daily(days);
+  }
+
+  @Get('analytics/waiting')
+  @Header(...personal)
+  @ApiOkResponse({
+    description: 'Open Game reports and chat reports, with when the oldest of each was made',
+    type: AdminAnalyticsWaitingResponse,
+  })
+  async analyticsWaiting(
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<AdminAnalyticsWaitingDto> {
+    await this.access.admit(request, response, 'panel');
+    return this.analytics.waiting();
   }
 }

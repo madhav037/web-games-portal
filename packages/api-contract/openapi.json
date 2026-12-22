@@ -4378,6 +4378,77 @@
         ]
       }
     },
+    "/v1/admin/analytics/waiting": {
+      "get": {
+        "operationId": "AdminController_analyticsWaiting",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Open Game reports and chat reports, with when the oldest of each was made",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAnalyticsWaitingResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_SETUP_REQUIRED, SECOND_FACTOR_REQUIRED, or FORBIDDEN_ORIGIN for a write from another site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND for an Account that is not an admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ADMIN_NOT_CONFIGURED when the server has no ADMIN_TOTP_KEY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
     "/v1/rooms": {
       "post": {
         "operationId": "RoomsController_create",
@@ -8974,6 +9045,48 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "AdminAnalyticsWaiting": {
+        "type": "object",
+        "properties": {
+          "openGameReports": {
+            "type": "integer",
+            "description": "Game reports waiting for review"
+          },
+          "openChatReports": {
+            "type": "integer",
+            "description": "Chat reports waiting for review"
+          },
+          "oldestGameReportAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the oldest open Game report was made; null when none wait"
+          },
+          "oldestChatReportAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the oldest open chat report was made; null when none wait"
+          }
+        },
+        "required": [
+          "openGameReports",
+          "openChatReports",
+          "oldestGameReportAt",
+          "oldestChatReportAt"
+        ]
+      },
+      "AdminAnalyticsWaitingResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AdminAnalyticsWaiting"
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "CreateRoom": {

@@ -19,6 +19,8 @@ import { adminAnalyticsMarker } from './admin-analytics-marker';
 import { BarLegend } from './bar-legend';
 import { DayBars } from './day-bars';
 import { DayTable } from './day-table';
+import { Ga4Card } from './ga4-card';
+import { ReportsWaiting } from './reports-waiting';
 
 const playMetrics: { metric: AnalyticsMetric; label: string }[] = [
   { metric: 'plays', label: 'Plays' },
@@ -65,6 +67,10 @@ export function AdminAnalytics({ range }: { range: AnalyticsRange }) {
             current: days === range,
           }))}
         />
+      </div>
+      <div className="mb-4 grid gap-4 md:grid-cols-2">
+        <ReportsWaiting />
+        <Ga4Card />
       </div>
       {daily === 'loading' ? (
         <AdminSkeleton />

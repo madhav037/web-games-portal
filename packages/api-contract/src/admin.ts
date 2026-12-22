@@ -30,6 +30,7 @@ export type ChatAccess = Schemas['ChatAccess'];
 export type ChatAccessAction = Schemas['ChatAccessAction'];
 export type NextChatStrike = Schemas['NextChatStrike'];
 export type AdminAnalyticsDay = Schemas['AdminAnalyticsDay'];
+export type AdminAnalyticsWaiting = Schemas['AdminAnalyticsWaiting'];
 export type AnalyticsRange =
   paths['/v1/admin/analytics/daily']['get']['parameters']['query']['days'];
 
@@ -84,6 +85,9 @@ export function createAdminApiClient(options: ClientOptions) {
       days: AnalyticsRange,
     ): Promise<Schemas['AdminAnalyticsDailyResponse']> {
       return unwrap(await client.GET('/v1/admin/analytics/daily', { params: { query: { days } } }));
+    },
+    async getAdminAnalyticsWaiting(): Promise<AdminAnalyticsWaiting> {
+      return unwrap(await client.GET('/v1/admin/analytics/waiting')).data;
     },
     async listAdminChatReports(
       query: ListAdminReportsQuery = {},

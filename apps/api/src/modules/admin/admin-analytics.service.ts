@@ -6,6 +6,7 @@ import {
   type AdminAnalyticsDailyDto,
   type AdminAnalyticsDayDto,
   type AdminAnalyticsMeta,
+  type AdminAnalyticsWaitingDto,
   type AnalyticsRange,
   analyticsMetrics,
 } from './admin-analytics.dto.js';
@@ -42,5 +43,26 @@ export class AdminAnalyticsService {
       { days: dates.map((date) => analyticsDay(date, byDate.get(date))) },
       { today },
     );
+  }
+
+  async waiting(): Promise<AdminAnalyticsWaitingDto> {
+    const [games, chats] = await Promise.all([
+      this.prisma.report.aggregate({
+        where: { status: 'open' },
+        _count: { _all: true },
+        _min: { createdAt: true },
+      }),
+      this.prisma.chatReport.aggregate({
+        where: { status: 'open' },
+        _count: { _all: true },
+        _min: { createdAt: true },
+      }),
+    ]);
+    return {
+      openGameReports: games._count._all,
+      openChatReports: chats._count._all,
+      oldestGameReportAt: games._min.createdAt?.toISOString() ?? null,
+      oldestChatReportAt: chats._min.createdAt?.toISOString() ?? null,
+    };
   }
 }
