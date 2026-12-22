@@ -14,6 +14,7 @@ export type {
   PlayEventsPayloadV1,
   PlayEventsRetentionPayloadV1,
   PlayEventType,
+  PlaySource,
   StatsRollupPayloadV1,
   SiteStatsRollupPayloadV1,
   ReportedGamesCheckPayloadV1,

@@ -10,12 +10,15 @@ export interface CachePurgePayloadV1 {
 
 export type PlayEventType = 'play_start' | 'play_time';
 
+export type PlaySource = 'swipe';
+
 export interface PlayEvent {
   type: PlayEventType;
   gameSlug: string;
   viewId: string;
   seq: number;
   durationMs?: number;
+  source?: PlaySource;
 }
 
 export interface PlayEventsPayloadV1 {

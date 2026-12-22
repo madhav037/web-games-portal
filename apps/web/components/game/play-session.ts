@@ -1,3 +1,4 @@
+import type { PlayEvent } from '@wgp/api-contract';
 import { sendPlayEvents } from '../../lib/play-events';
 
 const heartbeatMs = 60_000;
@@ -5,10 +6,17 @@ const maxDurationMs = 65_000;
 
 export type PlayView = { current: { id: string; seq: number } | undefined };
 
-export function startPlaySession(gameSlug: string, view: PlayView): () => void {
+export type PlaySource = PlayEvent['source'];
+
+export function startPlaySession(
+  gameSlug: string,
+  view: PlayView,
+  source?: PlaySource,
+): () => void {
+  const from = source === undefined ? {} : { source };
   if (!view.current) {
     view.current = { id: crypto.randomUUID(), seq: 0 };
-    sendPlayEvents([{ type: 'play_start', gameSlug, viewId: view.current.id, seq: 0 }]);
+    sendPlayEvents([{ type: 'play_start', gameSlug, viewId: view.current.id, seq: 0, ...from }]);
   }
   const { id: viewId } = view.current;
   let visibleSince: number | undefined;
@@ -21,7 +29,9 @@ export function startPlaySession(gameSlug: string, view: PlayView): () => void {
     visibleSince = now;
     if (durationMs < 1) return;
     view.current.seq += 1;
-    sendPlayEvents([{ type: 'play_time', gameSlug, viewId, seq: view.current.seq, durationMs }]);
+    sendPlayEvents([
+      { type: 'play_time', gameSlug, viewId, seq: view.current.seq, durationMs, ...from },
+    ]);
   };
 
   const stop = () => {

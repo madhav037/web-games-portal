@@ -10,13 +10,17 @@ import {
   formatCount,
   rangeTotal,
 } from '../../../lib/admin-analytics';
+import { Card } from '../../ui/card';
 import { EmptyState } from '../../ui/empty-state';
 import { SegmentLinks } from '../../ui/segment-links';
 import { useAdminRefusal } from '../admin-shell';
 import { AdminSkeleton, Retry } from '../admin-states';
 import { adminAnalyticsMarker } from './admin-analytics-marker';
 import { AnalyticsGames } from './analytics-games';
+import { BarLegend } from './bar-legend';
+import { DayBars } from './day-bars';
 import { DayMetricsCard } from './day-metrics-card';
+import { DayTable } from './day-table';
 import { Ga4Card } from './ga4-card';
 import { ReportsWaiting } from './reports-waiting';
 
@@ -36,6 +40,11 @@ const roomMetrics: { metric: AnalyticsMetric; label: string }[] = [
   { metric: 'messagesSent', label: 'Messages sent' },
   { metric: 'voiceJoins', label: 'Voice joins' },
   { metric: 'voiceMinutes', label: 'Voice minutes' },
+];
+
+const swipeMetrics: { metric: AnalyticsMetric; label: string; within: AnalyticsMetric }[] = [
+  { metric: 'swipePlays', label: 'Swipe feed Plays', within: 'plays' },
+  { metric: 'swipeMinutes', label: 'Swipe feed minutes', within: 'minutes' },
 ];
 
 type Daily = AdminAnalyticsDay[] | 'loading' | 'failed';
@@ -94,6 +103,9 @@ export function AdminAnalytics({ range }: { range: AnalyticsRange }) {
               {[...playMetrics, ...accountMetrics, ...roomMetrics].map(({ metric, label }) => (
                 <RangeTotal key={metric} days={daily} metric={metric} label={label} />
               ))}
+              {swipeMetrics.map(({ metric, label }) => (
+                <RangeTotal key={metric} days={daily} metric={metric} label={label} />
+              ))}
             </dl>
           </section>
           <DayMetricsCard
@@ -124,6 +136,43 @@ export function AdminAnalytics({ range }: { range: AnalyticsRange }) {
             days={daily}
             metrics={roomMetrics}
           />
+          <section aria-labelledby="swipe-heading">
+            <Card>
+              <h2 id="swipe-heading" className="text-display-sm">
+                Swipe feed
+              </h2>
+              {daily.some(({ swipePlays }) => (swipePlays ?? 0) > 0) ? (
+                <>
+                  <BarLegend series="Swipe feed" within="All Plays on the site" />
+                  <div className="grid gap-4 md:grid-cols-2">
+                    {swipeMetrics.map(({ metric, label, within }) => (
+                      <DayBars
+                        key={metric}
+                        days={daily}
+                        metric={metric}
+                        label={`${label} beside the site total`}
+                        within={within}
+                      />
+                    ))}
+                  </div>
+                  <DayTable
+                    caption="Swipe feed Plays and minutes beside the site total, newest first (UTC)"
+                    days={daily}
+                    columns={[
+                      { metric: 'swipePlays', label: 'Swipe feed Plays' },
+                      { metric: 'plays', label: 'All Plays' },
+                      { metric: 'swipeMinutes', label: 'Swipe feed minutes' },
+                      { metric: 'minutes', label: 'All minutes played' },
+                    ]}
+                  />
+                </>
+              ) : (
+                <EmptyState title="No Swipe feed Plays yet">
+                  Plays started in the Swipe feed show up here within 5 minutes of the first one.
+                </EmptyState>
+              )}
+            </Card>
+          </section>
         </div>
       )}
       <AnalyticsGames range={range} />

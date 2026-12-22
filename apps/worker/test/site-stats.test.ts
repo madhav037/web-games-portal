@@ -149,6 +149,40 @@ describe('the site-stats-rollup job and the site stats backfill', () => {
       ]);
     });
 
+    it("sums today's and yesterday's Swipe feed Plays and minutes from game_stats_daily, and a second run changes nothing", async () => {
+      await prisma.gameStatsDaily.createMany({
+        data: [
+          { gameId: gameIds[0], date: new Date(day(0)), plays: 9, swipePlays: 3, swipeMinutes: 4 },
+          { gameId: gameIds[1], date: new Date(day(0)), plays: 5, swipePlays: 2, swipeMinutes: 1 },
+          { gameId: gameIds[0], date: new Date(day(1)), plays: 1 },
+        ],
+      });
+      const swipeRows = async () =>
+        (
+          await prisma.siteStatsDaily.findMany({
+            select: { date: true, swipePlays: true, swipeMinutes: true, updatedAt: true },
+            orderBy: { date: 'asc' },
+          })
+        ).map(({ date, swipePlays, swipeMinutes, updatedAt }) => ({
+          date: date.toISOString().slice(0, 10),
+          swipePlays: Number(swipePlays),
+          swipeMinutes: Number(swipeMinutes),
+          updatedAt,
+        }));
+
+      await rollUpSiteStats(prisma, now);
+      const first = await swipeRows();
+      await rollUpSiteStats(prisma, now);
+
+      expect(
+        first.map(({ date, swipePlays, swipeMinutes }) => ({ date, swipePlays, swipeMinutes })),
+      ).toEqual([
+        { date: day(1), swipePlays: 0, swipeMinutes: 0 },
+        { date: day(0), swipePlays: 5, swipeMinutes: 5 },
+      ]);
+      expect(await swipeRows()).toEqual(first);
+    });
+
     it('runs from the queue against the current time', async () => {
       const today = new Date();
       await gameStats(day(0, today), [[2, 3]]);
