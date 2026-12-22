@@ -76,7 +76,7 @@ describe('the site-stats-rollup job and the site stats backfill', () => {
   });
 
   beforeEach(async () => {
-    await prisma.$executeRaw`TRUNCATE game_stats_daily, site_stats_daily`;
+    await prisma.$executeRaw`TRUNCATE game_stats_daily, site_stats_daily, users CASCADE`;
   });
 
   async function gameStats(date: string, perGame: [number, number][]): Promise<void> {
@@ -128,7 +128,7 @@ describe('the site-stats-rollup job and the site stats backfill', () => {
         { date: day(1), plays: 20, minutes: 50 },
         { date: day(0), plays: 7, minutes: 12 },
       ]);
-      expect(afterFirst.every(({ newAccounts }) => newAccounts === null)).toBe(true);
+      expect(afterFirst.map(({ newAccounts }) => newAccounts)).toEqual([null, 0, 0]);
       expect(await siteRows()).toEqual(afterFirst);
     });
 
@@ -206,6 +206,98 @@ describe('the site-stats-rollup job and the site stats backfill', () => {
     });
   });
 
+  describe('new Accounts and Ratings', () => {
+    const at = (iso: string) => new Date(iso);
+
+    async function account(createdAt: string, deletedAt: string | null = null): Promise<string> {
+      const { id } = await prisma.user.create({
+        data: {
+          adultConfirmedAt: at(createdAt),
+          createdAt: at(createdAt),
+          deletedAt: deletedAt === null ? null : at(deletedAt),
+        },
+      });
+      return id;
+    }
+
+    async function rate(userId: string, game: 0 | 1, value: 1 | -1, createdAt: string) {
+      await prisma.rating.create({
+        data: { userId, gameId: gameIds[game], value, createdAt: at(createdAt) },
+      });
+    }
+
+    const accountAndRatingRows = async () =>
+      (
+        await prisma.siteStatsDaily.findMany({
+          select: { date: true, newAccounts: true, likes: true, dislikes: true },
+          orderBy: { date: 'asc' },
+        })
+      ).map(({ date, newAccounts, likes, dislikes }) => ({
+        date: date.toISOString().slice(0, 10),
+        newAccounts: newAccounts === null ? null : Number(newAccounts),
+        likes: likes === null ? null : Number(likes),
+        dislikes: dislikes === null ? null : Number(dislikes),
+      }));
+
+    it("writes today's and yesterday's new Accounts, Likes and Dislikes by UTC creation day, counting a deleted Account", async () => {
+      const older = await account('2026-12-20T12:00:00.000Z');
+      const yesterday = await account('2026-12-21T23:59:59.999Z');
+      const today = await account('2026-12-22T00:00:00.000Z');
+      await account('2026-12-22T00:01:00.000Z', '2026-12-22T00:02:00.000Z');
+      await rate(older, 0, 1, '2026-12-20T12:00:00.000Z');
+      await rate(older, 1, 1, '2026-12-21T08:00:00.000Z');
+      await rate(yesterday, 0, -1, '2026-12-21T23:59:59.999Z');
+      await rate(yesterday, 1, 1, '2026-12-22T00:00:00.000Z');
+      await rate(today, 0, -1, '2026-12-22T00:02:00.000Z');
+      await rate(today, 1, -1, '2026-12-22T00:02:30.000Z');
+
+      await rollUpSiteStats(prisma, now);
+
+      expect(await accountAndRatingRows()).toEqual([
+        { date: day(1), newAccounts: 1, likes: 1, dislikes: 1 },
+        { date: day(0), newAccounts: 2, likes: 1, dislikes: 2 },
+      ]);
+    });
+
+    it('counts a changed Rating once, on its creation day, by its current value', async () => {
+      const player = await account('2026-12-21T08:00:00.000Z');
+      await rate(player, 0, 1, '2026-12-21T09:00:00.000Z');
+      await rollUpSiteStats(prisma, now);
+
+      await prisma.rating.update({
+        where: { userId_gameId: { userId: player, gameId: gameIds[0] } },
+        data: { value: -1 },
+      });
+      await rollUpSiteStats(prisma, now);
+
+      expect(await accountAndRatingRows()).toEqual([
+        { date: day(1), newAccounts: 1, likes: 0, dislikes: 1 },
+        { date: day(0), newAccounts: 0, likes: 0, dislikes: 0 },
+      ]);
+    });
+
+    it('backfills new Accounts exactly into empty columns only and leaves Likes and Dislikes empty', async () => {
+      await account('2026-12-15T10:00:00.000Z');
+      await account('2026-12-15T23:00:00.000Z', '2026-12-16T00:00:00.000Z');
+      const rater = await account('2026-12-17T10:00:00.000Z');
+      await rate(rater, 0, 1, '2026-12-17T11:00:00.000Z');
+      await prisma.siteStatsDaily.createMany({
+        data: [
+          { date: new Date(day(5)), plays: 1, minutes: 1, newAccounts: 7 },
+          { date: new Date(day(4)), plays: 1, minutes: 1 },
+        ],
+      });
+
+      expect(await backfillSiteStats(prisma)).toEqual({ plays: 0, newAccounts: 2 });
+
+      expect(await accountAndRatingRows()).toEqual([
+        { date: '2026-12-15', newAccounts: 2, likes: null, dislikes: null },
+        { date: day(5), newAccounts: 7, likes: null, dislikes: null },
+        { date: day(4), newAccounts: 0, likes: null, dislikes: null },
+      ]);
+    });
+  });
+
   describe('the backfill', () => {
     it('fills only the empty Plays and minutes of earlier days, keeps measured numbers, and a second run changes nothing', async () => {
       await gameStats(day(5), [
@@ -222,9 +314,9 @@ describe('the site-stats-rollup job and the site stats backfill', () => {
         ],
       });
 
-      expect(await backfillSiteStats(prisma)).toBe(3);
+      expect(await backfillSiteStats(prisma)).toEqual({ plays: 3, newAccounts: 3 });
       const afterFirst = await siteRows();
-      expect(await backfillSiteStats(prisma)).toBe(0);
+      expect(await backfillSiteStats(prisma)).toEqual({ plays: 0, newAccounts: 0 });
 
       expect(
         afterFirst.map(({ date, plays, minutes, newAccounts }) => ({
@@ -234,10 +326,10 @@ describe('the site-stats-rollup job and the site stats backfill', () => {
           newAccounts,
         })),
       ).toEqual([
-        { date: day(5), plays: 4, minutes: 6, newAccounts: null },
+        { date: day(5), plays: 4, minutes: 6, newAccounts: 0 },
         { date: day(4), plays: 10, minutes: 5, newAccounts: 9 },
-        { date: day(3), plays: 30, minutes: 40, newAccounts: null },
-        { date: day(0), plays: 1, minutes: 1, newAccounts: null },
+        { date: day(3), plays: 30, minutes: 40, newAccounts: 0 },
+        { date: day(0), plays: 1, minutes: 1, newAccounts: 0 },
       ]);
       expect(await siteRows()).toEqual(afterFirst);
     });

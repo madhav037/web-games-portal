@@ -10,19 +10,22 @@ import {
   formatCount,
   rangeTotal,
 } from '../../../lib/admin-analytics';
-import { Card } from '../../ui/card';
 import { EmptyState } from '../../ui/empty-state';
 import { SegmentLinks } from '../../ui/segment-links';
 import { useAdminRefusal } from '../admin-shell';
 import { AdminSkeleton, Retry } from '../admin-states';
 import { adminAnalyticsMarker } from './admin-analytics-marker';
-import { BarLegend } from './bar-legend';
-import { DayBars } from './day-bars';
-import { DayTable } from './day-table';
+import { DayMetricsCard } from './day-metrics-card';
 
 const playMetrics: { metric: AnalyticsMetric; label: string }[] = [
   { metric: 'plays', label: 'Plays' },
   { metric: 'minutes', label: 'Minutes played' },
+];
+
+const accountMetrics: { metric: AnalyticsMetric; label: string }[] = [
+  { metric: 'newAccounts', label: 'New Accounts' },
+  { metric: 'likes', label: 'Likes' },
+  { metric: 'dislikes', label: 'Dislikes' },
 ];
 
 type Daily = AdminAnalyticsDay[] | 'loading' | 'failed';
@@ -74,35 +77,32 @@ export function AdminAnalytics({ range }: { range: AnalyticsRange }) {
         <div className="grid gap-4">
           <section aria-label="Totals for the range">
             <dl className="grid grid-cols-2 gap-2 md:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]">
-              {playMetrics.map(({ metric, label }) => (
+              {[...playMetrics, ...accountMetrics].map(({ metric, label }) => (
                 <RangeTotal key={metric} days={daily} metric={metric} label={label} />
               ))}
             </dl>
           </section>
-          <section aria-labelledby="plays-heading">
-            <Card>
-              <h2 id="plays-heading" className="text-display-sm">
-                Plays and minutes played
-              </h2>
-              {daily.some(({ plays }) => (plays ?? 0) > 0) ? (
-                <>
-                  <BarLegend />
-                  {playMetrics.map(({ metric, label }) => (
-                    <DayBars key={metric} days={daily} metric={metric} label={label} />
-                  ))}
-                  <DayTable
-                    caption="Plays and minutes played per day, newest first (UTC)"
-                    days={daily}
-                    columns={playMetrics}
-                  />
-                </>
-              ) : (
+          <DayMetricsCard
+            id="plays-heading"
+            title="Plays and minutes played"
+            caption="Plays and minutes played per day, newest first (UTC)"
+            days={daily}
+            metrics={playMetrics}
+            empty={
+              daily.some(({ plays }) => (plays ?? 0) > 0) ? undefined : (
                 <EmptyState title="No Plays yet">
                   Plays show up here within 5 minutes of the first one.
                 </EmptyState>
-              )}
-            </Card>
-          </section>
+              )
+            }
+          />
+          <DayMetricsCard
+            id="accounts-heading"
+            title="New Accounts and Ratings"
+            caption="New Accounts, Likes and Dislikes per day, newest first (UTC)"
+            days={daily}
+            metrics={accountMetrics}
+          />
         </div>
       )}
     </main>
