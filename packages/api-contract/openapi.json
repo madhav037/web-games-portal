@@ -4282,6 +4282,102 @@
         ]
       }
     },
+    "/v1/admin/analytics/daily": {
+      "get": {
+        "operationId": "AdminController_analyticsDaily",
+        "parameters": [
+          {
+            "name": "days",
+            "required": true,
+            "in": "query",
+            "description": "Days up to today",
+            "schema": {
+              "type": "integer",
+              "enum": [
+                7,
+                30,
+                90
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The site numbers per UTC day for the last 7, 30 or 90 days including today, oldest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAnalyticsDailyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_SETUP_REQUIRED, SECOND_FACTOR_REQUIRED, or FORBIDDEN_ORIGIN for a write from another site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND for an Account that is not an admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ADMIN_NOT_CONFIGURED when the server has no ADMIN_TOTP_KEY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
     "/v1/rooms": {
       "post": {
         "operationId": "RoomsController_create",
@@ -8745,6 +8841,139 @@
         "required": [
           "description",
           "howToPlay"
+        ]
+      },
+      "AdminAnalyticsDay": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "The UTC day"
+          },
+          "plays": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Plays; null when not measured that day"
+          },
+          "minutes": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Minutes played; null when not measured that day"
+          },
+          "swipePlays": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Plays from the Swipe feed; null when not measured that day"
+          },
+          "swipeMinutes": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Minutes played in the Swipe feed; null when not measured that day"
+          },
+          "newAccounts": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Accounts created; null when not measured that day"
+          },
+          "likes": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Likes given; null when not measured that day"
+          },
+          "dislikes": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Dislikes given; null when not measured that day"
+          },
+          "roomsCreated": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Rooms created; null when not measured that day"
+          },
+          "messagesSent": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Chat messages sent, hidden ones included; null when not measured that day"
+          },
+          "voiceJoins": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Voice joins; null when not measured that day"
+          },
+          "voiceMinutes": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Voice minutes; null when not measured that day"
+          }
+        },
+        "required": [
+          "date",
+          "plays",
+          "minutes",
+          "swipePlays",
+          "swipeMinutes",
+          "newAccounts",
+          "likes",
+          "dislikes",
+          "roomsCreated",
+          "messagesSent",
+          "voiceJoins",
+          "voiceMinutes"
+        ]
+      },
+      "AdminAnalyticsDaily": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "description": "One entry per UTC day of the range, oldest first, today last and so far",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminAnalyticsDay"
+            }
+          }
+        },
+        "required": [
+          "days"
+        ]
+      },
+      "AdminAnalyticsMeta": {
+        "type": "object",
+        "properties": {
+          "today": {
+            "type": "string",
+            "format": "date",
+            "description": "Today in UTC; its numbers count so far"
+          }
+        },
+        "required": [
+          "today"
+        ]
+      },
+      "AdminAnalyticsDailyResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AdminAnalyticsDaily"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/AdminAnalyticsMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ]
       },
       "CreateRoom": {

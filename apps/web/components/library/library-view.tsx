@@ -1,7 +1,6 @@
 'use client';
 
 import type { Game } from '@wgp/api-contract';
-import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { refreshLibrary } from '../../lib/library-mirror';
@@ -11,6 +10,7 @@ import { RecentGamesGrid } from '../discovery/recent-games-grid';
 import { Button } from '../ui/button';
 import { EmptyState } from '../ui/empty-state';
 import { GameGrid, GameGridSkeleton } from '../ui/game-grid';
+import { SegmentLinks } from '../ui/segment-links';
 
 function SignInCard() {
   const signIn = useSignInSheet();
@@ -93,18 +93,14 @@ export function LibraryTabs({ tab }: { tab: Tab }) {
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <h1 className="text-display-xl">Library</h1>
-        <nav aria-label="Library lists" className="flex gap-1 rounded-full bg-skeleton p-1">
-          {tabs.map(({ name, label, href }) => (
-            <Link
-              key={name}
-              href={href}
-              aria-current={tab === name ? 'page' : undefined}
-              className="inline-flex min-h-11 items-center rounded-full px-4.5 font-display font-bold whitespace-nowrap aria-[current=page]:bg-bar aria-[current=page]:text-white"
-            >
-              {label}
-            </Link>
-          ))}
-        </nav>
+        <SegmentLinks
+          label="Library lists"
+          links={tabs.map(({ name, label, href }) => ({
+            href,
+            text: label,
+            current: tab === name,
+          }))}
+        />
       </div>
       <div className="grid gap-4">
         <div className="[html[data-signed-in]_&]:hidden">

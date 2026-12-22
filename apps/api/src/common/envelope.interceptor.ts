@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { map, type Observable } from 'rxjs';
 import { Page } from './page.js';
+import { WithMeta } from './with-meta.js';
 
 @Injectable()
 export class EnvelopeInterceptor implements NestInterceptor {
@@ -13,9 +14,10 @@ export class EnvelopeInterceptor implements NestInterceptor {
     return next.handle().pipe(
       map((value: unknown) => {
         if (value === undefined) return undefined;
-        return value instanceof Page
-          ? { data: value.items, meta: { nextCursor: value.nextCursor } }
-          : { data: value };
+        if (value instanceof Page) {
+          return { data: value.items, meta: { nextCursor: value.nextCursor } };
+        }
+        return value instanceof WithMeta ? { data: value.data, meta: value.meta } : { data: value };
       }),
     );
   }

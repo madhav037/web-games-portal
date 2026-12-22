@@ -1,7 +1,10 @@
 import { isDeepStrictEqual } from 'node:util';
+import AxeBuilder from '@axe-core/playwright';
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
+import { adminAnalyticsMarker } from '../components/admin/analytics/admin-analytics-marker';
 import { codeFor, grantAdmin, signInAsAdmin } from './admin-steps';
 import { blockGameHosts } from './block-game-hosts';
+import { runSql } from './run-sql';
 import { comparable, signedInCookie } from './same-html';
 import { signInFromHeader, uniqueEmail, useFreshClientIp } from './sign-in-steps';
 
@@ -359,4 +362,91 @@ test('no admin code reaches a public page', async ({ page, request }) => {
       expect(code, `${path} loads ${src}`).not.toContain('/v1/admin/');
     }
   }
+});
+
+const dayAgo = (days: number) =>
+  new Date(Date.now() - days * 24 * 60 * 60 * 1000).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  });
+
+async function analyticsRange(page: Page, days: number, seeded: [number, string, string][]) {
+  await expect(page).toHaveURL(
+    days === 7 ? /\/admin\/analytics(\?days=7)?$/ : `/admin/analytics?days=${days}`,
+  );
+  const range = page.getByRole('navigation', { name: 'Range' });
+  await expect(range.getByRole('link', { name: `${days} days` })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await page.getByText('Show table').click();
+  const rows = page.getByRole('table').locator('tbody tr');
+  await expect(rows).toHaveCount(days);
+  for (const [ago, plays, minutes] of seeded) {
+    await expect(rows.filter({ hasText: new RegExp(`^${dayAgo(ago)}`) })).toHaveText(
+      new RegExp(`${plays}\\s*${minutes}$`),
+    );
+  }
+  const column = async (index: number) =>
+    (await rows.locator(`td:nth-of-type(${index})`).allTextContents())
+      .map((text) => Number(text.replace(/,/g, '')) || 0)
+      .reduce((sum, value) => sum + value, 0)
+      .toLocaleString('en-US');
+  const totals = page.getByRole('region', { name: 'Totals for the range' });
+  const total = (label: string) =>
+    totals.locator('div', { has: page.getByRole('term').getByText(label, { exact: true }) });
+  await expect(total('Plays')).toContainText(await column(1));
+  await expect(total('Minutes played')).toContainText(await column(2));
+}
+
+test('an admin opens Analytics from the menu, sees the seeded Plays and minutes, and switches to 30 and 90 days', async ({
+  page,
+  request,
+}) => {
+  runSql(`
+    INSERT INTO site_stats_daily (date, plays, minutes)
+    SELECT (now() AT TIME ZONE 'UTC')::date - ago, plays, minutes
+    FROM (VALUES (3, 1234, 5678), (20, 2000, 3000), (60, 40000, 50000)) AS seeded (ago, plays, minutes)
+    ON CONFLICT (date) DO UPDATE SET plays = EXCLUDED.plays, minutes = EXCLUDED.minutes`);
+  await signInAsAdmin(page, request);
+  const analyticsLoaded = page.waitForResponse(
+    async (response) =>
+      response.request().resourceType() === 'script' &&
+      (await response.text()).includes(adminAnalyticsMarker),
+  );
+
+  await page
+    .getByRole('navigation', { name: 'Admin' })
+    .getByRole('link', { name: 'Analytics' })
+    .click();
+
+  await analyticsLoaded;
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Analytics');
+  await analyticsRange(page, 7, [[3, '1,234', '5,678']]);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  const range = page.getByRole('navigation', { name: 'Range' });
+  await range.getByRole('link', { name: '30 days' }).click();
+  await analyticsRange(page, 30, [
+    [3, '1,234', '5,678'],
+    [20, '2,000', '3,000'],
+  ]);
+
+  await range.getByRole('link', { name: '90 days' }).click();
+  await analyticsRange(page, 90, [
+    [3, '1,234', '5,678'],
+    [20, '2,000', '3,000'],
+    [60, '40,000', '50,000'],
+  ]);
+});
+
+test('a Player who opens /admin/analytics sees the not-found page', async ({ page, request }) => {
+  await page.goto('/');
+  await signInFromHeader(page, request, uniqueEmail('player'));
+  await page.goto('/admin/analytics');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wrong turn');
+  await expect(page.getByRole('heading', { name: 'Analytics' })).toHaveCount(0);
 });

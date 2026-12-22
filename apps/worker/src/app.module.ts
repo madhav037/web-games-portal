@@ -19,6 +19,7 @@ import { FeedSyncJob } from './feed-sync/feed-sync.job.js';
 import { configuredFeeds } from './feed-sync/feeds.js';
 import { PlayEventsJob } from './play-events/play-events.job.js';
 import { PlayEventsRetentionJob } from './play-events-retention/play-events-retention.job.js';
+import { SiteStatsRollupJob } from './site-stats-rollup/site-stats-rollup.job.js';
 import { StatsRollupJob } from './stats-rollup/stats-rollup.job.js';
 import { HealthCheckJob } from './health-check/health-check.job.js';
 import { ReportedGamesCheckJob } from './health-check/reported-games-check.job.js';
@@ -65,6 +66,7 @@ export class AppModule implements OnApplicationShutdown {
         CachePurgeJob,
         PlayEventsJob,
         StatsRollupJob,
+        SiteStatsRollupJob,
         PlayEventsRetentionJob,
         ChatRetentionJob,
         HealthCheckJob,

@@ -520,6 +520,24 @@ describe('API client', () => {
     expect(requests[1]?.url).toBe('http://api.test/v1/admin/games/golf-orbit/reports/resolve');
   });
 
+  it('reads the daily analytics with meta.today through the admin client', async () => {
+    const requests: Request[] = [];
+    const body = { data: { days: [] }, meta: { today: '2026-12-22' } };
+    const admin = createAdminApiClient({
+      baseUrl: 'http://api.test',
+      fetch: async (request) => {
+        requests.push(request);
+        return new Response(JSON.stringify(body), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      },
+    });
+
+    expect(await admin.getAdminAnalyticsDaily(30)).toEqual(body);
+    expect(requests[0]?.url).toBe('http://api.test/v1/admin/analytics/daily?days=30');
+  });
+
   it('sends the chat report decisions through the admin client and throws on a refusal', async () => {
     const requests: Request[] = [];
     const admin = createAdminApiClient({

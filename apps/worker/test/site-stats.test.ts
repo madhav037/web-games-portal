@@ -1,0 +1,245 @@
+import { type AddressInfo, createServer } from 'node:net';
+import type { INestApplicationContext } from '@nestjs/common';
+import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redis';
+import { applyMigrations, createPrismaClient, type PrismaClient } from '@wgp/db';
+import { BullMqJobQueue } from '@wgp/jobs';
+import { Job, Queue, QueueEvents } from 'bullmq';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { loadEnv } from '../src/common/env.js';
+import { PLAYGAMA, playgamaAdapter } from '../src/feed-sync/playgama-source.js';
+import { syncFeed } from '../src/feed-sync/sync-feed.js';
+import { queueJob } from '../src/queue-job.js';
+import { backfillSiteStats } from '../src/site-stats-rollup/backfill-site-stats.js';
+import { rollUpSiteStats } from '../src/site-stats-rollup/roll-up-site-stats.js';
+import { createWorker } from '../src/worker.js';
+import playgamaSample from './fixtures/playgama-sample.json' with { type: 'json' };
+
+const dayMs = 24 * 60 * 60 * 1000;
+const now = new Date('2026-12-22T00:03:00.000Z');
+const day = (daysAgo: number, from = now) =>
+  new Date(from.getTime() - daysAgo * dayMs).toISOString().slice(0, 10);
+
+describe('the site-stats-rollup job and the site stats backfill', () => {
+  let postgres: StartedPostgreSqlContainer;
+  let redis: StartedRedisContainer;
+  let worker: INestApplicationContext;
+  let jobQueue: BullMqJobQueue;
+  let prisma: PrismaClient;
+  let queue: Queue;
+  let events: QueueEvents;
+  let metricsUrl: string;
+  let gameIds: [string, string];
+
+  beforeAll(async () => {
+    [postgres, redis] = await Promise.all([
+      new PostgreSqlContainer('postgres:18-alpine').start(),
+      new RedisContainer('redis:8-alpine').start(),
+    ]);
+    const databaseUrl = postgres.getConnectionUri();
+    applyMigrations(databaseUrl);
+    prisma = createPrismaClient(databaseUrl);
+    await syncFeed(
+      prisma,
+      PLAYGAMA,
+      playgamaAdapter(async () => playgamaSample),
+    );
+    const games = await prisma.game.findMany({ select: { id: true }, take: 2 });
+    gameIds = [games[0]?.id ?? '', games[1]?.id ?? ''];
+    const port = await new Promise<number>((resolve) => {
+      const probe = createServer().listen(0, '127.0.0.1', () => {
+        const { port: free } = probe.address() as AddressInfo;
+        probe.close(() => resolve(free));
+      });
+    });
+    metricsUrl = `http://127.0.0.1:${port}/metrics`;
+    worker = await createWorker(
+      loadEnv({
+        DATABASE_URL: databaseUrl,
+        REDIS_URL: redis.getConnectionUrl(),
+        METRICS_PORT: String(port),
+      }),
+    );
+    jobQueue = new BullMqJobQueue(redis.getConnectionUrl(), () => undefined);
+    const connection = { url: redis.getConnectionUrl() };
+    queue = new Queue('site-stats-rollup', { connection });
+    events = new QueueEvents('site-stats-rollup', { connection });
+    await events.waitUntilReady();
+  });
+
+  afterAll(async () => {
+    await worker?.close();
+    await jobQueue?.close();
+    await Promise.all([queue?.close(), events?.close()]);
+    await prisma?.$disconnect();
+    await Promise.all([postgres?.stop(), redis?.stop()]);
+  });
+
+  beforeEach(async () => {
+    await prisma.$executeRaw`TRUNCATE game_stats_daily, site_stats_daily`;
+  });
+
+  async function gameStats(date: string, perGame: [number, number][]): Promise<void> {
+    await prisma.gameStatsDaily.createMany({
+      data: perGame.map(([plays, minutes], index) => ({
+        gameId: gameIds[index] ?? '',
+        date: new Date(date),
+        plays,
+        minutes,
+      })),
+    });
+  }
+
+  const siteRows = async () =>
+    (
+      await prisma.siteStatsDaily.findMany({
+        select: { date: true, plays: true, minutes: true, newAccounts: true, updatedAt: true },
+        orderBy: { date: 'asc' },
+      })
+    ).map(({ date, plays, minutes, newAccounts, updatedAt }) => ({
+      date: date.toISOString().slice(0, 10),
+      plays: plays === null ? null : Number(plays),
+      minutes: minutes === null ? null : Number(minutes),
+      newAccounts: newAccounts === null ? null : Number(newAccounts),
+      updatedAt,
+    }));
+
+  const numbers = async () =>
+    (await siteRows()).map(({ date, plays, minutes }) => ({ date, plays, minutes }));
+
+  describe('the rollup', () => {
+    it("writes today's and yesterday's Plays and minutes from game_stats_daily, leaves an older day untouched, and a second run changes nothing", async () => {
+      await gameStats(day(0), [
+        [3, 10],
+        [4, 2],
+      ]);
+      await gameStats(day(1), [[20, 50]]);
+      await gameStats(day(2), [[99, 99]]);
+      await prisma.siteStatsDaily.create({
+        data: { date: new Date(day(2)), plays: 7, minutes: 8 },
+      });
+
+      await rollUpSiteStats(prisma, now);
+      const afterFirst = await siteRows();
+      await rollUpSiteStats(prisma, now);
+
+      expect(await numbers()).toEqual([
+        { date: day(2), plays: 7, minutes: 8 },
+        { date: day(1), plays: 20, minutes: 50 },
+        { date: day(0), plays: 7, minutes: 12 },
+      ]);
+      expect(afterFirst.every(({ newAccounts }) => newAccounts === null)).toBe(true);
+      expect(await siteRows()).toEqual(afterFirst);
+    });
+
+    it('writes 0 for a day with no Plays, and the new numbers once Plays come in', async () => {
+      await rollUpSiteStats(prisma, now);
+      expect(await numbers()).toEqual([
+        { date: day(1), plays: 0, minutes: 0 },
+        { date: day(0), plays: 0, minutes: 0 },
+      ]);
+
+      await gameStats(day(0), [[5, 6]]);
+      await rollUpSiteStats(prisma, now);
+
+      expect(await numbers()).toEqual([
+        { date: day(1), plays: 0, minutes: 0 },
+        { date: day(0), plays: 5, minutes: 6 },
+      ]);
+    });
+
+    it('runs from the queue against the current time', async () => {
+      const today = new Date();
+      await gameStats(day(0, today), [[2, 3]]);
+
+      const jobId = await jobQueue.add('site-stats-rollup', { version: 1 });
+      await (await Job.fromId(queue, jobId))?.waitUntilFinished(events, 10_000);
+
+      expect(await numbers()).toEqual([
+        { date: day(1, today), plays: 0, minutes: 0 },
+        { date: day(0, today), plays: 2, minutes: 3 },
+      ]);
+    });
+
+    it('is scheduled every 5 minutes and queued by hand with pnpm site-stats-rollup', async () => {
+      expect(await queue.getJobSchedulers()).toEqual([
+        expect.objectContaining({ key: 'site-stats-rollup', pattern: '*/5 * * * *' }),
+      ]);
+
+      const messages: string[] = [];
+      await queueJob(
+        'site-stats-rollup',
+        loadEnv({ DATABASE_URL: postgres.getConnectionUri(), REDIS_URL: redis.getConnectionUrl() }),
+        jobQueue,
+        { log: (message) => messages.push(message) },
+      );
+
+      expect(messages).toEqual([expect.stringMatching(/^Queued site-stats-rollup job \S+$/)]);
+    });
+
+    it('lands in the dead-letter queue after its retries and shows in wgp_queue_dead_letter_jobs', async () => {
+      const deadLetters = new Queue('site-stats-rollup-dlq', {
+        connection: { url: redis.getConnectionUrl() },
+      });
+      await prisma.$executeRawUnsafe(
+        `CREATE FUNCTION refuse_write() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'writes refused'; END $$`,
+      );
+      await prisma.$executeRawUnsafe(
+        `CREATE TRIGGER refuse_write BEFORE INSERT ON site_stats_daily FOR EACH ROW EXECUTE FUNCTION refuse_write()`,
+      );
+      try {
+        await jobQueue.add('site-stats-rollup', { version: 1 });
+        await vi.waitFor(async () => expect(await deadLetters.getWaitingCount()).toBe(1), {
+          timeout: 15_000,
+          interval: 250,
+        });
+        const [deadLetter] = (await deadLetters.getWaiting()).map((job): unknown => job.data);
+        expect(deadLetter).toMatchObject({ payload: { version: 1 }, attempts: 3 });
+        const body = await (await fetch(metricsUrl)).text();
+        expect(body).toContain('wgp_queue_dead_letter_jobs{queue="site-stats-rollup"} 1');
+      } finally {
+        await prisma.$executeRawUnsafe('DROP TRIGGER refuse_write ON site_stats_daily');
+        await prisma.$executeRawUnsafe('DROP FUNCTION refuse_write');
+        await deadLetters.drain();
+        await deadLetters.close();
+      }
+    });
+  });
+
+  describe('the backfill', () => {
+    it('fills only the empty Plays and minutes of earlier days, keeps measured numbers, and a second run changes nothing', async () => {
+      await gameStats(day(5), [
+        [1, 2],
+        [3, 4],
+      ]);
+      await gameStats(day(4), [[10, 20]]);
+      await gameStats(day(3), [[30, 40]]);
+      await gameStats(day(0), [[50, 60]]);
+      await prisma.siteStatsDaily.createMany({
+        data: [
+          { date: new Date(day(4)), plays: null, minutes: 5, newAccounts: 9 },
+          { date: new Date(day(0)), plays: 1, minutes: 1 },
+        ],
+      });
+
+      expect(await backfillSiteStats(prisma)).toBe(3);
+      const afterFirst = await siteRows();
+      expect(await backfillSiteStats(prisma)).toBe(0);
+
+      expect(
+        afterFirst.map(({ date, plays, minutes, newAccounts }) => ({
+          date,
+          plays,
+          minutes,
+          newAccounts,
+        })),
+      ).toEqual([
+        { date: day(5), plays: 4, minutes: 6, newAccounts: null },
+        { date: day(4), plays: 10, minutes: 5, newAccounts: 9 },
+        { date: day(3), plays: 30, minutes: 40, newAccounts: null },
+        { date: day(0), plays: 1, minutes: 1, newAccounts: null },
+      ]);
+      expect(await siteRows()).toEqual(afterFirst);
+    });
+  });
+});

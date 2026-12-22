@@ -1,0 +1,132 @@
+'use client';
+
+import type { AdminAnalyticsDay, AnalyticsRange } from '@wgp/api-contract/admin';
+import { useEffect, useState } from 'react';
+import { adminApi } from '../../../lib/admin';
+import {
+  type AnalyticsMetric,
+  analyticsRanges,
+  dayLabel,
+  formatCount,
+  rangeTotal,
+} from '../../../lib/admin-analytics';
+import { Card } from '../../ui/card';
+import { EmptyState } from '../../ui/empty-state';
+import { SegmentLinks } from '../../ui/segment-links';
+import { useAdminRefusal } from '../admin-shell';
+import { AdminSkeleton, Retry } from '../admin-states';
+import { adminAnalyticsMarker } from './admin-analytics-marker';
+import { BarLegend } from './bar-legend';
+import { DayBars } from './day-bars';
+import { DayTable } from './day-table';
+
+const playMetrics: { metric: AnalyticsMetric; label: string }[] = [
+  { metric: 'plays', label: 'Plays' },
+  { metric: 'minutes', label: 'Minutes played' },
+];
+
+type Daily = AdminAnalyticsDay[] | 'loading' | 'failed';
+
+export function AdminAnalytics({ range }: { range: AnalyticsRange }) {
+  const refused = useAdminRefusal();
+  const [daily, setDaily] = useState<Daily>('loading');
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setDaily('loading');
+    adminApi(controller.signal)
+      .getAdminAnalyticsDaily(range)
+      .then(({ data }) => setDaily(data.days))
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted && !refused(error)) setDaily('failed');
+      });
+    return () => controller.abort();
+  }, [range, attempt, refused]);
+
+  const first = typeof daily === 'string' ? undefined : daily[0]?.date;
+  const today = typeof daily === 'string' ? undefined : daily.at(-1)?.date;
+
+  return (
+    <main data-admin-analytics={adminAnalyticsMarker}>
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div className="grid gap-1.5">
+          <h1 className="text-display-lg">Analytics</h1>
+          <p className="text-sm font-bold text-soft">
+            Last {range} days{first && today ? `, ${dayLabel(first)} to ${dayLabel(today)}` : ''}{' '}
+            (UTC). Today counts so far; numbers refresh every 5 minutes.
+          </p>
+        </div>
+        <SegmentLinks
+          label="Range"
+          links={analyticsRanges.map((days) => ({
+            href: `/admin/analytics?days=${days}`,
+            text: `${days} days`,
+            current: days === range,
+          }))}
+        />
+      </div>
+      {daily === 'loading' ? (
+        <AdminSkeleton />
+      ) : daily === 'failed' ? (
+        <Retry titleAs="h2" onRetry={() => setAttempt((held) => held + 1)} />
+      ) : (
+        <div className="grid gap-4">
+          <section aria-label="Totals for the range">
+            <dl className="grid grid-cols-2 gap-2 md:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]">
+              {playMetrics.map(({ metric, label }) => (
+                <RangeTotal key={metric} days={daily} metric={metric} label={label} />
+              ))}
+            </dl>
+          </section>
+          <section aria-labelledby="plays-heading">
+            <Card>
+              <h2 id="plays-heading" className="text-display-sm">
+                Plays and minutes played
+              </h2>
+              {daily.some(({ plays }) => (plays ?? 0) > 0) ? (
+                <>
+                  <BarLegend />
+                  {playMetrics.map(({ metric, label }) => (
+                    <DayBars key={metric} days={daily} metric={metric} label={label} />
+                  ))}
+                  <DayTable
+                    caption="Plays and minutes played per day, newest first (UTC)"
+                    days={daily}
+                    columns={playMetrics}
+                  />
+                </>
+              ) : (
+                <EmptyState title="No Plays yet">
+                  Plays show up here within 5 minutes of the first one.
+                </EmptyState>
+              )}
+            </Card>
+          </section>
+        </div>
+      )}
+    </main>
+  );
+}
+
+function RangeTotal({
+  days,
+  metric,
+  label,
+}: {
+  days: AdminAnalyticsDay[];
+  metric: AnalyticsMetric;
+  label: string;
+}) {
+  const { sum, measured, from } = rangeTotal(days, metric);
+  const note = measured === days.length ? '' : from ? `from ${dayLabel(from)}` : 'not measured';
+  return (
+    <div className="grid content-start gap-0.5 rounded-sm border-line border-ink bg-panel px-3 py-2.5">
+      <dt className="text-xs font-extrabold">{label}</dt>
+      <dd className="font-display text-display-md font-bold">
+        {measured ? formatCount(sum) : '–'}
+      </dd>
+      {note ? <dd className="text-xs font-bold text-soft">{note}</dd> : null}
+    </div>
+  );
+}
