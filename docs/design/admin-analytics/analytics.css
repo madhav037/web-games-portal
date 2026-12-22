@@ -134,7 +134,7 @@
   flex: 1;
   min-width: 0;
   background: var(--color-ink);
-  border-radius: 3px 3px 0 0;
+  border-radius: 0;
   position: relative;
 }
 .bar.zero {
@@ -174,7 +174,7 @@
   background: repeating-linear-gradient(45deg, var(--color-skeleton) 0 4px, transparent 4px 9px);
   border: 2px dashed var(--color-soft);
   border-bottom: 0;
-  border-radius: 6px 6px 0 0;
+  border-radius: 0;
   display: grid;
   place-items: center;
   overflow: hidden;
@@ -228,7 +228,7 @@
   display: inline-block;
   width: 14px;
   height: 14px;
-  border-radius: 3px;
+  border-radius: 0;
   background: var(--color-ink);
   flex: none;
 }
@@ -249,7 +249,7 @@
 }
 .swatch.line {
   height: 3px;
-  border-radius: 2px;
+  border-radius: 0;
 }
 .swatch.dot {
   width: 12px;
@@ -313,7 +313,7 @@
   height: 8px;
 }
 .pt.square {
-  border-radius: 2px;
+  border-radius: 0;
 }
 .tiles {
   display: grid;
