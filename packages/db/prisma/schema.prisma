@@ -219,6 +219,7 @@ model Room {
 
   @@index([gameId])
   @@index([ownerUserId])
+  @@index([createdAt])
   @@map("rooms")
 }
 

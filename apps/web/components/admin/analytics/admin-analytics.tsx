@@ -19,6 +19,7 @@ import { adminAnalyticsMarker } from './admin-analytics-marker';
 import { BarLegend } from './bar-legend';
 import { DayBars } from './day-bars';
 import { DayTable } from './day-table';
+import { RoomsCard, roomMetrics } from './rooms-card';
 
 const playMetrics: { metric: AnalyticsMetric; label: string }[] = [
   { metric: 'plays', label: 'Plays' },
@@ -74,7 +75,7 @@ export function AdminAnalytics({ range }: { range: AnalyticsRange }) {
         <div className="grid gap-4">
           <section aria-label="Totals for the range">
             <dl className="grid grid-cols-2 gap-2 md:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]">
-              {playMetrics.map(({ metric, label }) => (
+              {[...playMetrics, ...roomMetrics].map(({ metric, label }) => (
                 <RangeTotal key={metric} days={daily} metric={metric} label={label} />
               ))}
             </dl>
@@ -103,6 +104,7 @@ export function AdminAnalytics({ range }: { range: AnalyticsRange }) {
               )}
             </Card>
           </section>
+          <RoomsCard days={daily} />
         </div>
       )}
     </main>
