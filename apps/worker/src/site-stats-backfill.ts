@@ -14,7 +14,10 @@ try {
 const logger = new ConsoleLogger('site-stats-backfill', { json: true });
 const prisma = createPrismaClient(env.DATABASE_URL);
 try {
-  logger.log(`Filled Plays and minutes on ${await backfillSiteStats(prisma)} days`);
+  const filled = await backfillSiteStats(prisma);
+  logger.log(
+    `Filled Plays and minutes on ${filled.plays} days, new Accounts on ${filled.newAccounts} days`,
+  );
 } finally {
   await prisma.$disconnect();
 }

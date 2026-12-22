@@ -346,6 +346,7 @@ model User {
   blocks           UserBlock[]        @relation("UserBlockBlocker")
   blockedBy        UserBlock[]        @relation("UserBlockBlocked")
 
+  @@index([createdAt])
   @@map("users")
 }
 
@@ -415,6 +416,7 @@ model Rating {
 
   @@id([userId, gameId])
   @@index([gameId, value])
+  @@index([createdAt])
   @@map("ratings")
 }
 

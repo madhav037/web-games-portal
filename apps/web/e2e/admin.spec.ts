@@ -382,10 +382,9 @@ async function analyticsRange(page: Page, days: number, seeded: [number, string,
     'aria-current',
     'page',
   );
-  await page.getByText('Show table').click();
-  const rows = page
-    .getByRole('table', { name: 'Plays and minutes played per day' })
-    .locator('tbody tr');
+  const card = page.getByRole('region', { name: 'Plays and minutes played' });
+  await card.getByText('Show table').click();
+  const rows = card.getByRole('table').locator('tbody tr');
   await expect(rows).toHaveCount(days);
   for (const [ago, plays, minutes] of seeded) {
     await expect(rows.filter({ hasText: new RegExp(`^${dayAgo(ago)}`) })).toHaveText(
@@ -486,6 +485,44 @@ test('an admin sees the top Games and the Games with Plays but few minutes, and 
       WHERE date = (now() AT TIME ZONE 'UTC')::date - 3
         AND game_id IN (SELECT id FROM games WHERE slug IN ('golf-orbit', 'solitaire-the-collection'))`);
     clearRedisKeys('admin-analytics:games:*');
+  }
+});
+
+test('an admin sees the seeded new Accounts, Likes and Dislikes in their charts, table and totals', async ({
+  page,
+  request,
+}) => {
+  runSql(`
+    INSERT INTO site_stats_daily (date, new_accounts, likes, dislikes)
+    SELECT (now() AT TIME ZONE 'UTC')::date - ago, new_accounts, likes, dislikes
+    FROM (VALUES (4, 4321, 765, 98), (5, 1001, 2002, 3003)) AS seeded (ago, new_accounts, likes, dislikes)
+    ON CONFLICT (date) DO UPDATE SET new_accounts = EXCLUDED.new_accounts,
+      likes = EXCLUDED.likes, dislikes = EXCLUDED.dislikes`);
+  await signInAsAdmin(page, request);
+  await page.goto('/admin/analytics');
+
+  const card = page.getByRole('region', { name: 'New Accounts and Ratings' });
+  await card.getByText('Show table').click();
+  const rows = card.getByRole('table').locator('tbody tr');
+  await expect(rows).toHaveCount(7);
+  await expect(rows.filter({ hasText: new RegExp(`^${dayAgo(4)}`) })).toHaveText(
+    /4,321\s*765\s*98$/,
+  );
+  await expect(rows.filter({ hasText: new RegExp(`^${dayAgo(5)}`) })).toHaveText(
+    /1,001\s*2,002\s*3,003$/,
+  );
+  const totals = page.getByRole('region', { name: 'Totals for the range' });
+  for (const [index, label] of ['New Accounts', 'Likes', 'Dislikes'].entries()) {
+    const sum = (await rows.locator(`td:nth-of-type(${index + 1})`).allTextContents())
+      .map((text) => Number(text.replace(/,/g, '')) || 0)
+      .reduce((total, value) => total + value, 0)
+      .toLocaleString('en-US');
+    await expect(
+      card.getByRole('figure').filter({ has: page.getByText(label, { exact: true }) }),
+    ).toContainText(sum);
+    await expect(
+      totals.locator('div', { has: page.getByRole('term').getByText(label, { exact: true }) }),
+    ).toContainText(sum);
   }
 });
 
