@@ -46,6 +46,8 @@ A card's Play is a Play like any other: when its frame finishes loading, the exi
 
 Feed Plays carry no source field, so `game_stats_daily` cannot tell them apart. The feed's use is measured by GA4 page views of `/swipe` under the Consent choice. A source column on `play_events` waits until the owner asks for it.
 
+**Superseded in part, 2026-12-22:** the owner asked for Swipe feed Plays on the admin Analytics page (spec #250). ADR 0036 §3 replaces the paragraph above: Swipe feed play events now carry `source: 'swipe'`, stored in `play_events.source`, and `stats-rollup` splits them into `game_stats_daily.swipe_plays` / `swipe_minutes` in the same pass. Everything else in this section still holds: a card's Play is a Play like any other and counts in every total.
+
 ## 5. A finite session: one ordered page of up to 20 Games and an end card
 
 `GET /v1/swipe-feed` (catalog module, public, `Cache-Control` like the other catalog reads, cached in Redis like the rankings) answers one page of up to 20 Swipe-feed Games in the ADR 0003 envelope, with `nextCursor` always null, like a ranking. They are ordered by minutes played over the last 7 days from `game_stats_daily` (the Popular ranking's data, without its minimums), then newest first. Each item is the catalog's Game summary plus `howToPlay`, `orientation`, `likedPercent`, the most specific `category` and `previewVideoUrl` (§7). The Redis copy holds the ordered ids for 5 minutes, and every read re-checks that each Game is still active, approved, on phones and not landscape-only. The browser moves Games in the Player's device Recently played list to the end, so the server's list stays the same for everyone.

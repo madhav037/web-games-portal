@@ -10,8 +10,8 @@
     <main>
       <h1>Admin analytics: from Plays, rooms and Voice to the Analytics page</h1>
       <p class="meta">
-        UML sequence and ER diagrams · updated 2026-12-22 · source: spec #250 (tickets #251 to
-        #258), ADR 0036, ADR 0017, ADR 0031, ADR 0034 §4, ADR 0022
+        UML sequence and ER diagrams · updated 2026-12-22, as built on <code>250-admin-analytics</code> ·
+        source: spec #250 (tickets #251 to #258), ADR 0036, ADR 0017, ADR 0031, ADR 0034 §4, ADR 0022
       </p>
 
       <p>
@@ -28,7 +28,7 @@
         <svg
           viewBox="0 0 1080 760"
           role="img"
-          aria-label="Sequence diagram: the Swipe feed sends play events with source swipe to the API, which queues them in Redis; the worker stores them and the every-minute stats-rollup splits Swipe feed Plays into game_stats_daily; Voice seat changes add to two Redis day counters; every five minutes site-stats-rollup reads the counters and upserts today and yesterday into site_stats_daily from game_stats_daily, users, ratings, rooms and chat_messages; an Admin opens the Analytics page, the API checks the admin guard, reads up to 90 rollup rows, reads the cached top Games or game_stats_daily, counts open reports from partial indexes and answers private, no-store; the GA4 card is only a link."
+          aria-label="Sequence diagram: the Swipe feed sends play events with source swipe to the API, which queues them in Redis; the worker stores them and the every-minute stats-rollup splits Swipe feed Plays into game_stats_daily; Voice seat changes add to two Redis day counters; every five minutes site-stats-rollup upserts today and yesterday into site_stats_daily from game_stats_daily, users and ratings, reads the Voice counters, and upserts rooms, messages and Voice into the same rows; an Admin opens the Analytics page, the API checks the admin guard, reads up to 90 rollup rows, reads the cached top Games or game_stats_daily, counts open reports from partial indexes and answers private, no-store; the GA4 card is only a link."
         >
           <defs>
             <marker id="arrow-aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -91,40 +91,44 @@
             <text class="label" x="532" y="298" text-anchor="middle">INCR day counters</text>
           </g>
           <g data-step="5">
-            <rect class="lane" x="540" y="330" width="530" height="128" fill="none" stroke="#d6d3cb" />
-            <text class="label" x="548" y="345">loop [every 5 minutes]</text>
-            <path class="flow dashed" d="M800 370 H622" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-aa)" />
-            <text class="label" x="710" y="362" text-anchor="middle">read voice counters</text>
+            <rect class="lane" x="540" y="330" width="530" height="146" fill="none" stroke="#d6d3cb" />
+            <text class="label" x="548" y="345">loop [every 5 minutes · today + yesterday]</text>
+            <path class="flow" d="M800 372 H978" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-aa)" />
+            <text class="label" x="890" y="364" text-anchor="middle">UPSERT site_stats_daily</text>
+            <text class="label" x="890" y="388" text-anchor="middle">Plays · Accounts · Ratings</text>
           </g>
           <g data-step="6">
-            <path class="flow" d="M800 420 H978" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-aa)" />
-            <text class="label" x="890" y="404" text-anchor="middle">UPSERT site_stats_daily</text>
-            <text class="label" x="890" y="440" text-anchor="middle">today + yesterday</text>
+            <path class="flow dashed" d="M800 420 H622" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-aa)" />
+            <text class="label" x="710" y="412" text-anchor="middle">MGET voice counters</text>
           </g>
           <g data-step="7">
+            <path class="flow" d="M800 456 H978" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-aa)" />
+            <text class="label" x="890" y="448" text-anchor="middle">UPSERT rooms · Voice</text>
+          </g>
+          <g data-step="8">
             <path class="flow" d="M260 500 H438" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-aa)" />
             <text class="label" x="350" y="492" text-anchor="middle">GET analytics/daily?days=30</text>
             <rect class="box" x="435" y="510" width="10" height="150" fill="#fff" stroke="#1d1d1f" />
           </g>
-          <g data-step="8">
+          <g data-step="9">
             <path class="flow" d="M445 540 H978" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-aa)" />
             <text class="label" x="710" y="532" text-anchor="middle">≤ 90 rows of site_stats_daily</text>
           </g>
-          <g data-step="9">
+          <g data-step="10">
             <path class="flow" d="M445 586 H618" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-aa)" />
             <text class="label" x="532" y="578" text-anchor="middle">games: 5-min copy?</text>
             <path class="flow" d="M445 616 H978" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-aa)" />
             <text class="label" x="800" y="608" text-anchor="middle">else game_stats_daily range</text>
           </g>
-          <g data-step="10">
+          <g data-step="11">
             <path class="flow" d="M445 646 H978" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-aa)" />
             <text class="label" x="800" y="638" text-anchor="middle">waiting: open reports</text>
           </g>
-          <g data-step="11">
+          <g data-step="12">
             <path class="flow dashed" d="M440 690 H262" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-aa)" />
             <text class="label" x="350" y="682" text-anchor="middle">{ data } · private, no-store</text>
           </g>
-          <g data-step="12">
+          <g data-step="13">
             <path class="flow dashed" d="M260 730 H150" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#open-aa)" />
             <text class="label" x="205" y="722" text-anchor="middle">GA4 link only</text>
           </g>
@@ -163,21 +167,28 @@
             (ADR 0036 §5).
           </li>
           <li>
-            <b>Every 5 minutes <code>site-stats-rollup</code> reads the Voice counters</b> for today
-            and yesterday (UTC).
+            <b>Every 5 minutes <code>site-stats-rollup</code> upserts today and yesterday</b> (UTC)
+            into <code>site_stats_daily</code>, one row per day, writing only values that changed
+            (<code>rollUpSiteStats</code>): Plays, minutes and Swipe feed Plays and minutes summed
+            from <code>game_stats_daily</code>; new Accounts from <code>users</code>, soft-deleted
+            ones included; Likes and Dislikes from <code>ratings</code> created that day, by their
+            current value. Each day count uses a <code>created_at</code> index (ADR 0036 §2).
           </li>
           <li>
-            <b>It upserts one row per day into <code>site_stats_daily</code></b>, for today and
-            yesterday only: Plays, minutes and Swipe feed numbers summed from
-            <code>game_stats_daily</code>; new Accounts from <code>users</code>; Likes and Dislikes
-            from <code>ratings</code>; rooms created from <code>rooms</code>; messages sent from
-            <code>chat_messages</code>; Voice joins and minutes from the counters. Each day count
-            uses a <code>created_at</code> index. Older days are never rewritten, so their numbers
-            survive the 30-day deletion of messages and rooms (ADR 0036 §2).
+            <b>In the same run it reads the Voice counters</b> for today and yesterday with one
+            <code>MGET</code>. A missing counter counts as 0.
           </li>
           <li>
-            <b>An Admin opens Analytics</b> and picks 7, 30 or 90 days; the page asks the three
-            endpoints through the generated client. The API runs the existing admin guard: signed
+            <b>It upserts the rooms and Voice numbers</b> into the same two rows
+            (<code>rollUpRoomStats</code>): rooms created from <code>rooms</code>, messages sent from
+            <code>chat_messages</code> (hidden ones included), Voice joins and Voice minutes (seconds
+            rounded down) from the counters. Older days are never rewritten, so their numbers
+            survive the 30-day deletion of messages and rooms and the 3-day expiry of the counters.
+          </li>
+          <li>
+            <b>An Admin opens Analytics</b> from the admin menu and picks 7, 30 or 90 days (kept in the
+            address as <code>?days=</code>). Each section of the page asks its own endpoint through
+            the generated client and shows its own skeleton, retry or empty state. The API runs the existing admin guard: signed
             in, admin role, second factor (ADR 0022). Any other <code>days</code> is 400.
           </li>
           <li>
@@ -197,8 +208,8 @@
           <li>
             <b>Each answer comes back in the <code>{ data }</code> envelope</b> with
             <code>Cache-Control: private, no-store</code>. It holds totals only: no Account, email,
-            IP, room code or message. The page draws plain SVG charts from design tokens, each with a
-            table.
+            IP, room code or message. The page draws CSS bar charts from the design tokens (today hatched "so
+            far", unmeasured days striped "not measured"), each with a "Show table" table.
           </li>
           <li>
             <b>Visitors, sources and countries stay in GA4.</b> The GA4 card is a plain link to

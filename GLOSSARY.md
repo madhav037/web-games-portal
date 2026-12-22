@@ -135,7 +135,7 @@ _Avoid_: Vote, score, stars, review
 ### Play stats
 
 **Play**:
-One page view in which a Game's frame finished loading, counted once by a `play_start` event. A card of the Swipe feed whose Game frame finished loading counts exactly like a Game page view, and playing the same card again after moving away is a new Play. Minutes played are the time the Game was on screen during Plays; time in a hidden tab does not count. A Play is never linked to an Account or a device.
+One page view in which a Game's frame finished loading, counted once by a `play_start` event. A card of the Swipe feed whose Game frame finished loading counts exactly like a Game page view, and playing the same card again after moving away is a new Play. Minutes played are the time the Game was on screen during Plays; time in a hidden tab does not count. A Play records only where it started: a Swipe feed Play is marked as coming from the Swipe feed, and every other Play carries no source. A Play is never linked to an Account or a device.
 _Avoid_: Session, launch, view, hit
 
 **Popular**:
@@ -147,11 +147,11 @@ The home page row of Games whose Plays over the last 2 days rose most against th
 _Avoid_: Hot, rising, viral, popular (that is the 7-day minutes row)
 
 **Swipe feed Play**:
-A Play that started on a card of the Swipe feed. It counts in every total like any other Play and is also counted on its own, so the Analytics page can compare the feed with the rest of the site.
+A Play that started on a card of the Swipe feed, marked with the Swipe feed as its source. It and its minutes played count in every total like any other Play and are also counted on their own, so the Analytics page can show the feed inside the site total. Plays from before the feed was counted on its own show as "not measured".
 _Avoid_: Swipe, feed view
 
 **Few-minutes Game**:
-An active Game that got at least 50 Plays in the chosen range but under half a minute played per Play: Players open it and leave at once, so it is probably broken even if nobody reported it. Listed on the Analytics page.
+An active Game that got at least 50 Plays in the chosen range but under half a minute played per Play: Players open it and leave at once, so it is probably broken even if nobody reported it. The Analytics page lists up to 20, most Plays first, each linking to its admin page.
 _Avoid_: Bad game, low-engagement game, flop
 
 ### Consent and measurement
@@ -241,11 +241,11 @@ Talking out loud with other Members of a Friend room, beside the text chat. Each
 _Avoid_: Call, voice channel, voice chat room, VC
 
 **Voice join**:
-One Member taking a seat in Voice. Joining again while still seated is not another Voice join. Counted per day without saying who or in which room.
+One Member taking a seat in Voice. Joining again while still seated is not another Voice join; taking the seat again after it lapsed is. Counted per day without saying who or in which room.
 _Avoid_: Call, voice session, voice user
 
 **Voice minutes**:
-The minutes Members spent seated in Voice on a day, added up across all rooms; four Members talking for ten minutes are forty Voice minutes. Never linked to a Member or a room.
+The minutes Members spent seated in Voice on a day, added up across all rooms and rounded down; four Members talking for ten minutes are forty Voice minutes. A seat that lapses without leaving loses its last few seconds, so the number is a trend, not an exact time. Never linked to a Member or a room.
 _Avoid_: Call time, talk time
 
 **Mic off**:
@@ -281,11 +281,11 @@ The record of every change an Admin made: which Admin, what they did, to which G
 _Avoid_: Audit trail, history (that is a Player's Recently played)
 
 **Analytics page**:
-The admin panel page that shows the site's own numbers from our own data for the last 7, 30 or 90 days: Plays and minutes played per day, top Games, Few-minutes Games, new Accounts, Ratings, rooms, messages, Voice, Swipe feed Plays and the reports waiting. It shows only totals per day or per Game, never a person, and it counts no unique visitors: those, with traffic sources and countries, stay in Google Analytics.
+The admin panel page (`/admin/analytics`, every Admin) that shows the site's own numbers from our own data for the last 7, 30 or 90 days, with today marked "so far": Plays and minutes played per day, top Games, Few-minutes Games, new Accounts, Ratings, rooms, messages, Voice, Swipe feed Plays and the reports waiting. It shows only totals per day or per Game, never a person, and it counts no unique visitors: those, with traffic sources and countries, stay in Google Analytics.
 _Avoid_: Dashboard, stats page, reports (those are Players' Reports), metrics
 
 **Site rollup**:
-The one row per day of site-wide totals behind the Analytics page, recomputed every few minutes for today and yesterday and then left alone, so a day's numbers outlive the rooms and messages that are deleted after 30 days. A number that was not yet measured on a day is shown as "not measured", never as zero.
+The one row per day of site-wide totals behind the Analytics page, recomputed every 5 minutes for today and yesterday and then left alone, so a day's numbers outlive the rooms and messages that are deleted after 30 days. A number that was not yet measured on a day is shown as "not measured", never as zero; only Plays, minutes played and new Accounts are filled in for the days before the page existed.
 _Avoid_: Daily stats (that is the per-Game table behind Popular and Trending), snapshot, aggregate
 
 **Quality gate**:
