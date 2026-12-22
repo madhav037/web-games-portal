@@ -41,10 +41,20 @@ export async function openRealtimeSocket<Event>(
     },
   });
   let retry: ReturnType<typeof setTimeout> | undefined;
-  socket.on('connect', handlers.onConnect);
-  socket.on('disconnect', handlers.onDisconnect);
-  socket.on('connect_error', () => {
+  let down = false;
+  const lost = () => {
+    if (down) return;
+    down = true;
     handlers.onDisconnect();
+  };
+  socket.on('connect', () => {
+    down = false;
+    handlers.onConnect();
+  });
+  socket.on('disconnect', lost);
+  socket.io.on('close', lost);
+  socket.on('connect_error', () => {
+    lost();
     if (!socket.active) retry = setTimeout(() => socket.connect(), retryMs);
   });
   socket.on(eventName, handlers.onEvent);

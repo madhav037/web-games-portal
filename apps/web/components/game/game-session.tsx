@@ -21,6 +21,8 @@ type GameSession = {
   onFullscreenExit: React.RefObject<(() => void) | null>;
   fullscreenTools: HTMLElement | null;
   setFullscreenTools: (element: HTMLElement | null) => void;
+  fullscreenBadge: HTMLElement | null;
+  setFullscreenBadge: (element: HTMLElement | null) => void;
 };
 
 const GameSessionContext = createContext<GameSession | null>(null);
@@ -44,6 +46,7 @@ export function GameSessionProvider({
   const onFullscreenExit = useRef<(() => void) | null>(null);
   const [fullscreen, setFullscreen] = useState<Fullscreen>('off');
   const [fullscreenTools, setFullscreenTools] = useState<HTMLElement | null>(null);
+  const [fullscreenBadge, setFullscreenBadge] = useState<HTMLElement | null>(null);
 
   const leave = useCallback(() => {
     setFullscreen('off');
@@ -106,6 +109,8 @@ export function GameSessionProvider({
         onFullscreenExit,
         fullscreenTools,
         setFullscreenTools,
+        fullscreenBadge,
+        setFullscreenBadge,
       }}
     >
       {children}

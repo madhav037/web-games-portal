@@ -32,7 +32,7 @@ export function AccountSlot() {
   }, [signedIn]);
 
   return (
-    <div className="flex h-11 w-26 flex-none items-center justify-end">
+    <div className="flex h-11 w-22 flex-none items-center justify-end md:w-26">
       {pageHasOwnSignIn ? null : (
         <div className="[html[data-signed-in]_&]:hidden">
           <Button variant="outline" size="sm" onClick={() => signIn.open()}>

@@ -5,6 +5,7 @@ import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 
 import type { CategoryLook } from '../../lib/category-looks';
 import { gameFrameAllow, gameFrameSandbox } from '../../lib/game-frame';
 import { Button } from '../ui/button';
+import { FullscreenControls } from './fullscreen-controls';
 import { useGameSession } from './game-session';
 import { usePlayEvents } from './use-play-events';
 import { LazyQuickPicks } from './lazy-quick-picks';
@@ -54,15 +55,7 @@ export function GameStage({
   sidewaysIcon: ReactNode;
   exitFullscreenIcon: ReactNode;
 }) {
-  const {
-    stage,
-    landscape,
-    fullscreen,
-    exitFullscreen,
-    enterFullscreen,
-    onFullscreenExit,
-    setFullscreenTools,
-  } = useGameSession();
+  const { stage, landscape, fullscreen, enterFullscreen, onFullscreenExit } = useGameSession();
   const frame = useRef<HTMLIFrameElement>(null);
   const [src, setSrc] = useState<string>();
   const [loadedAt, setLoadedAt] = useState<number>();
@@ -165,15 +158,7 @@ export function GameStage({
 
         {card}
 
-        {fullscreen !== 'off' ? (
-          <div className="absolute top-2.5 right-2.5 z-10 flex gap-2">
-            <div ref={setFullscreenTools} className="contents" />
-            <Button variant="ink" onClick={exitFullscreen}>
-              {exitFullscreenIcon}
-              Exit fullscreen
-            </Button>
-          </div>
-        ) : null}
+        {fullscreen !== 'off' ? <FullscreenControls exitIcon={exitFullscreenIcon} /> : null}
       </div>
 
       {landscape && !loading && fullscreen === 'off' ? (

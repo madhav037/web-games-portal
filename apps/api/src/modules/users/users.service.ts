@@ -132,6 +132,10 @@ export class UsersService implements OnModuleDestroy {
     });
     await this.roomDepartures.leaveAll(id);
     await this.friendErasure.erase(id);
+    const wroteIn = await this.prisma.chatMessage.groupBy({
+      by: ['roomId'],
+      where: { userId: id },
+    });
     const now = this.clock.now();
     await this.prisma.$transaction([
       this.prisma.userBlock.deleteMany({ where: { OR: [{ userId: id }, { blockedUserId: id }] } }),
@@ -168,6 +172,13 @@ export class UsersService implements OnModuleDestroy {
       }),
     ]);
     await this.ratingTotals.forget(rated.map(({ gameId }) => gameId));
+    for (const { roomId } of wroteIn) {
+      await this.realtime.publish({ v: 1, type: 'messages-erased', roomId, memberId: id });
+    }
+    await this.endConnections(id);
+  }
+
+  async endConnections(id: string): Promise<void> {
     await this.realtime.publishToUsers({ v: 1, type: 'account-closed', to: [id] });
   }
 

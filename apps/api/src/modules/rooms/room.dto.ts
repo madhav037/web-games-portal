@@ -69,6 +69,9 @@ export class RoomDto {
 
   @ApiProperty()
   gameSlug!: string;
+
+  @ApiProperty({ enum: ['open', 'closed'], enumName: 'RoomState' })
+  status!: 'open' | 'closed';
 }
 
 @ApiSchema({ name: 'RoomMember' })

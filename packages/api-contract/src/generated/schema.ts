@@ -2160,15 +2160,16 @@ export interface components {
         CreatedRoomResponse: {
             data: components["schemas"]["CreatedRoom"];
         };
+        /** @enum {string} */
+        RoomState: "open" | "closed";
         Room: {
             code: string;
             gameSlug: string;
+            status: components["schemas"]["RoomState"];
         };
         RoomResponse: {
             data: components["schemas"]["Room"];
         };
-        /** @enum {string} */
-        RoomState: "open" | "closed";
         RoomMember: {
             /** Format: uuid */
             memberId: string;
@@ -6139,7 +6140,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The room's Game, the same for everyone */
+            /** @description The room's Game and whether the room is still open, the same for everyone */
             200: {
                 headers: {
                     [name: string]: unknown;

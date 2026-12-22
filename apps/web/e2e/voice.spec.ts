@@ -12,6 +12,7 @@ import { voiceMarker } from '../components/rooms/voice/voice-marker';
 import { signInAsAdmin } from './admin-steps';
 import { blockGameHosts } from './block-game-hosts';
 import {
+  blockInRoom,
   chatDrawer,
   closeChatOnPhones,
   cuttableRealtime,
@@ -24,6 +25,7 @@ import {
   panel,
   pickChatName,
   say,
+  showFullscreenControls,
   showMembers,
   voiceBar,
 } from './room-steps';
@@ -189,9 +191,11 @@ async function joinNamed(
 async function setBlock(page: Page, chatName: string, block: boolean) {
   await showMembers(page);
   if (block) await memberMenu(page, chatName);
-  await panel(page)
-    .getByRole('button', { name: `${block ? 'Block' : 'Unblock'} ${chatName}` })
-    .click();
+  if (block) await blockInRoom(page, chatName);
+  else
+    await panel(page)
+      .getByRole('button', { name: `Unblock ${chatName}` })
+      .click();
   await expect(
     panel(page).getByRole('button', { name: `${block ? 'Unblock' : 'Block'} ${chatName}` }),
   ).toBeVisible();
@@ -529,13 +533,14 @@ test('the Voice bar sits right under the Game (and above the Chat dock on phones
   const pills = page.getByRole('group', { name: 'Room' });
   const pillMic = pills.getByRole('button', { name: 'Mic off' });
   const pillChat = pills.getByRole('button', { name: 'Chat' });
-  await expect(pillMic).toBeInViewport();
-  await expect(pillChat).toBeInViewport();
+  await showFullscreenControls(page);
   const mic = await box(pillMic);
   expect(mic.x + mic.width).toBeLessThanOrEqual((await box(pillChat)).x);
   await expect(pillMic).toHaveAttribute('aria-pressed', 'true');
+  await showFullscreenControls(page);
   await pillMic.click();
   await expect(pillMic).toHaveAttribute('aria-pressed', 'false');
+  await showFullscreenControls(page);
   await page.getByRole('button', { name: 'Exit fullscreen' }).click();
   await expect(barMic).toHaveAttribute('aria-pressed', 'false');
   expect((await probe(page)).tracksLive).toEqual(['live']);
