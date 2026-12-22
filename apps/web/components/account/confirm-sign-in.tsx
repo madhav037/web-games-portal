@@ -47,7 +47,9 @@ export function ConfirmSignIn({ art }: { art: FanGame[] }) {
     } catch (error) {
       setSigningIn(false);
       if (!(error instanceof ApiError)) return setFailure(failureMessage(error));
-      if (error.code === 'LINK_EXPIRED') return setStep('expired');
+      if (error.code === 'LINK_EXPIRED' || error.code === 'VALIDATION_FAILED') {
+        return setStep('expired');
+      }
       if (error.code === 'AGE_REQUIRED') {
         return setStep(readAgeAnswer(deviceStorage()) === 'refused' ? 'refused' : 'age');
       }

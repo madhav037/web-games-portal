@@ -10,6 +10,7 @@ import { Field, fieldClassName } from '../ui/field';
 
 const failureMessages: Partial<Record<string, string>> = {
   RATE_LIMITED: 'Too many tries. Wait a few minutes, then ask for a new link.',
+  VALIDATION_FAILED: "That email address doesn't look right. Check it and try again.",
   EMAIL_NOT_SENT: "Couldn't send the email, try again.",
 };
 

@@ -21,13 +21,14 @@ export function PanelFrame({
     <section
       aria-labelledby="room-panel-title"
       data-panel={marker}
-      className={`grid content-start gap-3.5 bg-panel p-5 ${
+      data-sheet={surface?.inDrawer || undefined}
+      className={`group/panel bg-panel ${
         surface?.inDrawer
-          ? 'h-full overflow-y-auto rounded-t-lg border-t-line border-ink shadow-float'
-          : 'mt-6.5 rounded-lg border-line border-ink lg:mt-0'
+          ? 'flex h-full flex-col gap-2.5 rounded-t-lg border-t-line border-ink px-4 pt-3 pb-[max(--spacing(3),env(safe-area-inset-bottom))] shadow-float'
+          : 'mt-6.5 grid content-start gap-3.5 rounded-lg border-line border-ink p-5 lg:mt-0'
       }`}
     >
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex items-start justify-between gap-2 in-data-sheet:[@container(max-height:15rem)]:group-has-[input:focus]/panel:hidden">
         <h2 id="room-panel-title" className="text-display-md">
           {title}
           {subtitle ? (
@@ -41,7 +42,15 @@ export function PanelFrame({
           </div>
         ) : null}
       </div>
-      {children}
+      <div
+        className={
+          surface?.inDrawer
+            ? '-m-1.5 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-1.5'
+            : 'contents'
+        }
+      >
+        {children}
+      </div>
     </section>
   );
 }

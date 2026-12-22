@@ -301,12 +301,12 @@ function Answer({
 }) {
   return (
     <>
-      <section className="-mx-4 mb-5 grid justify-items-start gap-2 px-4 py-7 sun-surface md:mx-0 md:mb-6 md:rounded-xl md:border-heavy md:border-on-brand md:p-10">
+      <section className="-mx-4 mb-5 grid grid-cols-1 justify-items-start gap-2 px-4 py-7 sun-surface md:mx-0 md:mb-6 md:rounded-xl md:border-heavy md:border-on-brand md:p-10">
         {chatName ? <FriendDisc chatName={chatName} large /> : null}
-        <h1 className="text-display-2xl">{title}</h1>
+        <h1 className="max-w-full text-display-2xl wrap-anywhere">{title}</h1>
       </section>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22.5rem] lg:items-start">
-        <div className="grid min-w-0 content-start gap-3.5">{children}</div>
+        <div className="grid min-w-0 content-start gap-3.5 wrap-anywhere">{children}</div>
         {aside}
       </div>
     </>

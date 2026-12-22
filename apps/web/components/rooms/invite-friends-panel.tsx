@@ -88,13 +88,13 @@ export function FriendsPanel({ code, memberIds }: { code: string; memberIds: str
   const now = Date.now();
   const members = new Set(memberIds);
   return (
-    <div className="mt-3 grid gap-3.5">
-      <ul aria-label="Your friends" className="grid gap-2.5">
+    <div className="mt-3 grid grid-cols-1 gap-3.5">
+      <ul aria-label="Your friends" className="grid grid-cols-1 gap-2.5">
         {loaded.friends.map((friend) => (
           <li key={friend.friendId} className="flex items-center gap-3">
             <FriendDisc chatName={friend.chatName} />
             <span className="grid min-w-0 flex-1 gap-0.5">
-              <span className="font-extrabold break-words">{friend.chatName}</span>
+              <span className="font-extrabold wrap-anywhere">{friend.chatName}</span>
               {members.has(friend.friendId) ? null : (
                 <PresenceLine presence={shownPresence(friend.presence, now)} />
               )}

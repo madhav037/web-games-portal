@@ -33,7 +33,7 @@ export function ChatNameForm({
       setSaving(false);
       setFailure(
         error instanceof ApiError && error.code === 'VALIDATION_FAILED'
-          ? 'Use 2 to 20 letters, numbers, spaces, - or _.'
+          ? 'Pick another name: 2 to 20 letters, numbers, spaces, - or _, and nothing rude.'
           : "Couldn't save the name, try again.",
       );
     }

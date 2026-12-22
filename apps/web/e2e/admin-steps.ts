@@ -4,11 +4,11 @@ import { type APIRequestContext, expect, type Page } from '@playwright/test';
 import { base32Decode, totpCode, totpStep } from '../../api/src/modules/admin/totp';
 import { signInFromHeader, uniqueEmail } from './sign-in-steps';
 
-const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
+const apiRoot = fileURLToPath(new URL('../../api', import.meta.url));
 
 export function grantAdmin(email: string) {
-  execFileSync('pnpm', ['--silent', 'admin:grant', email], {
-    cwd: repoRoot,
+  execFileSync('node', ['dist/admin-cli.js', 'grant', email], {
+    cwd: apiRoot,
     env: { ...process.env, PORT: '3001', WEB_ORIGIN: 'http://localhost:3000' },
     stdio: 'ignore',
   });

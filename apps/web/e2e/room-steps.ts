@@ -31,6 +31,25 @@ export async function closeChatOnPhones(page: Page) {
   await expect(chatDrawer(page)).toBeHidden();
 }
 
+export const controlsTab = (page: Page) => page.getByRole('button', { name: 'Show game controls' });
+
+export async function showFullscreenControls(page: Page) {
+  const exit = page.getByRole('button', { name: 'Exit fullscreen' });
+  await expect(async () => {
+    if (await controlsTab(page).isVisible()) await controlsTab(page).click({ timeout: 1000 });
+    await expect(exit).toBeInViewport({ timeout: 1000 });
+  }).toPass();
+}
+
+export async function leaveRoom(page: Page, line: string) {
+  await openChatOnPhones(page);
+  await panel(page).getByRole('button', { name: 'Leave room' }).click();
+  const confirm = panel(page).getByRole('group', { name: 'Leave room' });
+  await expect(confirm).toContainText(line);
+  await confirm.getByRole('button', { name: 'Leave room' }).click();
+  await expect(page.getByRole('region', { name: 'You left this room' })).toBeVisible();
+}
+
 export const voiceBar = (page: Page) => page.getByRole('region', { name: 'Voice', exact: true });
 
 export const messages = (page: Page) => panel(page).getByRole('log', { name: 'Messages' });
@@ -95,6 +114,16 @@ export async function showMembers(page: Page, shown = true) {
   await expect(tab).toHaveAttribute('aria-selected', 'true');
 }
 
+export async function blockInRoom(page: Page, chatName: string) {
+  await panel(page)
+    .getByRole('button', { name: `Block ${chatName}` })
+    .click();
+  const ask = panel(page).getByRole('group', { name: `Block ${chatName}` });
+  await expect(ask).toContainText("you'll leave each other's friends list");
+  await ask.getByRole('button', { name: 'Block', exact: true }).click();
+  await expect(panel(page).getByRole('button', { name: `Unblock ${chatName}` })).toBeVisible();
+}
+
 export async function memberMenu(page: Page, chatName: string) {
   const more = panel(page).getByRole('button', { name: `More for ${chatName}` });
   if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click();
@@ -110,6 +139,7 @@ export async function cuttableRealtime(page: Page) {
     sockets.push(socket);
   });
   return {
+    connected: () => sockets.length,
     async cut() {
       open = false;
       await Promise.all(sockets.splice(0).map((socket) => socket.close()));

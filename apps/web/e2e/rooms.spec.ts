@@ -7,10 +7,13 @@ import { reportViewMarker } from '../components/rooms/report-view-marker';
 import { signInAsAdmin } from './admin-steps';
 import { blockGameHosts } from './block-game-hosts';
 import {
+  blockInRoom,
   chatDrawer,
+  controlsTab,
   cuttableRealtime,
   friendPage,
   joinAsFriend,
+  leaveRoom,
   makeRoom,
   memberMenu,
   messages,
@@ -19,8 +22,10 @@ import {
   panel,
   pickChatName,
   roomTab,
+  roomUrl,
   roomUrlWithInvite,
   say,
+  showFullscreenControls,
   showMembers,
 } from './room-steps';
 import {
@@ -43,7 +48,7 @@ test('two Accounts: one makes a room, the other joins from the link, and both se
   const code = await makeRoom(page, request);
   await pickChatName(page, 'Mia');
   await showMembers(page);
-  await expect(panel(page).getByRole('listitem')).toHaveText([/^Mia\s*You\s*Owner$/]);
+  await expect(panel(page).getByRole('listitem')).toHaveText([/^Mia\s*You\s*Owner\s*Change name$/]);
   await expect(panel(page)).toContainText('1 of 8 in this room');
 
   const friend = await friendPage(browser, testInfo);
@@ -56,7 +61,7 @@ test('two Accounts: one makes a room, the other joins from the link, and both se
   await showMembers(friend);
   await expect(panel(friend).getByRole('listitem')).toHaveText([
     /^Mia\s*Owner\s*Mute\s*Mia: hide messages and voice$/,
-    /^Leo\s*You$/,
+    /^Leo\s*You\s*Change name$/,
   ]);
   await expect(roomTab(friend, 'Friends')).toHaveAccessibleName('Friends 2');
   await memberMenu(friend, 'Mia');
@@ -69,7 +74,7 @@ test('two Accounts: one makes a room, the other joins from the link, and both se
   await page.reload();
   await showMembers(page);
   await expect(panel(page).getByRole('listitem')).toHaveText([
-    /^Mia\s*You\s*Owner$/,
+    /^Mia\s*You\s*Owner\s*Change name$/,
     /^Leo\s*Mute\s*Leo: hide messages and voice\s*Remove$/,
   ]);
 
@@ -206,7 +211,7 @@ test('the owner removes the friend, whose panel shows the removed state at once 
   await expect(removedCard(friend)).toBeVisible();
   await expect(friend.getByLabel('Message your friends')).toHaveCount(0);
   await expect(panel(page)).toContainText('1 of 8 in this room');
-  await expect(panel(page).getByRole('listitem')).toHaveText([/^Mia\s*You\s*Owner$/]);
+  await expect(panel(page).getByRole('listitem')).toHaveText([/^Mia\s*You\s*Owner\s*Change name$/]);
   const sent = await friend.request.post(`/v1/rooms/${code}/messages`, {
     data: { body: 'let me back in' },
     headers: { origin: new URL(friend.url()).origin },
@@ -242,7 +247,9 @@ test('when the owner deletes their Account, the friend sees them leave and becom
   await confirm.getByRole('button', { name: 'Delete my account' }).click();
   await expect(page.getByRole('heading', { name: 'Your account is deleted' })).toBeVisible();
 
-  await expect(panel(friend).getByRole('listitem')).toHaveText([/^Leo\s*You\s*Owner$/]);
+  await expect(panel(friend).getByRole('listitem')).toHaveText([
+    /^Leo\s*You\s*Owner\s*Change name$/,
+  ]);
   await expect(panel(friend)).toContainText('1 of 8 in this room');
   await friend.reload();
   await showMembers(friend, false);
@@ -291,9 +298,11 @@ test('the last one out closes the room, and its link still plays the Game and of
   const code = await makeRoom(page, request);
   await pickChatName(page, 'Mia');
 
-  await showMembers(page);
-  await panel(page).getByRole('button', { name: 'Leave room' }).click();
-  await expect(page.getByRole('region', { name: 'You left this room' })).toBeVisible();
+  await leaveRoom(page, 'You are the last one here, so it closes for good.');
+  const left = page.getByRole('region', { name: 'You left this room' });
+  await expect(left).toContainText('the room has closed');
+  await expect(left.getByRole('button', { name: 'Join again' })).toHaveCount(0);
+  await expect(left.getByRole('button', { name: 'Start a new room' })).toBeVisible();
 
   await page.goto(`/r/${code}`);
   await openChatOnPhones(page);
@@ -306,6 +315,29 @@ test('the last one out closes the room, and its link still plays the Game and of
   await expect(page).toHaveURL(roomUrlWithInvite);
   expect(page.url()).not.toContain(code);
   await expect(page.getByRole('dialog', { name: 'Your room is ready' })).toBeVisible();
+});
+
+test('the owner leaves: the next member becomes the owner, and the one who left can join again or keep playing alone', async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  const code = await makeRoom(page, request);
+  await pickChatName(page, 'Mia');
+  const friend = await joinAsFriend(browser, testInfo, request, code);
+  await expect(panel(page)).toContainText('2 of 8 in this room');
+
+  await leaveRoom(page, 'Leo becomes the owner.');
+  await showMembers(friend);
+  await expect(panel(friend).getByRole('list', { name: 'Members' })).toContainText(/Leo.*Owner/);
+
+  const left = page.getByRole('region', { name: 'You left this room' });
+  await left.getByRole('button', { name: 'Join again' }).click();
+  await expect(panel(page)).toContainText('2 of 8 in this room');
+  await leaveRoom(page, 'Your friends stay');
+  await left.getByRole('link', { name: 'Keep playing on your own' }).click();
+  await expect(page).toHaveURL('/game/golf-orbit');
+  await friend.context().close();
 });
 
 test('the room page HTML holds no chat name, email or member, is noindex and points at the Game page', async ({
@@ -374,7 +406,7 @@ test('an unknown room code shows the Game not-found page with a 404 status', asy
   const response = await page.goto('/r/zzzz2345');
 
   expect(response?.status()).toBe(404);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('This game has left the arcade');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('No room here');
 });
 
 async function firstLoadScripts(page: Page, path: string): Promise<string[]> {
@@ -531,6 +563,71 @@ test.describe('at 390 px', () => {
   });
 });
 
+const messageBox = (page: Page) =>
+  chatDrawer(page)
+    .getByLabel('Message your friends')
+    .evaluate((input) => {
+      const { top, bottom } = input.getBoundingClientRect();
+      return { top, bottom };
+    });
+
+test.describe('on a phone', () => {
+  test.skip(({ isMobile }) => !isMobile, 'touch screens only');
+
+  test('the chat sheet leaves the Game in view and keeps the message box on screen, with the keyboard open too', async ({
+    page,
+    request,
+  }) => {
+    await makeRoom(page, request);
+    await pickChatName(page, 'Mia');
+    await chatDrawer(page).getByRole('button', { name: 'Close room chat' }).tap();
+    await openChatButton(page).tap();
+
+    await expect(chatDrawer(page)).toBeInViewport();
+    await expect(chatDrawer(page).getByLabel('Message your friends')).not.toBeFocused();
+    const width = page.viewportSize()?.width ?? 0;
+    for (const height of [839, 460, 400]) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(async () => (await messageBox(page)).bottom).toBeLessThanOrEqual(height);
+      expect((await messageBox(page)).top).toBeGreaterThan(0);
+      expect((await chatDrawer(page).boundingBox())?.y).toBeGreaterThan(0);
+    }
+  });
+
+  test('the fullscreen controls get out of the way, and the tab with the unread count brings them back', async ({
+    page,
+    request,
+    browser,
+  }, testInfo) => {
+    const code = await makeRoom(page, request);
+    await pickChatName(page, 'Mia');
+    const friend = await joinAsFriend(browser, testInfo, request, code);
+    await chatDrawer(page).getByRole('button', { name: 'Close room chat' }).tap();
+    await page
+      .getByRole('button', { name: /^(Play fullscreen|Fullscreen)$/ })
+      .first()
+      .tap();
+    const exit = page.getByRole('button', { name: 'Exit fullscreen' });
+    await expect(exit).toBeInViewport();
+
+    await expect(controlsTab(page)).toBeVisible();
+    await expect(exit).not.toBeInViewport();
+    await say(friend, 'still there?');
+    await controlsTab(page).getByText('1').tap();
+    await expect(exit).toBeInViewport();
+    await expect(controlsTab(page)).toBeHidden();
+    await friend.context().close();
+  });
+
+  test('the invite sheet fits the screen', async ({ page, request }) => {
+    await makeRoom(page, request);
+    await page.getByRole('button', { name: 'Invite friends' }).click();
+    const sheet = page.getByRole('dialog');
+    await expect(sheet.getByText(roomUrl)).toBeVisible();
+    expect(await sheet.evaluate((box) => box.scrollWidth - box.clientWidth)).toBe(0);
+  });
+});
+
 test('in fullscreen a Chat pill shows beside the exit button and opens the chat', async ({
   page,
   request,
@@ -546,7 +643,7 @@ test('in fullscreen a Chat pill shows beside the exit button and opens the chat'
   await expect(page.getByRole('button', { name: 'Exit fullscreen' })).toBeVisible();
   const pill = openChatButton(page);
   await expect(pill).toHaveCount(1);
-  await expect(pill).toBeInViewport();
+  await showFullscreenControls(page);
   await pill.click();
 
   await expect(chatDrawer(page)).toBeInViewport();
@@ -555,6 +652,7 @@ test('in fullscreen a Chat pill shows beside the exit button and opens the chat'
   await chatDrawer(page).getByRole('button', { name: 'Close room chat' }).click();
   await expect(chatDrawer(page)).toBeHidden();
   await expect(pill).toBeFocused();
+  await showFullscreenControls(page);
   await page.getByRole('button', { name: 'Exit fullscreen' }).click();
   await expect(page.getByRole('button', { name: 'Exit fullscreen' })).toBeHidden();
 });
@@ -592,7 +690,7 @@ test('axe finds nothing on the room page that the Game page does not already hav
   await page.keyboard.press('ArrowRight');
   await expect(roomTab(page, 'Friends')).toBeFocused();
   await expect(roomTab(page, 'Friends')).toHaveAttribute('aria-selected', 'true');
-  await expect(panel(page).getByRole('tabpanel')).toContainText('Leave room');
+  await expect(panel(page).getByRole('tabpanel')).toContainText('Only the room owner can remove');
   expect((await violationsOn()).filter((id) => !gamePage.has(id))).toEqual([]);
 });
 
@@ -668,7 +766,7 @@ test('three Accounts: A blocks B, so neither sees the other while C sees both, a
     .include('section[aria-labelledby="room-panel-title"]')
     .analyze();
   expect(menuViolations.violations.map(({ id }) => id)).toEqual([]);
-  await panel(page).getByRole('button', { name: 'Block Leo' }).click();
+  await blockInRoom(page, 'Leo');
   const members = panel(page).getByRole('list', { name: 'Members' });
   await expect(members.getByRole('listitem').filter({ hasText: 'Leo' })).toContainText('Blocked');
   await expect(panel(page).getByRole('button', { name: 'Unblock Leo' })).toBeVisible();
@@ -699,6 +797,9 @@ test('three Accounts: A blocks B, so neither sees the other while C sees both, a
   await blockedRow.click();
   const blockedSheet = page.getByRole('dialog', { name: 'Blocked players' });
   const blocked = blockedSheet.getByRole('list', { name: 'Blocked players' });
+  await blockedSheet.evaluate((sheet) =>
+    Promise.all(sheet.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+  );
   const sheetViolations = await new AxeBuilder({ page }).include('dialog').analyze();
   expect(sheetViolations.violations.map(({ id }) => id)).toEqual([]);
   await expect(blocked).toHaveText(/Leo/);
@@ -829,7 +930,7 @@ test('an admin hides a message and gives a strike: the messages leave the open r
   await expect(messages(page)).not.toContainText('second nasty line');
   await expect(panel(page)).toContainText('1 of 8 in this room');
   await showMembers(page);
-  await expect(panel(page).getByRole('listitem')).toHaveText([/^Mia\s*You\s*Owner$/]);
+  await expect(panel(page).getByRole('listitem')).toHaveText([/^Mia\s*You\s*Owner\s*Change name$/]);
 
   const paused = chatAccessCard(friend, 'Chat is paused');
   await expect(paused).toContainText('Chat comes back');

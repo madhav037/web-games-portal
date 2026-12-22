@@ -29,7 +29,7 @@ export function BackToGame({ icon }: { icon: ReactNode }) {
 
   if (!stageAbove || footerShown) return null;
   return (
-    <div className="fixed inset-x-0 bottom-4 z-40 flex justify-center motion-safe:animate-sheet-up">
+    <div className="pointer-events-none fixed inset-x-0 bottom-4 z-30 flex justify-center *:pointer-events-auto motion-safe:animate-sheet-up">
       <Button
         variant="ink"
         onClick={() =>

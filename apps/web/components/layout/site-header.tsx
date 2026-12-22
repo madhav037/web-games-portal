@@ -10,9 +10,9 @@ import { Wordmark } from './wordmark';
 export function SiteHeader() {
   const swipeFeed = swipeFeedOn();
   return (
-    <header className="page-container flex flex-wrap items-center justify-between gap-x-6 gap-y-1 pt-2 pb-3 md:gap-y-3 md:pt-4 md:pb-3">
+    <header className="page-container flex flex-wrap items-center justify-between gap-x-2 gap-y-1 md:gap-x-6 pt-2 pb-3 md:gap-y-3 md:pt-4 md:pb-3">
       <Wordmark />
-      <div className="flex items-center gap-1 md:order-last">
+      <div className="flex items-center md:order-last md:gap-1">
         {swipeFeed ? (
           <div className="hidden md:block">
             <Button variant="text" href={swipePath} prefetch={false}>

@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { type Browser, expect, type Page, test, type TestInfo } from '@playwright/test';
 import { friendsMarker } from '../components/friends/friends-marker';
 import { blockGameHosts } from './block-game-hosts';
-import { memberMenu, openChatOnPhones, panel, showMembers } from './room-steps';
+import { blockInRoom, memberMenu, openChatOnPhones, panel, showMembers } from './room-steps';
 import { runSql } from './run-sql';
 import {
   signInByEmailLink,
@@ -722,10 +722,7 @@ test('two Accounts: A blocks B inside a room and B’s invite to another room le
 
   await showMembers(page);
   await memberMenu(page, leo);
-  await panel(page)
-    .getByRole('button', { name: `Block ${leo}` })
-    .click();
-  await expect(panel(page).getByRole('button', { name: `Unblock ${leo}` })).toBeVisible();
+  await blockInRoom(page, leo);
   await expect(page.getByRole('list', { name: 'Room invites' })).toHaveCount(0);
 });
 

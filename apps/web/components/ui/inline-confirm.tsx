@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useEffectEvent, useRef } from 'react';
 import { Button } from './button';
 
 export function InlineConfirm({
@@ -16,11 +16,28 @@ export function InlineConfirm({
   onCancel: () => void;
   children: ReactNode;
 }) {
+  const cancelOnEscape = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key === 'Escape' && !busy) onCancel();
+  });
+
+  const box = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    box.current?.scrollIntoView({ block: 'nearest' });
+  }, []);
+
+  useEffect(() => {
+    document.addEventListener('keydown', cancelOnEscape);
+    return () => document.removeEventListener('keydown', cancelOnEscape);
+  }, []);
+
   return (
     <div
+      ref={box}
       role="group"
+      data-confirm
       aria-label={label}
-      className="grid gap-2 rounded-md bg-skeleton p-3 text-sm font-bold"
+      className="grid grid-cols-1 gap-2 scroll-mb-28 rounded-md bg-skeleton p-3 text-sm font-bold wrap-anywhere"
     >
       <p>{children}</p>
       <span className="flex flex-wrap gap-2">
