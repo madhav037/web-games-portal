@@ -538,6 +538,21 @@ describe('API client', () => {
     expect(requests[0]?.url).toBe('http://api.test/v1/admin/analytics/daily?days=30');
   });
 
+  it('reads the analytics Games through the admin client', async () => {
+    const requests: Request[] = [];
+    const games = { top: [], fewMinutes: [] };
+    const admin = createAdminApiClient({
+      baseUrl: 'http://api.test',
+      fetch: async (request) => {
+        requests.push(request);
+        return Response.json({ data: games, meta: { nextCursor: null } });
+      },
+    });
+
+    expect(await admin.getAdminAnalyticsGames(90)).toEqual(games);
+    expect(requests[0]?.url).toBe('http://api.test/v1/admin/analytics/games?days=90');
+  });
+
   it('sends the chat report decisions through the admin client and throws on a refusal', async () => {
     const requests: Request[] = [];
     const admin = createAdminApiClient({

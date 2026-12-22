@@ -1186,6 +1186,172 @@ describe('Admin API over HTTP', () => {
     });
   });
 
+  describe('analytics Games', () => {
+    const dayMs = 24 * 60 * 60 * 1000;
+    const prefix = 'analytics-game-';
+    const gamesOf = (cookie: string | undefined, days: string) =>
+      call('GET', `/v1/admin/analytics/games?days=${days}`, cookie);
+    interface AnalyticsGame {
+      slug: string;
+      title: string;
+      status: string;
+      plays: number;
+      minutes: number;
+      minutesPerPlay: number;
+    }
+    interface Games {
+      data: { top: AnalyticsGame[]; fewMinutes: AnalyticsGame[] };
+      meta: { nextCursor: string | null };
+    }
+    type Seed = Record<string, { status?: 'hidden' | 'broken'; days: [number, number, number][] }>;
+
+    async function seed(games: Seed): Promise<void> {
+      const feed = await prisma.feed.findUniqueOrThrow({ where: { name: PLAYGAMA } });
+      await prisma.gameStatsDaily.deleteMany();
+      await prisma.game.deleteMany({ where: { slug: { startsWith: prefix } } });
+      const now = clock.now().getTime();
+      for (const [name, { status, days }] of Object.entries(games)) {
+        const slug = `${prefix}${name}`;
+        const game = await prisma.game.create({
+          data: {
+            feedId: feed.id,
+            feedGameId: slug,
+            slug,
+            title: `Analytics ${name}`,
+            embedUrl: `https://playgama.com/export/game/${slug}`,
+            thumbnailUrl: `https://static.playgama.com/${slug}.png`,
+            publishedAt: new Date(Date.UTC(2026, 0, 1)),
+            ...(status ? { status, hiddenReason: status === 'hidden' ? 'manual' : null } : {}),
+          },
+        });
+        await prisma.gameStatsDaily.createMany({
+          data: days.map(([daysAgo, plays, minutes]) => ({
+            gameId: game.id,
+            date: new Date(new Date(now - daysAgo * dayMs).toISOString().slice(0, 10)),
+            plays,
+            minutes,
+          })),
+        });
+      }
+      const keys = await redis.keys('admin-analytics:games:*');
+      if (keys.length > 0) await redis.del(...keys);
+    }
+
+    async function read(cookie: string, days = '7'): Promise<Games> {
+      const response = await gamesOf(cookie, days);
+      expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toBe('private, no-store');
+      return (await response.json()) as Games;
+    }
+
+    const names = (list: AnalyticsGame[]) => list.map(({ slug }) => slug.slice(prefix.length));
+
+    afterAll(async () => {
+      await prisma.gameStatsDaily.deleteMany();
+      await prisma.game.deleteMany({ where: { slug: { startsWith: prefix } } });
+    });
+
+    it('answers non-admins with the guard', async () => {
+      const guest = await gamesOf(undefined, '7');
+      expect(guest.status).toBe(401);
+      expect(guest.headers.get('cache-control')).toMatch(/no-store/);
+      const { cookie: playerCookie } = await player();
+      expect((await gamesOf(playerCookie, '7')).status).toBe(404);
+      const { cookie: unverified } = await admin();
+      expect(await errorCode(await gamesOf(unverified, '7'))).toBe('SECOND_FACTOR_SETUP_REQUIRED');
+      const { cookie } = await enrolledAdmin();
+      expect(await errorCode(await gamesOf(cookie, '8'))).toBe('VALIDATION_FAILED');
+    });
+
+    it('ranks top Games by Plays in the range, any status, and lists active Few-minutes Games', async () => {
+      const { cookie } = await enrolledAdmin();
+      await seed({
+        popular: {
+          days: [
+            [0, 300, 900],
+            [6, 100, 300],
+            [7, 5000, 0],
+          ],
+        },
+        'few-ok': { days: [[1, 60, 29]] },
+        'few-edge': { days: [[1, 60, 30]] },
+        'few-49': { days: [[2, 49, 0]] },
+        'few-50': {
+          days: [
+            [2, 25, 0],
+            [3, 25, 0],
+          ],
+        },
+        hidden: { status: 'hidden', days: [[0, 200, 0]] },
+        broken: { status: 'broken', days: [[0, 150, 10]] },
+        old: { days: [[8, 9000, 0]] },
+      });
+
+      const week = await read(cookie);
+      expect(week.meta).toEqual({ nextCursor: null });
+      expect(names(week.data.top)).toEqual([
+        'popular',
+        'hidden',
+        'broken',
+        'few-edge',
+        'few-ok',
+        'few-50',
+        'few-49',
+      ]);
+      expect(week.data.top[0]).toEqual({
+        slug: `${prefix}popular`,
+        title: 'Analytics popular',
+        status: 'active',
+        plays: 400,
+        minutes: 1200,
+        minutesPerPlay: 3,
+      });
+      expect(week.data.top.find(({ slug }) => slug.endsWith('hidden'))?.status).toBe('hidden');
+      expect(week.data.top.find(({ slug }) => slug.endsWith('broken'))?.status).toBe('broken');
+      expect(names(week.data.fewMinutes)).toEqual(['few-ok', 'few-50']);
+      expect(week.data.fewMinutes[0]?.minutesPerPlay).toBeCloseTo(29 / 60, 2);
+
+      const month = await read(cookie, '30');
+      expect(names(month.data.top).slice(0, 2)).toEqual(['old', 'popular']);
+      expect(month.data.top[1]?.plays).toBe(5400);
+      expect(names(month.data.fewMinutes)).toEqual(['old', 'popular', 'few-ok', 'few-50']);
+    });
+
+    it('caps each list at 20 Games', async () => {
+      const { cookie } = await enrolledAdmin();
+      await seed(
+        Object.fromEntries(
+          Array.from({ length: 25 }, (_, index) => [
+            `many-${String(index).padStart(2, '0')}`,
+            { days: [[0, 100 + index, 0]] as [number, number, number][] },
+          ]),
+        ),
+      );
+      const { data } = await read(cookie);
+      expect(data.top).toHaveLength(20);
+      expect(data.fewMinutes).toHaveLength(20);
+      expect(names(data.top)[0]).toBe('many-24');
+      expect(names(data.fewMinutes).at(-1)).toBe('many-05');
+    });
+
+    it('serves a second call within 5 minutes from Redis', async () => {
+      const { cookie } = await enrolledAdmin();
+      await seed({ cached: { days: [[0, 80, 10]] } });
+      expect((await read(cookie)).data.top[0]?.plays).toBe(80);
+
+      await prisma.gameStatsDaily.updateMany({ data: { plays: 500 } });
+      expect((await read(cookie)).data.top[0]?.plays).toBe(80);
+      const [key] = await redis.keys('admin-analytics:games:7:*');
+      expect(key).toBe(`admin-analytics:games:7:${clock.now().toISOString().slice(0, 10)}`);
+      const ttl = await redis.ttl(key ?? '');
+      expect(ttl).toBeGreaterThan(0);
+      expect(ttl).toBeLessThanOrEqual(300);
+
+      await redis.del(key ?? '');
+      expect((await read(cookie)).data.top[0]?.plays).toBe(500);
+    });
+  });
+
   describe('the admin commands', () => {
     it('grants, resets and revokes the admin role without logging the email', async () => {
       const { cookie, email } = await player();

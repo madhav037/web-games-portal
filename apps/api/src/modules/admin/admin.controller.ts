@@ -40,6 +40,8 @@ import { CatalogService } from '../catalog/catalog.service.js';
 import {
   type AdminAnalyticsDailyDto,
   AdminAnalyticsDailyResponse,
+  type AdminAnalyticsGamesDto,
+  AdminAnalyticsGamesResponse,
   type AdminAnalyticsMeta,
   AnalyticsRangeQuery,
 } from './admin-analytics.dto.js';
@@ -509,5 +511,22 @@ export class AdminController {
   ): Promise<WithMeta<AdminAnalyticsDailyDto, AdminAnalyticsMeta>> {
     await this.access.admit(request, response, 'panel');
     return this.analytics.daily(days);
+  }
+
+  @Get('analytics/games')
+  @Header(...personal)
+  @ApiOkResponse({
+    description:
+      'The top Games and the Few-minutes Games of the last 7, 30 or 90 days, kept for 5 minutes',
+    type: AdminAnalyticsGamesResponse,
+  })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
+  async analyticsGames(
+    @Query() { days }: AnalyticsRangeQuery,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<WithMeta<AdminAnalyticsGamesDto, { nextCursor: null }>> {
+    await this.access.admit(request, response, 'panel');
+    return this.analytics.games(days);
   }
 }

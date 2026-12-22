@@ -1,6 +1,8 @@
 import { ApiProperty, ApiSchema } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
+import { GameStatus } from '@wgp/db';
 import { IsIn } from 'class-validator';
+import { PageMeta } from '../../common/api-schemas.js';
 
 export const analyticsRanges = [7, 30, 90] as const;
 export type AnalyticsRange = (typeof analyticsRanges)[number];
@@ -96,4 +98,50 @@ export class AdminAnalyticsDailyResponse {
 
   @ApiProperty()
   meta!: AdminAnalyticsMeta;
+}
+
+@ApiSchema({ name: 'AdminAnalyticsGame' })
+export class AdminAnalyticsGameDto {
+  @ApiProperty()
+  slug!: string;
+
+  @ApiProperty()
+  title!: string;
+
+  @ApiProperty({ enum: GameStatus, enumName: 'GameStatus' })
+  status!: GameStatus;
+
+  @ApiProperty({ type: 'integer', format: 'int64', description: 'Plays in the range' })
+  plays!: number;
+
+  @ApiProperty({ type: 'integer', format: 'int64', description: 'Minutes played in the range' })
+  minutes!: number;
+
+  @ApiProperty({ description: 'Minutes per Play in the range, to two decimals' })
+  minutesPerPlay!: number;
+}
+
+@ApiSchema({ name: 'AdminAnalyticsGames' })
+export class AdminAnalyticsGamesDto {
+  @ApiProperty({
+    type: [AdminAnalyticsGameDto],
+    description: 'At most 20 Games with the most Plays in the range, any status',
+  })
+  top!: AdminAnalyticsGameDto[];
+
+  @ApiProperty({
+    type: [AdminAnalyticsGameDto],
+    description:
+      'At most 20 active Games with at least 50 Plays and under 0.5 minutes per Play in the range, most Plays first',
+  })
+  fewMinutes!: AdminAnalyticsGameDto[];
+}
+
+@ApiSchema({ name: 'AdminAnalyticsGamesResponse' })
+export class AdminAnalyticsGamesResponse {
+  @ApiProperty()
+  data!: AdminAnalyticsGamesDto;
+
+  @ApiProperty()
+  meta!: PageMeta;
 }
