@@ -4,6 +4,7 @@ import { type APIRequestContext, expect, type Page, test } from '@playwright/tes
 import { adminAnalyticsMarker } from '../components/admin/analytics/admin-analytics-marker';
 import { codeFor, grantAdmin, signInAsAdmin } from './admin-steps';
 import { blockGameHosts } from './block-game-hosts';
+import { clearRedisKeys } from './clear-redis-keys';
 import { fakeGa4, settle } from './fake-ga4';
 import { runSql } from './run-sql';
 import { comparable, signedInCookie } from './same-html';
@@ -382,7 +383,9 @@ async function analyticsRange(page: Page, days: number, seeded: [number, string,
     'page',
   );
   await page.getByText('Show table').click();
-  const rows = page.getByRole('table').locator('tbody tr');
+  const rows = page
+    .getByRole('table', { name: 'Plays and minutes played per day' })
+    .locator('tbody tr');
   await expect(rows).toHaveCount(days);
   for (const [ago, plays, minutes] of seeded) {
     await expect(rows.filter({ hasText: new RegExp(`^${dayAgo(ago)}`) })).toHaveText(
@@ -442,6 +445,48 @@ test('an admin opens Analytics from the menu, sees the seeded Plays and minutes,
     [20, '2,000', '3,000'],
     [60, '40,000', '50,000'],
   ]);
+});
+
+test('an admin sees the top Games and the Games with Plays but few minutes, and opens one', async ({
+  page,
+  request,
+}) => {
+  runSql(`
+    INSERT INTO game_stats_daily (game_id, date, plays, minutes)
+    SELECT g.id, (now() AT TIME ZONE 'UTC')::date - 3, seeded.plays, seeded.minutes
+    FROM (VALUES ('golf-orbit', 9000000, 27000000), ('solitaire-the-collection', 8000000, 1000))
+      AS seeded (slug, plays, minutes)
+    JOIN games g ON g.slug = seeded.slug
+    ON CONFLICT (game_id, date) DO UPDATE SET plays = EXCLUDED.plays, minutes = EXCLUDED.minutes`);
+  try {
+    clearRedisKeys('admin-analytics:games:*');
+    await signInAsAdmin(page, request);
+    await page.goto('/admin/analytics');
+
+    const firstRow = (name: string) =>
+      page.getByRole('table', { name }).locator('tbody tr').first();
+    await expect(firstRow('Top Games')).toContainText(
+      /^Golf Orbit\s*Active\s*9,000,\d{3}\s*27,000,\d{3}\s*3\.00$/,
+    );
+    await expect(firstRow('Games with Plays but few minutes')).toContainText(
+      /^Solitaire The Collection\s*Active\s*8,000,\d{3}\s*1,\d{3}\s*0\.00$/,
+    );
+    await expect(
+      page
+        .getByRole('table', { name: 'Top Games' })
+        .getByRole('link', { name: 'Solitaire The Collection' }),
+    ).toBeVisible();
+
+    await firstRow('Games with Plays but few minutes').getByRole('link').click();
+    await expect(page).toHaveURL('/admin/games/solitaire-the-collection');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Solitaire The Collection');
+  } finally {
+    runSql(`
+      DELETE FROM game_stats_daily
+      WHERE date = (now() AT TIME ZONE 'UTC')::date - 3
+        AND game_id IN (SELECT id FROM games WHERE slug IN ('golf-orbit', 'solitaire-the-collection'))`);
+    clearRedisKeys('admin-analytics:games:*');
+  }
 });
 
 test('a Player who opens /admin/analytics sees the not-found page', async ({ page, request }) => {

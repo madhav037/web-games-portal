@@ -16,6 +16,7 @@ import { SegmentLinks } from '../../ui/segment-links';
 import { useAdminRefusal } from '../admin-shell';
 import { AdminSkeleton, Retry } from '../admin-states';
 import { adminAnalyticsMarker } from './admin-analytics-marker';
+import { AnalyticsGames } from './analytics-games';
 import { BarLegend } from './bar-legend';
 import { DayBars } from './day-bars';
 import { DayTable } from './day-table';
@@ -111,6 +112,7 @@ export function AdminAnalytics({ range }: { range: AnalyticsRange }) {
           </section>
         </div>
       )}
+      <AnalyticsGames range={range} />
     </main>
   );
 }

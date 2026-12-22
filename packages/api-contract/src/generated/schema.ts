@@ -964,6 +964,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/analytics/games": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminController_analyticsGames"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/rooms": {
         parameters: {
             query?: never;
@@ -2179,6 +2195,33 @@ export interface components {
         };
         AdminAnalyticsWaitingResponse: {
             data: components["schemas"]["AdminAnalyticsWaiting"];
+        };
+        AdminAnalyticsGame: {
+            slug: string;
+            title: string;
+            status: components["schemas"]["GameStatus"];
+            /**
+             * Format: int64
+             * @description Plays in the range
+             */
+            plays: number;
+            /**
+             * Format: int64
+             * @description Minutes played in the range
+             */
+            minutes: number;
+            /** @description Minutes per Play in the range, to two decimals */
+            minutesPerPlay: number;
+        };
+        AdminAnalyticsGames: {
+            /** @description At most 20 Games with the most Plays in the range, any status */
+            top: components["schemas"]["AdminAnalyticsGame"][];
+            /** @description At most 20 active Games with at least 50 Plays and under 0.5 minutes per Play in the range, most Plays first */
+            fewMinutes: components["schemas"]["AdminAnalyticsGame"][];
+        };
+        AdminAnalyticsGamesResponse: {
+            data: components["schemas"]["AdminAnalyticsGames"];
+            meta: components["schemas"]["PageMeta"];
         };
         CreateRoom: {
             gameSlug: string;
@@ -6102,6 +6145,83 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminAnalyticsWaitingResponse"];
+                };
+            };
+            /** @description NOT_SIGNED_IN */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SECOND_FACTOR_SETUP_REQUIRED, SECOND_FACTOR_REQUIRED, or FORBIDDEN_ORIGIN for a write from another site */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND for an Account that is not an admin */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ADMIN_NOT_CONFIGURED when the server has no ADMIN_TOTP_KEY */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AdminController_analyticsGames: {
+        parameters: {
+            query: {
+                /** @description Days up to today */
+                days: 7 | 30 | 90;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The top Games and the Few-minutes Games of the last 7, 30 or 90 days, kept for 5 minutes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAnalyticsGamesResponse"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description NOT_SIGNED_IN */

@@ -4449,6 +4449,102 @@
         ]
       }
     },
+    "/v1/admin/analytics/games": {
+      "get": {
+        "operationId": "AdminController_analyticsGames",
+        "parameters": [
+          {
+            "name": "days",
+            "required": true,
+            "in": "query",
+            "description": "Days up to today",
+            "schema": {
+              "type": "integer",
+              "enum": [
+                7,
+                30,
+                90
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The top Games and the Few-minutes Games of the last 7, 30 or 90 days, kept for 5 minutes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAnalyticsGamesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_SETUP_REQUIRED, SECOND_FACTOR_REQUIRED, or FORBIDDEN_ORIGIN for a write from another site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND for an Account that is not an admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ADMIN_NOT_CONFIGURED when the server has no ADMIN_TOTP_KEY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
     "/v1/rooms": {
       "post": {
         "operationId": "RoomsController_create",
@@ -9087,6 +9183,84 @@
         },
         "required": [
           "data"
+        ]
+      },
+      "AdminAnalyticsGame": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GameStatus"
+              }
+            ]
+          },
+          "plays": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Plays in the range"
+          },
+          "minutes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Minutes played in the range"
+          },
+          "minutesPerPlay": {
+            "type": "number",
+            "description": "Minutes per Play in the range, to two decimals"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "status",
+          "plays",
+          "minutes",
+          "minutesPerPlay"
+        ]
+      },
+      "AdminAnalyticsGames": {
+        "type": "object",
+        "properties": {
+          "top": {
+            "description": "At most 20 Games with the most Plays in the range, any status",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminAnalyticsGame"
+            }
+          },
+          "fewMinutes": {
+            "description": "At most 20 active Games with at least 50 Plays and under 0.5 minutes per Play in the range, most Plays first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminAnalyticsGame"
+            }
+          }
+        },
+        "required": [
+          "top",
+          "fewMinutes"
+        ]
+      },
+      "AdminAnalyticsGamesResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AdminAnalyticsGames"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ]
       },
       "CreateRoom": {
