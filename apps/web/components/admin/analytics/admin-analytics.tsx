@@ -31,6 +31,13 @@ const accountMetrics: { metric: AnalyticsMetric; label: string }[] = [
   { metric: 'dislikes', label: 'Dislikes' },
 ];
 
+const roomMetrics: { metric: AnalyticsMetric; label: string }[] = [
+  { metric: 'roomsCreated', label: 'Rooms created' },
+  { metric: 'messagesSent', label: 'Messages sent' },
+  { metric: 'voiceJoins', label: 'Voice joins' },
+  { metric: 'voiceMinutes', label: 'Voice minutes' },
+];
+
 type Daily = AdminAnalyticsDay[] | 'loading' | 'failed';
 
 export function AdminAnalytics({ range }: { range: AnalyticsRange }) {
@@ -84,7 +91,7 @@ export function AdminAnalytics({ range }: { range: AnalyticsRange }) {
         <div className="grid gap-4">
           <section aria-label="Totals for the range">
             <dl className="grid grid-cols-2 gap-2 md:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]">
-              {[...playMetrics, ...accountMetrics].map(({ metric, label }) => (
+              {[...playMetrics, ...accountMetrics, ...roomMetrics].map(({ metric, label }) => (
                 <RangeTotal key={metric} days={daily} metric={metric} label={label} />
               ))}
             </dl>
@@ -109,6 +116,13 @@ export function AdminAnalytics({ range }: { range: AnalyticsRange }) {
             caption="New Accounts, Likes and Dislikes per day, newest first (UTC)"
             days={daily}
             metrics={accountMetrics}
+          />
+          <DayMetricsCard
+            id="rooms-heading"
+            title="Rooms, messages and Voice"
+            caption="Rooms created, messages sent and Voice use per day, newest first (UTC)"
+            days={daily}
+            metrics={roomMetrics}
           />
         </div>
       )}

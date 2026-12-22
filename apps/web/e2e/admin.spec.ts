@@ -526,6 +526,40 @@ test('an admin sees the seeded new Accounts, Likes and Dislikes in their charts,
   }
 });
 
+test('an admin sees the seeded rooms created, messages sent and Voice use in their charts and table', async ({
+  page,
+  request,
+}) => {
+  runSql(`
+    INSERT INTO site_stats_daily (date, rooms_created, messages_sent, voice_joins, voice_minutes)
+    VALUES ((now() AT TIME ZONE 'UTC')::date - 4, 12, 3456, 7, 89)
+    ON CONFLICT (date) DO UPDATE SET rooms_created = EXCLUDED.rooms_created,
+      messages_sent = EXCLUDED.messages_sent, voice_joins = EXCLUDED.voice_joins,
+      voice_minutes = EXCLUDED.voice_minutes`);
+  await signInAsAdmin(page, request);
+
+  await page.goto('/admin/analytics');
+
+  const rooms = page.getByRole('region', { name: 'Rooms, messages and Voice' });
+  for (const label of ['Rooms created', 'Messages sent', 'Voice joins', 'Voice minutes']) {
+    await expect(rooms.getByRole('figure').filter({ hasText: label })).toBeVisible();
+  }
+  await rooms.getByText('Show table').click();
+  const rows = rooms.getByRole('table').locator('tbody tr');
+  await expect(rows.filter({ hasText: new RegExp(`^${dayAgo(4)}`) })).toHaveText(
+    /12\s*3,456\s*7\s*89$/,
+  );
+  const voiceMinutes = (await rows.locator('td:nth-of-type(4)').allTextContents())
+    .reduce((sum, text) => sum + (Number(text.replace(/,/g, '')) || 0), 0)
+    .toLocaleString('en-US');
+  await expect(
+    page
+      .getByRole('region', { name: 'Totals for the range' })
+      .locator('div', { has: page.getByRole('term').getByText('Voice minutes') }),
+  ).toContainText(voiceMinutes);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
 test('a Player who opens /admin/analytics sees the not-found page', async ({ page, request }) => {
   await page.goto('/');
   await signInFromHeader(page, request, uniqueEmail('player'));

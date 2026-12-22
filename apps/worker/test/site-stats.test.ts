@@ -5,6 +5,7 @@ import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redi
 import { applyMigrations, createPrismaClient, type PrismaClient } from '@wgp/db';
 import { BullMqJobQueue } from '@wgp/jobs';
 import { Job, Queue, QueueEvents } from 'bullmq';
+import { Redis } from 'ioredis';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadEnv } from '../src/common/env.js';
 import { PLAYGAMA, playgamaAdapter } from '../src/feed-sync/playgama-source.js';
@@ -161,6 +162,27 @@ describe('the site-stats-rollup job and the site stats backfill', () => {
       ]);
     });
 
+    it('copies the Voice counters from Redis when run from the queue', async () => {
+      const today = day(0, new Date());
+      const counters = new Redis(redis.getConnectionUrl());
+      try {
+        await counters.set(`stats:voice-joins:${today}`, 4);
+        await counters.set(`stats:voice-seconds:${today}`, 150);
+      } finally {
+        counters.disconnect();
+      }
+
+      const jobId = await jobQueue.add('site-stats-rollup', { version: 1 });
+      await (await Job.fromId(queue, jobId))?.waitUntilFinished(events, 10_000);
+
+      expect(
+        await prisma.siteStatsDaily.findUniqueOrThrow({
+          where: { date: new Date(today) },
+          select: { voiceJoins: true, voiceMinutes: true },
+        }),
+      ).toEqual({ voiceJoins: 4n, voiceMinutes: 2n });
+    });
+
     it('is scheduled every 5 minutes and queued by hand with pnpm site-stats-rollup', async () => {
       expect(await queue.getJobSchedulers()).toEqual([
         expect.objectContaining({ key: 'site-stats-rollup', pattern: '*/5 * * * *' }),
@@ -175,6 +197,8 @@ describe('the site-stats-rollup job and the site stats backfill', () => {
       );
 
       expect(messages).toEqual([expect.stringMatching(/^Queued site-stats-rollup job \S+$/)]);
+      const queuedId = messages[0]?.split(' ').at(-1) ?? '';
+      await (await Job.fromId(queue, queuedId))?.waitUntilFinished(events, 10_000);
     });
 
     it('lands in the dead-letter queue after its retries and shows in wgp_queue_dead_letter_jobs', async () => {
