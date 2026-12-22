@@ -146,6 +146,14 @@ _Avoid_: Top, most played, hot
 The home page row of Games whose Plays over the last 2 days rose most against their daily average of the 14 days before, each with at least 20 Plays in the 2 days. It stays off the page until enough Games qualify.
 _Avoid_: Hot, rising, viral, popular (that is the 7-day minutes row)
 
+**Swipe feed Play**:
+A Play that started on a card of the Swipe feed. It counts in every total like any other Play and is also counted on its own, so the Analytics page can compare the feed with the rest of the site.
+_Avoid_: Swipe, feed view
+
+**Few-minutes Game**:
+An active Game that got at least 50 Plays in the chosen range but under half a minute played per Play: Players open it and leave at once, so it is probably broken even if nobody reported it. Listed on the Analytics page.
+_Avoid_: Bad game, low-engagement game, flop
+
 ### Consent and measurement
 
 **Consent banner**:
@@ -232,6 +240,14 @@ _Avoid_: Chat ban, mute, suspension (in UI copy say "chat is paused")
 Talking out loud with other Members of a Friend room, beside the text chat. Each Member turns it on for themselves by tapping Join voice; the microphone is never on by default. Up to 4 Members can be in Voice at once. Audio goes between the Members' browsers, through a TURN relay when they cannot reach each other directly, and is never recorded or stored.
 _Avoid_: Call, voice channel, voice chat room, VC
 
+**Voice join**:
+One Member taking a seat in Voice. Joining again while still seated is not another Voice join. Counted per day without saying who or in which room.
+_Avoid_: Call, voice session, voice user
+
+**Voice minutes**:
+The minutes Members spent seated in Voice on a day, added up across all rooms; four Members talking for ten minutes are forty Voice minutes. Never linked to a Member or a room.
+_Avoid_: Call time, talk time
+
 **Mic off**:
 Turning your own microphone off while staying in Voice: you still hear the others, and they see that your mic is off. Tapping it again turns the microphone back on.
 _Avoid_: Mute (that hides and silences another Member for you), deafen
@@ -263,6 +279,14 @@ _Avoid_: Moderator, editor, staff, superuser
 **Action log**:
 The record of every change an Admin made: which Admin, what they did, to which Game or Account, and when. It holds no text, email or before-and-after copy.
 _Avoid_: Audit trail, history (that is a Player's Recently played)
+
+**Analytics page**:
+The admin panel page that shows the site's own numbers from our own data for the last 7, 30 or 90 days: Plays and minutes played per day, top Games, Few-minutes Games, new Accounts, Ratings, rooms, messages, Voice, Swipe feed Plays and the reports waiting. It shows only totals per day or per Game, never a person, and it counts no unique visitors: those, with traffic sources and countries, stay in Google Analytics.
+_Avoid_: Dashboard, stats page, reports (those are Players' Reports), metrics
+
+**Site rollup**:
+The one row per day of site-wide totals behind the Analytics page, recomputed every few minutes for today and yesterday and then left alone, so a day's numbers outlive the rooms and messages that are deleted after 30 days. A number that was not yet measured on a day is shown as "not measured", never as zero.
+_Avoid_: Daily stats (that is the per-Game table behind Popular and Trending), snapshot, aggregate
 
 **Quality gate**:
 Every check a branch must pass before it merges into `main`: lint, typecheck, unit and integration tests, the end-to-end steps in their CI order, Lighthouse, the first-load JavaScript limit, the Docker builds, Semgrep and Squawk. A check that passes only on a re-run has failed.
