@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Admin analytics variants</title><link rel="stylesheet" href="analytics.css">
+<style>
+main{max-width:1500px;margin:0 auto;padding:24px 16px}
+h2{font-size:var(--text-display-lg);margin:24px 0 8px} h3{font-size:var(--text-display-sm);margin:20px 0 8px} h3 a{font:800 .875rem var(--font-sans);color:var(--color-ink)}
+.pick{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px}
+.pick a{padding:10px 14px;border-radius:999px;border:var(--line) solid var(--color-ink);color:var(--color-ink);text-decoration:none;font:800 .875rem/1 var(--font-sans)}
+.pick a[aria-current='true']{background:var(--color-bar);color:var(--color-white);border-color:var(--color-bar)}
+.pair{display:flex;gap:24px;align-items:flex-start;overflow-x:auto}
+iframe{border:var(--line) solid var(--color-ink);border-radius:var(--radius-md);background:var(--color-ground)}
+.phone{width:390px;height:844px;flex:none}
+.desk{width:768px;height:480px;flex:none;overflow:hidden;border-radius:var(--radius-md)}
+.desk iframe{width:1440px;height:900px;transform:scale(.5333);transform-origin:0 0}
+</style></head><body><main>
+<h1 class="display" style="font-size:var(--text-display-xl)">Admin analytics: design variants</h1>
+<p class="soft" style="margin-top:8px">Ticket #251, spec 28 (#250). Pick a range and a state; every variant shows at 390 px and at 1440 px (scaled down). Open one on its own to resize it. README.md has the provisional pick.</p>
+<p class="pick" id="ranges"></p>
+<p class="pick" id="states"></p>
+<div id="variants"></div>
+</main>
+<script>
+const params = new URLSearchParams(location.search);
+const days = params.get('days') || '7';
+const state = params.get('state') || 'default';
+const link = (d, s) => `?days=${d}&state=${s}`;
+document.getElementById('ranges').innerHTML = ['7', '30', '90'].map((d) => `<a href="${link(d, state)}" aria-current="${d === days}">${d} days</a>`).join('');
+document.getElementById('states').innerHTML = ['default', 'ga4-off', 'tables', 'loading', 'partial', 'error', 'error-daily', 'empty'].map((s) => `<a href="${link(days, s)}" aria-current="${s === state}">${s}</a>`).join('');
+document.getElementById('variants').innerHTML = [['a', 'A · Report'], ['b', 'B · Tiles'], ['c', 'C · Day table']].map(([v, name]) => {
+  const src = `analytics-${v}.html?days=${days}#${state}`;
+  return `<article><h3>${name} <a href="${src}">open</a></h3><div class="pair"><iframe title="${name}, phone" src="${src}" class="phone"></iframe><div class="desk"><iframe title="${name}, desktop" src="${src}"></iframe></div></div></article>`;
+}).join('');
+</script>
+</body></html>
