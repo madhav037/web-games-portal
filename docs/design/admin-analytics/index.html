@@ -22,11 +22,13 @@ iframe{border:var(--line) solid var(--color-ink);border-radius:var(--radius-md);
 </main>
 <script>
 const params = new URLSearchParams(location.search);
-const days = params.get('days') || '7';
-const state = params.get('state') || 'default';
+const DAYS = ['7', '30', '90'];
+const STATES = ['default', 'ga4-off', 'tables', 'loading', 'partial', 'error', 'error-daily', 'empty'];
+const days = DAYS.includes(params.get('days')) ? params.get('days') : '7';
+const state = STATES.includes(params.get('state')) ? params.get('state') : 'default';
 const link = (d, s) => `?days=${d}&state=${s}`;
-document.getElementById('ranges').innerHTML = ['7', '30', '90'].map((d) => `<a href="${link(d, state)}" aria-current="${d === days}">${d} days</a>`).join('');
-document.getElementById('states').innerHTML = ['default', 'ga4-off', 'tables', 'loading', 'partial', 'error', 'error-daily', 'empty'].map((s) => `<a href="${link(days, s)}" aria-current="${s === state}">${s}</a>`).join('');
+document.getElementById('ranges').innerHTML = DAYS.map((d) => `<a href="${link(d, state)}" aria-current="${d === days}">${d} days</a>`).join('');
+document.getElementById('states').innerHTML = STATES.map((s) => `<a href="${link(days, s)}" aria-current="${s === state}">${s}</a>`).join('');
 document.getElementById('variants').innerHTML = [['a', 'A · Report'], ['b', 'B · Tiles'], ['c', 'C · Day table']].map(([v, name]) => {
   const src = `analytics-${v}.html?days=${days}#${state}`;
   return `<article><h3>${name} <a href="${src}">open</a></h3><div class="pair"><iframe title="${name}, phone" src="${src}" class="phone"></iframe><div class="desk"><iframe title="${name}, desktop" src="${src}"></iframe></div></div></article>`;
