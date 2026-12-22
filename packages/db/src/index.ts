@@ -39,6 +39,7 @@ export type {
   Game,
   GameOrientation,
   ReportReason,
+  SiteStatsDaily,
 } from './generated/client.js';
 
 export function createPrismaClient(databaseUrl: string): PrismaClient {

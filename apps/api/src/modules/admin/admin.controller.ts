@@ -27,6 +27,7 @@ import {
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { ErrorResponse } from '../../common/api-schemas.js';
 import type { Page } from '../../common/page.js';
+import type { WithMeta } from '../../common/with-meta.js';
 import {
   type AdminGameDetailDto,
   type AdminGameDto,
@@ -36,6 +37,13 @@ import {
   ListAdminGamesQuery,
 } from '../catalog/admin-game.dto.js';
 import { CatalogService } from '../catalog/catalog.service.js';
+import {
+  type AdminAnalyticsDailyDto,
+  AdminAnalyticsDailyResponse,
+  type AdminAnalyticsMeta,
+  AnalyticsRangeQuery,
+} from './admin-analytics.dto.js';
+import { AdminAnalyticsService } from './admin-analytics.service.js';
 import { AdminAccess } from './admin-access.service.js';
 import { AdminGamesService } from './admin-games.service.js';
 import {
@@ -95,6 +103,7 @@ export class AdminController {
     private readonly games: AdminGamesService,
     private readonly catalog: CatalogService,
     private readonly reports: AdminReportsService,
+    private readonly analytics: AdminAnalyticsService,
   ) {}
 
   @Get('me')
@@ -483,5 +492,22 @@ export class AdminController {
   ): Promise<AdminGameDetailDto> {
     const { userId } = await this.access.admit(request, response, 'panel');
     return this.games.setSwipeFeed(userId, slug, false);
+  }
+
+  @Get('analytics/daily')
+  @Header(...personal)
+  @ApiOkResponse({
+    description:
+      'The site numbers per UTC day for the last 7, 30 or 90 days including today, oldest first',
+    type: AdminAnalyticsDailyResponse,
+  })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
+  async analyticsDaily(
+    @Query() { days }: AnalyticsRangeQuery,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<WithMeta<AdminAnalyticsDailyDto, AdminAnalyticsMeta>> {
+    await this.access.admit(request, response, 'panel');
+    return this.analytics.daily(days);
   }
 }

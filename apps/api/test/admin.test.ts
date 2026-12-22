@@ -1069,6 +1069,123 @@ describe('Admin API over HTTP', () => {
     });
   });
 
+  describe('analytics per day', () => {
+    const dayMs = 24 * 60 * 60 * 1000;
+    const daysBefore = (date: Date, days: number) =>
+      new Date(date.getTime() - days * dayMs).toISOString().slice(0, 10);
+    const daily = (cookie: string | undefined, days: string) =>
+      call('GET', `/v1/admin/analytics/daily?days=${days}`, cookie);
+    interface AnalyticsDay {
+      date: string;
+      plays: number | null;
+      minutes: number | null;
+    }
+    interface Daily {
+      data: { days: AnalyticsDay[] };
+      meta: { today: string };
+    }
+    const metrics = [
+      'plays',
+      'minutes',
+      'swipePlays',
+      'swipeMinutes',
+      'newAccounts',
+      'likes',
+      'dislikes',
+      'roomsCreated',
+      'messagesSent',
+      'voiceJoins',
+      'voiceMinutes',
+    ];
+
+    it('answers non-admins with the guard', async () => {
+      const guest = await daily(undefined, '7');
+      expect(guest.status).toBe(401);
+      expect(await errorCode(guest)).toBe('NOT_SIGNED_IN');
+      expect(guest.headers.get('cache-control')).toMatch(/no-store/);
+
+      const { cookie: playerCookie } = await player();
+      const listed = await daily(playerCookie, '7');
+      expect(listed.status).toBe(404);
+      expect(await errorCode(listed)).toBe('NOT_FOUND');
+
+      const { cookie: unverified } = await admin();
+      expect(await errorCode(await daily(unverified, '7'))).toBe('SECOND_FACTOR_SETUP_REQUIRED');
+
+      const { email } = await enrolledAdmin();
+      const newSession = await signInByEmail(call, resend, email);
+      const refused = await daily(newSession, '7');
+      expect(refused.status).toBe(403);
+      expect(await errorCode(refused)).toBe('SECOND_FACTOR_REQUIRED');
+    });
+
+    it('answers one entry per UTC day up to today, oldest first, with null for days not measured', async () => {
+      const { cookie } = await enrolledAdmin();
+      const now = clock.now();
+      const today = daysBefore(now, 0);
+      await prisma.siteStatsDaily.deleteMany();
+      await prisma.siteStatsDaily.createMany({
+        data: [
+          { date: new Date(today), plays: 12, minutes: 30 },
+          { date: new Date(daysBefore(now, 2)), plays: 0, minutes: 0, newAccounts: 4 },
+          { date: new Date(daysBefore(now, 7)), plays: 99, minutes: 99 },
+          { date: new Date(daysBefore(now, 20)), plays: 5, minutes: null },
+          { date: new Date(daysBefore(now, 40)), plays: 7, minutes: 8 },
+        ],
+      });
+
+      const response = await daily(cookie, '7');
+      expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toBe('private, no-store');
+      const body = (await response.json()) as Daily;
+      expect(body.meta).toEqual({ today });
+      expect(body.data.days.map(({ date }) => date)).toEqual(
+        [6, 5, 4, 3, 2, 1, 0].map((days) => daysBefore(now, days)),
+      );
+      expect(Object.keys(body.data.days[0] ?? {}).sort()).toEqual(['date', ...metrics].sort());
+      expect(body.data.days[4]).toEqual({
+        date: daysBefore(now, 2),
+        ...Object.fromEntries(metrics.map((metric) => [metric, null])),
+        plays: 0,
+        minutes: 0,
+        newAccounts: 4,
+      });
+      expect(body.data.days.map(({ plays, minutes }) => [plays, minutes])).toEqual([
+        [null, null],
+        [null, null],
+        [null, null],
+        [null, null],
+        [0, 0],
+        [null, null],
+        [12, 30],
+      ]);
+
+      const month = ((await (await daily(cookie, '30')).json()) as Daily).data.days;
+      expect(month).toHaveLength(30);
+      expect(month[0]?.date).toBe(daysBefore(now, 29));
+      expect(month.filter(({ plays }) => plays !== null).map(({ plays }) => plays)).toEqual([
+        5, 99, 0, 12,
+      ]);
+      expect(month.find(({ date }) => date === daysBefore(now, 20))?.minutes).toBeNull();
+
+      const quarter = ((await (await daily(cookie, '90')).json()) as Daily).data.days;
+      expect(quarter).toHaveLength(90);
+      expect(quarter.at(-1)?.date).toBe(today);
+      expect(quarter.filter(({ plays }) => plays !== null)).toHaveLength(5);
+    });
+
+    it('answers VALIDATION_FAILED to a range other than 7, 30 or 90 days', async () => {
+      const { cookie } = await enrolledAdmin();
+      for (const days of ['8', '0', 'week', '']) {
+        const response = await daily(cookie, days);
+        expect(response.status).toBe(400);
+        expect(await errorCode(response)).toBe('VALIDATION_FAILED');
+      }
+      const missing = await call('GET', '/v1/admin/analytics/daily', cookie);
+      expect(missing.status).toBe(400);
+    });
+  });
+
   describe('the admin commands', () => {
     it('grants, resets and revokes the admin role without logging the email', async () => {
       const { cookie, email } = await player();

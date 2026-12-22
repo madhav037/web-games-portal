@@ -514,6 +514,25 @@ model GameStatsDaily {
   @@map("game_stats_daily")
 }
 
+model SiteStatsDaily {
+  date         DateTime @id @db.Date
+  plays        BigInt?
+  minutes      BigInt?
+  swipePlays   BigInt?  @map("swipe_plays")
+  swipeMinutes BigInt?  @map("swipe_minutes")
+  newAccounts  BigInt?  @map("new_accounts")
+  likes        BigInt?
+  dislikes     BigInt?
+  roomsCreated BigInt?  @map("rooms_created")
+  messagesSent BigInt?  @map("messages_sent")
+  voiceJoins   BigInt?  @map("voice_joins")
+  voiceMinutes BigInt?  @map("voice_minutes")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("site_stats_daily")
+}
+
 model HealthCheckRun {
   id          String               @id @default(dbgenerated("uuidv7()")) @db.Uuid
   feedId      String               @map("feed_id") @db.Uuid

@@ -86,6 +86,9 @@ export function AdminShell({
             <Button variant="text" href="/admin/games">
               Games
             </Button>
+            <Button variant="text" href="/admin/analytics">
+              Analytics
+            </Button>
           </nav>
         ) : null}
         <div className="ml-auto">

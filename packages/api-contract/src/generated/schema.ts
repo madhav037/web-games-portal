@@ -932,6 +932,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/analytics/daily": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminController_analyticsDaily"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/rooms": {
         parameters: {
             query?: never;
@@ -2051,6 +2067,83 @@ export interface components {
             description: string | null;
             /** @description Our plain-text how-to-play; null or empty goes back to the Feed's */
             howToPlay: string | null;
+        };
+        AdminAnalyticsDay: {
+            /**
+             * Format: date
+             * @description The UTC day
+             */
+            date: string;
+            /**
+             * Format: int64
+             * @description Plays; null when not measured that day
+             */
+            plays: number | null;
+            /**
+             * Format: int64
+             * @description Minutes played; null when not measured that day
+             */
+            minutes: number | null;
+            /**
+             * Format: int64
+             * @description Plays from the Swipe feed; null when not measured that day
+             */
+            swipePlays: number | null;
+            /**
+             * Format: int64
+             * @description Minutes played in the Swipe feed; null when not measured that day
+             */
+            swipeMinutes: number | null;
+            /**
+             * Format: int64
+             * @description Accounts created; null when not measured that day
+             */
+            newAccounts: number | null;
+            /**
+             * Format: int64
+             * @description Likes given; null when not measured that day
+             */
+            likes: number | null;
+            /**
+             * Format: int64
+             * @description Dislikes given; null when not measured that day
+             */
+            dislikes: number | null;
+            /**
+             * Format: int64
+             * @description Rooms created; null when not measured that day
+             */
+            roomsCreated: number | null;
+            /**
+             * Format: int64
+             * @description Chat messages sent, hidden ones included; null when not measured that day
+             */
+            messagesSent: number | null;
+            /**
+             * Format: int64
+             * @description Voice joins; null when not measured that day
+             */
+            voiceJoins: number | null;
+            /**
+             * Format: int64
+             * @description Voice minutes; null when not measured that day
+             */
+            voiceMinutes: number | null;
+        };
+        AdminAnalyticsDaily: {
+            /** @description One entry per UTC day of the range, oldest first, today last and so far */
+            days: components["schemas"]["AdminAnalyticsDay"][];
+        };
+        AdminAnalyticsMeta: {
+            /**
+             * Format: date
+             * @description Today in UTC; its numbers count so far
+             */
+            today: string;
+        };
+        AdminAnalyticsDailyResponse: {
+            data: components["schemas"]["AdminAnalyticsDaily"];
+            meta: components["schemas"]["AdminAnalyticsMeta"];
         };
         CreateRoom: {
             gameSlug: string;
@@ -5831,6 +5924,83 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminGameResponse"];
+                };
+            };
+            /** @description NOT_SIGNED_IN */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SECOND_FACTOR_SETUP_REQUIRED, SECOND_FACTOR_REQUIRED, or FORBIDDEN_ORIGIN for a write from another site */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND for an Account that is not an admin */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ADMIN_NOT_CONFIGURED when the server has no ADMIN_TOTP_KEY */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AdminController_analyticsDaily: {
+        parameters: {
+            query: {
+                /** @description Days up to today */
+                days: 7 | 30 | 90;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The site numbers per UTC day for the last 7, 30 or 90 days including today, oldest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAnalyticsDailyResponse"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description NOT_SIGNED_IN */

@@ -28,6 +28,10 @@ export interface StatsRollupPayloadV1 {
   version: 1;
 }
 
+export interface SiteStatsRollupPayloadV1 {
+  version: 1;
+}
+
 export interface HealthCheckPayloadV1 {
   version: 1;
   feedName: string;
@@ -55,6 +59,7 @@ export interface JobPayloads {
   'cache-purge': CachePurgePayloadV1;
   'play-events': PlayEventsPayloadV1;
   'stats-rollup': StatsRollupPayloadV1;
+  'site-stats-rollup': SiteStatsRollupPayloadV1;
   'play-events-retention': PlayEventsRetentionPayloadV1;
   'chat-retention': ChatRetentionPayloadV1;
   'health-check': HealthCheckPayloadV1;
@@ -69,6 +74,7 @@ export const jobNames = Object.keys({
   'cache-purge': true,
   'play-events': true,
   'stats-rollup': true,
+  'site-stats-rollup': true,
   'play-events-retention': true,
   'chat-retention': true,
   'health-check': true,
