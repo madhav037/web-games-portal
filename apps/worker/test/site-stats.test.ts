@@ -239,12 +239,8 @@ describe('the site-stats-rollup job and the site stats backfill', () => {
       const deadLetters = new Queue('site-stats-rollup-dlq', {
         connection: { url: redis.getConnectionUrl() },
       });
-      await prisma.$executeRawUnsafe(
-        `CREATE FUNCTION refuse_write() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'writes refused'; END $$`,
-      );
-      await prisma.$executeRawUnsafe(
-        `CREATE TRIGGER refuse_write BEFORE INSERT ON site_stats_daily FOR EACH ROW EXECUTE FUNCTION refuse_write()`,
-      );
+      await prisma.$executeRaw`CREATE FUNCTION refuse_write() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'writes refused'; END $$`;
+      await prisma.$executeRaw`CREATE TRIGGER refuse_write BEFORE INSERT ON site_stats_daily FOR EACH ROW EXECUTE FUNCTION refuse_write()`;
       try {
         await jobQueue.add('site-stats-rollup', { version: 1 });
         await vi.waitFor(async () => expect(await deadLetters.getWaitingCount()).toBe(1), {
@@ -256,8 +252,8 @@ describe('the site-stats-rollup job and the site stats backfill', () => {
         const body = await (await fetch(metricsUrl)).text();
         expect(body).toContain('wgp_queue_dead_letter_jobs{queue="site-stats-rollup"} 1');
       } finally {
-        await prisma.$executeRawUnsafe('DROP TRIGGER refuse_write ON site_stats_daily');
-        await prisma.$executeRawUnsafe('DROP FUNCTION refuse_write');
+        await prisma.$executeRaw`DROP TRIGGER refuse_write ON site_stats_daily`;
+        await prisma.$executeRaw`DROP FUNCTION refuse_write`;
         await deadLetters.drain();
         await deadLetters.close();
       }
