@@ -11,7 +11,7 @@
       <h1>Play-events pipeline: from a Game on screen to daily stats</h1>
       <p class="meta">
         UML sequence and ER diagrams · updated 2026-12-22 · source: spec #82 (tickets #84, #85,
-        #88), <code>docs/technical-design.md</code> §7.2, §7.6, §10 and §12, ADR 0017, ADR 0016
+        #88), spec #250, <code>docs/technical-design.md</code> §7.2, §7.6, §10 and §12, ADR 0017, ADR 0016, ADR 0036
       </p>
 
       <p>
@@ -124,7 +124,8 @@
             <code>play_start</code>, then a <code>play_time</code> every 60 seconds while the Game is
             on screen, and the rest of the visible time when the tab is hidden or the page closes.
             Each event holds only the Game's slug, a random view id kept in memory, a sequence
-            number and the visible milliseconds. It uses <code>sendBeacon</code> (or
+            number and the visible milliseconds; an event from the Swipe feed also carries
+            <code>source: 'swipe'</code> (ADR 0036 §3), and the API refuses any other value with 400. It uses <code>sendBeacon</code> (or
             <code>fetch</code> with <code>keepalive</code>) and drops a failed send: nothing is
             retried or stored on the device.
           </li>
@@ -153,8 +154,8 @@
           </li>
           <li>
             <b>The worker inserts the events in one statement.</b> It resolves slugs to Games in one
-            query, drops unknown slugs, sets <code>ts</code> to the API's <code>receivedAt</code> and
-            skips rows whose <code>(view_id, seq)</code> already exists, so a retried job counts
+            query, drops unknown slugs, sets <code>ts</code> to the API's <code>receivedAt</code>, keeps
+            each event's <code>source</code> (<code>NULL</code> when none was sent) and skips rows whose <code>(view_id, seq)</code> already exists, so a retried job counts
             nothing twice.
           </li>
           <li>
@@ -251,6 +252,12 @@
           <code>game_stats_daily</code> is only written by the worker's rollup and never deleted.
           It holds <code>plays</code> and <code>minutes</code>, and the Swipe feed's share of each: no unique players (there is no
           device id), and Rating totals come from <code>ratings</code>.
+        </li>
+        <li>
+          The admin Analytics page never reads these tables on a page view: every 5 minutes
+          <code>site-stats-rollup</code> sums <code>game_stats_daily</code> into one row per day of
+          <code>site_stats_daily</code>, and its Top Games read a 5-minute copy of a
+          <code>game_stats_daily</code> range (<code>docs/diagrams/admin-analytics.html</code>).
         </li>
         <li>
           Counts are <code>BIGINT</code> columns, because Squawk's
