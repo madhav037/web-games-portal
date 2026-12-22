@@ -147,6 +147,7 @@ export class AuthController {
   ): Promise<void> {
     const { userId } = await signedInAccount(this.sessions, request, response);
     await this.sessions.endAll(userId);
+    await this.users.endConnections(userId);
     clearCookie(response, sessionCookie);
   }
 

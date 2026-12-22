@@ -154,11 +154,22 @@ export function RoomPanel({ code, gameSlug }: { code: string; gameSlug: string }
   );
 
   useEffect(() => {
-    if (!signedIn) return setView({ name: 'guest' });
     const controller = new AbortController();
-    void enter(controller.signal);
+    if (signedIn) {
+      void enter(controller.signal);
+    } else {
+      setView({ name: 'guest' });
+      roomsApi(controller.signal)
+        .getRoom(code)
+        .then(
+          ({ status }) => {
+            if (status === 'closed') setView({ name: 'notice', notice: notices.ROOM_CLOSED });
+          },
+          () => undefined,
+        );
+    }
     return () => controller.abort();
-  }, [signedIn, enter]);
+  }, [signedIn, enter, code]);
 
   const refreshMembers = useCallback(async () => {
     try {
@@ -170,8 +181,10 @@ export function RoomPanel({ code, gameSlug }: { code: string; gameSlug: string }
         const note = membersNote(shown.room.members, settled.room.members) ?? shown.note;
         return { ...settled, note };
       });
-    } catch {
-      return;
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'NOT_SIGNED_IN') {
+        forgetSignedIn(deviceStorage());
+      }
     }
   }, [code]);
 

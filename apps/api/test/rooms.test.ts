@@ -236,7 +236,9 @@ describe('Friend rooms over HTTP', () => {
 
       expect(response.status).toBe(200);
       expect(response.headers.get('cache-control')).toMatch(/^public/);
-      expect(await response.json()).toEqual({ data: { code, gameSlug: 'golf-orbit' } });
+      expect(await response.json()).toEqual({
+        data: { code, gameSlug: 'golf-orbit', status: 'open' },
+      });
     }
     for (const unknown of ['abcdefgh', 'short', 'o0l1io0l']) {
       const response = await call('GET', `/v1/rooms/${unknown}`);
@@ -334,6 +336,25 @@ describe('Friend rooms over HTTP', () => {
       expect(await response.json()).toMatchObject({ error: { code: 'VALIDATION_FAILED' } });
     }
     expect((await view(cookie, code)).chatName).toBe('Leo_the-2nd');
+  });
+
+  it('tells the rooms a member is in, and only those, that the chat name changed', async () => {
+    const { owner, friend, code } = await roomWithFriend();
+    const left = await makeRoom(owner);
+    expect((await join(friend, left)).status).toBe(200);
+    expect((await call('DELETE', `/v1/rooms/${left}/members/me`, friend)).status).toBe(204);
+    const friendId = await memberIdOf(friend, code);
+    const shared = await prisma.room.findUniqueOrThrow({ where: { code } });
+
+    const events = await published(async () => {
+      expect((await call('PUT', '/v1/me/chat-name', friend, { chatName: 'Robby' })).status).toBe(
+        204,
+      );
+    });
+
+    expect(events).toEqual([
+      { v: 1, type: 'member-renamed', roomId: shared.id, memberId: friendId },
+    ]);
   });
 
   it('answers NOT_SIGNED_IN to a Guest setting a chat name', async () => {
@@ -782,9 +803,9 @@ describe('Friend rooms over HTTP', () => {
 
     const events = await published(async () => {
       expect((await call('DELETE', '/v1/me', owner)).status).toBe(204);
-    }, 5);
+    }, 7);
 
-    expect(events).toHaveLength(5);
+    expect(events).toHaveLength(7);
     expect(events).toEqual(
       expect.arrayContaining([
         { v: 1, type: 'member-left', roomId: shared?.id, memberId: ownerId },
@@ -792,6 +813,8 @@ describe('Friend rooms over HTTP', () => {
         { v: 1, type: 'member-left', roomId: single?.id, memberId: ownerId },
         { v: 1, type: 'room-closed', roomId: single?.id },
         { v: 1, type: 'member-left', roomId: other?.id, memberId: ownerId },
+        { v: 1, type: 'messages-erased', roomId: shared?.id, memberId: ownerId },
+        { v: 1, type: 'messages-erased', roomId: other?.id, memberId: ownerId },
       ]),
     );
     expect(await prisma.chatMessage.count({ where: { userId: ownerId } })).toBe(0);
@@ -810,9 +833,9 @@ describe('Friend rooms over HTTP', () => {
       owner: true,
       members: [{ chatName: 'Ava', owner: true, you: true }],
     });
-    expect(
-      (await prisma.room.findUniqueOrThrow({ where: { code: alone } })).closedAt,
-    ).not.toBeNull();
+    expect(await (await call('GET', `/v1/rooms/${alone}`)).json()).toMatchObject({
+      data: { status: 'closed' },
+    });
   });
 
   describe('Voice seats', () => {
