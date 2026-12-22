@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional, ApiSchema } from '@nestjs/swagger';
-import type { PlayEventType } from '@wgp/jobs';
+import type { PlayEventType, PlaySource } from '@wgp/jobs';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -19,6 +19,7 @@ import {
 import { slugPattern } from '../../common/slug.js';
 
 const playEventTypes = ['play_start', 'play_time'] as const satisfies PlayEventType[];
+const playSources = ['swipe'] as const satisfies PlaySource[];
 
 export const maxEventsPerBatch = 20;
 const maxSeq = 10_000;
@@ -64,6 +65,15 @@ export class PlayEventDto {
   @Min(1)
   @Max(maxDurationMs)
   durationMs?: number;
+
+  @ApiPropertyOptional({
+    enum: playSources,
+    enumName: 'PlaySource',
+    description: 'Where the Play started; left out everywhere but the Swipe feed',
+  })
+  @ValidateIf((event: PlayEventDto) => event.source !== undefined)
+  @IsIn(playSources)
+  source?: PlaySource;
 }
 
 @ApiSchema({ name: 'PlayEventBatch' })

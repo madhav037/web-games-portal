@@ -175,6 +175,22 @@ describe('play events and the stats rollup', () => {
       ]);
     });
 
+    it('stores the Swipe feed source, and no source for events sent without one', async () => {
+      await insertEvents('2026-12-10T08:00:00.000Z', [
+        { ...playStart('golf-orbit'), source: 'swipe' },
+        playStart('master-chess'),
+      ]);
+
+      const stored = await prisma.playEvent.findMany({
+        select: { source: true, game: { select: { slug: true } } },
+        orderBy: { game: { slug: 'asc' } },
+      });
+      expect(stored.map(({ source, game }) => ({ slug: game.slug, source }))).toEqual([
+        { slug: 'golf-orbit', source: 'swipe' },
+        { slug: 'master-chess', source: null },
+      ]);
+    });
+
     it('inserts nothing new when the same job runs twice', async () => {
       const payload: PlayEventsPayloadV1 = {
         version: 1,
@@ -280,6 +296,53 @@ describe('play events and the stats rollup', () => {
       expect(await summary()).toEqual([
         { slug: 'golf-orbit', date: '2026-03-01', plays: 1, minutes: 1 },
       ]);
+    });
+
+    it('counts Swipe feed Plays and minutes beside the unchanged totals, and a second run changes nothing', async () => {
+      const swipeView = randomUUID();
+      const pageView = randomUUID();
+      const now = new Date('2026-03-01T12:30:00.000Z');
+      await insertEvents('2026-03-01T12:00:00.000Z', [
+        { ...playStart('golf-orbit', swipeView), source: 'swipe' },
+        { ...playTime('golf-orbit', swipeView, 1, 60_000), source: 'swipe' },
+        { ...playTime('golf-orbit', swipeView, 2, 60_000), source: 'swipe' },
+        playStart('golf-orbit', pageView),
+        playTime('golf-orbit', pageView, 1, 60_000),
+        playStart('master-chess'),
+      ]);
+      const swipeNumbers = async () =>
+        (
+          await prisma.gameStatsDaily.findMany({
+            select: {
+              game: { select: { slug: true } },
+              swipePlays: true,
+              swipeMinutes: true,
+              updatedAt: true,
+            },
+            orderBy: { game: { slug: 'asc' } },
+          })
+        ).map(({ game, swipePlays, swipeMinutes, updatedAt }) => ({
+          slug: game.slug,
+          swipePlays: Number(swipePlays),
+          swipeMinutes: Number(swipeMinutes),
+          updatedAt,
+        }));
+
+      await rollUpStats(prisma, now);
+      const first = await swipeNumbers();
+      await rollUpStats(prisma, now);
+
+      expect(await summary()).toEqual([
+        { slug: 'golf-orbit', date: '2026-03-01', plays: 2, minutes: 3 },
+        { slug: 'master-chess', date: '2026-03-01', plays: 1, minutes: 0 },
+      ]);
+      expect(
+        first.map(({ slug, swipePlays, swipeMinutes }) => ({ slug, swipePlays, swipeMinutes })),
+      ).toEqual([
+        { slug: 'golf-orbit', swipePlays: 1, swipeMinutes: 2 },
+        { slug: 'master-chess', swipePlays: 0, swipeMinutes: 0 },
+      ]);
+      expect(await swipeNumbers()).toEqual(first);
     });
 
     it('also fixes yesterday during the first 10 minutes after midnight UTC, and only then', async () => {

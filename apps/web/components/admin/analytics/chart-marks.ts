@@ -6,3 +6,5 @@ export const notMeasuredStripes =
 
 export const soFarTag =
   'rounded-full border-2 border-ink bg-panel px-1.5 py-0.5 text-xs leading-none font-extrabold whitespace-nowrap text-ink';
+
+export const outlinedBar = 'bg-panel outline-2 -outline-offset-2 outline-ink';

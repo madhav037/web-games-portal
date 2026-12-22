@@ -76,6 +76,17 @@ describe('Play events over HTTP', () => {
     await vi.waitFor(() => expect(received).toHaveLength(1), { timeout: 10_000 });
   });
 
+  it('queues a Swipe feed source with its event and keeps events without one unchanged', async () => {
+    const swipe = { ...playStart(), source: 'swipe' };
+    const plain = playStart('master-chess');
+
+    const response = await send({ events: [swipe, plain] });
+
+    expect(response.status).toBe(202);
+    await vi.waitFor(() => expect(received).toHaveLength(1), { timeout: 10_000 });
+    expect(received[0]?.events).toEqual([swipe, plain]);
+  });
+
   it('rejects invalid batches with VALIDATION_FAILED', async () => {
     const valid = playStart();
     for (const body of [
@@ -92,6 +103,8 @@ describe('Play events over HTTP', () => {
       { events: [{ ...valid, type: 'play_time', durationMs: 65_001 }] },
       { events: [{ ...valid, type: 'play_time', durationMs: 0 }] },
       { events: [{ ...valid, accountId: 'someone' }] },
+      { events: [{ ...valid, source: 'game_page' }] },
+      { events: [{ ...valid, source: null }] },
     ]) {
       const response = await send(body);
 

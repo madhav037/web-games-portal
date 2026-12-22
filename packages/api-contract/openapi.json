@@ -7742,6 +7742,13 @@
           "play_time"
         ]
       },
+      "PlaySource": {
+        "type": "string",
+        "enum": [
+          "swipe"
+        ],
+        "description": "Where the Play started; left out everywhere but the Swipe feed"
+      },
       "PlayEvent": {
         "type": "object",
         "properties": {
@@ -7773,6 +7780,14 @@
             "minimum": 1,
             "maximum": 65000,
             "description": "Visible milliseconds, required for play_time only"
+          },
+          "source": {
+            "description": "Where the Play started; left out everywhere but the Swipe feed",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PlaySource"
+              }
+            ]
           }
         },
         "required": [

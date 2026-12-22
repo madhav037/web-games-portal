@@ -380,8 +380,9 @@ async function analyticsRange(page: Page, days: number, seeded: [number, string,
     'aria-current',
     'page',
   );
-  await page.getByText('Show table').click();
-  const rows = page.getByRole('table').locator('tbody tr');
+  const card = page.getByRole('region', { name: 'Plays and minutes played' });
+  await card.getByText('Show table').click();
+  const rows = card.getByRole('table').locator('tbody tr');
   await expect(rows).toHaveCount(days);
   for (const [ago, plays, minutes] of seeded) {
     await expect(rows.filter({ hasText: new RegExp(`^${dayAgo(ago)}`) })).toHaveText(
@@ -441,6 +442,37 @@ test('an admin opens Analytics from the menu, sees the seeded Plays and minutes,
     [20, '2,000', '3,000'],
     [60, '40,000', '50,000'],
   ]);
+});
+
+test('an admin sees the seeded Swipe feed Plays and minutes beside the site total', async ({
+  page,
+  request,
+}) => {
+  runSql(`
+    INSERT INTO site_stats_daily (date, plays, minutes, swipe_plays, swipe_minutes)
+    VALUES ((now() AT TIME ZONE 'UTC')::date - 2, 9000, 18000, 3456, 7890)
+    ON CONFLICT (date) DO UPDATE SET plays = EXCLUDED.plays, minutes = EXCLUDED.minutes,
+      swipe_plays = EXCLUDED.swipe_plays, swipe_minutes = EXCLUDED.swipe_minutes`);
+  await signInAsAdmin(page, request);
+
+  await page.goto('/admin/analytics');
+
+  const swipe = page.getByRole('region', { name: 'Swipe feed' });
+  await expect(swipe.getByRole('figure', { name: /^Swipe feed Plays beside/ })).toBeVisible();
+  await swipe.getByText('Show table').click();
+  await expect(
+    swipe
+      .getByRole('table')
+      .locator('tbody tr')
+      .filter({ hasText: new RegExp(`^${dayAgo(2)}`) }),
+  ).toHaveText(/3,456\s*9,000\s*7,890\s*18,000$/);
+  const totals = page.getByRole('region', { name: 'Totals for the range' });
+  await expect(
+    totals.locator('div', {
+      has: page.getByRole('term').getByText('Swipe feed Plays', { exact: true }),
+    }),
+  ).toContainText(/\d/);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 
 test('a Player who opens /admin/analytics sees the not-found page', async ({ page, request }) => {

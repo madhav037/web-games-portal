@@ -108,7 +108,7 @@ function Picture({ game, video }: { game: SwipeGame; video: boolean }) {
 
 function LiveFrame({ game, playing }: { game: SwipeGame; playing: boolean }) {
   const [loadedAt, setLoadedAt] = useState<number>();
-  usePlayEvents(game.slug, loadedAt);
+  usePlayEvents(game.slug, loadedAt, 'swipe');
   return (
     <>
       <RememberGame game={recentGame(game)} />

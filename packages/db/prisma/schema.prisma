@@ -50,6 +50,12 @@ enum PlayEventType {
   @@map("play_event_type")
 }
 
+enum PlaySource {
+  swipe
+
+  @@map("play_source")
+}
+
 enum HealthCheckRunStatus {
   ok
   failed
@@ -493,6 +499,7 @@ model PlayEvent {
   viewId     String        @map("view_id") @db.Uuid
   seq        BigInt
   durationMs BigInt?       @map("duration_ms")
+  source     PlaySource?
   createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz
 
   @@unique([viewId, seq])
@@ -501,13 +508,15 @@ model PlayEvent {
 }
 
 model GameStatsDaily {
-  gameId    String   @map("game_id") @db.Uuid
-  game      Game     @relation(fields: [gameId], references: [id], onDelete: Restrict)
-  date      DateTime @db.Date
-  plays     BigInt   @default(0)
-  minutes   BigInt   @default(0)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  gameId       String   @map("game_id") @db.Uuid
+  game         Game     @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  date         DateTime @db.Date
+  plays        BigInt   @default(0)
+  minutes      BigInt   @default(0)
+  swipePlays   BigInt   @default(0) @map("swipe_plays")
+  swipeMinutes BigInt   @default(0) @map("swipe_minutes")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
   @@id([gameId, date])
   @@index([date, plays])

@@ -1747,6 +1747,11 @@ export interface components {
         };
         /** @enum {string} */
         PlayEventType: "play_start" | "play_time";
+        /**
+         * @description Where the Play started; left out everywhere but the Swipe feed
+         * @enum {string}
+         */
+        PlaySource: "swipe";
         PlayEvent: {
             type: components["schemas"]["PlayEventType"];
             gameSlug: string;
@@ -1759,6 +1764,8 @@ export interface components {
             seq: number;
             /** @description Visible milliseconds, required for play_time only */
             durationMs?: number;
+            /** @description Where the Play started; left out everywhere but the Swipe feed */
+            source?: components["schemas"]["PlaySource"];
         };
         PlayEventBatch: {
             events: components["schemas"]["PlayEvent"][];

@@ -470,7 +470,7 @@ test('Play, the Menu button and the keys work from the keyboard, with one frame 
   expect(frames()).toBe(1);
 });
 
-test('a Play sends play_start, the last play_time on leaving, and shows in Keep playing', async ({
+test('a Play sends play_start, the last play_time on leaving, both from the Swipe feed, and shows in Keep playing', async ({
   page,
 }) => {
   const [first] = await swipeFeedGames();
@@ -490,12 +490,14 @@ test('a Play sends play_start, the last play_time on leaving, and shows in Keep 
     gameSlug: first.slug,
     viewId: expect.stringMatching(/^[0-9a-f-]{36}$/),
     seq: 0,
+    source: 'swipe',
   });
   expect(time).toMatchObject({
     type: 'play_time',
     gameSlug: first.slug,
     viewId: start?.viewId,
     seq: 1,
+    source: 'swipe',
   });
   expect(time?.durationMs).toBeGreaterThanOrEqual(1_000);
 

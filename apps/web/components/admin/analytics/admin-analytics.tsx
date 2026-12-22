@@ -25,6 +25,11 @@ const playMetrics: { metric: AnalyticsMetric; label: string }[] = [
   { metric: 'minutes', label: 'Minutes played' },
 ];
 
+const swipeMetrics: { metric: AnalyticsMetric; label: string; within: AnalyticsMetric }[] = [
+  { metric: 'swipePlays', label: 'Swipe feed Plays', within: 'plays' },
+  { metric: 'swipeMinutes', label: 'Swipe feed minutes', within: 'minutes' },
+];
+
 type Daily = AdminAnalyticsDay[] | 'loading' | 'failed';
 
 export function AdminAnalytics({ range }: { range: AnalyticsRange }) {
@@ -77,6 +82,9 @@ export function AdminAnalytics({ range }: { range: AnalyticsRange }) {
               {playMetrics.map(({ metric, label }) => (
                 <RangeTotal key={metric} days={daily} metric={metric} label={label} />
               ))}
+              {swipeMetrics.map(({ metric, label }) => (
+                <RangeTotal key={metric} days={daily} metric={metric} label={label} />
+              ))}
             </dl>
           </section>
           <section aria-labelledby="plays-heading">
@@ -99,6 +107,43 @@ export function AdminAnalytics({ range }: { range: AnalyticsRange }) {
               ) : (
                 <EmptyState title="No Plays yet">
                   Plays show up here within 5 minutes of the first one.
+                </EmptyState>
+              )}
+            </Card>
+          </section>
+          <section aria-labelledby="swipe-heading">
+            <Card>
+              <h2 id="swipe-heading" className="text-display-sm">
+                Swipe feed
+              </h2>
+              {daily.some(({ swipePlays }) => (swipePlays ?? 0) > 0) ? (
+                <>
+                  <BarLegend series="Swipe feed" within="All Plays on the site" />
+                  <div className="grid gap-4 md:grid-cols-2">
+                    {swipeMetrics.map(({ metric, label, within }) => (
+                      <DayBars
+                        key={metric}
+                        days={daily}
+                        metric={metric}
+                        label={`${label} beside the site total`}
+                        within={within}
+                      />
+                    ))}
+                  </div>
+                  <DayTable
+                    caption="Swipe feed Plays and minutes beside the site total, newest first (UTC)"
+                    days={daily}
+                    columns={[
+                      { metric: 'swipePlays', label: 'Swipe feed Plays' },
+                      { metric: 'plays', label: 'All Plays' },
+                      { metric: 'swipeMinutes', label: 'Swipe feed minutes' },
+                      { metric: 'minutes', label: 'All minutes played' },
+                    ]}
+                  />
+                </>
+              ) : (
+                <EmptyState title="No Swipe feed Plays yet">
+                  Plays started in the Swipe feed show up here within 5 minutes of the first one.
                 </EmptyState>
               )}
             </Card>

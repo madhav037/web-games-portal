@@ -7,23 +7,32 @@ import {
   notMeasuredRuns,
   rangeTotal,
 } from '../../../lib/admin-analytics';
-import { notMeasuredStripes, soFarTag, todayHatch } from './chart-marks';
+import { notMeasuredStripes, outlinedBar, soFarTag, todayHatch } from './chart-marks';
 
 const denseFrom = 31;
 const labelledShare = 0.22;
+
+function withinTotal(days: AdminAnalyticsDay[], metric: AnalyticsMetric, within: AnalyticsMetric) {
+  const sum = days.reduce((held, day) => held + (day[metric] === null ? 0 : (day[within] ?? 0)), 0);
+  const share = sum ? Math.round((rangeTotal(days, metric).sum / sum) * 100) : 0;
+  return `of ${formatCount(sum)} · ${share}%`;
+}
 
 export function DayBars({
   days,
   metric,
   label,
+  within,
 }: {
   days: AdminAnalyticsDay[];
   metric: AnalyticsMetric;
   label: string;
+  within?: AnalyticsMetric;
 }) {
   const count = days.length;
   const dense = count >= denseFrom;
-  const busiest = Math.max(1, ...days.map((day) => day[metric] ?? 0));
+  const height = (day: AdminAnalyticsDay) => (within ? day[within] : day[metric]) ?? 0;
+  const busiest = Math.max(1, ...days.map(height));
   const note = measuredNote(days, metric);
   const first = days[0]?.date ?? '';
   const today = days.at(-1)?.date ?? '';
@@ -34,6 +43,11 @@ export function DayBars({
         <span className="font-extrabold">{label}</span>
         <span className="font-display text-lg leading-none font-bold">
           {formatCount(rangeTotal(days, metric).sum)}
+          {within ? (
+            <span className="ml-1 font-sans text-xs font-bold text-soft">
+              {withinTotal(days, metric, within)}
+            </span>
+          ) : null}
         </span>
       </figcaption>
       <div
@@ -44,7 +58,21 @@ export function DayBars({
           {days.map((day, index) => {
             const value = day[metric];
             if (value === null) return <div key={day.date} className="h-full flex-1" />;
-            if (value === 0) return <div key={day.date} className="h-0.5 flex-1 bg-soft" />;
+            if (height(day) === 0) return <div key={day.date} className="h-0.5 flex-1 bg-soft" />;
+            if (within)
+              return (
+                <div
+                  key={day.date}
+                  data-today={index === count - 1 || undefined}
+                  className={`flex min-w-0 flex-1 items-end ${outlinedBar}`}
+                  style={{ height: `${(height(day) / busiest) * 100}%` }}
+                >
+                  <i
+                    className={`block w-full ${index === count - 1 ? todayHatch : 'bg-ink'}`}
+                    style={{ height: `${(value / height(day)) * 100}%` }}
+                  />
+                </div>
+              );
             return (
               <div
                 key={day.date}
@@ -71,7 +99,7 @@ export function DayBars({
         {dense
           ? null
           : days.map((day, index) =>
-              day[metric] === 0 ? (
+              day[metric] !== null && height(day) === 0 ? (
                 <span
                   key={day.date}
                   className="absolute bottom-1.5 -translate-x-1/2 text-xs leading-none font-extrabold text-soft"
