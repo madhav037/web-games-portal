@@ -23,12 +23,13 @@ export class EventsService implements OnModuleDestroy {
       await this.jobQueue.add('play-events', {
         version: 1,
         receivedAt,
-        events: events.map(({ type, gameSlug, viewId, seq, durationMs }) => ({
+        events: events.map(({ type, gameSlug, viewId, seq, durationMs, source }) => ({
           type,
           gameSlug,
           viewId,
           seq,
           ...(durationMs === undefined ? {} : { durationMs }),
+          ...(source === undefined ? {} : { source }),
         })),
       });
     } catch (error) {

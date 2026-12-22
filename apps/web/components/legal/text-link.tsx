@@ -9,7 +9,7 @@ export function TextLink({ href, children, newTab = false }: Props) {
     <Link
       href={href}
       className="font-extrabold text-ink underline decoration-2 underline-offset-3"
-      {...(newTab && { target: '_blank', rel: 'noopener' })}
+      {...(newTab && { target: '_blank', rel: 'noopener noreferrer' })}
     >
       {children}
       {newTab && (

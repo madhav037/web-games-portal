@@ -1,7 +1,12 @@
 import { isDeepStrictEqual } from 'node:util';
+import AxeBuilder from '@axe-core/playwright';
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
+import { adminAnalyticsMarker } from '../components/admin/analytics/admin-analytics-marker';
 import { codeFor, grantAdmin, signInAsAdmin } from './admin-steps';
 import { blockGameHosts } from './block-game-hosts';
+import { clearRedisKeys } from './clear-redis-keys';
+import { fakeGa4, settle } from './fake-ga4';
+import { runSql } from './run-sql';
 import { comparable, signedInCookie } from './same-html';
 import { signInFromHeader, uniqueEmail, useFreshClientIp } from './sign-in-steps';
 
@@ -359,4 +364,287 @@ test('no admin code reaches a public page', async ({ page, request }) => {
       expect(code, `${path} loads ${src}`).not.toContain('/v1/admin/');
     }
   }
+});
+
+const dayAgo = (days: number) =>
+  new Date(Date.now() - days * 24 * 60 * 60 * 1000).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  });
+
+async function analyticsRange(page: Page, days: number, seeded: [number, string, string][]) {
+  await expect(page).toHaveURL(
+    days === 7 ? /\/admin\/analytics(\?days=7)?$/ : `/admin/analytics?days=${days}`,
+  );
+  const range = page.getByRole('navigation', { name: 'Range' });
+  await expect(range.getByRole('link', { name: `${days} days` })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  const card = page.getByRole('region', { name: 'Plays and minutes played' });
+  await card.getByText('Show table').click();
+  const rows = card.getByRole('table').locator('tbody tr');
+  await expect(rows).toHaveCount(days);
+  for (const [ago, plays, minutes] of seeded) {
+    await expect(rows.filter({ hasText: new RegExp(`^${dayAgo(ago)}`) })).toHaveText(
+      new RegExp(`${plays}\\s*${minutes}$`),
+    );
+  }
+  const column = async (index: number) =>
+    (await rows.locator(`td:nth-of-type(${index})`).allTextContents())
+      .map((text) => Number(text.replace(/,/g, '')) || 0)
+      .reduce((sum, value) => sum + value, 0)
+      .toLocaleString('en-US');
+  const totals = page.getByRole('region', { name: 'Totals for the range' });
+  const total = (label: string) =>
+    totals.locator('div', { has: page.getByRole('term').getByText(label, { exact: true }) });
+  await expect(total('Plays')).toContainText(await column(1));
+  await expect(total('Minutes played')).toContainText(await column(2));
+}
+
+test('an admin opens Analytics from the menu, sees the seeded Plays and minutes, and switches to 30 and 90 days', async ({
+  page,
+  request,
+}) => {
+  runSql(`
+    INSERT INTO site_stats_daily (date, plays, minutes)
+    SELECT (now() AT TIME ZONE 'UTC')::date - ago, plays, minutes
+    FROM (VALUES (3, 1234, 5678), (20, 2000, 3000), (60, 40000, 50000)) AS seeded (ago, plays, minutes)
+    ON CONFLICT (date) DO UPDATE SET plays = EXCLUDED.plays, minutes = EXCLUDED.minutes`);
+  await signInAsAdmin(page, request);
+  const analyticsLoaded = page.waitForResponse(
+    async (response) =>
+      response.request().resourceType() === 'script' &&
+      (await response.text()).includes(adminAnalyticsMarker),
+  );
+
+  await page
+    .getByRole('navigation', { name: 'Admin' })
+    .getByRole('link', { name: 'Analytics' })
+    .click();
+
+  await analyticsLoaded;
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Analytics');
+  await analyticsRange(page, 7, [[3, '1,234', '5,678']]);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  const range = page.getByRole('navigation', { name: 'Range' });
+  await range.getByRole('link', { name: '30 days' }).click();
+  await analyticsRange(page, 30, [
+    [3, '1,234', '5,678'],
+    [20, '2,000', '3,000'],
+  ]);
+
+  await range.getByRole('link', { name: '90 days' }).click();
+  await analyticsRange(page, 90, [
+    [3, '1,234', '5,678'],
+    [20, '2,000', '3,000'],
+    [60, '40,000', '50,000'],
+  ]);
+});
+
+test('an admin sees the top Games and the Games with Plays but few minutes, and opens one', async ({
+  page,
+  request,
+}) => {
+  runSql(`
+    INSERT INTO game_stats_daily (game_id, date, plays, minutes)
+    SELECT g.id, (now() AT TIME ZONE 'UTC')::date - 3, seeded.plays, seeded.minutes
+    FROM (VALUES ('golf-orbit', 9000000, 27000000), ('solitaire-the-collection', 8000000, 1000))
+      AS seeded (slug, plays, minutes)
+    JOIN games g ON g.slug = seeded.slug
+    ON CONFLICT (game_id, date) DO UPDATE SET plays = EXCLUDED.plays, minutes = EXCLUDED.minutes`);
+  try {
+    clearRedisKeys('admin-analytics:games:*');
+    await signInAsAdmin(page, request);
+    await page.goto('/admin/analytics');
+
+    const firstRow = (name: string) =>
+      page.getByRole('table', { name }).locator('tbody tr').first();
+    await expect(firstRow('Top Games')).toContainText(
+      /^Golf Orbit\s*Active\s*9,000,\d{3}\s*27,000,\d{3}\s*3\.00$/,
+    );
+    await expect(firstRow('Games with Plays but few minutes')).toContainText(
+      /^Solitaire The Collection\s*Active\s*8,000,\d{3}\s*1,\d{3}\s*0\.00$/,
+    );
+    await expect(
+      page
+        .getByRole('table', { name: 'Top Games' })
+        .getByRole('link', { name: 'Solitaire The Collection' }),
+    ).toBeVisible();
+
+    await firstRow('Games with Plays but few minutes').getByRole('link').click();
+    await expect(page).toHaveURL('/admin/games/solitaire-the-collection');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Solitaire The Collection');
+  } finally {
+    runSql(`
+      DELETE FROM game_stats_daily
+      WHERE date = (now() AT TIME ZONE 'UTC')::date - 3
+        AND game_id IN (SELECT id FROM games WHERE slug IN ('golf-orbit', 'solitaire-the-collection'))`);
+    clearRedisKeys('admin-analytics:games:*');
+  }
+});
+
+test('an admin sees the seeded new Accounts, Likes and Dislikes in their charts, table and totals', async ({
+  page,
+  request,
+}) => {
+  runSql(`
+    INSERT INTO site_stats_daily (date, new_accounts, likes, dislikes)
+    SELECT (now() AT TIME ZONE 'UTC')::date - ago, new_accounts, likes, dislikes
+    FROM (VALUES (4, 4321, 765, 98), (5, 1001, 2002, 3003)) AS seeded (ago, new_accounts, likes, dislikes)
+    ON CONFLICT (date) DO UPDATE SET new_accounts = EXCLUDED.new_accounts,
+      likes = EXCLUDED.likes, dislikes = EXCLUDED.dislikes`);
+  await signInAsAdmin(page, request);
+  await page.goto('/admin/analytics');
+
+  const card = page.getByRole('region', { name: 'New Accounts and Ratings' });
+  await card.getByText('Show table').click();
+  const rows = card.getByRole('table').locator('tbody tr');
+  await expect(rows).toHaveCount(7);
+  await expect(rows.filter({ hasText: new RegExp(`^${dayAgo(4)}`) })).toHaveText(
+    /4,321\s*765\s*98$/,
+  );
+  await expect(rows.filter({ hasText: new RegExp(`^${dayAgo(5)}`) })).toHaveText(
+    /1,001\s*2,002\s*3,003$/,
+  );
+  const totals = page.getByRole('region', { name: 'Totals for the range' });
+  for (const [index, label] of ['New Accounts', 'Likes', 'Dislikes'].entries()) {
+    const sum = (await rows.locator(`td:nth-of-type(${index + 1})`).allTextContents())
+      .map((text) => Number(text.replace(/,/g, '')) || 0)
+      .reduce((total, value) => total + value, 0)
+      .toLocaleString('en-US');
+    await expect(
+      card.getByRole('figure').filter({ has: page.getByText(label, { exact: true }) }),
+    ).toContainText(sum);
+    await expect(
+      totals.locator('div', { has: page.getByRole('term').getByText(label, { exact: true }) }),
+    ).toContainText(sum);
+  }
+});
+
+test('an admin sees the seeded rooms created, messages sent and Voice use in their charts and table', async ({
+  page,
+  request,
+}) => {
+  runSql(`
+    INSERT INTO site_stats_daily (date, rooms_created, messages_sent, voice_joins, voice_minutes)
+    VALUES ((now() AT TIME ZONE 'UTC')::date - 4, 12, 3456, 7, 89)
+    ON CONFLICT (date) DO UPDATE SET rooms_created = EXCLUDED.rooms_created,
+      messages_sent = EXCLUDED.messages_sent, voice_joins = EXCLUDED.voice_joins,
+      voice_minutes = EXCLUDED.voice_minutes`);
+  await signInAsAdmin(page, request);
+
+  await page.goto('/admin/analytics');
+
+  const rooms = page.getByRole('region', { name: 'Rooms, messages and Voice' });
+  for (const label of ['Rooms created', 'Messages sent', 'Voice joins', 'Voice minutes']) {
+    await expect(rooms.getByRole('figure').filter({ hasText: label })).toBeVisible();
+  }
+  await rooms.getByText('Show table').click();
+  const rows = rooms.getByRole('table').locator('tbody tr');
+  await expect(rows.filter({ hasText: new RegExp(`^${dayAgo(4)}`) })).toHaveText(
+    /12\s*3,456\s*7\s*89$/,
+  );
+  const voiceMinutes = (await rows.locator('td:nth-of-type(4)').allTextContents())
+    .reduce((sum, text) => sum + (Number(text.replace(/,/g, '')) || 0), 0)
+    .toLocaleString('en-US');
+  await expect(
+    page
+      .getByRole('region', { name: 'Totals for the range' })
+      .locator('div', { has: page.getByRole('term').getByText('Voice minutes') }),
+  ).toContainText(voiceMinutes);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+test('an admin sees the seeded Swipe feed Plays and minutes beside the site total', async ({
+  page,
+  request,
+}) => {
+  runSql(`
+    INSERT INTO site_stats_daily (date, plays, minutes, swipe_plays, swipe_minutes)
+    VALUES ((now() AT TIME ZONE 'UTC')::date - 2, 9000, 18000, 3456, 7890)
+    ON CONFLICT (date) DO UPDATE SET plays = EXCLUDED.plays, minutes = EXCLUDED.minutes,
+      swipe_plays = EXCLUDED.swipe_plays, swipe_minutes = EXCLUDED.swipe_minutes`);
+  await signInAsAdmin(page, request);
+
+  await page.goto('/admin/analytics');
+
+  const swipe = page.getByRole('region', { name: 'Swipe feed' });
+  await expect(swipe.getByRole('figure', { name: /^Swipe feed Plays beside/ })).toBeVisible();
+  await swipe.getByText('Show table').click();
+  await expect(
+    swipe
+      .getByRole('table')
+      .locator('tbody tr')
+      .filter({ hasText: new RegExp(`^${dayAgo(2)}`) }),
+  ).toHaveText(/3,456\s*9,000\s*7,890\s*18,000$/);
+  const totals = page.getByRole('region', { name: 'Totals for the range' });
+  await expect(
+    totals.locator('div', {
+      has: page.getByRole('term').getByText('Swipe feed Plays', { exact: true }),
+    }),
+  ).toContainText(/\d/);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+test('a Player who opens /admin/analytics sees the not-found page', async ({ page, request }) => {
+  await page.goto('/');
+  await signInFromHeader(page, request, uniqueEmail('player'));
+  await page.goto('/admin/analytics');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wrong turn');
+  await expect(page.getByRole('heading', { name: 'Analytics' })).toHaveCount(0);
+});
+
+test('the Analytics page shows the reports waiting with links to their queues, says GA4 is not set up and asks no Google host', async ({
+  page,
+  request,
+}) => {
+  await signInAsAdmin(page, request);
+  runSql(`
+    UPDATE reports SET status = 'resolved' WHERE status = 'open';
+    UPDATE chat_reports SET status = 'dismissed' WHERE status = 'open';
+    INSERT INTO reports (target_type, game_id, reason, created_at)
+    SELECT 'game', id, reason::report_reason, now() - ago * interval '1 hour'
+    FROM games, (VALUES ('stuck', 3), ('other', 1)) AS seeded (reason, ago)
+    WHERE slug = '${hiddenSlug}';
+    INSERT INTO chat_reports (reporter_user_id, reported_user_id, reason, created_at)
+    SELECT (SELECT id FROM users ORDER BY id LIMIT 1), (SELECT id FROM users ORDER BY id DESC LIMIT 1),
+      'spam', now() - interval '2 days'`);
+  const traffic = await fakeGa4(page);
+
+  await page.goto('/admin/analytics');
+
+  const waiting = page.getByRole('region', { name: 'Reports waiting' });
+  const gameReports = waiting.getByRole('link', { name: /^Game reports/ });
+  const chatReports = waiting.getByRole('link', { name: /^Chat reports/ });
+  await expect(gameReports).toHaveText(/Oldest came in 3 hours ago\s*2 waiting$/);
+  await expect(chatReports).toHaveText(/Oldest came in 2 days ago\s*1 waiting$/);
+  const visitors = page.getByRole('region', { name: 'Visitors' });
+  await expect(visitors).toContainText(
+    'Google Analytics is not set up yet; the owner adds the measurement ID.',
+  );
+  await expect(visitors.getByRole('link')).toHaveCount(0);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await settle(page);
+  expect(traffic.googleRequests).toEqual([]);
+
+  await gameReports.click();
+  await expect(page).toHaveURL('/admin/reports');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Reports');
+  await page.goBack();
+  await chatReports.click();
+  await expect(page).toHaveURL('/admin/chat-reports');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Chat reports');
+
+  runSql(`
+    UPDATE reports SET status = 'resolved' WHERE status = 'open';
+    UPDATE chat_reports SET status = 'dismissed' WHERE status = 'open';`);
+  await page.goto('/admin/analytics');
+  await expect(waiting.getByRole('link', { name: /^Game reports/ })).toHaveText(
+    /Nothing waiting\s*0 waiting$/,
+  );
 });

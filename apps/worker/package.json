@@ -40,6 +40,8 @@
     "reported-games-check": "tsc -p tsconfig.build.json && node dist/queue-feed-job.js reported-games-check",
     "thumbnails": "tsc -p tsconfig.build.json && node dist/queue-feed-job.js thumbnails",
     "chat-retention": "tsc -p tsconfig.build.json && node dist/queue-feed-job.js chat-retention",
+    "site-stats-rollup": "tsc -p tsconfig.build.json && node dist/queue-feed-job.js site-stats-rollup",
+    "site-stats-backfill": "tsc -p tsconfig.build.json && node dist/site-stats-backfill.js",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   }

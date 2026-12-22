@@ -159,7 +159,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
 
 <header class="top">
   <div class="wrap">
-    <div class="eyebrow">Business plan · Updated 20 Dec 2026 · Working name: TBD</div>
+    <div class="eyebrow">Business plan · Updated 22 Dec 2026 (Admin analytics, the owner's decision of 22 Dec 2026) · Working name: TBD</div>
     <h1>Web Games Portal: Business Plan</h1>
     <p class="lede">A free, instant-play browser games site in the style of Poki, with our own name, UI and brand. How the market works, what we build, how we make money, and the month-by-month plan to 1 million users.</p>
     <div class="legend">
@@ -359,7 +359,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
         <li><b>Accounts (optional):</b> Google or email link; favorites, history and ratings sync. Guests keep recently played games and ratings on their device; favorites need an account</li>
         <li><b>SEO:</b> server-rendered pages, sitemap, structured data</li>
         <li><b>Trust:</b> privacy, terms, cookie consent, account deletion</li>
-        <li><b>Ops:</b> admin panel, analytics, monitoring, broken-game checks</li>
+        <li><b>Ops:</b> admin panel, analytics, monitoring, broken-game checks. <b>Analytics page</b> (owner's decision 22 Dec 2026, spec #250, ADR 0036): Plays and minutes per day for 7, 30 or 90 days, top Games, Games with few minutes, new Accounts, Ratings, rooms, messages, Voice, Swipe feed Plays and reports waiting; no unique Players, no Player identifier; visitor numbers stay in GA4</li>
       </ul>
     </div>
     <div class="panel" style="border-top:4px solid var(--accent-2)">
@@ -639,7 +639,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
         <ul class="checks">
           <li>Accounts, favorites, history, ratings, challenge links, 2-player section<span class="owner dev">Developer</span></li>
           <li>Remaining SEO page types ("games like X", question pages); sitemap, structured data and IndexNow moved into month 1 spec 6<span class="owner dev">Developer</span></li>
-          <li>Analytics, error tracking, monitoring and alerts. <b>11 Dec:</b> monitoring built (spec 13); GA4 built by spec 17 (#143), runs only after "Allow analytics", off until the owner sets <code>NEXT_PUBLIC_GA4_MEASUREMENT_ID</code> (checklist on #143); GA4 sees only visitors who agree, so it undercounts visits<span class="owner dev">Developer</span></li>
+          <li>Analytics, error tracking, monitoring and alerts. <b>11 Dec:</b> monitoring built (spec 13); GA4 built by spec 17 (#143), runs only after "Allow analytics", off until the owner sets <code>NEXT_PUBLIC_GA4_MEASUREMENT_ID</code> (checklist on #143); GA4 sees only visitors who agree, so it undercounts visits. <b>22 Dec:</b> our own numbers are on the admin panel's Analytics page (owner's decision 22 Dec 2026, spec #250, ADR 0036), read from daily totals; visitor numbers stay in GA4, which the page links to<span class="owner dev">Developer</span></li>
           <li>Privacy policy, terms, cookie consent, account deletion. <b>11 Dec:</b> deletion (spec 9), draft legal pages (spec 16) and cookie consent (spec 17: self-built Consent banner for analytics, Cookie settings in the footer) built; the Google-certified consent tool for EEA/UK ads and "Do not sell or share" come with ads<span class="owner both">Both</span></li>
           <li>Admin panel; automatic broken-game check<span class="owner dev">Developer</span></li>
           <li>Moved from month 1: GamePix import (if terms are acceptable), R2 thumbnails, trending rows, hosting chosen before the beta. <b>10 Dec:</b> GamePix import built, off until the owner supplies <code>GAMEPIX_SID</code>. <b>11 Dec:</b> R2 thumbnails built (spec #151), off until the owner creates the bucket. Trending rows and hosting still open<span class="owner dev">Developer</span></li>

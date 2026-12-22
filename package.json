@@ -21,6 +21,8 @@
     "reported-games-check": "pnpm --filter @wgp/worker reported-games-check",
     "thumbnails": "pnpm --filter @wgp/worker thumbnails",
     "chat-retention": "pnpm --filter @wgp/worker chat-retention",
+    "site-stats-rollup": "pnpm --filter @wgp/worker site-stats-rollup",
+    "site-stats-backfill": "pnpm --filter @wgp/worker site-stats-backfill",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

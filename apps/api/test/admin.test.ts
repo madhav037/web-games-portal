@@ -1069,6 +1069,403 @@ describe('Admin API over HTTP', () => {
     });
   });
 
+  describe('analytics per day', () => {
+    const dayMs = 24 * 60 * 60 * 1000;
+    const daysBefore = (date: Date, days: number) =>
+      new Date(date.getTime() - days * dayMs).toISOString().slice(0, 10);
+    const daily = (cookie: string | undefined, days: string) =>
+      call('GET', `/v1/admin/analytics/daily?days=${days}`, cookie);
+    interface AnalyticsDay {
+      date: string;
+      plays: number | null;
+      minutes: number | null;
+    }
+    interface Daily {
+      data: { days: AnalyticsDay[] };
+      meta: { today: string };
+    }
+    const metrics = [
+      'plays',
+      'minutes',
+      'swipePlays',
+      'swipeMinutes',
+      'newAccounts',
+      'likes',
+      'dislikes',
+      'roomsCreated',
+      'messagesSent',
+      'voiceJoins',
+      'voiceMinutes',
+    ];
+
+    it('answers non-admins with the guard', async () => {
+      const guest = await daily(undefined, '7');
+      expect(guest.status).toBe(401);
+      expect(await errorCode(guest)).toBe('NOT_SIGNED_IN');
+      expect(guest.headers.get('cache-control')).toMatch(/no-store/);
+
+      const { cookie: playerCookie } = await player();
+      const listed = await daily(playerCookie, '7');
+      expect(listed.status).toBe(404);
+      expect(await errorCode(listed)).toBe('NOT_FOUND');
+
+      const { cookie: unverified } = await admin();
+      expect(await errorCode(await daily(unverified, '7'))).toBe('SECOND_FACTOR_SETUP_REQUIRED');
+
+      const { email } = await enrolledAdmin();
+      const newSession = await signInByEmail(call, resend, email);
+      const refused = await daily(newSession, '7');
+      expect(refused.status).toBe(403);
+      expect(await errorCode(refused)).toBe('SECOND_FACTOR_REQUIRED');
+    });
+
+    it('answers one entry per UTC day up to today, oldest first, with null for days not measured', async () => {
+      const { cookie } = await enrolledAdmin();
+      const now = clock.now();
+      const today = daysBefore(now, 0);
+      await prisma.siteStatsDaily.deleteMany();
+      await prisma.siteStatsDaily.createMany({
+        data: [
+          { date: new Date(today), plays: 12, minutes: 30 },
+          { date: new Date(daysBefore(now, 2)), plays: 0, minutes: 0, newAccounts: 4 },
+          { date: new Date(daysBefore(now, 7)), plays: 99, minutes: 99 },
+          { date: new Date(daysBefore(now, 20)), plays: 5, minutes: null },
+          { date: new Date(daysBefore(now, 40)), plays: 7, minutes: 8 },
+        ],
+      });
+
+      const response = await daily(cookie, '7');
+      expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toBe('private, no-store');
+      const body = (await response.json()) as Daily;
+      expect(body.meta).toEqual({ today });
+      expect(body.data.days.map(({ date }) => date)).toEqual(
+        [6, 5, 4, 3, 2, 1, 0].map((days) => daysBefore(now, days)),
+      );
+      expect(Object.keys(body.data.days[0] ?? {}).sort()).toEqual(['date', ...metrics].sort());
+      expect(body.data.days[4]).toEqual({
+        date: daysBefore(now, 2),
+        ...Object.fromEntries(metrics.map((metric) => [metric, null])),
+        plays: 0,
+        minutes: 0,
+        newAccounts: 4,
+      });
+      expect(body.data.days.map(({ plays, minutes }) => [plays, minutes])).toEqual([
+        [null, null],
+        [null, null],
+        [null, null],
+        [null, null],
+        [0, 0],
+        [null, null],
+        [12, 30],
+      ]);
+
+      const month = ((await (await daily(cookie, '30')).json()) as Daily).data.days;
+      expect(month).toHaveLength(30);
+      expect(month[0]?.date).toBe(daysBefore(now, 29));
+      expect(month.filter(({ plays }) => plays !== null).map(({ plays }) => plays)).toEqual([
+        5, 99, 0, 12,
+      ]);
+      expect(month.find(({ date }) => date === daysBefore(now, 20))?.minutes).toBeNull();
+
+      const quarter = ((await (await daily(cookie, '90')).json()) as Daily).data.days;
+      expect(quarter).toHaveLength(90);
+      expect(quarter.at(-1)?.date).toBe(today);
+      expect(quarter.filter(({ plays }) => plays !== null)).toHaveLength(5);
+    });
+
+    it('answers VALIDATION_FAILED to a range other than 7, 30 or 90 days', async () => {
+      const { cookie } = await enrolledAdmin();
+      for (const days of ['8', '0', 'week', '']) {
+        const response = await daily(cookie, days);
+        expect(response.status).toBe(400);
+        expect(await errorCode(response)).toBe('VALIDATION_FAILED');
+      }
+      const missing = await call('GET', '/v1/admin/analytics/daily', cookie);
+      expect(missing.status).toBe(400);
+    });
+  });
+
+  describe('analytics reports waiting', () => {
+    interface Waiting {
+      openGameReports: number;
+      openChatReports: number;
+      oldestGameReportAt: string | null;
+      oldestChatReportAt: string | null;
+    }
+    const waiting = (cookie?: string) => call('GET', '/v1/admin/analytics/waiting', cookie);
+    const hoursAgo = (hours: number) => new Date(clock.now().getTime() - hours * hour);
+
+    async function waitingNow(cookie: string): Promise<Waiting> {
+      const response = await waiting(cookie);
+      expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toBe('private, no-store');
+      return ((await response.json()) as Envelope<Waiting>).data;
+    }
+
+    it('answers non-admins with the guard', async () => {
+      const guest = await waiting();
+      expect(guest.status).toBe(401);
+      expect(await errorCode(guest)).toBe('NOT_SIGNED_IN');
+      expect(guest.headers.get('cache-control')).toMatch(/no-store/);
+
+      const { cookie: playerCookie } = await player();
+      const listed = await waiting(playerCookie);
+      expect(listed.status).toBe(404);
+      expect(await errorCode(listed)).toBe('NOT_FOUND');
+
+      const { cookie: unverified } = await admin();
+      expect(await errorCode(await waiting(unverified))).toBe('SECOND_FACTOR_SETUP_REQUIRED');
+
+      const { email } = await enrolledAdmin();
+      const newSession = await signInByEmail(call, resend, email);
+      const refused = await waiting(newSession);
+      expect(refused.status).toBe(403);
+      expect(await errorCode(refused)).toBe('SECOND_FACTOR_REQUIRED');
+    });
+
+    it('counts only open reports and chat reports, with the oldest open one of each', async () => {
+      const { cookie } = await enrolledAdmin();
+      await prisma.report.deleteMany();
+      await prisma.chatReport.deleteMany();
+
+      expect(await waitingNow(cookie)).toEqual({
+        openGameReports: 0,
+        openChatReports: 0,
+        oldestGameReportAt: null,
+        oldestChatReportAt: null,
+      });
+
+      const { id: gameId } = await prisma.game.findFirstOrThrow({ select: { id: true } });
+      await prisma.report.createMany({
+        data: [
+          { targetType: 'game', gameId, reason: 'stuck', createdAt: hoursAgo(3) },
+          { targetType: 'game', gameId, reason: 'other', createdAt: hoursAgo(1) },
+          {
+            targetType: 'game',
+            gameId,
+            reason: 'notLoading',
+            status: 'resolved',
+            createdAt: hoursAgo(9),
+          },
+        ],
+      });
+      expect(await waitingNow(cookie)).toEqual({
+        openGameReports: 2,
+        openChatReports: 0,
+        oldestGameReportAt: hoursAgo(3).toISOString(),
+        oldestChatReportAt: null,
+      });
+
+      const [reporter, reported, other] = await Promise.all(
+        [player(), player(), player()].map(async (account) => {
+          const { email } = await account;
+          return (await prisma.user.findUniqueOrThrow({ where: { email } })).id;
+        }),
+      );
+      const chatReport = (
+        reportedUserId: string | undefined,
+        createdAt: Date,
+        status: 'open' | 'dismissed' | 'upheld' = 'open',
+      ) => ({
+        reporterUserId: reporter ?? '',
+        reportedUserId: reportedUserId ?? '',
+        reason: 'spam' as const,
+        status,
+        createdAt,
+      });
+      await prisma.chatReport.createMany({
+        data: [
+          chatReport(reported, hoursAgo(5)),
+          chatReport(other, hoursAgo(2)),
+          chatReport(other, hoursAgo(20), 'dismissed'),
+          chatReport(reported, hoursAgo(30), 'upheld'),
+        ],
+      });
+      expect(await waitingNow(cookie)).toEqual({
+        openGameReports: 2,
+        openChatReports: 2,
+        oldestGameReportAt: hoursAgo(3).toISOString(),
+        oldestChatReportAt: hoursAgo(5).toISOString(),
+      });
+
+      await prisma.report.updateMany({ data: { status: 'resolved' } });
+      await prisma.chatReport.updateMany({ data: { status: 'dismissed' } });
+      expect(await waitingNow(cookie)).toEqual({
+        openGameReports: 0,
+        openChatReports: 0,
+        oldestGameReportAt: null,
+        oldestChatReportAt: null,
+      });
+    });
+  });
+
+  describe('analytics Games', () => {
+    const dayMs = 24 * 60 * 60 * 1000;
+    const prefix = 'analytics-game-';
+    const gamesOf = (cookie: string | undefined, days: string) =>
+      call('GET', `/v1/admin/analytics/games?days=${days}`, cookie);
+    interface AnalyticsGame {
+      slug: string;
+      title: string;
+      status: string;
+      plays: number;
+      minutes: number;
+      minutesPerPlay: number;
+    }
+    interface Games {
+      data: { top: AnalyticsGame[]; fewMinutes: AnalyticsGame[] };
+      meta: { nextCursor: string | null };
+    }
+    type Seed = Record<string, { status?: 'hidden' | 'broken'; days: [number, number, number][] }>;
+
+    async function seed(games: Seed): Promise<void> {
+      const feed = await prisma.feed.findUniqueOrThrow({ where: { name: PLAYGAMA } });
+      await prisma.gameStatsDaily.deleteMany();
+      await prisma.game.deleteMany({ where: { slug: { startsWith: prefix } } });
+      const now = clock.now().getTime();
+      for (const [name, { status, days }] of Object.entries(games)) {
+        const slug = `${prefix}${name}`;
+        const game = await prisma.game.create({
+          data: {
+            feedId: feed.id,
+            feedGameId: slug,
+            slug,
+            title: `Analytics ${name}`,
+            embedUrl: `https://playgama.com/export/game/${slug}`,
+            thumbnailUrl: `https://static.playgama.com/${slug}.png`,
+            publishedAt: new Date(Date.UTC(2026, 0, 1)),
+            ...(status ? { status, hiddenReason: status === 'hidden' ? 'manual' : null } : {}),
+          },
+        });
+        await prisma.gameStatsDaily.createMany({
+          data: days.map(([daysAgo, plays, minutes]) => ({
+            gameId: game.id,
+            date: new Date(new Date(now - daysAgo * dayMs).toISOString().slice(0, 10)),
+            plays,
+            minutes,
+          })),
+        });
+      }
+      const keys = await redis.keys('admin-analytics:games:*');
+      if (keys.length > 0) await redis.del(...keys);
+    }
+
+    async function read(cookie: string, days = '7'): Promise<Games> {
+      const response = await gamesOf(cookie, days);
+      expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toBe('private, no-store');
+      return (await response.json()) as Games;
+    }
+
+    const names = (list: AnalyticsGame[]) => list.map(({ slug }) => slug.slice(prefix.length));
+
+    afterAll(async () => {
+      await prisma.gameStatsDaily.deleteMany();
+      await prisma.game.deleteMany({ where: { slug: { startsWith: prefix } } });
+    });
+
+    it('answers non-admins with the guard', async () => {
+      const guest = await gamesOf(undefined, '7');
+      expect(guest.status).toBe(401);
+      expect(guest.headers.get('cache-control')).toMatch(/no-store/);
+      const { cookie: playerCookie } = await player();
+      expect((await gamesOf(playerCookie, '7')).status).toBe(404);
+      const { cookie: unverified } = await admin();
+      expect(await errorCode(await gamesOf(unverified, '7'))).toBe('SECOND_FACTOR_SETUP_REQUIRED');
+      const { cookie } = await enrolledAdmin();
+      expect(await errorCode(await gamesOf(cookie, '8'))).toBe('VALIDATION_FAILED');
+    });
+
+    it('ranks top Games by Plays in the range, any status, and lists active Few-minutes Games', async () => {
+      const { cookie } = await enrolledAdmin();
+      await seed({
+        popular: {
+          days: [
+            [0, 300, 900],
+            [6, 100, 300],
+            [7, 5000, 0],
+          ],
+        },
+        'few-ok': { days: [[1, 60, 29]] },
+        'few-edge': { days: [[1, 60, 30]] },
+        'few-49': { days: [[2, 49, 0]] },
+        'few-50': {
+          days: [
+            [2, 25, 0],
+            [3, 25, 0],
+          ],
+        },
+        hidden: { status: 'hidden', days: [[0, 200, 0]] },
+        broken: { status: 'broken', days: [[0, 150, 10]] },
+        old: { days: [[8, 9000, 0]] },
+      });
+
+      const week = await read(cookie);
+      expect(week.meta).toEqual({ nextCursor: null });
+      expect(names(week.data.top)).toEqual([
+        'popular',
+        'hidden',
+        'broken',
+        'few-edge',
+        'few-ok',
+        'few-50',
+        'few-49',
+      ]);
+      expect(week.data.top[0]).toEqual({
+        slug: `${prefix}popular`,
+        title: 'Analytics popular',
+        status: 'active',
+        plays: 400,
+        minutes: 1200,
+        minutesPerPlay: 3,
+      });
+      expect(week.data.top.find(({ slug }) => slug.endsWith('hidden'))?.status).toBe('hidden');
+      expect(week.data.top.find(({ slug }) => slug.endsWith('broken'))?.status).toBe('broken');
+      expect(names(week.data.fewMinutes)).toEqual(['few-ok', 'few-50']);
+      expect(week.data.fewMinutes[0]?.minutesPerPlay).toBeCloseTo(29 / 60, 2);
+
+      const month = await read(cookie, '30');
+      expect(names(month.data.top).slice(0, 2)).toEqual(['old', 'popular']);
+      expect(month.data.top[1]?.plays).toBe(5400);
+      expect(names(month.data.fewMinutes)).toEqual(['old', 'popular', 'few-ok', 'few-50']);
+    });
+
+    it('caps each list at 20 Games', async () => {
+      const { cookie } = await enrolledAdmin();
+      await seed(
+        Object.fromEntries(
+          Array.from({ length: 25 }, (_, index) => [
+            `many-${String(index).padStart(2, '0')}`,
+            { days: [[0, 100 + index, 0]] as [number, number, number][] },
+          ]),
+        ),
+      );
+      const { data } = await read(cookie);
+      expect(data.top).toHaveLength(20);
+      expect(data.fewMinutes).toHaveLength(20);
+      expect(names(data.top)[0]).toBe('many-24');
+      expect(names(data.fewMinutes).at(-1)).toBe('many-05');
+    });
+
+    it('serves a second call within 5 minutes from Redis', async () => {
+      const { cookie } = await enrolledAdmin();
+      await seed({ cached: { days: [[0, 80, 10]] } });
+      expect((await read(cookie)).data.top[0]?.plays).toBe(80);
+
+      await prisma.gameStatsDaily.updateMany({ data: { plays: 500 } });
+      expect((await read(cookie)).data.top[0]?.plays).toBe(80);
+      const [key] = await redis.keys('admin-analytics:games:7:*');
+      expect(key).toBe(`admin-analytics:games:7:${clock.now().toISOString().slice(0, 10)}`);
+      const ttl = await redis.ttl(key ?? '');
+      expect(ttl).toBeGreaterThan(0);
+      expect(ttl).toBeLessThanOrEqual(300);
+
+      await redis.del(key ?? '');
+      expect((await read(cookie)).data.top[0]?.plays).toBe(500);
+    });
+  });
+
   describe('the admin commands', () => {
     it('grants, resets and revokes the admin role without logging the email', async () => {
       const { cookie, email } = await player();

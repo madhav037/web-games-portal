@@ -9,10 +9,16 @@ export function AdminSkeleton() {
   );
 }
 
-export function Retry({ onRetry }: { onRetry: () => void }) {
+export function Retry({
+  onRetry,
+  titleAs: Title = 'h1',
+}: {
+  onRetry: () => void;
+  titleAs?: 'h1' | 'h2';
+}) {
   return (
     <Card>
-      <h1 className="text-display-md">Couldn't reach the server</h1>
+      <Title className="text-display-md">Couldn't reach the server</Title>
       <p className="text-soft">Check your connection, then try again.</p>
       <div>
         <Button variant="outline" size="sm" onClick={onRetry}>

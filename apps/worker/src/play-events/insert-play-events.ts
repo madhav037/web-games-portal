@@ -11,7 +11,7 @@ export async function insertPlayEvents(
   });
   const gameIds = new Map(games.map(({ id, slug }) => [slug, id]));
   const ts = new Date(receivedAt);
-  const rows = events.flatMap(({ type, gameSlug, viewId, seq, durationMs }) => {
+  const rows = events.flatMap(({ type, gameSlug, viewId, seq, durationMs, source }) => {
     const gameId = gameIds.get(gameSlug);
     if (!gameId) return [];
     return [
@@ -22,6 +22,7 @@ export async function insertPlayEvents(
         viewId,
         seq: BigInt(seq),
         durationMs: durationMs === undefined ? null : BigInt(durationMs),
+        source: source ?? null,
       },
     ];
   });

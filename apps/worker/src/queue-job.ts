@@ -9,6 +9,7 @@ export const queueableJobs = [
   'reported-games-check',
   'thumbnails',
   'chat-retention',
+  'site-stats-rollup',
 ] as const;
 
 export type QueueableJob = (typeof queueableJobs)[number];
@@ -19,7 +20,11 @@ export async function queueJob(
   jobQueue: JobQueue,
   logger: { log(message: string): void },
 ): Promise<void> {
-  if (jobName === 'reported-games-check' || jobName === 'chat-retention') {
+  if (
+    jobName === 'reported-games-check' ||
+    jobName === 'chat-retention' ||
+    jobName === 'site-stats-rollup'
+  ) {
     const jobId = await jobQueue.add(jobName, { version: 1 });
     logger.log(`Queued ${jobName} job ${jobId}`);
     return;

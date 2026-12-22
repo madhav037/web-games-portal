@@ -9,6 +9,7 @@ import { ChatModeration } from '../rooms/chat-moderation.js';
 import { UsersModule } from '../users/users.module.js';
 import { AdminAccess } from './admin-access.service.js';
 import { AdminActionsService } from './admin-actions.service.js';
+import { AdminAnalyticsService } from './admin-analytics.service.js';
 import { AdminController } from './admin.controller.js';
 import { AdminGamesService } from './admin-games.service.js';
 import { AdminReportsService } from './admin-reports.service.js';
@@ -21,6 +22,7 @@ import { SecondFactorService } from './second-factor.service.js';
   providers: [
     AdminAccess,
     AdminActionsService,
+    AdminAnalyticsService,
     AdminGamesService,
     AdminReportsService,
     CachePurgeQueue,

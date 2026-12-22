@@ -4282,6 +4282,269 @@
         ]
       }
     },
+    "/v1/admin/analytics/daily": {
+      "get": {
+        "operationId": "AdminController_analyticsDaily",
+        "parameters": [
+          {
+            "name": "days",
+            "required": true,
+            "in": "query",
+            "description": "Days up to today",
+            "schema": {
+              "type": "integer",
+              "enum": [
+                7,
+                30,
+                90
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The site numbers per UTC day for the last 7, 30 or 90 days including today, oldest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAnalyticsDailyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_SETUP_REQUIRED, SECOND_FACTOR_REQUIRED, or FORBIDDEN_ORIGIN for a write from another site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND for an Account that is not an admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ADMIN_NOT_CONFIGURED when the server has no ADMIN_TOTP_KEY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/analytics/waiting": {
+      "get": {
+        "operationId": "AdminController_analyticsWaiting",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Open Game reports and chat reports, with when the oldest of each was made",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAnalyticsWaitingResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_SETUP_REQUIRED, SECOND_FACTOR_REQUIRED, or FORBIDDEN_ORIGIN for a write from another site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND for an Account that is not an admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ADMIN_NOT_CONFIGURED when the server has no ADMIN_TOTP_KEY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/analytics/games": {
+      "get": {
+        "operationId": "AdminController_analyticsGames",
+        "parameters": [
+          {
+            "name": "days",
+            "required": true,
+            "in": "query",
+            "description": "Days up to today",
+            "schema": {
+              "type": "integer",
+              "enum": [
+                7,
+                30,
+                90
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The top Games and the Few-minutes Games of the last 7, 30 or 90 days, kept for 5 minutes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAnalyticsGamesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_SETUP_REQUIRED, SECOND_FACTOR_REQUIRED, or FORBIDDEN_ORIGIN for a write from another site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND for an Account that is not an admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ADMIN_NOT_CONFIGURED when the server has no ADMIN_TOTP_KEY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
     "/v1/rooms": {
       "post": {
         "operationId": "RoomsController_create",
@@ -7646,6 +7909,13 @@
           "play_time"
         ]
       },
+      "PlaySource": {
+        "type": "string",
+        "enum": [
+          "swipe"
+        ],
+        "description": "Where the Play started; left out everywhere but the Swipe feed"
+      },
       "PlayEvent": {
         "type": "object",
         "properties": {
@@ -7677,6 +7947,14 @@
             "minimum": 1,
             "maximum": 65000,
             "description": "Visible milliseconds, required for play_time only"
+          },
+          "source": {
+            "description": "Where the Play started; left out everywhere but the Swipe feed",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PlaySource"
+              }
+            ]
           }
         },
         "required": [
@@ -8745,6 +9023,259 @@
         "required": [
           "description",
           "howToPlay"
+        ]
+      },
+      "AdminAnalyticsDay": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "The UTC day"
+          },
+          "plays": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Plays; null when not measured that day"
+          },
+          "minutes": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Minutes played; null when not measured that day"
+          },
+          "swipePlays": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Plays from the Swipe feed; null when not measured that day"
+          },
+          "swipeMinutes": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Minutes played in the Swipe feed; null when not measured that day"
+          },
+          "newAccounts": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Accounts created; null when not measured that day"
+          },
+          "likes": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Likes given; null when not measured that day"
+          },
+          "dislikes": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Dislikes given; null when not measured that day"
+          },
+          "roomsCreated": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Rooms created; null when not measured that day"
+          },
+          "messagesSent": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Chat messages sent, hidden ones included; null when not measured that day"
+          },
+          "voiceJoins": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Voice joins; null when not measured that day"
+          },
+          "voiceMinutes": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Voice minutes; null when not measured that day"
+          }
+        },
+        "required": [
+          "date",
+          "plays",
+          "minutes",
+          "swipePlays",
+          "swipeMinutes",
+          "newAccounts",
+          "likes",
+          "dislikes",
+          "roomsCreated",
+          "messagesSent",
+          "voiceJoins",
+          "voiceMinutes"
+        ]
+      },
+      "AdminAnalyticsDaily": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "description": "One entry per UTC day of the range, oldest first, today last and so far",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminAnalyticsDay"
+            }
+          }
+        },
+        "required": [
+          "days"
+        ]
+      },
+      "AdminAnalyticsMeta": {
+        "type": "object",
+        "properties": {
+          "today": {
+            "type": "string",
+            "format": "date",
+            "description": "Today in UTC; its numbers count so far"
+          }
+        },
+        "required": [
+          "today"
+        ]
+      },
+      "AdminAnalyticsDailyResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AdminAnalyticsDaily"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/AdminAnalyticsMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "AdminAnalyticsWaiting": {
+        "type": "object",
+        "properties": {
+          "openGameReports": {
+            "type": "integer",
+            "description": "Game reports waiting for review"
+          },
+          "openChatReports": {
+            "type": "integer",
+            "description": "Chat reports waiting for review"
+          },
+          "oldestGameReportAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the oldest open Game report was made; null when none wait"
+          },
+          "oldestChatReportAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the oldest open chat report was made; null when none wait"
+          }
+        },
+        "required": [
+          "openGameReports",
+          "openChatReports",
+          "oldestGameReportAt",
+          "oldestChatReportAt"
+        ]
+      },
+      "AdminAnalyticsWaitingResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AdminAnalyticsWaiting"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AdminAnalyticsGame": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GameStatus"
+              }
+            ]
+          },
+          "plays": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Plays in the range"
+          },
+          "minutes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Minutes played in the range"
+          },
+          "minutesPerPlay": {
+            "type": "number",
+            "description": "Minutes per Play in the range, to two decimals"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "status",
+          "plays",
+          "minutes",
+          "minutesPerPlay"
+        ]
+      },
+      "AdminAnalyticsGames": {
+        "type": "object",
+        "properties": {
+          "top": {
+            "description": "At most 20 Games with the most Plays in the range, any status",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminAnalyticsGame"
+            }
+          },
+          "fewMinutes": {
+            "description": "At most 20 active Games with at least 50 Plays and under 0.5 minutes per Play in the range, most Plays first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminAnalyticsGame"
+            }
+          }
+        },
+        "required": [
+          "top",
+          "fewMinutes"
+        ]
+      },
+      "AdminAnalyticsGamesResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AdminAnalyticsGames"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ]
       },
       "CreateRoom": {

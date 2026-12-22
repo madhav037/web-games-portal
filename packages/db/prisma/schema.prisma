@@ -50,6 +50,12 @@ enum PlayEventType {
   @@map("play_event_type")
 }
 
+enum PlaySource {
+  swipe
+
+  @@map("play_source")
+}
+
 enum HealthCheckRunStatus {
   ok
   failed
@@ -219,6 +225,7 @@ model Room {
 
   @@index([gameId])
   @@index([ownerUserId])
+  @@index([createdAt])
   @@map("rooms")
 }
 
@@ -346,6 +353,7 @@ model User {
   blocks           UserBlock[]        @relation("UserBlockBlocker")
   blockedBy        UserBlock[]        @relation("UserBlockBlocked")
 
+  @@index([createdAt])
   @@map("users")
 }
 
@@ -415,6 +423,7 @@ model Rating {
 
   @@id([userId, gameId])
   @@index([gameId, value])
+  @@index([createdAt])
   @@map("ratings")
 }
 
@@ -493,6 +502,7 @@ model PlayEvent {
   viewId     String        @map("view_id") @db.Uuid
   seq        BigInt
   durationMs BigInt?       @map("duration_ms")
+  source     PlaySource?
   createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz
 
   @@unique([viewId, seq])
@@ -501,17 +511,38 @@ model PlayEvent {
 }
 
 model GameStatsDaily {
-  gameId    String   @map("game_id") @db.Uuid
-  game      Game     @relation(fields: [gameId], references: [id], onDelete: Restrict)
-  date      DateTime @db.Date
-  plays     BigInt   @default(0)
-  minutes   BigInt   @default(0)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  gameId       String   @map("game_id") @db.Uuid
+  game         Game     @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  date         DateTime @db.Date
+  plays        BigInt   @default(0)
+  minutes      BigInt   @default(0)
+  swipePlays   BigInt   @default(0) @map("swipe_plays")
+  swipeMinutes BigInt   @default(0) @map("swipe_minutes")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
   @@id([gameId, date])
   @@index([date, plays])
   @@map("game_stats_daily")
+}
+
+model SiteStatsDaily {
+  date         DateTime @id @db.Date
+  plays        BigInt?
+  minutes      BigInt?
+  swipePlays   BigInt?  @map("swipe_plays")
+  swipeMinutes BigInt?  @map("swipe_minutes")
+  newAccounts  BigInt?  @map("new_accounts")
+  likes        BigInt?
+  dislikes     BigInt?
+  roomsCreated BigInt?  @map("rooms_created")
+  messagesSent BigInt?  @map("messages_sent")
+  voiceJoins   BigInt?  @map("voice_joins")
+  voiceMinutes BigInt?  @map("voice_minutes")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("site_stats_daily")
 }
 
 model HealthCheckRun {

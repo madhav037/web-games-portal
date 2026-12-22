@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { type Browser, expect, type Page, test, type TestInfo } from '@playwright/test';
+import { adminAnalyticsMarker } from '../components/admin/analytics/admin-analytics-marker';
 import { friendsMarker } from '../components/friends/friends-marker';
 import { roomPanelMarker } from '../components/rooms/room-panel-marker';
 import { voiceMarker } from '../components/rooms/voice/voice-marker';
@@ -426,7 +427,7 @@ async function firstLoadScripts(page: Page, path: string): Promise<string[]> {
 }
 
 for (const path of ['/', '/game/golf-orbit']) {
-  test(`${path} loads no room chat, voice or friends code and opens no WebSocket`, async ({
+  test(`${path} loads no room chat, voice, friends or admin analytics code and opens no WebSocket`, async ({
     page,
   }) => {
     const sockets: string[] = [];
@@ -440,6 +441,7 @@ for (const path of ['/', '/game/golf-orbit']) {
       expect(script).not.toContain(voiceMarker);
       expect(script).not.toContain(reportViewMarker);
       expect(script).not.toContain(friendsMarker);
+      expect(script).not.toContain(adminAnalyticsMarker);
       expect(script).not.toContain('engine.io');
     }
     expect(sockets).toEqual([]);
