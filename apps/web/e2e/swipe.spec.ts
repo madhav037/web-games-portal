@@ -211,6 +211,75 @@ test.describe('on a touch phone', () => {
     expect(frames()).toBe(1);
   });
 
+  test('a straight sideways swipe over the picture starts nothing', async ({ page }) => {
+    const requested = await fakeGameHost(page);
+    await openFeedHydrated(page);
+    const { y } = await pictureSpot(page);
+    for (const [from, to] of [
+      [300, 90],
+      [90, 300],
+    ] as const) {
+      await touchDrag(page, { x: from, y }, { x: to, y: y + 4 });
+      await page.waitForTimeout(300);
+      await expect(gameFrame(page)).toHaveCount(0);
+    }
+    expect(requested).toEqual([]);
+  });
+
+  test('the messages of a card are readable and cover none of its buttons', async ({ page }) => {
+    const [first] = await swipeFeedGames();
+    if (!first) throw new Error('No Games');
+    await page.route('**/v1/reports', (route) => route.fulfill({ status: 202, json: {} }));
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'share', { value: undefined });
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: () => Promise.resolve() },
+      });
+    });
+    const here = card(page, first.title);
+    const clear = async (message: Locator, width: number) => {
+      await expect(message).toBeVisible();
+      await page.waitForTimeout(600);
+      const box = await message.boundingBox();
+      if (!box) throw new Error('No message');
+      expect(box.x, `left at ${width}`).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, `right at ${width}`).toBeLessThanOrEqual(width);
+      const top = (await infoCard(page, first.title).boundingBox())?.y ?? 0;
+      expect(box.y + box.height, `above the card at ${width}`).toBeLessThanOrEqual(top);
+      return box;
+    };
+    for (const width of [360, 390, 412]) {
+      await page.setViewportSize({ width, height: 800 });
+      await openFeedHydrated(page);
+      await here.getByRole('button', { name: 'Share this game' }).tap();
+      await clear(here.locator('[data-bubble]'), width);
+      await here.getByRole('button', { name: 'Report a problem' }).tap();
+      await here.getByRole('button', { name: 'It freezes or gets stuck' }).tap();
+      const thanks = here.locator('[data-thanks]');
+      await expect(thanks).toContainText('Thanks for telling us');
+      expect((await clear(thanks, width)).width).toBeGreaterThan(width * 0.8);
+    }
+    await page.evaluate(() => localStorage.clear());
+    await openFeedHydrated(page);
+    await here.getByRole('button', { name: 'Like', exact: true }).tap();
+    await clear(here.getByText('so your vote counts'), 412);
+  });
+
+  test('Back from a Game page returns to the same card', async ({ page }) => {
+    const [, second] = await swipeFeedGames();
+    if (!second) throw new Error('No Games');
+    await fakeGameHost(page);
+    await openFeedHydrated(page);
+    await swipeUp(page, await pictureSpot(page));
+    await expect(playButton(page, second.title)).toBeInViewport();
+    await card(page, second.title).getByRole('link', { name: second.title }).tap();
+    await expect(page).toHaveURL(`/game/${second.slug}`);
+    await page.waitForTimeout(1000);
+    await page.goBack();
+    await expect(playButton(page, second.title)).toBeInViewport();
+    await expect(card(page, second.title)).toHaveAccessibleName(/^Game 2 of/);
+  });
+
   test('a button tapped straight after a swipe still works', async ({ page }) => {
     const [, second] = await swipeFeedGames();
     await fakeGameHost(page);

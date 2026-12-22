@@ -21,6 +21,7 @@ import { RememberGame } from '../game/remember-game';
 import { usePlayEvents } from '../game/use-play-events';
 import { Button } from '../ui/button';
 import { CardActions } from './card-actions';
+import { keepPlace, keptPlace } from './kept-place';
 import { recentsLast } from './recents-last';
 import { awayWhilePlaying, floatingSurface, SwipeShell } from './swipe-shell';
 import { useDrag } from './use-drag';
@@ -243,6 +244,7 @@ function Feed({
   const hintTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const wheelAt = useRef(-Infinity);
   const wasPlaying = useRef(false);
+  const jumping = useRef(false);
   const hintId = useId();
   const [games, setGames] = useState(serverOrder);
   const [place, setPlace] = useState<Place>({
@@ -259,8 +261,16 @@ function Feed({
   const { current, live, playing } = place;
 
   useEffect(() => {
-    setGames(recentsLast(serverOrder, readRecentGames(deviceStorage())));
+    const kept = keptPlace(serverOrder);
+    setGames(kept?.games ?? recentsLast(serverOrder, readRecentGames(deviceStorage())));
+    if (!kept) return;
+    jumping.current = true;
+    setPlace((place) => ({ ...place, current: kept.current }));
   }, [serverOrder]);
+
+  useEffect(() => {
+    if (games !== serverOrder) keepPlace(games, current);
+  }, [games, serverOrder, current]);
 
   useEffect(
     () => () => {
@@ -276,7 +286,8 @@ function Feed({
     (dy: number) => {
       const list = track.current;
       if (!list) return;
-      list.toggleAttribute('data-dragging', dy !== 0);
+      list.toggleAttribute('data-dragging', dy !== 0 || jumping.current);
+      jumping.current = false;
       list.style.transform = `translate3d(0, calc(${-current * 100}% + ${dy}px), 0)`;
     },
     [current],

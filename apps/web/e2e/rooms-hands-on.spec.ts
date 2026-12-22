@@ -418,6 +418,9 @@ test.describe('on a phone', () => {
       await openChatButton(page).evaluate((button) => button.scrollIntoView({ block: 'start' }));
       await expect(page.getByRole('button', { name: 'Back to game' })).toBeVisible();
       await openChatButton(page).tap();
+      await chatDrawer(page).evaluate((sheet) =>
+        Promise.all(sheet.getAnimations({ subtree: true }).map((slide) => slide.finished)),
+      );
       const field = panel(page).getByLabel('Message your friends');
       const box = await field.boundingBox();
       if (!box) throw new Error('no message box');

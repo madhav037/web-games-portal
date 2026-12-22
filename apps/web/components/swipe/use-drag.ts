@@ -82,12 +82,12 @@ export function useDrag(element: RefObject<HTMLElement | null>, handlers: DragHa
 
     const up = (event: PointerEvent) => {
       if (!gesture || event.pointerId !== gesture.id) return;
-      const { way, dy, t0 } = gesture;
+      const { way, dy, t0, x0 } = gesture;
       gesture = null;
       const { onTap, onSideways, onVerticalEnd } = latest.current;
       const released = event.type === 'pointerup';
       if (way === 'none') {
-        if (released) onTap?.(event);
+        if (released && Math.abs(event.clientX - x0) <= tapSlop) onTap?.(event);
         return;
       }
       swallowNextClick();
