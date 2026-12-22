@@ -1,8 +1,10 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
+import { signInAsAdmin } from './admin-steps';
 import { blockGameHosts } from './block-game-hosts';
 import { comparable } from './same-html';
 import { allowAnalytics, expectOnePageView, expectPageView, fakeGa4, settle } from './fake-ga4';
+import { useFreshClientIp } from './sign-in-steps';
 
 test.beforeEach(blockGameHosts);
 
@@ -120,6 +122,30 @@ test('the admin path shows no banner and asks no Google host, even with analytic
   await page.goto('/admin');
   await settle(page);
   await expect(banner(page)).toHaveCount(0);
+  expect(traffic.googleRequests).toEqual([]);
+});
+
+test('built with a GA4 ID, the Analytics page links to Google Analytics in a new tab and asks no Google host', async ({
+  page,
+  context,
+  request,
+}, testInfo) => {
+  await useFreshClientIp(page, testInfo, '198.51.100');
+  await allowAnalytics(context);
+  const traffic = await fakeGa4(page);
+  await signInAsAdmin(page, request);
+  traffic.googleRequests.length = 0;
+
+  await page.goto('/admin/analytics');
+
+  const link = page
+    .getByRole('region', { name: 'Visitors' })
+    .getByRole('link', { name: /^Visitors, sources and countries in Google Analytics/ });
+  await expect(link).toHaveAttribute('href', 'https://analytics.google.com/analytics/web/');
+  await expect(link).toHaveAttribute('target', '_blank');
+  await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  await expect(page.getByText('Google Analytics is not set up yet')).toHaveCount(0);
+  await settle(page);
   expect(traffic.googleRequests).toEqual([]);
 });
 

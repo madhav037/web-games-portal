@@ -948,6 +948,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/analytics/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminController_analyticsWaiting"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/rooms": {
         parameters: {
             query?: never;
@@ -2144,6 +2160,25 @@ export interface components {
         AdminAnalyticsDailyResponse: {
             data: components["schemas"]["AdminAnalyticsDaily"];
             meta: components["schemas"]["AdminAnalyticsMeta"];
+        };
+        AdminAnalyticsWaiting: {
+            /** @description Game reports waiting for review */
+            openGameReports: number;
+            /** @description Chat reports waiting for review */
+            openChatReports: number;
+            /**
+             * Format: date-time
+             * @description When the oldest open Game report was made; null when none wait
+             */
+            oldestGameReportAt: string | null;
+            /**
+             * Format: date-time
+             * @description When the oldest open chat report was made; null when none wait
+             */
+            oldestChatReportAt: string | null;
+        };
+        AdminAnalyticsWaitingResponse: {
+            data: components["schemas"]["AdminAnalyticsWaiting"];
         };
         CreateRoom: {
             gameSlug: string;
@@ -6002,6 +6037,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_SIGNED_IN */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SECOND_FACTOR_SETUP_REQUIRED, SECOND_FACTOR_REQUIRED, or FORBIDDEN_ORIGIN for a write from another site */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND for an Account that is not an admin */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ADMIN_NOT_CONFIGURED when the server has no ADMIN_TOTP_KEY */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AdminController_analyticsWaiting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Open Game reports and chat reports, with when the oldest of each was made */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAnalyticsWaitingResponse"];
                 };
             };
             /** @description NOT_SIGNED_IN */
