@@ -440,11 +440,11 @@ function head(n, hash) {
 }
 
 const LAYOUT = {
-  a(n, days, s) {
+  a(n, days, s, hash) {
     const group = (id) => GROUPS.find((g) => g.id === id);
     const card = (id, cols, charts, legendHtml = BAR_LEGEND) =>
       `<section class="an-card" aria-labelledby="h-${id}"><h2 id="h-${id}">${group(id).h}</h2>${daily(s, () => `${legendHtml}<div class="multi ${cols}">${charts}</div>${showTable(group(id), days, s.tables)}`)}</section>`;
-    return `${head(n, win.location.hash)}<div class="an-grid">
+    return `${head(n, hash)}<div class="an-grid">
       <section aria-label="Totals for the range">${daily(s, () => totalsRow(days, TOTAL_KEYS), 'totals')}</section>
       <div class="an-two">${waitingCard(s)}${ga4Card(s)}</div>
       ${card(
@@ -479,7 +479,7 @@ const LAYOUT = {
       )}
     </div>`;
   },
-  b(n, days, s) {
+  b(n, days, s, hash) {
     const tile = (k, cls = '', opts = {}) => {
       const t = total(days, k);
       const today = days[days.length - 1][k];
@@ -494,7 +494,7 @@ const LAYOUT = {
           )
         : '';
     const games = `<section class="an-card" aria-labelledby="h-games"><div class="chart-head"><h2 id="h-games">Games</h2><div class="seg sm" role="tablist" aria-label="Games list"><button role="tab" aria-selected="true" aria-pressed="true" data-tab="top">Top</button><button role="tab" aria-selected="false" aria-pressed="false" data-tab="few">Few minutes</button></div></div><div data-panel="top"><p class="sub">Most Plays in the range</p>${gamesSection(s, n, () => gameList(GAMES, n, 'Top Games'))}</div><div data-panel="few" hidden><p class="sub">Active, at least 50 Plays, under half a minute per Play: probably broken</p>${gamesSection(s, n, () => gameList(FEW, n, 'Games with Plays but few minutes'))}</div></section>`;
-    return `${head(n, win.location.hash)}<div class="dash"><div class="an-grid">
+    return `${head(n, hash)}<div class="dash"><div class="an-grid">
       ${LINE_LEGEND}
       <section aria-labelledby="h-plays" class="stack" style="gap:10px"><h2 id="h-plays" class="sr-only">Plays and minutes played</h2><div class="tiles">${tile('plays', 'half', { tall: true })}${tile('minutes', 'half', { tall: true })}</div>${hidden('plays')}</section>
       ${games}
@@ -508,7 +508,7 @@ const LAYOUT = {
       )}<div class="tiles">${tile('swipe_plays', 'half', { withSite: true })}${tile('swipe_minutes', 'half', { withSite: true })}</div>${hidden('swipe')}</section>
     </div><aside class="side-cards">${waitingCard(s)}${ga4Card(s)}</aside></div>`;
   },
-  c(n, days, s) {
+  c(n, days, s, hash) {
     const group = GROUPS.find((g) => g.id === (win.cGroup || 'plays'));
     const tabs = GROUPS.map(
       (g) =>
@@ -537,7 +537,7 @@ const LAYOUT = {
     const foot = `<tr><th scope="row">Total</th>${keys.map((k) => `<td class="num"><b>${fmt(total(days, k).sum)}</b></td>`).join('')}</tr>`;
     const table = `<div class="tbl-scroll"><table class="tbl day-tbl"><caption class="sr-only">${group.h} per day, newest first (UTC). Bars show each day against the busiest day in the range.</caption><thead><tr><th scope="col">Day</th>${keys.map((k) => `<th scope="col" class="num">${LABEL[k]}</th>`).join('')}</tr></thead><tbody>${rows}</tbody><tfoot>${foot}</tfoot></table></div>`;
     const compactList = (list, cap) => gamesSection(s, n, () => gameList(list, n, cap, true));
-    return `${head(n, win.location.hash)}
+    return `${head(n, hash)}
       <section aria-label="Totals for the range" style="margin-bottom:16px">${daily(s, () => totalsRow(days, TOTAL_KEYS, true), 'totals')}</section>
       <div class="dash"><section class="an-card" aria-labelledby="h-days"><h2 id="h-days">Day by day</h2><div class="group-tabs" role="group" aria-label="Numbers">${tabs}</div>${legend(
         [
@@ -562,18 +562,19 @@ const NOTES = {
 
 function render() {
   const variant = doc.body.dataset.variant;
-  const stateName = win.location.hash.slice(1) || 'default';
-  const state = STATES[stateName] || STATES.default;
-  const n = [7, 30, 90].includes(Number(new URLSearchParams(win.location.search).get('days')))
-    ? Number(new URLSearchParams(win.location.search).get('days'))
-    : 7;
+  const matched = Object.keys(STATES).find((k) => `#${k}` === win.location.hash);
+  const stateName = matched ?? 'default';
+  const state = STATES[stateName];
+  const hash = matched ? `#${matched}` : '';
+  const daysParam = new URLSearchParams(win.location.search).get('days');
+  const n = [7, 30, 90].find((d) => String(d) === daysParam) ?? 7;
   const days = makeDays(n, state.daily === 'empty');
   const states = Object.keys(STATES)
     .map((k) => `<a href="#${k}"${k === stateName ? ' aria-current="true"' : ''}>${k}</a>`)
     .join(' · ');
   doc.body.innerHTML =
-    shell(LAYOUT[variant](n, days, state)) +
-    `<div class="page" style="padding-top:0"><p class="note">${NOTES[variant]}</p><p class="mock-bar">States: ${states}</p><p class="mock-bar">Range (also the page's own links): <a href="?days=7${win.location.hash}">7</a> · <a href="?days=30${win.location.hash}">30</a> · <a href="?days=90${win.location.hash}">90</a></p></div>`;
+    shell(LAYOUT[variant](n, days, state, hash)) +
+    `<div class="page" style="padding-top:0"><p class="note">${NOTES[variant]}</p><p class="mock-bar">States: ${states}</p><p class="mock-bar">Range (also the page's own links): <a href="?days=7${hash}">7</a> · <a href="?days=30${hash}">30</a> · <a href="?days=90${hash}">90</a></p></div>`;
   doc.querySelectorAll('[data-go]').forEach((b) =>
     b.addEventListener('click', () => {
       win.location.hash = b.dataset.go;
