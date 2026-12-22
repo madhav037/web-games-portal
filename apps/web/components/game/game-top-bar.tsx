@@ -9,7 +9,7 @@ export function GameTopBar({ heading, children }: { heading?: string; children?:
       <Button variant="icon" tone="sun" href="/" aria-label="Back to games">
         <Icon name="back" size={22} />
       </Button>
-      <div className={heading ? 'hidden md:block' : 'flex-1 max-[359px]:*:hidden'}>
+      <div className={heading ? 'hidden md:block' : 'flex-1 max-[379px]:*:hidden'}>
         <Wordmark compact />
       </div>
       {heading ? (
