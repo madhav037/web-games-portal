@@ -1,6 +1,7 @@
 import { readApiBaseUrl } from '../../../lib/env';
 
 const timeoutMs = 5000;
+const requestIdPattern = /^[A-Za-z0-9._:-]{1,128}$/;
 const apiBodyLimitBytes = 100 * 1024;
 const requestHeaders = [
   'accept',
@@ -48,19 +49,30 @@ async function readBody(request: Request): Promise<Uint8Array<ArrayBuffer> | 'to
   return body;
 }
 
+function requestIdOf(headers: Headers): string {
+  const incoming = headers.get('x-request-id');
+  return incoming && requestIdPattern.test(incoming) ? incoming : crypto.randomUUID();
+}
+
+function errorResponse(status: number, code: string, message: string, requestId: string) {
+  return Response.json(
+    { error: { code, message, requestId } },
+    { status, headers: { 'x-request-id': requestId } },
+  );
+}
+
 async function forward(request: Request): Promise<Response> {
   const { pathname, search } = new URL(request.url);
   const headers = pick(request.headers, requestHeaders);
+  const requestId = requestIdOf(request.headers);
+  headers.set('x-request-id', requestId);
   const ip = clientIp(request.headers);
   if (ip) headers.set('x-forwarded-for', ip);
   try {
     const body =
       request.method !== 'GET' && request.method !== 'HEAD' ? await readBody(request) : undefined;
     if (body === 'too large') {
-      return Response.json(
-        { error: { code: 'VALIDATION_FAILED', message: 'Invalid request', requestId: '' } },
-        { status: 413 },
-      );
+      return errorResponse(413, 'VALIDATION_FAILED', 'Invalid request', requestId);
     }
     const response = await fetch(
       new URL(pathname + search, readApiBaseUrl(process.env.API_BASE_URL)),
@@ -78,11 +90,14 @@ async function forward(request: Request): Promise<Response> {
       answerHeaders.append('set-cookie', cookie);
     return new Response(response.body, { status: response.status, headers: answerHeaders });
   } catch (error) {
-    console.error('Forwarding %s %s to the API failed', request.method, pathname, error);
-    return Response.json(
-      { error: { code: 'SERVICE_UNAVAILABLE', message: 'The API is unavailable', requestId: '' } },
-      { status: 503 },
+    console.error(
+      'Forwarding %s %s to the API failed (request %s)',
+      request.method,
+      pathname,
+      requestId,
+      error,
     );
+    return errorResponse(503, 'SERVICE_UNAVAILABLE', 'The API is unavailable', requestId);
   }
 }
 
