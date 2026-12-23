@@ -183,7 +183,6 @@ function CodeForm({
     }
   };
 
-  const locked = failure === 'too-many';
   return (
     <form className="grid gap-2.5" onSubmit={send}>
       <label htmlFor={`${id}-code`} className="font-extrabold">
@@ -200,7 +199,6 @@ function CodeForm({
         maxLength={7}
         placeholder="000000"
         required
-        disabled={locked}
         value={code}
         aria-invalid={failure === 'wrong' || undefined}
         aria-describedby={failure ? `${id}-error` : undefined}
@@ -218,7 +216,7 @@ function CodeForm({
         <ErrorLine id={`${id}-error`}>Couldn't reach the server, try again.</ErrorLine>
       ) : null}
       <div>
-        <Button variant="ink" type="submit" disabled={busy || locked}>
+        <Button variant="ink" type="submit" disabled={busy}>
           {submitLabel}
         </Button>
       </div>
