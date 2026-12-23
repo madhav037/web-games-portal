@@ -10,7 +10,7 @@ import {
   uniqueEmail,
   useFreshClientIp,
 } from './sign-in-steps';
-import { comparable, signedInCookie } from './same-html';
+import { comparable, randomIp, signedInCookie } from './same-html';
 
 test.beforeEach(async ({ page }, testInfo) => {
   await blockGameHosts({ page });
@@ -19,8 +19,6 @@ test.beforeEach(async ({ page }, testInfo) => {
 
 const ratingButton = (page: Page, name: 'Like' | 'Dislike') =>
   page.getByRole('group', { name: 'Rate this game' }).getByRole('button', { name, exact: true });
-
-const randomIp = () => `10.${[0, 0, 0].map(() => Math.floor(Math.random() * 250) + 1).join('.')}`;
 
 async function rateAsNewAccount(
   request: APIRequestContext,
