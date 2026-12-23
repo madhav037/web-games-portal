@@ -52,7 +52,7 @@ export function AdminGamePage({ slug }: { slug: string }) {
     );
   }
   return (
-    <main className="mx-auto grid max-w-200 gap-4">
+    <main className="mx-auto grid max-w-200 grid-cols-1 gap-4">
       <div className="flex flex-wrap items-center gap-4">
         <img
           {...gameArt(game)}

@@ -3,7 +3,7 @@
 import { ApiError } from '@wgp/api-contract/api-error';
 import type { SecondFactorSetup } from '@wgp/api-contract/admin';
 import { type FormEvent, type ReactNode, useEffect, useId, useState } from 'react';
-import { adminApi, groupedKey } from '../../lib/admin';
+import { adminApi, adminGate, groupedKey } from '../../lib/admin';
 import { siteName } from '../../lib/site';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
@@ -23,7 +23,15 @@ const failureFor = (error: unknown): Failure =>
 
 const accountLabel = `${siteName} · admin`;
 
-export function TwoFactorCard({ setUp, onDone }: { setUp: boolean; onDone: () => void }) {
+export function TwoFactorCard({
+  setUp,
+  onDone,
+  onRecheck,
+}: {
+  setUp: boolean;
+  onDone: () => void;
+  onRecheck: () => void;
+}) {
   const [setup, setSetup] = useState<SecondFactorSetup | 'loading' | 'failed'>('loading');
   const [attempt, setAttempt] = useState(0);
 
@@ -33,11 +41,13 @@ export function TwoFactorCard({ setUp, onDone }: { setUp: boolean; onDone: () =>
     adminApi(controller.signal)
       .setUpSecondFactor()
       .then(setSetup)
-      .catch(() => {
-        if (!controller.signal.aborted) setSetup('failed');
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        if (adminGate(error)) onRecheck();
+        else setSetup('failed');
       });
     return () => controller.abort();
-  }, [setUp, attempt]);
+  }, [setUp, attempt, onRecheck]);
 
   if (!setUp) {
     return (
@@ -53,6 +63,7 @@ export function TwoFactorCard({ setUp, onDone }: { setUp: boolean; onDone: () =>
           submitLabel="Continue"
           submit={(code) => adminApi().verifySecondFactor(code)}
           onDone={onDone}
+          onRecheck={onRecheck}
         />
         <p className="text-sm text-soft">
           Lost the phone with the app? Ask the owner to reset your two-factor from the server, then
@@ -96,6 +107,7 @@ export function TwoFactorCard({ setUp, onDone }: { setUp: boolean; onDone: () =>
             submitLabel="Turn on two-factor"
             submit={(code) => adminApi().enableSecondFactor(code)}
             onDone={onDone}
+            onRecheck={onRecheck}
           />
         </li>
       </ol>
@@ -140,12 +152,14 @@ function CodeForm({
   submitLabel,
   submit,
   onDone,
+  onRecheck,
 }: {
   label: ReactNode;
   hint?: string;
   submitLabel: string;
   submit: (code: string) => Promise<unknown>;
   onDone: () => void;
+  onRecheck: () => void;
 }) {
   const id = useId();
   const [code, setCode] = useState('');
@@ -160,6 +174,10 @@ function CodeForm({
       await submit(code);
       onDone();
     } catch (error) {
+      if (adminGate(error)) {
+        onRecheck();
+        return;
+      }
       setFailure(failureFor(error));
       setBusy(false);
     }

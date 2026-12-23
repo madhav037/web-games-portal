@@ -9,7 +9,7 @@ import { EmptyState } from '../ui/empty-state';
 import { AdminSkeleton, ErrorLine, Retry } from './admin-states';
 import { ReasonCounts } from './reason-counts';
 import { StatusPill } from './status-pill';
-import { type AdminQueue, useAdminQueue } from './use-admin-queue';
+import { useAdminQueue } from './use-admin-queue';
 import { gameArt } from '../../lib/thumbnails';
 
 const fetchReportedGames = (cursor: string | undefined, signal?: AbortSignal) =>
@@ -21,13 +21,17 @@ export function AdminReportsQueue() {
   const [notice, setNotice] = useState('');
   const [busySlug, setBusySlug] = useState<string>();
 
-  const resolve = async (current: AdminQueue<AdminReportedGame>, game: AdminReportedGame) => {
+  const resolve = async (game: AdminReportedGame) => {
     setBusySlug(game.slug);
     setNotice('');
     setFailure('');
     try {
       await adminApi().resolveReports(game.slug);
-      setQueue({ ...current, items: current.items.filter(({ slug }) => slug !== game.slug) });
+      setQueue((held) =>
+        typeof held === 'object'
+          ? { ...held, items: held.items.filter(({ slug }) => slug !== game.slug) }
+          : held,
+      );
       setNotice(`${game.title} resolved. A new report brings it back.`);
     } catch (error) {
       if (!refused(error)) setFailure(`Couldn’t mark ${game.title} resolved. Try again.`);
@@ -124,7 +128,7 @@ export function AdminReportsQueue() {
                         variant="outline"
                         size="sm"
                         disabled={busySlug === game.slug}
-                        onClick={() => resolve(queue, game)}
+                        onClick={() => resolve(game)}
                         aria-label={`Mark resolved: ${game.title}`}
                       >
                         Mark resolved
