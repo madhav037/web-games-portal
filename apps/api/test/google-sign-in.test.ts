@@ -151,6 +151,50 @@ describe('Google sign-in over HTTP', () => {
     expect(await identitiesOf(email)).toHaveLength(1);
   });
 
+  it('signs two devices finishing Google at the same time for a new email into one Account', async () => {
+    const email = freshEmail();
+    const callbacks = [];
+    for (let device = 0; device < 2; device++) {
+      const { response, cookie } = await startAtApi();
+      const back = await approveAtGoogle(response.headers.get('location') ?? '', email);
+      callbacks.push({ search: back.search, cookie });
+    }
+    let release = () => {};
+    const released = new Promise<void>((resolve) => (release = resolve));
+    let locked = () => {};
+    const usersLocked = new Promise<void>((resolve) => (locked = resolve));
+    const lock = prisma.$transaction(
+      async (db) => {
+        await db.$executeRaw`LOCK TABLE users IN ACCESS EXCLUSIVE MODE`;
+        locked();
+        await released;
+      },
+      { timeout: 60_000 },
+    );
+    await usersLocked;
+    const finishing = Promise.all(callbacks.map(({ search, cookie }) => callback(search, cookie)));
+    await expect
+      .poll(
+        async () =>
+          (
+            await prisma.$queryRaw<{ waiting: bigint }[]>`
+              SELECT count(*) AS waiting FROM pg_stat_activity WHERE wait_event_type = 'Lock'`
+          )[0]?.waiting,
+      )
+      .toBe(2n);
+    release();
+    await lock;
+
+    const responses = await finishing;
+    expect(responses.map(({ status }) => status)).toEqual([302, 302]);
+    expect(responses.map((response) => response.headers.get('location'))).toEqual([
+      `${webOrigin}/sign-in/google`,
+      `${webOrigin}/sign-in/google`,
+    ]);
+    expect(await prisma.user.count({ where: { email } })).toBe(1);
+    expect(await identitiesOf(email)).toHaveLength(1);
+  });
+
   it('creates no Account without an age answer', async () => {
     const email = freshEmail();
 
