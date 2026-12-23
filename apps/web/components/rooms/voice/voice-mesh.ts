@@ -23,6 +23,8 @@ export interface MeshOptions {
   onChange(peers: PeerView[]): void;
 }
 
+const failedWaitMs = 15_000;
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 
@@ -107,7 +109,13 @@ export class VoiceMesh {
       this.update(peer, { audio: streams[0] ?? new MediaStream([track]) });
     connection.onconnectionstatechange = () => {
       this.update(peer, { connected: connection.connectionState === 'connected' });
-      if (connection.connectionState === 'failed') this.restart(peer);
+      if (connection.connectionState !== 'failed') return;
+      this.restart(peer);
+      setTimeout(() => {
+        if (connection.connectionState === 'failed' && this.peers.get(memberId) === peer) {
+          this.drop(memberId);
+        }
+      }, failedWaitMs);
     };
     connection.ondatachannel = ({ channel }) => this.useChannel(peer, channel);
     this.changed();

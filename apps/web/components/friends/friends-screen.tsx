@@ -109,6 +109,9 @@ export function FriendsScreen() {
     if (!live) return;
     let close: (() => void) | undefined;
     let closed = false;
+    const leaveIfSignedOut = (error: unknown) => {
+      if (isNotSignedIn(error)) toGuest();
+    };
     const refetch = () =>
       friendsApi()
         .listFriends()
@@ -116,19 +119,26 @@ export function FriendsScreen() {
           setNow(Date.now());
           updateList(() => ({ friends, showPresence }));
         })
-        .catch(() => undefined);
+        .catch(leaveIfSignedOut);
     const refetchLinks = () =>
       friendsApi()
         .listOpenFriendLinks()
         .then((links) => updateList(() => ({ links })))
         .catch(() => undefined);
-    openRealtimeSocket<UserEvent>(() => friendsApi().getRealtimeTicket(), 'user-event', {
+    const getTicket = () =>
+      friendsApi()
+        .getRealtimeTicket()
+        .catch((error: unknown) => {
+          leaveIfSignedOut(error);
+          throw error;
+        });
+    openRealtimeSocket<UserEvent>(getTicket, 'user-event', {
       onConnect: () => {
         void refetch();
         void refetchLinks();
         refetchInvites();
       },
-      onDisconnect: () => undefined,
+      onDisconnect: () => void refetch(),
       onEvent: (event) => {
         applyInviteEvent(event);
         const said = announcementFor(shownFriends.current, event);
@@ -145,7 +155,7 @@ export function FriendsScreen() {
       closed = true;
       close?.();
     };
-  }, [live, updateList, refetchInvites, applyInviteEvent]);
+  }, [live, updateList, refetchInvites, applyInviteEvent, toGuest]);
 
   const expiry = view.name === 'list' ? nextExpiry(view.friends, now) : undefined;
   useEffect(() => {
