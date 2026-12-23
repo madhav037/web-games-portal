@@ -1,5 +1,6 @@
 import { type Browser, expect, type Page, test, type TestInfo } from '@playwright/test';
 import { blockGameHosts } from './block-game-hosts';
+import { holdFirstAnswer } from './held-answer';
 import { playOnThisDevice, signInFromHeader, uniqueEmail, useFreshClientIp } from './sign-in-steps';
 
 test.beforeEach(async ({ page }, testInfo) => {
@@ -63,4 +64,35 @@ test('signing out empties Keep playing on this device', async ({ page, request }
   await expect(keepPlaying(page)).toHaveCount(0);
   await page.goto('/library');
   await expect(page.getByText('Nothing played yet')).toBeVisible();
+});
+
+test('a Library read still on its way at log out does not bring Keep playing back', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/');
+  await signInFromHeader(page, request, uniqueEmail('late-library'));
+  await playOnThisDevice(page, 'golf-orbit');
+  const library = await holdFirstAnswer(page, '**/v1/library');
+  let leaveHome = () => {};
+  const homeHeld = new Promise<void>((resolve) => (leaveHome = resolve));
+  await page.route(
+    (url) => url.pathname === '/' && url.searchParams.has('_rsc'),
+    async (route) => {
+      await homeHeld;
+      await route.continue();
+    },
+  );
+
+  await page.goto('/account');
+  await library.asked;
+  await page.getByRole('button', { name: 'Log out', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('signed-in'))).toBeNull();
+  await library.answer();
+  leaveHome();
+  await expect(page).toHaveURL('/');
+
+  await expect(keepPlaying(page)).toHaveCount(0);
+  await page.reload();
+  await expect(keepPlaying(page)).toHaveCount(0);
 });
