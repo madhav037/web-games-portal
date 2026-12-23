@@ -8,7 +8,6 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
-  IsUrl,
   ValidateNested,
   validateSync,
 } from 'class-validator';
@@ -19,13 +18,12 @@ import {
   type CatalogSource,
   type FeedAdapter,
   type FeedOwnedFields,
+  IsHttpsUrl,
   withSearchParam,
 } from './feed-adapter.js';
 import { filterReason, isSameScreenTwoPlayer, tagSlugs } from './filters.js';
 
 export const PLAYGAMA = 'Playgama';
-
-const httpsUrl = { protocols: ['https'], require_protocol: true };
 
 class ScreenOrientation {
   @IsBoolean()
@@ -56,12 +54,12 @@ export class PlaygamaEntry {
   @IsString()
   howToPlayText?: string;
 
-  @IsUrl(httpsUrl)
+  @IsHttpsUrl()
   gameURL!: string;
 
   @IsArray()
   @ArrayNotEmpty()
-  @IsUrl(httpsUrl, { each: true })
+  @IsHttpsUrl({ each: true })
   images!: string[];
 
   @IsOptional()
