@@ -15,6 +15,7 @@ import {
   shownPresence,
   type UserEvent,
 } from '../../lib/friend-presence';
+import { freshAnswers } from '../../lib/fresh-answers';
 import { friendsApi } from '../../lib/friends-api';
 import { openRealtimeSocket } from '../../lib/realtime-socket';
 import { roomChatApi } from '../../lib/room-chat-api';
@@ -69,6 +70,8 @@ export function FriendsScreen() {
   const shownFriends = useRef<Friend[]>([]);
   const roomInvites = useRoomInvites();
   const { refetch: refetchInvites, apply: applyInviteEvent } = roomInvites;
+  const [friendAnswers] = useState(freshAnswers);
+  const [linkAnswers] = useState(freshAnswers);
 
   useEffect(() => {
     if (view.name === 'list') shownFriends.current = view.friends;
@@ -81,6 +84,19 @@ export function FriendsScreen() {
       ),
     [],
   );
+
+  const changeFriends = useCallback(
+    (change: (list: ListView) => Partial<ListView>) => {
+      friendAnswers.changed();
+      updateList(change);
+    },
+    [friendAnswers, updateList],
+  );
+
+  const changeLinks = (change: (links: CreatedFriendLink[]) => CreatedFriendLink[]) => {
+    linkAnswers.changed();
+    updateList(({ links }) => ({ links: change(links) }));
+  };
 
   const toGuest = useCallback(() => {
     forgetSignedIn(deviceStorage());
@@ -113,17 +129,21 @@ export function FriendsScreen() {
       if (isNotSignedIn(error)) toGuest();
     };
     const refetch = () =>
-      friendsApi()
-        .listFriends()
-        .then(({ friends, showPresence }) => {
-          setNow(Date.now());
-          updateList(() => ({ friends, showPresence }));
-        })
+      friendAnswers
+        .ask(
+          () => friendsApi().listFriends(),
+          ({ friends, showPresence }) => {
+            setNow(Date.now());
+            updateList(() => ({ friends, showPresence }));
+          },
+        )
         .catch(leaveIfSignedOut);
     const refetchLinks = () =>
-      friendsApi()
-        .listOpenFriendLinks()
-        .then((links) => updateList(() => ({ links })))
+      linkAnswers
+        .ask(
+          () => friendsApi().listOpenFriendLinks(),
+          (links) => updateList(() => ({ links })),
+        )
         .catch(() => undefined);
     const getTicket = () =>
       friendsApi()
@@ -144,7 +164,7 @@ export function FriendsScreen() {
         const said = announcementFor(shownFriends.current, event);
         if (said) setAnnouncement(said);
         setNow(Date.now());
-        updateList(({ friends }) => ({ friends: applyUserEvent(friends, event) }));
+        changeFriends(({ friends }) => ({ friends: applyUserEvent(friends, event) }));
         if (event.type === 'friend-added') void refetchLinks();
       },
     }).then(
@@ -155,7 +175,16 @@ export function FriendsScreen() {
       closed = true;
       close?.();
     };
-  }, [live, updateList, refetchInvites, applyInviteEvent, toGuest]);
+  }, [
+    live,
+    updateList,
+    changeFriends,
+    friendAnswers,
+    linkAnswers,
+    refetchInvites,
+    applyInviteEvent,
+    toGuest,
+  ]);
 
   const expiry = view.name === 'list' ? nextExpiry(view.friends, now) : undefined;
   useEffect(() => {
@@ -170,9 +199,7 @@ export function FriendsScreen() {
     try {
       const link = await friendsApi().createFriendLink();
       const { url } = link;
-      setView((current) =>
-        current.name === 'list' ? { ...current, links: [link, ...current.links] } : current,
-      );
+      changeLinks((links) => [link, ...links.filter(({ code }) => code !== link.code)]);
       const shared = await shareOrCopy({
         title: `${siteName} friend link`,
         text: `Be my friend on ${siteName}`,
@@ -213,12 +240,12 @@ export function FriendsScreen() {
   const toggleShowPresence = (show: boolean) =>
     act(async () => {
       await friendsApi().setShowPresence(show);
-      updateList(() => ({ showPresence: show }));
+      changeFriends(() => ({ showPresence: show }));
       if (show) await friendsApi().setPresence();
     }, "Couldn't change your activity setting, try again.");
 
   const dropFriend = (gone: Friend) =>
-    updateList(({ friends }) => ({
+    changeFriends(({ friends }) => ({
       friends: friends.filter(({ friendId }) => friendId !== gone.friendId),
     }));
 
@@ -239,7 +266,7 @@ export function FriendsScreen() {
   const cancel = (code: string) =>
     act(async () => {
       await friendsApi().cancelFriendLink(code);
-      updateList(({ links }) => ({ links: links.filter((link) => link.code !== code) }));
+      changeLinks((links) => links.filter((link) => link.code !== code));
     }, "Couldn't cancel the link, try again.");
 
   return (

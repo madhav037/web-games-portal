@@ -5,6 +5,7 @@ import { inBatches } from '../common/in-batches.js';
 import { withOrigin } from '../common/with-origin.js';
 import { GAMEPIX } from '../feed-sync/gamepix-source.js';
 import { PLAYGAMA } from '../feed-sync/playgama-source.js';
+import { rememberUnpurgedGameSlugs } from './unpurged-game-slugs.js';
 
 export const PLAYGAMA_GAME_ORIGIN = 'https://playgama.com';
 export const GAMEPIX_GAME_ORIGIN = 'https://play.gamepix.com';
@@ -70,24 +71,32 @@ export async function checkFeedHealth(
     const failed = results.filter(({ failedProbes }) => failedProbes === 2);
     const safetyStop = failed.length * 100 > results.length * safetyStopPercent;
     const checkedAt = new Date();
-    const broken = safetyStop
-      ? []
-      : await prisma.game.updateManyAndReturn({
-          where: { id: { in: failed.map(({ game }) => game.id) }, status: 'active' },
-          data: { status: 'broken' },
-          select: { id: true, slug: true },
-        });
-    const recovered = await prisma.game.updateManyAndReturn({
-      where: {
-        id: {
-          in: results
-            .filter(({ game, failedProbes }) => game.status === 'broken' && failedProbes < 2)
-            .map(({ game }) => game.id),
+    const { broken, recovered, gameSlugs } = await prisma.$transaction(async (tx) => {
+      const broken = safetyStop
+        ? []
+        : await tx.game.updateManyAndReturn({
+            where: { id: { in: failed.map(({ game }) => game.id) }, status: 'active' },
+            data: { status: 'broken' },
+            select: { id: true, slug: true },
+          });
+      const recovered = await tx.game.updateManyAndReturn({
+        where: {
+          id: {
+            in: results
+              .filter(({ game, failedProbes }) => game.status === 'broken' && failedProbes < 2)
+              .map(({ game }) => game.id),
+          },
+          status: 'broken',
         },
-        status: 'broken',
-      },
-      data: { status: 'active' },
-      select: { id: true, slug: true },
+        data: { status: 'active' },
+        select: { id: true, slug: true },
+      });
+      const changedSlugs = [...broken, ...recovered].map(({ slug }) => slug);
+      return {
+        broken,
+        recovered,
+        gameSlugs: await rememberUnpurgedGameSlugs(tx, feed.id, changedSlugs),
+      };
     });
     const brokenIds = new Set(broken.map(({ id }) => id));
     for (const { game, failedProbes, last } of results) {
@@ -110,7 +119,7 @@ export async function checkFeedHealth(
     } else {
       logger.log({ message: 'Health check run finished', feed: feedName, ...outcome, ...counts });
     }
-    return [...broken, ...recovered].map(({ slug }) => slug).sort();
+    return gameSlugs;
   } catch (error) {
     const cause = error instanceof Error ? error.message : String(error);
     logger.error({ message: 'Health check run failed', feed: feedName, status: 'failed', cause });

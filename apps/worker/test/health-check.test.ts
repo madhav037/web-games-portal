@@ -313,6 +313,37 @@ describe('health-check job', () => {
     ]);
   });
 
+  it('still purges the Games a run marked broken when that run throws after marking them and its retry finishes', async () => {
+    await addGames('Playgama', [{ slug: 'dead-1' }, ...healthy(9)]);
+    answers.set('/export/game/dead-1', [404]);
+    await prisma.$executeRawUnsafe('CREATE SEQUENCE health_record_writes');
+    await prisma.$executeRawUnsafe(
+      `CREATE FUNCTION refuse_first_health_record() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF nextval('health_record_writes') = 1 THEN RAISE EXCEPTION 'health record write refused'; END IF; RETURN NEW; END $$`,
+    );
+    await prisma.$executeRawUnsafe(
+      'CREATE TRIGGER refuse_first_health_record BEFORE INSERT OR UPDATE ON game_health_checks FOR EACH ROW EXECUTE FUNCTION refuse_first_health_record()',
+    );
+    try {
+      const jobId = await jobQueue.add('health-check', { version: 1, feedName: 'Playgama' });
+      await vi.waitFor(
+        async () => expect(await healthCheckQueue.getJobState(jobId)).toBe('completed'),
+        { timeout: 20_000, interval: 100 },
+      );
+    } finally {
+      await prisma.$executeRawUnsafe(
+        'DROP TRIGGER refuse_first_health_record ON game_health_checks',
+      );
+      await prisma.$executeRawUnsafe('DROP FUNCTION refuse_first_health_record');
+      await prisma.$executeRawUnsafe('DROP SEQUENCE health_record_writes');
+    }
+
+    expect(await statuses()).toMatchObject({ 'dead-1': 'broken' });
+    expect(await cachePurgePayloads()).toEqual([{ version: 1, gameSlugs: ['dead-1'] }]);
+    expect(await prisma.feed.findFirstOrThrow()).toMatchObject({
+      healthCheckUnpurgedGameSlugs: [],
+    });
+  }, 30_000);
+
   it('queues no cache-purge when every Game passes', async () => {
     await addGames('Playgama', [{ slug: 'fine' }]);
 

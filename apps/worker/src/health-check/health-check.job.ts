@@ -4,6 +4,7 @@ import type { JobQueue } from '@wgp/jobs';
 import { Env } from '../common/env.js';
 import { JOB_QUEUE } from '../common/tokens.js';
 import { checkedFeeds, checkFeedHealth } from './check-feed-health.js';
+import { forgetPurgedGameSlugs } from './unpurged-game-slugs.js';
 
 @Injectable()
 export class HealthCheckJob implements OnApplicationBootstrap {
@@ -18,6 +19,7 @@ export class HealthCheckJob implements OnApplicationBootstrap {
       const gameSlugs = await checkFeedHealth(this.prisma, feedName, checkedFeeds(this.env));
       if (gameSlugs.length > 0) {
         await this.jobQueue.add('cache-purge', { version: 1, gameSlugs });
+        await forgetPurgedGameSlugs(this.prisma, feedName, gameSlugs);
       }
     });
   }
