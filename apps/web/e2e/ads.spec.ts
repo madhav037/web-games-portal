@@ -6,6 +6,9 @@ import { adBreakpoints, adSizes } from '../lib/ad-sizes';
 import { blockGameHosts, gameHosts } from './block-game-hosts';
 import { type AdsenseTraffic, fakeAdsenseScript } from './fake-adsense';
 import { settle } from './fake-ga4';
+import { makeRoom } from './room-steps';
+import { apiBaseUrl } from './site';
+import { playThenLeaveFullscreen } from './what-next';
 
 test('built with an AdSense client, /ads.txt names it as a direct Google seller', async ({
   request,
@@ -218,7 +221,8 @@ async function openTestPage(
     stored,
     fill,
     privacySignal = false,
-  }: { stored?: object; fill?: 'none'; privacySignal?: boolean } = {},
+    path = '/ads-test',
+  }: { stored?: object; fill?: 'none'; privacySignal?: boolean; path?: string } = {},
 ): Promise<AdsenseTraffic> {
   await page.route(gameHosts, (route) => route.abort());
   const traffic = await fakeAdsenseScript(page);
@@ -235,7 +239,7 @@ async function openTestPage(
     },
     { record: stored, noFill: fill === 'none', gpc: privacySignal },
   );
-  await page.goto('/ads-test');
+  await page.goto(path);
   return traffic;
 }
 
@@ -422,6 +426,185 @@ for (const [name, stored] of [
   });
 }
 
+const gamePage = '/game/master-chess';
+const belowTheGame = (page: Page) =>
+  page.getByRole('complementary', { name: 'Advertisement below the game' });
+const besideTheGame = (page: Page) =>
+  page.getByRole('complementary', { name: 'Advertisement beside the game' });
+const gameFrame = 'iframe[title="Play Master Chess"]';
+const gameSpaces = { 390: ['game-below'], 1440: ['game-below', 'game-side'] } as const;
+
+async function openGamePage(page: Page, width: 390 | 1440, fill?: 'none') {
+  await page.setViewportSize({ width, height: 900 });
+  const traffic = await openTestPage(page, { stored: grantedAds, fill, path: gamePage });
+  for (const ins of await adSpaces(page).locator('ins').all())
+    await expect(ins).toHaveAttribute('data-ad-status', fill === 'none' ? 'unfilled' : 'filled');
+  return traffic;
+}
+
+const box = async (locator: Locator) => {
+  const found = await locator.boundingBox();
+  if (!found) throw new Error('not rendered');
+  return found;
+};
+
+for (const width of [390, 1440] as const) {
+  const breakpoint = width === 390 ? 'phone' : 'xl';
+  for (const fill of [undefined, 'none'] as const) {
+    test(`at ${width} px, with ads allowed, the Game page shows its ${gameSpaces[width].join(' and ')} spaces ${fill ? 'unfilled at their size' : 'filled'}`, async ({
+      page,
+    }) => {
+      const traffic = await openGamePage(page, width, fill);
+
+      await expect(adSpaces(page)).toHaveCount(gameSpaces[width].length);
+      for (const placement of gameSpaces[width]) {
+        const space = placement === 'game-below' ? belowTheGame(page) : besideTheGame(page);
+        const size = adSizes[placement][breakpoint];
+        await expect(space.getByText('Ads help keep every game free')).toBeVisible();
+        expect(await cssSize(space.locator('ins'))).toEqual(size);
+        if (fill) await expect(space.locator('ins')).toHaveText('');
+      }
+      expect(traffic.scriptLoads).toHaveLength(1);
+    });
+
+    test(`at ${width} px, ${fill ? 'unfilled' : 'filled'} Game page spaces shift no layout through load, fill, Play and scroll`, async ({
+      page,
+    }) => {
+      await openGamePage(page, width, fill);
+      await playThenLeaveFullscreen(page);
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      expect(await layoutShift(page)).toBeLessThan(0.1);
+    });
+
+    test(`at ${width} px, the Game page passes axe with its spaces ${fill ? 'unfilled' : 'filled'}`, async ({
+      page,
+    }) => {
+      await openGamePage(page, width, fill);
+      const { violations } = await new AxeBuilder({ page })
+        .include('main')
+        .exclude(gameFrame)
+        .analyze();
+      expect(violations).toEqual([]);
+    });
+  }
+
+  test(`at ${width} px, the Game page passes axe with the spaces hidden`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openTestPage(page, { stored: deniedAds, path: gamePage });
+    await settle(page);
+    await expect(adSpaces(page)).toHaveCount(0);
+    const { violations } = await new AxeBuilder({ page })
+      .include('main')
+      .exclude(gameFrame)
+      .analyze();
+    expect(violations).toEqual([]);
+  });
+}
+
+test('on a phone, the Game page space sits below the game and Play next, before More games like this', async ({
+  page,
+}) => {
+  await openGamePage(page, 390);
+  const space = await box(belowTheGame(page));
+  const stage = await box(page.getByTitle('Play Master Chess'));
+  const play = await box(page.getByRole('button', { name: 'Play fullscreen' }).first());
+  const playNext = await box(page.getByRole('region', { name: 'Play next' }));
+  const moreLikeThis = await box(page.getByRole('region', { name: 'More games like this' }));
+
+  expect(space.y).toBeGreaterThanOrEqual(stage.y + stage.height);
+  expect(space.y).toBeGreaterThanOrEqual(play.y + play.height);
+  expect(space.y).toBeGreaterThanOrEqual(playNext.y + playNext.height);
+  expect(moreLikeThis.y).toBeGreaterThanOrEqual(space.y + space.height);
+});
+
+test('at 1440 px, the tall space sits under Play next in a column of at least 300 px, and nothing overlaps the game', async ({
+  page,
+}) => {
+  await openGamePage(page, 1440);
+  const below = await box(belowTheGame(page));
+  const beside = await box(besideTheGame(page));
+  const stage = await box(page.getByTitle('Play Master Chess'));
+  const playNext = await box(page.getByRole('region', { name: 'Play next' }));
+  const title = await box(page.getByRole('heading', { level: 1 }));
+  const moreLikeThis = await box(page.getByRole('region', { name: 'More games like this' }));
+
+  expect(playNext.width).toBeGreaterThanOrEqual(300);
+  expect(playNext.y).toBeLessThan(stage.y + stage.height / 2);
+  expect(beside.x).toBeGreaterThanOrEqual(stage.x + stage.width);
+  expect(beside.y).toBeGreaterThanOrEqual(playNext.y + playNext.height);
+  expect(beside.x + beside.width).toBeLessThanOrEqual(playNext.x + playNext.width + 1);
+  expect(below.y).toBeGreaterThanOrEqual(title.y + title.height);
+  expect(below.x + below.width).toBeLessThanOrEqual(stage.x + stage.width + 1);
+  expect(moreLikeThis.y).toBeGreaterThanOrEqual(below.y + below.height);
+  expect(moreLikeThis.x + moreLikeThis.width).toBeLessThanOrEqual(beside.x);
+});
+
+for (const width of [390, 1440] as const) {
+  test(`at ${width} px, Back to game and the fullscreen controls stay above every Game page space`, async ({
+    page,
+  }) => {
+    await openGamePage(page, width);
+    for (const space of await adSpaces(page).all()) {
+      await space.evaluate((element) => element.scrollIntoView({ block: 'start' }));
+      const back = page.getByRole('button', { name: 'Back to game' });
+      await expect(back).toBeVisible();
+      const { x, y, width: w, height: h } = await box(back);
+      expect(
+        await page.evaluate(
+          ([px, py]) => document.elementFromPoint(px ?? 0, py ?? 0)?.closest('button')?.textContent,
+          [x + w / 2, y + h / 2],
+        ),
+      ).toContain('Back to game');
+    }
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page
+      .getByRole('button', { name: /^(Play fullscreen|Fullscreen)$/ })
+      .first()
+      .click();
+    const exit = page.getByRole('button', { name: 'Exit fullscreen' });
+    await expect(exit).toBeVisible();
+    expect(
+      await page.evaluate(() =>
+        [...document.querySelectorAll('aside[aria-label^="Advertisement"]')].some((space) => {
+          const { x, y, width: w, height: h } = space.getBoundingClientRect();
+          const hit = document.elementFromPoint(
+            Math.min(Math.max(x + w / 2, 0), innerWidth - 1),
+            Math.min(Math.max(y + h / 2, 0), innerHeight - 1),
+          );
+          return space.contains(hit);
+        }),
+      ),
+    ).toBe(false);
+  });
+}
+
+test('Challenge link and friend room pages reuse the Game page with no ad space and no ad script', async ({
+  page,
+  request,
+}) => {
+  const response = await request.post(`${apiBaseUrl}/v1/challenges`, {
+    data: { gameSlug: 'master-chess', messageKey: 'play-with-me' },
+    headers: { 'x-forwarded-for': `198.51.100.${Math.floor(Math.random() * 250)}` },
+  });
+  const { code } = ((await response.json()) as { data: { code: string } }).data;
+  const traffic = await openTestPage(page, { stored: grantedAds, path: `/c/${code}` });
+  await settle(page);
+  await expect(page.getByTitle('Play Master Chess')).toBeAttached();
+  expect(await page.locator('aside[aria-label^="Advertisement"]').count()).toBe(0);
+
+  expect(traffic.scriptLoads).toEqual([]);
+
+  const room = await makeRoom(page, request);
+  const scriptLoads = traffic.scriptLoads.length;
+  await page.goto(`/r/${room}`);
+  await settle(page);
+  await expect(page.getByTitle('Play Golf Orbit')).toBeAttached();
+  expect(await page.locator('aside[aria-label^="Advertisement"]').count()).toBe(0);
+  expect(await page.locator('script[src*="adsbygoogle"]').count()).toBe(0);
+  expect(traffic.scriptLoads).toHaveLength(scriptLoads);
+  expect(traffic.blockedAdRequests).toEqual([]);
+});
+
 async function firstLoadScripts(page: Page, path: string): Promise<string[]> {
   const bodies: Promise<string>[] = [];
   const collect = (response: {
@@ -536,6 +719,23 @@ test.describe('the ads question', () => {
     await page.goto('/game/master-chess');
     await expect(banner(page)).toBeHidden();
     expect(await adsAllowed(page)).toBe(true);
+    await expect(belowTheGame(page).locator('ins')).toHaveAttribute('data-ad-status', 'filled');
+  });
+
+  test('"Allow" on a Game page shows its spaces and the fake fills them', async ({ page }) => {
+    const traffic = await fakeAdsenseScript(page);
+    await page.goto('/game/master-chess');
+    await settle(page);
+    await expect(adSpaces(page)).toHaveCount(0);
+    expect(traffic.scriptLoads).toEqual([]);
+
+    await answer(banner(page), 'Ads', 'Allow').click();
+
+    await expect(banner(page)).toBeHidden();
+    await expect(belowTheGame(page)).toBeVisible();
+    for (const ins of await adSpaces(page).locator('ins').all())
+      await expect(ins).toHaveAttribute('data-ad-status', 'filled');
+    expect(traffic.scriptLoads).toHaveLength(1);
   });
 
   test('"No thanks" loads nothing from Google and asks no more', async ({ page }) => {
@@ -578,9 +778,11 @@ test.describe('the ads question', () => {
   });
 
   test('withdrawing in Cookie settings hides the ad spaces at once', async ({ page }) => {
-    await page.goto('/');
+    await fakeAdsenseScript(page);
+    await page.goto('/game/master-chess');
     await answer(banner(page), 'Ads', 'Allow').click();
     expect(await adsAllowed(page)).toBe(true);
+    await expect(belowTheGame(page).locator('ins')).toHaveAttribute('data-ad-status', 'filled');
 
     await openSettings(page);
     await expect(settings(page)).toContainText('Right now: Ads on');
@@ -596,6 +798,7 @@ test.describe('the ads question', () => {
     );
     expect(await adsAllowed(page)).toBe(false);
     expect(await stored(page)).toMatchObject({ v: 2, ads: 'denied' });
+    await expect(adSpaces(page)).toHaveCount(0);
   });
 
   test('answering ads in Cookie settings leaves analytics as chosen', async ({ page }) => {
