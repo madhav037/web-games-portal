@@ -1,10 +1,18 @@
 import { withSentryConfig } from '@sentry/nextjs/config';
 import type { NextConfig } from 'next';
 import { fileURLToPath } from 'node:url';
-import { readGa4MeasurementId, readSentryDsn, readSentryEnvironment } from './lib/env';
+import {
+  readAdsenseClient,
+  readAdsenseSlots,
+  readGa4MeasurementId,
+  readSentryDsn,
+  readSentryEnvironment,
+} from './lib/env';
 
 readSentryDsn('NEXT_PUBLIC_SENTRY_DSN', process.env.NEXT_PUBLIC_SENTRY_DSN);
 readGa4MeasurementId(process.env.NEXT_PUBLIC_GA4_MEASUREMENT_ID);
+readAdsenseClient(process.env.NEXT_PUBLIC_ADSENSE_CLIENT);
+readAdsenseSlots(process.env.NEXT_PUBLIC_ADSENSE_SLOTS);
 
 const nextConfig: NextConfig = {
   output: 'standalone',

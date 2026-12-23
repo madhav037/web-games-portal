@@ -1,4 +1,5 @@
 import { sentryDsnPattern } from '@wgp/observability/sentry-options';
+import { type AdPlacement, adPlacements, isAdPlacement } from './ad-placements';
 
 function readHttpUrl(name: string, example: string, value: string | undefined): string {
   if (!value || !URL.canParse(value) || !/^https?:$/.test(new URL(value).protocol)) {
@@ -108,4 +109,37 @@ export function readGa4MeasurementId(value: string | undefined): string | undefi
     );
   }
   return value;
+}
+
+export function readAdsenseClient(value: string | undefined): string | undefined {
+  if (!value || value === 'off') return undefined;
+  if (!/^ca-pub-\d{16}$/.test(value)) {
+    throw new Error(
+      `NEXT_PUBLIC_ADSENSE_CLIENT must be empty or ca-pub- and 16 digits, such as ca-pub-1234567890123456 (see apps/web/.env.example), got: ${JSON.stringify(value)}`,
+    );
+  }
+  return value;
+}
+
+export function readAdsenseSlots(value: string | undefined): Partial<Record<AdPlacement, string>> {
+  if (!value || value === 'off') return {};
+  const fail = (problem: string) =>
+    new Error(
+      `NEXT_PUBLIC_ADSENSE_SLOTS ${problem} (see apps/web/.env.example), got: ${JSON.stringify(value)}`,
+    );
+  const slots: Partial<Record<AdPlacement, string>> = {};
+  for (const pair of value.split(',')) {
+    const [name = '', id, ...rest] = pair.trim().split('=');
+    if (!isAdPlacement(name)) {
+      throw fail(
+        `names ${JSON.stringify(name)}, which is not a placement (${adPlacements.join(', ')})`,
+      );
+    }
+    if (rest.length > 0 || !/^\d{10}$/.test(id ?? '')) {
+      throw fail('must be placement=id pairs separated by commas, each id 10 digits');
+    }
+    if (slots[name]) throw fail(`names ${name} twice`);
+    slots[name] = id;
+  }
+  return slots;
 }
