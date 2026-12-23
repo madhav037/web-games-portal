@@ -872,3 +872,27 @@ test('a Game page in the admin fits a 320 and a 360 pixel wide phone without scr
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   }
 });
+
+test('a chat decision that went through says so even when the page cannot refresh afterwards', async ({
+  page,
+  request,
+}) => {
+  await signInAsAdmin(page, request);
+  const reported = '00000000-0000-7000-8000-00000001c354';
+  runSql(`
+    INSERT INTO users (id, adult_confirmed_at, updated_at, chat_name)
+    VALUES ('${reported}', now(), now(), 'DroppedReload'),
+      ('00000000-0000-7000-8000-00000000d354', now(), now(), 'TwoFactorReporter')
+    ON CONFLICT (id) DO NOTHING;
+    UPDATE chat_reports SET status = 'dismissed' WHERE status = 'open';
+    INSERT INTO chat_reports (reporter_user_id, reported_user_id, reason)
+    VALUES ('00000000-0000-7000-8000-00000000d354', '${reported}', 'spam');`);
+
+  await page.goto(`/admin/chat-reports/${reported}`);
+  await expect(page.getByRole('heading', { name: 'DroppedReload' })).toBeVisible();
+  await page.route(`**/v1/admin/chat-reports/${reported}`, (route) => route.abort());
+  await page.getByRole('button', { name: 'Dismiss reports' }).click();
+
+  await expect(page.getByText('Reports dismissed.')).toBeVisible();
+  await expect(page.getByText('That didn’t go through. Try again.')).toHaveCount(0);
+});

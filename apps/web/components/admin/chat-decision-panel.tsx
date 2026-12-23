@@ -30,12 +30,18 @@ export function useDecision(reload: () => Promise<void>): Decision {
     setFailure(null);
     try {
       await call();
-      await reload();
-      setDone(message);
     } catch (error) {
       if (error instanceof ApiError && error.code === 'NOT_FOUND') {
         setFailure(gone ?? 'That Account is no longer there, so nothing changed.');
       } else if (!refused(error)) setFailure('That didn’t go through. Try again.');
+      setBusy(false);
+      return;
+    }
+    setDone(message);
+    try {
+      await reload();
+    } catch (error) {
+      if (!refused(error)) setFailure('Couldn’t refresh this page. Reload it to see the latest.');
     } finally {
       setBusy(false);
     }
