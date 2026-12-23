@@ -103,7 +103,9 @@ export class UserBlocks {
     }
     await this.rateLimiter.hit(blockRate, userId);
     const outcome = await this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
+      const live = await tx.$queryRaw<unknown[]>`
+        SELECT id FROM users WHERE id = ${userId}::uuid AND deleted_at IS NULL FOR UPDATE`;
+      if (live.length === 0) throw new AppError('NOT_SIGNED_IN', 'Not signed in');
       const key = { userId_blockedUserId: { userId, blockedUserId: memberId } };
       if (await tx.userBlock.findUnique({ where: key, select: { userId: true } })) return null;
       const { count } = await tx.friendship.deleteMany({ where: friendPair(userId, memberId) });

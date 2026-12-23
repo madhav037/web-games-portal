@@ -61,6 +61,7 @@ describe('Signing out everywhere and deleting the Account over HTTP', () => {
     resend = await startFakeResend();
     api = await startApi([], {
       env: {
+        FRIEND_ROOMS: 'on',
         RESEND_BASE_URL: resend.url,
         RESEND_API_KEY: 're_test_fake',
         RESEND_FROM: 'playnest <sign-in@example.com>',
@@ -261,6 +262,89 @@ describe('Signing out everywhere and deleting the Account over HTTP', () => {
     expect(await prisma.favorite.count({ where: { userId: id } })).toBe(0);
     expect(await prisma.playHistory.count({ where: { userId: id } })).toBe(0);
     expect(await prisma.rating.count({ where: { userId: id } })).toBe(0);
+  });
+
+  async function writeWhileDeleting(cookie: string, write: () => Promise<Response>) {
+    const waitingOnLocks = async () =>
+      Number(
+        (
+          await prisma.$queryRaw<{ waiting: bigint }[]>`
+            SELECT count(*) AS waiting FROM pg_stat_activity WHERE wait_event_type = 'Lock'`
+        )[0]?.waiting,
+      );
+    let release = () => {};
+    const released = new Promise<void>((resolve) => (release = resolve));
+    let locked = () => {};
+    const strikesLocked = new Promise<void>((resolve) => (locked = resolve));
+    const lock = prisma.$transaction(
+      async (db) => {
+        await db.$executeRaw`LOCK TABLE chat_strikes IN ACCESS EXCLUSIVE MODE`;
+        locked();
+        await released;
+      },
+      { timeout: 60_000 },
+    );
+    await strikesLocked;
+    const deleting = call('DELETE', '/v1/me', cookie);
+    await expect.poll(waitingOnLocks).toBe(1);
+    const writing = write();
+    await expect.poll(waitingOnLocks).toBe(2);
+    release();
+    await lock;
+    expect((await deleting).status).toBe(204);
+    return writing;
+  }
+
+  async function signInNamed(chatName: string): Promise<[string, string]> {
+    const email = freshEmail();
+    const cookie = await signIn(email);
+    expect((await call('PUT', '/v1/me/chat-name', cookie, { chatName })).status).toBe(204);
+    return [cookie, (await userOf(email)).id];
+  }
+
+  async function friendLinkOf(cookie: string): Promise<string> {
+    const response = await call('POST', '/v1/friend-links', cookie);
+    expect(response.status).toBe(201);
+    return ((await response.json()) as { data: { code: string } }).data.code;
+  }
+
+  it('erases a chat name still being saved when the deletion starts', async () => {
+    const [cookie, id] = await signInNamed('Robin');
+
+    const saving = await writeWhileDeleting(cookie, () =>
+      call('PUT', '/v1/me/chat-name', cookie, { chatName: 'Robin Real Name' }),
+    );
+
+    expect(saving.status).toBe(401);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id } })).chatName).toBeNull();
+  });
+
+  it('keeps no friendship from a friend link accepted while the deletion runs', async () => {
+    const [sender] = await signInNamed('Sender');
+    const [accepter, id] = await signInNamed('Accepter');
+    const code = await friendLinkOf(sender);
+
+    const accepting = await writeWhileDeleting(accepter, () =>
+      call('POST', `/v1/friend-links/${code}/accept`, accepter),
+    );
+
+    expect(accepting.status).toBe(401);
+    expect(
+      await prisma.friendship.count({ where: { OR: [{ userAId: id }, { userBId: id }] } }),
+    ).toBe(0);
+  });
+
+  it('keeps no block made while the deletion runs', async () => {
+    const [sender] = await signInNamed('Pest');
+    const [blocker, id] = await signInNamed('Blocker');
+    const code = await friendLinkOf(sender);
+
+    const blocking = await writeWhileDeleting(blocker, () =>
+      call('POST', `/v1/friend-links/${code}/decline`, blocker, { block: true }),
+    );
+
+    expect(blocking.status).toBe(401);
+    expect(await prisma.userBlock.count({ where: { userId: id } })).toBe(0);
   });
 
   it('lets a deleted Account’s email sign up again as a new Account', async () => {
