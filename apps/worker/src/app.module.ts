@@ -25,6 +25,8 @@ import { HealthCheckJob } from './health-check/health-check.job.js';
 import { ReportedGamesCheckJob } from './health-check/reported-games-check.job.js';
 import { ThumbnailsJob } from './thumbnails/thumbnails.job.js';
 
+const jobTimeouts = { connectionTimeoutMillis: 10_000, query_timeout: 60_000 };
+
 @Module({})
 export class AppModule implements OnApplicationShutdown {
   constructor(
@@ -59,7 +61,10 @@ export class AppModule implements OnApplicationShutdown {
             return new MetricsEndpoint(env.METRICS_PORT, metrics.registry, new Logger('Metrics'));
           },
         },
-        { provide: PrismaClient, useFactory: () => createPrismaClient(env.DATABASE_URL) },
+        {
+          provide: PrismaClient,
+          useFactory: () => createPrismaClient(env.DATABASE_URL, jobTimeouts),
+        },
         { provide: REDIS, useFactory: () => new Redis(env.REDIS_URL) },
         { provide: FEEDS, useValue: configuredFeeds(env, downloads) },
         FeedSyncJob,
