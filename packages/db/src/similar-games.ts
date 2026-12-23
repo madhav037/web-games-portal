@@ -114,27 +114,30 @@ export async function listIndexableGamesLikePages(
   db: PrismaClient,
   { afterSlug, limit, gameIds }: { afterSlug?: string; limit: number; gameIds?: string[] },
 ): Promise<GamesLikePage[]> {
-  const only = (column: Prisma.Sql) =>
-    gameIds === undefined ? Prisma.empty : Prisma.sql`and ${column} = any(${gameIds}::uuid[])`;
-  // shortcut: pairs up every active Game per call, move to a table the worker fills after each Feed sync if the load test needs it
+  // shortcut: checks each Game's close matches on every call, stopping at the page limit; move to a table the worker fills after each Feed sync if the load test needs it
   return db.$queryRaw<GamesLikePage[]>`
-    with shared as (
-      select a.game_id, b.game_id as other_id, 3 as w
-      from game_categories a join game_categories b on b.category_id = a.category_id
-      where b.game_id <> a.game_id ${only(Prisma.sql`a.game_id`)}
-      union all
-      select a.game_id, b.game_id, 1
-      from game_tags a join game_tags b on b.tag_id = a.tag_id
-      where b.game_id <> a.game_id ${only(Prisma.sql`a.game_id`)}),
-    close_matches as (
-      select shared.game_id from shared join games other on other.id = shared.other_id
-      where other.status = 'active'
-      group by shared.game_id, shared.other_id having sum(w) >= ${closeMatchMinScore}),
-    match_counts as (
-      select game_id from close_matches group by game_id having count(*) >= ${indexableMatchCount})
     select g.id, g.slug, g.updated_at as "updatedAt"
-    from games g join match_counts on match_counts.game_id = g.id
-    where g.status = 'active' ${afterSlug === undefined ? Prisma.empty : Prisma.sql`and g.slug > ${afterSlug}`}
+    from games g
+    where g.status = 'active'
+      ${gameIds === undefined ? Prisma.empty : Prisma.sql`and g.id = any(${gameIds}::uuid[])`}
+      ${afterSlug === undefined ? Prisma.empty : Prisma.sql`and g.slug > ${afterSlug}`}
+      and (
+        select count(*) from (
+          select shared.other_id
+          from (
+            select b.game_id as other_id, 3 as w
+            from game_categories a join game_categories b on b.category_id = a.category_id
+            where a.game_id = g.id and b.game_id <> g.id
+            union all
+            select b.game_id, 1
+            from game_tags a join game_tags b on b.tag_id = a.tag_id
+            where a.game_id = g.id and b.game_id <> g.id) shared
+          join games other on other.id = shared.other_id
+          where other.status = 'active'
+          group by shared.other_id
+          having sum(w) >= ${closeMatchMinScore}
+          limit ${indexableMatchCount}) close_matches
+      ) >= ${indexableMatchCount}
     order by g.slug
     limit ${limit}`;
 }

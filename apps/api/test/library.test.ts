@@ -318,6 +318,15 @@ describe('Favorites and the Library over HTTP', () => {
     ]);
   });
 
+  it('merges a device list that names the same Game twice, keeping its newest place', async () => {
+    const cookie = await signIn();
+
+    const response = await merge(cookie, ['golf-orbit', 'master-chess', 'golf-orbit']);
+
+    expect(response.status).toBe(200);
+    expect(await recentSlugs(cookie)).toEqual(['golf-orbit', 'master-chess']);
+  });
+
   it('refuses a merge that is not a list of slugs', async () => {
     const cookie = await signIn();
 
