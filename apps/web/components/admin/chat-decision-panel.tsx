@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { adminApi, ordinal, strikeOutcome } from '../../lib/admin';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
+import { useAdminRefusal } from './admin-shell';
 import { ErrorLine } from './admin-states';
 import { ChatAccessPill } from './status-pill';
 
@@ -18,6 +19,7 @@ export interface Decision {
 }
 
 export function useDecision(reload: () => Promise<void>): Decision {
+  const refused = useAdminRefusal();
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -29,8 +31,8 @@ export function useDecision(reload: () => Promise<void>): Decision {
       await call();
       await reload();
       setDone(message);
-    } catch {
-      setFailure('That didn’t go through. Try again.');
+    } catch (error) {
+      if (!refused(error)) setFailure('That didn’t go through. Try again.');
     } finally {
       setBusy(false);
     }

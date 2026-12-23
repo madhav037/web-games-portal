@@ -710,3 +710,117 @@ test('the Analytics page shows the reports waiting with links to their queues, s
     /Nothing waiting\s*0 waiting$/,
   );
 });
+
+test('resolving a second Game while the first is still saving keeps the first out of the queue', async ({
+  page,
+  request,
+}) => {
+  await signInAsAdmin(page, request);
+  runSql(`
+    UPDATE reports SET status = 'resolved' WHERE status = 'open';
+    INSERT INTO reports (target_type, game_id, reason)
+    SELECT 'game', id, 'stuck' FROM games WHERE slug IN ('lantern-lagoon', 'hopping-hamster');`);
+  await page.route('**/v1/admin/games/*/reports/resolve', async (route) => {
+    const slow = route.request().url().includes('/hopping-hamster/');
+    await new Promise((resolve) => setTimeout(resolve, slow ? 1500 : 500));
+    await route.continue();
+  });
+
+  await page.goto('/admin/reports');
+  await page.getByRole('button', { name: 'Mark resolved: Lantern Lagoon' }).click();
+  await page.getByRole('button', { name: 'Mark resolved: Hopping Hamster' }).click();
+
+  await expect(page.getByRole('status')).toHaveText(
+    'Hopping Hamster resolved. A new report brings it back.',
+  );
+  await expect(page.getByRole('row').filter({ hasText: 'Lantern Lagoon' })).toHaveCount(0);
+  await expect(page.getByRole('row').filter({ hasText: 'Hopping Hamster' })).toHaveCount(0);
+  await expect(page.getByText('No open reports')).toBeVisible();
+});
+
+test('changing the search while Load more is on its way lists only the Games that match', async ({
+  page,
+  request,
+}) => {
+  await signInAsAdmin(page, request);
+  let releaseMore = () => {};
+  const moreHeld = new Promise<void>((resolve) => (releaseMore = resolve));
+  await page.route(/\/v1\/admin\/games(\?|$)/, async (route) => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.has('cursor')) await moreHeld;
+    else if (!url.searchParams.has('q')) url.searchParams.set('limit', '5');
+    await route.continue({ url: url.href });
+  });
+  await page.goto('/admin/games');
+  const rows = page.getByRole('row').filter({ has: page.getByRole('link') });
+  await expect(rows).toHaveCount(5);
+
+  await page.getByRole('button', { name: 'Load more' }).click();
+  await page.getByRole('searchbox', { name: 'Search by title or slug' }).fill('golf-orbit');
+  await expect(rows).toHaveCount(1);
+  const moreAnswered = page.waitForResponse((response) => response.url().includes('cursor='));
+  releaseMore();
+  await (await moreAnswered).finished();
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 200))),
+  );
+
+  await expect(rows).toHaveCount(1);
+  await expect(rows.getByRole('link', { name: 'Golf Orbit' })).toBeVisible();
+});
+
+test('an admin whose two-factor ran out while deciding a chat report is asked for a code', async ({
+  page,
+  request,
+}) => {
+  await signInAsAdmin(page, request);
+  runSql(`
+    INSERT INTO users (id, adult_confirmed_at, updated_at, chat_name)
+    VALUES ('00000000-0000-7000-8000-00000000c354', now(), now(), 'TwoFactorReported'),
+      ('00000000-0000-7000-8000-00000000d354', now(), now(), 'TwoFactorReporter')
+    ON CONFLICT (id) DO NOTHING;
+    UPDATE chat_reports SET status = 'dismissed' WHERE status = 'open';
+    INSERT INTO chat_reports (reporter_user_id, reported_user_id, reason)
+    VALUES ('00000000-0000-7000-8000-00000000d354', '00000000-0000-7000-8000-00000000c354', 'spam');`);
+
+  await page.goto('/admin/chat-reports/00000000-0000-7000-8000-00000000c354');
+  await expect(page.getByRole('heading', { name: 'TwoFactorReported' })).toBeVisible();
+  runSql(`
+    UPDATE sessions SET second_factor_at = now() - interval '13 hours'
+    WHERE second_factor_at = (SELECT max(second_factor_at) FROM sessions);`);
+  await page.getByRole('button', { name: 'Dismiss reports' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Enter your code' })).toBeVisible();
+  await expect(page.getByText('That didn’t go through. Try again.')).toHaveCount(0);
+});
+
+test('setting up two-factor in a second tab lets the first tab into the panel', async ({
+  page,
+  request,
+  context,
+}) => {
+  const key = await openSetUp(page, request);
+  const second = await context.newPage();
+  await second.goto('/admin');
+  const secondKey = (
+    (await second.getByText(/^[A-Z2-7]{4}( [A-Z2-7]{4})+$/).textContent()) ?? ''
+  ).replace(/ /g, '');
+  await turnOnTwoFactor(second, secondKey);
+
+  await page.getByLabel('Type the six-digit code the app shows').fill(codeFor(key));
+  await page.getByRole('button', { name: 'Turn on two-factor' }).click();
+  await expect(page).toHaveURL(/\/admin\/(games|reports)$/);
+  await expect(page.getByRole('navigation', { name: 'Admin' })).toBeVisible();
+});
+
+test('an admin signed out while setting up two-factor sees the not-found page, not a network error', async ({
+  page,
+  request,
+  context,
+}) => {
+  await openSetUp(page, request);
+  await context.clearCookies();
+  await page.getByLabel('Type the six-digit code the app shows').fill('123456');
+  await page.getByRole('button', { name: 'Turn on two-factor' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wrong turn');
+});
