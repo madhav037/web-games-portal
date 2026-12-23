@@ -42,6 +42,13 @@ export type {
   SiteStatsDaily,
 } from './generated/client.js';
 
-export function createPrismaClient(databaseUrl: string): PrismaClient {
-  return new PrismaClient({ adapter: new PrismaPg(databaseUrl) });
+export interface DatabaseTimeouts {
+  connectionTimeoutMillis: number;
+  query_timeout: number;
+}
+
+export function createPrismaClient(databaseUrl: string, timeouts?: DatabaseTimeouts): PrismaClient {
+  return new PrismaClient({
+    adapter: new PrismaPg({ connectionString: databaseUrl, ...timeouts }),
+  });
 }

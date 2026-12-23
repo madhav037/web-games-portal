@@ -20,10 +20,15 @@ const databaseUnreachableCodes = new Set([
   ...postgresShutdownCodes,
 ]);
 const pgPoolLostConnectionMessage = 'Connection terminated';
+const pgUnansweredMessages = new Set([
+  'Query read timeout',
+  'timeout exceeded when trying to connect',
+]);
 
 function isDatabaseUnreachable(exception: unknown): boolean {
   if (!(exception instanceof Error)) return false;
   if (exception.message.startsWith(pgPoolLostConnectionMessage)) return true;
+  if (pgUnansweredMessages.has(exception.message)) return true;
   return 'code' in exception && databaseUnreachableCodes.has(String(exception.code));
 }
 
