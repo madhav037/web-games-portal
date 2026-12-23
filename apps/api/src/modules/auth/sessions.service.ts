@@ -60,7 +60,7 @@ export class SessionsService implements OnModuleDestroy {
       return null;
     }
     const extended = now - session.lastSeenAt >= day;
-    if (extended) await this.extend(tokenHash, session, now);
+    if (extended && !(await this.extend(tokenHash, session, now))) return null;
     return {
       userId: session.userId,
       email: session.email,
@@ -128,20 +128,22 @@ export class SessionsService implements OnModuleDestroy {
       lastSeenAt: row.lastSeenAt.getTime(),
       startedAt: row.createdAt.getTime(),
     };
-    await this.cache(tokenHash, session);
-    return session;
+    return (await this.cache(tokenHash, session)) ? session : null;
   }
 
-  private async extend(tokenHash: string, session: CachedSession, now: number): Promise<void> {
+  private async extend(tokenHash: string, session: CachedSession, now: number): Promise<boolean> {
     const expiresAt = now + sessionLifetimeSeconds * 1000;
     await this.prisma.session.updateMany({
       where: { id: session.id },
       data: { lastSeenAt: new Date(now), expiresAt: new Date(expiresAt) },
     });
-    await this.cache(tokenHash, { ...session, lastSeenAt: now, expiresAt });
+    return this.cache(tokenHash, { ...session, lastSeenAt: now, expiresAt });
   }
 
-  private async cache(tokenHash: string, session: CachedSession): Promise<void> {
+  private async cache(tokenHash: string, session: CachedSession): Promise<boolean> {
     await this.redis.set(cacheKey(tokenHash), JSON.stringify(session), 'EX', cacheSeconds);
+    if ((await this.prisma.session.count({ where: { id: session.id } })) > 0) return true;
+    await this.evict([tokenHash]);
+    return false;
   }
 }

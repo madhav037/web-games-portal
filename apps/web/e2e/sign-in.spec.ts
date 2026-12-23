@@ -109,7 +109,7 @@ test('a new Account from a device with no age answer asks the year on the confir
   browser,
   page,
   request,
-}) => {
+}, testInfo) => {
   const email = uniqueEmail('new');
   await page.goto('/');
   const sheet = await openSignIn(page);
@@ -119,6 +119,7 @@ test('a new Account from a device with no age answer asks the year on the confir
   const link = new URL(await linkMailedTo(request, email));
 
   const otherDevice = await browser.newPage();
+  await useFreshClientIp(otherDevice, testInfo, '192.0.2');
   await otherDevice.goto(link.pathname + link.search);
   await otherDevice.getByRole('main').getByRole('button', { name: 'Log in' }).click();
   await expect(
@@ -204,4 +205,31 @@ test('a dropped connection after the link was accepted finishes the login on the
   await expect(page.getByRole('banner').getByRole('link', { name: 'Your account' })).toHaveText(
     'D',
   );
+});
+
+test('logging in and out in one tab changes the header of another open tab without a reload', async ({
+  page,
+  request,
+}, testInfo) => {
+  const header = (tab: Page) => tab.getByRole('banner');
+  const other = await page.context().newPage();
+  await blockGameHosts({ page: other });
+  await useFreshClientIp(other, testInfo, '192.0.2');
+  await other.goto('/library');
+  await expect(header(other).getByRole('button', { name: 'Log in' })).toBeVisible();
+
+  await page.goto('/');
+  await signInFromHeader(page, request, uniqueEmail('two-tabs'));
+  await expect(header(other).getByRole('link', { name: 'Your account' })).toBeVisible();
+  await expect(header(other).getByRole('button', { name: 'Log in' })).toBeHidden();
+  await expect(
+    other.getByRole('heading', { name: 'Keep your games on every device' }),
+  ).toBeHidden();
+
+  await page.goto('/account');
+  await page.getByRole('button', { name: 'Log out', exact: true }).click();
+  await expect(page).toHaveURL('/');
+  await expect(header(other).getByRole('button', { name: 'Log in' })).toBeVisible();
+  await expect(header(other).getByRole('link', { name: 'Your account' })).toBeHidden();
+  await other.close();
 });
