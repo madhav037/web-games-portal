@@ -28,6 +28,7 @@ import {
   say,
   showFullscreenControls,
   showMembers,
+  uniqueChatName,
 } from './room-steps';
 import {
   signInByEmailLink,
@@ -703,7 +704,7 @@ test('a member reports a message, and an admin sees the reported Account with th
   request,
   browser,
 }, testInfo) => {
-  const rude = `Rude${Date.now().toString(36)}`;
+  const rude = uniqueChatName('Rude');
   const code = await makeRoom(page, request);
   await pickChatName(page, 'Mia');
   const friend = await friendPage(browser, testInfo);
@@ -827,7 +828,7 @@ test('a member reports another from the member list, blocks them from the thank-
   request,
   browser,
 }, testInfo) => {
-  const pest = `Pest${Date.now().toString(36)}`;
+  const pest = uniqueChatName('Pest');
   const code = await makeRoom(page, request);
   await pickChatName(page, 'Mia');
   const friend = await friendPage(browser, testInfo);
@@ -871,7 +872,7 @@ test('an admin hides a message and gives a strike: the messages leave the open r
   request,
   browser,
 }, testInfo) => {
-  const rude = `Mean${Date.now().toString(36)}`;
+  const rude = uniqueChatName('Mean');
   const code = await makeRoom(page, request);
   await pickChatName(page, 'Mia');
   const friend = await friendPage(browser, testInfo);

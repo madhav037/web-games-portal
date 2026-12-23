@@ -5,6 +5,7 @@ import {
   type TestInfo,
   type WebSocketRoute,
 } from '@playwright/test';
+import { isSafeChatName } from '../../api/src/modules/rooms/message-safety';
 import { blockGameHosts } from './block-game-hosts';
 import { signInFromHeader, uniqueEmail, useFreshClientIp } from './sign-in-steps';
 
@@ -58,6 +59,13 @@ export async function say(page: Page, text: string) {
   await panel(page).getByLabel('Message your friends').fill(text);
   await panel(page).getByRole('button', { name: 'Send' }).click();
   await expect(panel(page).getByLabel('Message your friends')).toHaveValue('');
+}
+
+export function uniqueChatName(prefix: string): string {
+  for (let stamp = Date.now(); ; stamp += 1) {
+    const name = `${prefix}${stamp.toString(36).slice(-6)}`;
+    if (isSafeChatName(name)) return name;
+  }
 }
 
 export async function pickChatName(page: Page, chatName: string) {
