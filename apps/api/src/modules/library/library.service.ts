@@ -1,6 +1,7 @@
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { PrismaClient } from '@wgp/db';
 import { Clock } from '../../common/clock.js';
+import { writeForLiveAccount } from '../../common/live-account.js';
 import { RateLimiter } from '../../common/rate-limiter.js';
 import type { ActiveSession } from '../auth/sessions.service.js';
 import { CatalogService } from '../catalog/catalog.service.js';
@@ -47,11 +48,13 @@ export class LibraryService implements OnModuleDestroy {
     await this.rateLimiter.hit(libraryWrites, userId);
     const gameId = await this.catalog.activeGameId(slug);
     const lastPlayedAt = this.clock.now();
-    await this.prisma.playHistory.upsert({
-      where: { userId_gameId: { userId, gameId } },
-      create: { userId, gameId, lastPlayedAt, playCount: 1 },
-      update: { lastPlayedAt, playCount: { increment: 1 } },
-    });
+    await writeForLiveAccount(this.prisma, userId, (db) =>
+      db.playHistory.upsert({
+        where: { userId_gameId: { userId, gameId } },
+        create: { userId, gameId, lastPlayedAt, playCount: 1 },
+        update: { lastPlayedAt, playCount: { increment: 1 } },
+      }),
+    );
     await this.presence.signal(userId, 'playing', gameId);
   }
 
@@ -63,21 +66,26 @@ export class LibraryService implements OnModuleDestroy {
     await this.rateLimiter.hit(libraryWrites, userId);
     const gameIds = await this.catalog.activeGameIds([...new Set(recentlyPlayed)]);
     const playedAt = gameIds.map((_, order) => new Date(startedAt.getTime() - order));
-    await this.prisma.$executeRaw`
-      insert into play_history (user_id, game_id, last_played_at, play_count)
-      select ${userId}::uuid, game_id, played_at, 1
-      from unnest(${gameIds}::uuid[], ${playedAt}::timestamptz[]) as device(game_id, played_at)
-      on conflict (user_id, game_id) do update
-        set last_played_at = excluded.last_played_at, updated_at = now()
-        where play_history.last_played_at < excluded.last_played_at`;
-    await this.ratings.fillUnrated(userId, guestRatings);
+    const rated = await writeForLiveAccount(this.prisma, userId, async (db) => {
+      await db.$executeRaw`
+        insert into play_history (user_id, game_id, last_played_at, play_count)
+        select ${userId}::uuid, game_id, played_at, 1
+        from unnest(${gameIds}::uuid[], ${playedAt}::timestamptz[]) as device(game_id, played_at)
+        on conflict (user_id, game_id) do update
+          set last_played_at = excluded.last_played_at, updated_at = now()
+          where play_history.last_played_at < excluded.last_played_at`;
+      return this.ratings.fillUnrated(db, userId, guestRatings);
+    });
+    await this.ratings.forgetTotals(rated);
     return this.read(userId);
   }
 
   async addFavorite(userId: string, slug: string): Promise<void> {
     await this.rateLimiter.hit(libraryWrites, userId);
     const gameId = await this.catalog.activeGameId(slug);
-    await this.prisma.favorite.createMany({ data: [{ userId, gameId }], skipDuplicates: true });
+    await writeForLiveAccount(this.prisma, userId, (db) =>
+      db.favorite.createMany({ data: [{ userId, gameId }], skipDuplicates: true }),
+    );
   }
 
   async removeFavorite(userId: string, slug: string): Promise<void> {
