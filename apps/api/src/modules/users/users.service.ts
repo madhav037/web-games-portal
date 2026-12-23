@@ -108,21 +108,26 @@ export class UsersService implements OnModuleDestroy {
     if (known) return { userId: known.userId };
     if (!email || !emailVerified) return { refused: 'email-unverified' };
     const address = email.toLowerCase();
+    if (adultConfirmedAt) {
+      await this.prisma.user.createMany({
+        data: [{ email: address, adultConfirmedAt }],
+        skipDuplicates: true,
+      });
+    }
     const existing = await this.prisma.user.findUnique({
       where: { email: address },
       select: { id: true },
     });
-    const userId =
-      existing?.id ??
-      (adultConfirmedAt &&
-        (await this.prisma.user.create({ data: { email: address, adultConfirmedAt } })).id);
-    if (!userId) return { refused: 'age-required' };
-    await this.prisma.authIdentity.upsert({
-      where: { provider_providerUserId: identity },
-      create: { userId, ...identity },
-      update: {},
+    if (!existing) return { refused: 'age-required' };
+    await this.prisma.authIdentity.createMany({
+      data: [{ userId: existing.id, ...identity }],
+      skipDuplicates: true,
     });
-    return { userId };
+    const linked = await this.prisma.authIdentity.findUniqueOrThrow({
+      where: { provider_providerUserId: identity },
+      select: { userId: true },
+    });
+    return { userId: linked.userId };
   }
 
   async erase(id: string): Promise<void> {
