@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  askedPurposes,
   consentAskScript,
   consentChangeEvent,
   consentFlagScript,
@@ -392,5 +393,14 @@ describe('the flag script with ad spaces switched on', () => {
     expect(flagsAfter(v2('granted', 'granted'), { withAds: false }).has('data-ads-allowed')).toBe(
       false,
     );
+  });
+});
+
+describe('the purposes the banner asks about', () => {
+  it('asks only about what is switched on, analytics first', () => {
+    expect(askedPurposes({ analytics: false, ads: false })).toEqual([]);
+    expect(askedPurposes({ analytics: true, ads: false })).toEqual(['analytics']);
+    expect(askedPurposes({ analytics: false, ads: true })).toEqual(['ads']);
+    expect(askedPurposes({ analytics: true, ads: true })).toEqual(['analytics', 'ads']);
   });
 });

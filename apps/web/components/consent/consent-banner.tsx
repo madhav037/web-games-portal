@@ -1,7 +1,7 @@
-import { askForConsent } from '../../lib/consent';
+import { type Purpose, purposesAsked } from '../../lib/consent';
 import { privacyPath } from '../../lib/legal';
 import { TextLink } from '../legal/text-link';
-import { ConsentChoiceButton } from './consent-choice-button';
+import { ConsentChoiceButton, ConsentQuestions } from './consent-choice-button';
 
 const placements = {
   floating:
@@ -9,13 +9,30 @@ const placements = {
   inPage: 'mt-4 md:[&>div]:max-w-100',
 };
 
-export function ConsentBanner({ placement }: { placement: keyof typeof placements }) {
-  if (!askForConsent) return null;
-  const banner = (
-    <section
-      aria-label="Analytics cookies"
-      className={`hidden rounded-lg border-line border-ink bg-panel p-3.5 text-sm font-bold [html[data-consent-ask]_&]:block ${placements[placement]}`}
-    >
+const choicesPlacements = { ...placements, inPage: 'mt-4' };
+
+const card =
+  'hidden rounded-lg border-line border-ink bg-panel p-3.5 text-sm font-bold [html[data-consent-ask]_&]:block';
+
+export function ConsentBanner({
+  placement,
+  purposes = purposesAsked,
+}: {
+  placement: keyof typeof placements;
+  purposes?: Purpose[];
+}) {
+  if (purposes.length === 0) return null;
+  const withAds = purposes.includes('ads');
+  const banner = withAds ? (
+    <section aria-label="Cookie choices" className={`${card} ${choicesPlacements[placement]}`}>
+      <p>
+        {`We'd like to use ${purposes.includes('analytics') ? 'analytics cookies to improve the site, and ' : ''}ad cookies so Google can show the ads that keep every game free. `}
+        <TextLink href={privacyPath}>Privacy</TextLink>
+      </p>
+      <ConsentQuestions purposes={purposes} />
+    </section>
+  ) : (
+    <section aria-label="Analytics cookies" className={`${card} ${placements[placement]}`}>
       <p>
         We&apos;d like to use analytics cookies to see which pages people visit and where they come
         from, so we can improve the site. <TextLink href={privacyPath}>Privacy</TextLink>
@@ -29,7 +46,10 @@ export function ConsentBanner({ placement }: { placement: keyof typeof placement
   if (placement === 'inPage') return banner;
   return (
     <>
-      <div aria-hidden="true" className="hidden h-38 md:h-44 [html[data-consent-ask]_&]:block" />
+      <div
+        aria-hidden="true"
+        className={`hidden ${withAds ? 'h-50 md:h-52' : 'h-38 md:h-44'} [html[data-consent-ask]_&]:block`}
+      />
       {banner}
     </>
   );

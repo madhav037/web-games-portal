@@ -1,4 +1,5 @@
-import { legalPages } from '../../lib/legal';
+import { adsenseClient } from '../../lib/ads';
+import { legalPages, privacyWithAdsUpdated } from '../../lib/legal';
 import { siteName } from '../../lib/site';
 import { ContactAddress } from './contact-address';
 import { type LegalSection, LegalPage } from './legal-page';
@@ -7,7 +8,46 @@ import { TextLink } from './text-link';
 
 const [privacy] = legalPages;
 
-const sections: LegalSection[] = [
+const advertising: LegalSection = {
+  id: 'advertising',
+  title: 'Advertising',
+  body: (
+    <>
+      <p>
+        Google AdSense shows ads on the Game page and the home page only after you choose
+        &ldquo;Allow&rdquo; for ads in the banner or in Cookie settings. Until then no ad space
+        shows and our pages load nothing from Google for ads. Ads never appear on the admin, Account
+        or friend-room pages.
+      </p>
+      <p>
+        Google receives the address of the page, your type of device and browser, your IP address
+        and its own cookies or device identifiers, and uses them to choose, show and measure ads and
+        to stop fraud. We never send Google your Account, your email address or anything you type.
+      </p>
+      <p>
+        Google&apos;s advertising cookies are set on Google&apos;s own domains, not ours, and are
+        governed by Google&apos;s policies:{' '}
+        <TextLink href="https://policies.google.com/technologies/partner-sites" newTab>
+          how Google uses information from sites that use its services
+        </TextLink>{' '}
+        and{' '}
+        <TextLink href="https://policies.google.com/technologies/ads" newTab>
+          how Google uses cookies in advertising
+        </TextLink>
+        .
+      </p>
+      <p>
+        You can withdraw at any time in Cookie settings, at the bottom of every page. Saying no
+        hides every ad space at once and no new ad is requested. The ad script already loaded stays
+        until the page next loads in full, and our site can&apos;t delete Google&apos;s cookies; you
+        can clear them in your browser settings. Your answer lasts 12 months. If your browser sends
+        Global Privacy Control, we treat it as &ldquo;No thanks&rdquo; for ads too.
+      </p>
+    </>
+  ),
+};
+
+const sections = (withAds: boolean): LegalSection[] => [
   {
     id: 'who',
     title: 'Who we are',
@@ -67,7 +107,10 @@ const sections: LegalSection[] = [
             logging in, so it can be added to Favorites afterwards.
           </li>
           <li>
-            <b>Your Consent choice</b>: whether you allowed analytics or said no thanks, and when.
+            <b>Your Consent choice</b>
+            {withAds
+              ? ': whether you allowed analytics and ads or said no thanks to each, and when.'
+              : ': whether you allowed analytics or said no thanks, and when.'}
           </li>
           <li>
             For the length of a visit only: that this visit was counted, and which games already
@@ -136,9 +179,8 @@ const sections: LegalSection[] = [
         </ul>
         <p>
           If you choose &ldquo;Allow analytics&rdquo;, Google Analytics sets two more cookies,{' '}
-          <b>_ga</b> and <b>_ga_&lt;id&gt;</b>, which tell one visit from another. They last about 2
-          years, Google&apos;s default, unless we shorten that. If you choose &ldquo;No
-          thanks&rdquo;, or don&apos;t answer, they are never set. We set no advertising cookies.
+          <b>_ga</b> and <b>_ga_&lt;id&gt;</b>
+          {`, which tell one visit from another. They last about 2 years, Google's default, unless we shorten that. If you choose “No thanks”, or don't answer, they are never set. ${withAds ? 'If you choose “Allow” for ads, Google sets its own advertising cookies, as the Advertising section explains.' : 'We set no advertising cookies.'}`}
         </p>
       </>
     ),
@@ -169,6 +211,7 @@ const sections: LegalSection[] = [
       </>
     ),
   },
+  ...(withAds ? [advertising] : []),
   {
     id: 'plays',
     title: 'Play counts',
@@ -375,6 +418,7 @@ const sections: LegalSection[] = [
         <li>Resend, which sends login emails to the address you type.</li>
         <li>Sentry, for error reports with personal data removed.</li>
         <li>Google Analytics, only if you choose &ldquo;Allow analytics&rdquo;.</li>
+        {withAds && <li>Google AdSense, only if you choose &ldquo;Allow&rdquo; for ads.</li>}
         <li>
           Playgama, GamePix and GameDistribution, the game Feeds. Each game is served by its Feed
           inside a frame on our page. The Feed&apos;s own ads, cookies and privacy policy apply
@@ -457,6 +501,13 @@ const sections: LegalSection[] = [
           bottom of every page. Google Analytics then stops straight away and its cookies are
           removed. We honour Global Privacy Control as a &ldquo;No thanks&rdquo;.
         </p>
+        {withAds && (
+          <p>
+            <b>Ads:</b> you can withdraw your consent at any time in Cookie settings. The ad spaces
+            go at once and no new ad is requested. We honour Global Privacy Control as a &ldquo;No
+            thanks&rdquo; for ads too.
+          </p>
+        )}
         <p>
           To use any of these rights, write to <ContactAddress />
         </p>
@@ -475,6 +526,12 @@ const sections: LegalSection[] = [
   },
 ];
 
-export function PrivacyPolicy() {
-  return <LegalPage title="Privacy policy" updated={privacy.updated} sections={sections} />;
+export function PrivacyPolicy({ withAds = Boolean(adsenseClient) }: { withAds?: boolean }) {
+  return (
+    <LegalPage
+      title="Privacy policy"
+      updated={withAds ? privacyWithAdsUpdated : privacy.updated}
+      sections={sections(withAds)}
+    />
+  );
 }

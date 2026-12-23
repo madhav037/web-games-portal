@@ -3,7 +3,9 @@ import { ga4MeasurementId } from './ga4';
 
 export type AnalyticsChoice = 'granted' | 'denied';
 
-type Purposes = { analytics: AnalyticsChoice; ads: AnalyticsChoice };
+export type Purpose = 'analytics' | 'ads';
+
+export type Purposes = Record<Purpose, AnalyticsChoice>;
 
 export type Consent = {
   analytics: AnalyticsChoice | 'unset';
@@ -13,8 +15,16 @@ export type Consent = {
 
 export const consentKey = 'consent';
 export const consentChangeEvent = 'consentchange';
-export const askForConsent = Boolean(ga4MeasurementId || adsenseClient);
 const adsSwitchedOn = Boolean(adsenseClient);
+
+export const askedPurposes = (switchedOn: Record<Purpose, boolean>): Purpose[] =>
+  (['analytics', 'ads'] as const).filter((purpose) => switchedOn[purpose]);
+
+export const purposesAsked = askedPurposes({
+  analytics: Boolean(ga4MeasurementId),
+  ads: adsSwitchedOn,
+});
+export const askForConsent = purposesAsked.length > 0;
 const consentVersion = (withAds: boolean) => (withAds ? 2 : 1);
 const askAttribute = 'data-consent-ask';
 const askedAttribute = 'data-consent-asked';
