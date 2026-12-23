@@ -15,6 +15,7 @@ import {
 } from '../../lib/guest-ratings';
 import { type AccountRead, useAccountAnswer } from '../../lib/use-account-answer';
 import { useDeviceList } from '../../lib/use-device-list';
+import { useInOrder } from '../../lib/use-in-order';
 import { useSignedIn } from '../../lib/use-signed-in';
 import { useSignInSheet } from '../account/use-sign-in-sheet';
 import { Button } from '../ui/button';
@@ -41,6 +42,7 @@ export function RatingButtons({ slug, likeIcon, dislikeIcon, closeIcon }: Props)
   const [guestLine, setGuestLine] = useState(false);
   const signIn = useSignInSheet();
   const onDevice = useDeviceList(guestRatings);
+  const inOrder = useInOrder();
   const current = signedIn ? (own ?? null) : guestRatingOf(onDevice ?? [], slug);
 
   useEffect(() => {
@@ -63,9 +65,11 @@ export function RatingButtons({ slug, likeIcon, dislikeIcon, closeIcon }: Props)
     setFailed(false);
     setOwn(next);
     try {
-      const api = await browserApi();
-      if (next === null) await api.unrateGame(slug);
-      else await api.rateGame(slug, next);
+      await inOrder(async () => {
+        const api = await browserApi();
+        if (next === null) await api.unrateGame(slug);
+        else await api.rateGame(slug, next);
+      });
     } catch (error) {
       setOwn(current);
       if (error instanceof ApiError && error.code === 'NOT_SIGNED_IN') {

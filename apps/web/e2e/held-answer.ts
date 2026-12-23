@@ -28,3 +28,17 @@ export async function holdFirstAnswer(page: Page, url: string) {
     },
   };
 }
+
+export async function holdFirstRequest(page: Page, url: string) {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  await page.route(
+    url,
+    async (route) => {
+      await released;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  return release;
+}
