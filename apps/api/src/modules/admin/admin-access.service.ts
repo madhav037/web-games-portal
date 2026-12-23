@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { Injectable } from '@nestjs/common';
+import { type CanActivate, type ExecutionContext, Injectable } from '@nestjs/common';
 import { Env } from '../../common/env.js';
 import { AppError } from '../../common/errors.js';
 import { readCookie, sessionCookie } from '../auth/host-cookie.js';
@@ -60,5 +60,16 @@ export class AdminAccess {
     const refusal = refusals[step][secondFactor];
     if (refusal) throw refusal();
     return { userId, sessionToken, secondFactor };
+  }
+}
+
+@Injectable()
+export class AdminGuard implements CanActivate {
+  constructor(private readonly access: AdminAccess) {}
+
+  async canActivate(context: ExecutionContext): Promise<true> {
+    const http = context.switchToHttp();
+    await this.access.admit(http.getRequest(), http.getResponse(), 'any');
+    return true;
   }
 }

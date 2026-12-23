@@ -180,3 +180,28 @@ test('public pages are the same HTML signed in and signed out', async ({ playwri
   await signedIn.dispose();
   await signedOut.dispose();
 });
+
+test('a dropped connection after the link was accepted finishes the login on the next tap', async ({
+  page,
+  request,
+}) => {
+  const email = uniqueEmail('dropped');
+  await page.goto('/');
+  await page.evaluate(() => localStorage.setItem('age-answer', 'adult'));
+  const sheet = await openSignIn(page);
+  await sheet.getByLabel('Email').fill(email);
+  await sheet.getByRole('button', { name: 'Email me a login link' }).click();
+  const link = new URL(await linkMailedTo(request, email));
+
+  await page.goto(link.pathname + link.search);
+  await page.route('**/v1/me', (route) => route.abort('internetdisconnected'), { times: 1 });
+  const logIn = page.getByRole('main').getByRole('button', { name: 'Log in' });
+  await logIn.click();
+  await expect(page.getByRole('main').getByRole('alert')).toContainText("Couldn't reach");
+
+  await logIn.click();
+  await expect(page).toHaveURL('/');
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Your account' })).toHaveText(
+    'D',
+  );
+});

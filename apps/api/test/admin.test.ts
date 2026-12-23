@@ -201,6 +201,27 @@ describe('Admin API over HTTP', () => {
       expect((await call('POST', '/v1/admin/second-factor/setup', cookie)).status).toBe(404);
     });
 
+    it('answers a Guest and a Player before checking the query or body, so neither learns the admin fields', async () => {
+      const { cookie } = await player();
+      const malformed: [string, string, unknown?][] = [
+        ['GET', '/v1/admin/games?limit=abc'],
+        ['GET', '/v1/admin/analytics/daily?days=5'],
+        ['GET', '/v1/admin/chat-reports/not-a-uuid'],
+        ['POST', '/v1/admin/second-factor/verify', { code: 'x' }],
+        ['PUT', '/v1/admin/games/golf-orbit/text', { description: 5 }],
+      ];
+      for (const [method, path, body] of malformed) {
+        const guest = await call(method, path, undefined, body);
+        expect([path, guest.status, await errorCode(guest)]).toEqual([path, 401, 'NOT_SIGNED_IN']);
+        const signedIn = await call(method, path, cookie, body);
+        expect([path, signedIn.status, await errorCode(signedIn)]).toEqual([
+          path,
+          404,
+          'NOT_FOUND',
+        ]);
+      }
+    });
+
     it('asks an admin without two-factor to set it up', async () => {
       const { cookie } = await admin();
       const response = await call('GET', '/v1/admin/games', cookie);
