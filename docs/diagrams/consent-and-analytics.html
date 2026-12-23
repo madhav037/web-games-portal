@@ -30,7 +30,7 @@
         <svg
           viewBox="0 0 980 640"
           role="img"
-          aria-label="Sequence diagram: the web server sends the same HTML to everyone with the banner hidden. The inline flag script reads the consent key from localStorage, finds no valid choice and no Global Privacy Control, and sets data-consent-ask so CSS shows the banner. The Player presses Allow analytics; the banner writes the choice and fires consentchange. Ga4Start waits for load and idle, then adds gtag.js and sends a path-only page view, and another on each in-site navigation. Later the Player picks No thanks in Cookie settings; the choice is written, consentchange fires, and stopGa4 sets ga-disable and deletes the _ga cookies."
+          aria-label="Sequence diagram: the web server sends the same HTML to everyone with the banner hidden. The inline flag script reads the consent key from localStorage, finds no valid choice and no Global Privacy Control, and sets data-consent-ask so CSS shows the banner. The Player presses Allow analytics; the banner writes the choice and fires consentchange. Ga4Start waits for load and idle (2 seconds at most), then adds gtag.js and sends a path-only page view, and another on each in-site navigation. Later the Player picks No thanks in Cookie settings; the choice is written, consentchange fires, and stopGa4 sets ga-disable and deletes the _ga cookies."
         >
           <defs>
             <marker id="arrow-cs" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -163,7 +163,8 @@
             returning Player with <code>granted</code> already stored skips steps 2–6.
           </li>
           <li>
-            <b>After <code>load</code>, when the browser is idle</b> (the same start as Sentry),
+            <b>After <code>load</code>, when the browser is idle or 2 seconds at most</b> (the same
+            start as Sentry, so a page that is never idle, such as a running game, still starts),
             <code>startGa4</code> sets the consent default (analytics granted, every ad key
             denied), configures GA4 with no automatic page view, Google signals and ad
             personalisation off, and adds Google's <code>gtag.js</code>. It re-checks the choice
@@ -277,7 +278,7 @@
           </li>
           <li>
             <b>"Allow analytics" stores <code>granted</code></b> and GA4 starts once the page has
-            loaded and the browser is idle.
+            loaded and the browser is idle, or 2 seconds at most.
           </li>
           <li>
             <b>"No thanks" stores <code>denied</code>.</b> The banner does not come back on the
