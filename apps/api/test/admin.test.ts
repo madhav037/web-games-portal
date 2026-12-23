@@ -387,6 +387,19 @@ describe('Admin API over HTTP', () => {
       expect(((await found.json()) as Envelope<AdminGame[]>).data.map(({ slug }) => slug)).toEqual([
         'golf-orbit',
       ]);
+      for (const wildcard of ['%25', '_', '%5C']) {
+        const literal = await call('GET', `/v1/admin/games?q=${wildcard}`, cookie);
+        expect(((await literal.json()) as Envelope<AdminGame[]>).data).toEqual([]);
+      }
+      await prisma.game.update({
+        where: { slug: 'tile-valley' },
+        data: { title: '100% Tile_Valley' },
+      });
+      const exact = await call('GET', '/v1/admin/games?q=0%25%20tile_v', cookie);
+      expect(((await exact.json()) as Envelope<AdminGame[]>).data.map(({ slug }) => slug)).toEqual([
+        'tile-valley',
+      ]);
+      await prisma.game.update({ where: { slug: 'tile-valley' }, data: { title: 'Tile Valley' } });
       const paged = await call('GET', '/v1/admin/games?limit=2', cookie);
       const page = (await paged.json()) as Envelope<AdminGame[]> & {
         meta: { nextCursor: string };

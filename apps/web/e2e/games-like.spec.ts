@@ -16,6 +16,21 @@ async function tileValleyAnswer(request: APIRequestContext) {
 const closeMatches = (page: Page) =>
   page.getByRole('main').getByRole('link').filter({ hasText: 'Shares ' });
 
+async function openTileValley(page: Page, request: APIRequestContext): Promise<GamesLike> {
+  let answer = await tileValleyAnswer(request);
+  await expect(async () => {
+    answer = await tileValleyAnswer(request);
+    const response = await page.goto('/games-like/tile-valley');
+    expect(response?.status()).toBe(200);
+    expect(
+      await closeMatches(page).evaluateAll((links) =>
+        links.map((link) => link.getAttribute('href')),
+      ),
+    ).toEqual(answer.games.map(({ slug }) => `/game/${slug}`));
+  }).toPass({ timeout: 15_000 });
+  return answer;
+}
+
 function browseMoreHrefs({ game }: GamesLike): string[] {
   return [
     ...game.categories.map(({ slug }) => `/category/${slug}`),
@@ -34,22 +49,15 @@ test.describe('without JavaScript', () => {
     page,
     request,
   }) => {
+    const matches = (await openTileValley(page, request)).games;
+    expect(matches.length).toBeGreaterThan(0);
+
     const tiles = closeMatches(page);
-    await expect(async () => {
-      const matches = (await tileValleyAnswer(request)).games;
-      expect(matches.length).toBeGreaterThan(0);
-
-      const response = await page.goto('/games-like/tile-valley');
-
-      expect(response?.status()).toBe(200);
-      expect(
-        await tiles.evaluateAll((links) =>
-          links.map((link) => [link.getAttribute('href'), link.textContent]),
-        ),
-      ).toEqual(
-        matches.map(({ slug, title }) => [`/game/${slug}`, expect.stringContaining(title)]),
-      );
-    }).toPass({ timeout: 15_000 });
+    expect(
+      await tiles.evaluateAll((links) =>
+        links.map((link) => [link.getAttribute('href'), link.textContent]),
+      ),
+    ).toEqual(matches.map(({ slug, title }) => [`/game/${slug}`, expect.stringContaining(title)]));
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Games like Tile Valley');
     await expect(page.getByRole('link', { name: 'Back to Tile Valley' })).toHaveAttribute(
       'href',
@@ -63,9 +71,7 @@ test.describe('without JavaScript', () => {
     page,
     request,
   }) => {
-    const { games } = await tileValleyAnswer(request);
-
-    await page.goto('/games-like/tile-valley');
+    const { games } = await openTileValley(page, request);
 
     const tiles = closeMatches(page);
     for (const [index, game] of games.entries()) {
@@ -90,11 +96,9 @@ test.describe('without JavaScript', () => {
     page,
     request,
   }) => {
-    const answer = await tileValleyAnswer(request);
+    const answer = await openTileValley(page, request);
     const firstThree = answer.games.slice(0, 3).map(({ title }) => title);
     expect(firstThree).toHaveLength(3);
-
-    await page.goto('/games-like/tile-valley');
 
     const sentence = page.getByRole('main').locator('header p');
     await expect(sentence).toHaveText(answerSentence(answer));
@@ -138,9 +142,7 @@ test.describe('without JavaScript', () => {
     page,
     request,
   }) => {
-    const answer = await tileValleyAnswer(request);
-
-    await page.goto('/games-like/tile-valley');
+    const answer = await openTileValley(page, request);
 
     const main = page.getByRole('main');
     await expect(main.getByRole('heading')).toHaveText([
@@ -159,14 +161,12 @@ test('the keyboard reaches every tile and Browse more link, and each tile is rea
   page,
   request,
 }) => {
-  const answer = await tileValleyAnswer(request);
+  const answer = await openTileValley(page, request);
   const expected = [
     `/game/tile-valley`,
     ...answer.games.map(({ slug }) => `/game/${slug}`),
     ...browseMoreHrefs(answer),
   ];
-
-  await page.goto('/games-like/tile-valley');
 
   const tiles = closeMatches(page);
   for (const [index, { title }] of answer.games.entries()) {
