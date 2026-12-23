@@ -27,6 +27,12 @@ type State =
   | { name: 'deleted' }
   | { name: 'failed'; message: string };
 
+function forgetWhenSignedOut(error: unknown): boolean {
+  if (!(error instanceof ApiError && error.code === 'NOT_SIGNED_IN')) return false;
+  forgetSignedIn(deviceStorage());
+  return true;
+}
+
 export function AccountPanel({ friendRooms }: { friendRooms: boolean }) {
   const router = useRouter();
   const [state, setState] = useState<State>({ name: 'loading' });
@@ -45,10 +51,7 @@ export function AccountPanel({ friendRooms }: { friendRooms: boolean }) {
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
-        if (error instanceof ApiError && error.code === 'NOT_SIGNED_IN') {
-          forgetSignedIn(deviceStorage());
-          return setState({ name: 'guest' });
-        }
+        if (forgetWhenSignedOut(error)) return setState({ name: 'guest' });
         setState({ name: 'failed', message: failureMessage(error) });
       });
     return () => controller.abort();
@@ -61,6 +64,7 @@ export function AccountPanel({ friendRooms }: { friendRooms: boolean }) {
       forgetSignedIn(deviceStorage());
       then();
     } catch (error) {
+      if (forgetWhenSignedOut(error)) return setState({ name: 'guest' });
       setFailure(failureMessage(error));
     }
   };

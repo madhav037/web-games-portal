@@ -9,6 +9,7 @@ import { Card } from '../../ui/card';
 import { Icon, type IconName } from '../../ui/icon';
 import { useAdminRefusal } from '../admin-shell';
 import { AdminSkeleton, Retry } from '../admin-states';
+import { BandHeading } from './band-heading';
 
 type Waiting = AdminAnalyticsWaiting | 'loading' | 'failed';
 
@@ -33,9 +34,7 @@ export function ReportsWaiting() {
   return (
     <section aria-labelledby="waiting-heading">
       <Card className="h-full content-start">
-        <h2 id="waiting-heading" className="text-display-sm">
-          Reports waiting
-        </h2>
+        <BandHeading id="waiting-heading" tone="tomato" title="Reports waiting" />
         {waiting === 'loading' ? (
           <AdminSkeleton />
         ) : waiting === 'failed' ? (
