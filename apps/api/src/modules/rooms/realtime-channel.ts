@@ -7,6 +7,9 @@ export const roomEventsChannel = 'rooms:v1';
 export const userEventsChannel = 'users:v1';
 export const ticketSeconds = 60;
 
+const ticketKey = (ticket: string) => `rooms:ticket:${ticket}`;
+const heldTicketsKey = (userId: string) => `rooms:tickets:${userId}`;
+
 export type RoomEvent =
   | { v: 1; type: 'message'; roomId: string; message: ChatMessageDto; hiddenFrom: string[] }
   | {
@@ -47,17 +50,49 @@ export class RealtimeChannel implements OnModuleDestroy {
   constructor(private readonly redis: Redis) {}
 
   async publish(event: RoomEvent): Promise<void> {
+    if (event.type === 'member-left' || event.type === 'member-removed') {
+      await this.voidTickets(event.memberId, event.roomId);
+    }
     await this.send(roomEventsChannel, event, { roomId: event.roomId });
   }
 
   async publishToUsers(event: UserEvent): Promise<void> {
+    if (event.type === 'account-closed') {
+      for (const userId of event.to) await this.voidTickets(userId);
+    }
     if (event.to.length > 0) await this.send(userEventsChannel, event, {});
   }
 
   async issueTicket(grant: TicketGrant): Promise<string> {
     const ticket = randomBytes(32).toString('base64url');
-    await this.redis.set(`rooms:ticket:${ticket}`, JSON.stringify(grant), 'EX', ticketSeconds);
+    const held = heldTicketsKey(grant.userId);
+    await this.redis
+      .multi()
+      .set(ticketKey(ticket), JSON.stringify(grant), 'EX', ticketSeconds)
+      .sadd(held, `${grant.roomId ?? ''}:${ticket}`)
+      .expire(held, ticketSeconds)
+      .exec();
     return ticket;
+  }
+
+  async voidTickets(userId: string, roomId?: string): Promise<void> {
+    const held = heldTicketsKey(userId);
+    try {
+      const voided = (await this.redis.smembers(held)).filter(
+        (entry) => roomId === undefined || entry.startsWith(`${roomId}:`),
+      );
+      if (voided.length === 0) return;
+      await this.redis
+        .multi()
+        .srem(held, ...voided)
+        .del(...voided.map((entry) => ticketKey(entry.slice(entry.indexOf(':') + 1))))
+        .exec();
+    } catch (error) {
+      this.logger.warn({
+        event: 'ticket-void-failed',
+        reason: error instanceof Error ? error.message : 'unknown',
+      });
+    }
   }
 
   private async send(

@@ -45,7 +45,7 @@ export function SiteHeader() {
         </div>
         <AccountSlot />
       </div>
-      <SearchField className="hidden max-w-140 flex-1 basis-70 md:block" />
+      <SearchField label="Top bar" className="hidden max-w-140 flex-1 basis-70 md:block" />
       <TrustLine />
     </header>
   );
