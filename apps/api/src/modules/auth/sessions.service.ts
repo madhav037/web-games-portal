@@ -116,7 +116,7 @@ export class SessionsService implements OnModuleDestroy {
   }
 
   private async cached(tokenHash: string): Promise<CachedSession | null> {
-    const hit = await this.redis.get(cacheKey(tokenHash));
+    const hit = await this.redis.get(cacheKey(tokenHash)).catch(() => null);
     if (hit) return JSON.parse(hit) as CachedSession;
     const row = await this.prisma.session.findUnique({ where: { tokenHash } });
     if (!row) return null;
@@ -142,6 +142,8 @@ export class SessionsService implements OnModuleDestroy {
   }
 
   private async cache(tokenHash: string, session: CachedSession): Promise<void> {
-    await this.redis.set(cacheKey(tokenHash), JSON.stringify(session), 'EX', cacheSeconds);
+    await this.redis
+      .set(cacheKey(tokenHash), JSON.stringify(session), 'EX', cacheSeconds)
+      .catch(() => undefined);
   }
 }
