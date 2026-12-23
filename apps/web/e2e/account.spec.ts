@@ -2,7 +2,9 @@ import { type APIRequestContext, expect, type Page, type TestInfo, test } from '
 import { blockGameHosts } from './block-game-hosts';
 import {
   linkMailedTo,
+  openSignIn,
   playOnThisDevice,
+  signInByEmailLink,
   signInFromHeader,
   uniqueEmail,
   useFreshClientIp,
@@ -146,6 +148,32 @@ test('a second tap on a slow delete still ends on the deleted confirmation', asy
   await expect.poll(() => answering).toBe(0);
 
   await expect(page.getByRole('heading', { name: 'Your account is deleted' })).toBeVisible();
+});
+
+test('an account page open in another tab follows a log out and a log in there', async ({
+  page,
+  request,
+}, testInfo) => {
+  const email = uniqueEmail('account-tabs');
+  await page.goto('/');
+  await signInFromHeader(page, request, email);
+  const other = await page.context().newPage();
+  await blockGameHosts({ page: other });
+  await useFreshClientIp(other, testInfo, '100.64.75');
+  await other.goto('/account');
+  const library = other.getByRole('region', { name: 'Your Library' });
+  await expect(library).toContainText(email);
+
+  await page.goto('/account');
+  await page.getByRole('button', { name: 'Log out', exact: true }).click();
+  await expect(page).toHaveURL('/');
+  await expect(other.getByText("You're not logged in on this device.")).toBeVisible();
+  await expect(other.getByText(email)).toHaveCount(0);
+  await expect(other.getByRole('button', { name: 'Delete my account' })).toHaveCount(0);
+
+  await signInByEmailLink(page, request, await openSignIn(page), email);
+  await expect(library).toContainText(email);
+  await other.close();
 });
 
 async function logInAnotherAccountInNewTab(

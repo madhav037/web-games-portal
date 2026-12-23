@@ -14,6 +14,7 @@ import { browserApi } from '../../lib/browser-api';
 import { deviceStorage } from '../../lib/device-list';
 import { friendsPath } from '../../lib/friend-path';
 import { refreshLibrary } from '../../lib/library-mirror';
+import { useSignedIn } from '../../lib/use-signed-in';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Icon } from '../ui/icon';
@@ -33,8 +34,14 @@ function forgetWhenSignedOut(error: unknown): boolean {
   return true;
 }
 
+const unlessDeleted =
+  (next: State) =>
+  (current: State): State =>
+    current.name === 'deleted' ? current : next;
+
 export function AccountPanel({ friendRooms }: { friendRooms: boolean }) {
   const router = useRouter();
+  const signedIn = useSignedIn();
   const [state, setState] = useState<State>({ name: 'loading' });
   const [failure, setFailure] = useState<string>();
   const [confirming, setConfirming] = useState(false);
@@ -48,15 +55,15 @@ export function AccountPanel({ friendRooms }: { friendRooms: boolean }) {
       .then((api) => api.getMe())
       .then(({ email }) => {
         rememberSignedIn(deviceStorage(), email);
-        setState({ name: 'signed-in', email });
+        setState(unlessDeleted({ name: 'signed-in', email }));
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
-        if (forgetWhenSignedOut(error)) return setState({ name: 'guest' });
-        setState({ name: 'failed', message: failureMessage(error) });
+        if (forgetWhenSignedOut(error)) return setState(unlessDeleted({ name: 'guest' }));
+        setState(unlessDeleted({ name: 'failed', message: failureMessage(error) }));
       });
     return () => controller.abort();
-  }, []);
+  }, [signedIn]);
 
   const showFailure = (error: unknown) => {
     setLeaving(false);
