@@ -60,7 +60,7 @@ export function AdminChatReportsPage({ memberId }: { memberId: string }) {
     );
   }
   return (
-    <main className="mx-auto grid max-w-300 gap-4">
+    <main className="mx-auto grid max-w-300 gap-4 wrap-anywhere">
       <h1 className="text-display-lg">{account.chatName ?? 'No chat name'}</h1>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
         <aside aria-label="Chat access and decisions" className="lg:sticky lg:top-3 lg:order-2">

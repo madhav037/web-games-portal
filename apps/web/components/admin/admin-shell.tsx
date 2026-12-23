@@ -122,10 +122,14 @@ function Gate({
   onDone: () => void;
 }) {
   if (state === 'setup-required' || state === 'required') {
-    return <TwoFactorCard setUp={state === 'setup-required'} onDone={onDone} onRecheck={onRetry} />;
+    return (
+      <main>
+        <TwoFactorCard setUp={state === 'setup-required'} onDone={onDone} onRecheck={onRetry} />
+      </main>
+    );
   }
   return (
-    <div className="mx-auto max-w-140">
+    <main className="mx-auto max-w-140">
       {state === 'loading' ? (
         <AdminSkeleton />
       ) : state === 'unavailable' ? (
@@ -139,6 +143,6 @@ function Gate({
       ) : (
         <Retry onRetry={onRetry} />
       )}
-    </div>
+    </main>
   );
 }
