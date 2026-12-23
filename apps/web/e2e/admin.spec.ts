@@ -591,6 +591,68 @@ test('an admin sees the seeded Swipe feed Plays and minutes beside the site tota
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 
+test('when Reports waiting fails to load, its own card says so and Try again loads it', async ({
+  page,
+  request,
+}) => {
+  await signInAsAdmin(page, request);
+  let failures = 1;
+  await page.route('**/v1/admin/analytics/waiting', async (route) => {
+    if (failures-- > 0) await route.fulfill({ status: 503, body: '' });
+    else await route.continue();
+  });
+
+  await page.goto('/admin/analytics');
+
+  const waiting = page.getByRole('region', { name: 'Reports waiting' });
+  await expect(waiting).toContainText("Couldn't reach the server");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await waiting.getByRole('button', { name: 'Try again' }).click();
+  await expect(waiting.getByRole('link', { name: /^Game reports/ })).toBeVisible();
+});
+
+test('the Analytics page colours each group of numbers and passes axe in light and dark', async ({
+  page,
+  request,
+}) => {
+  runSql(`
+    INSERT INTO site_stats_daily (date, plays, minutes, new_accounts, rooms_created, swipe_plays, swipe_minutes)
+    VALUES ((now() AT TIME ZONE 'UTC')::date - 1, 40, 80, 3, 2, 5, 9)
+    ON CONFLICT (date) DO UPDATE SET plays = EXCLUDED.plays, minutes = EXCLUDED.minutes,
+      new_accounts = EXCLUDED.new_accounts, rooms_created = EXCLUDED.rooms_created,
+      swipe_plays = EXCLUDED.swipe_plays, swipe_minutes = EXCLUDED.swipe_minutes`);
+  await signInAsAdmin(page, request);
+  const groups = [
+    ['Plays and minutes played', 'Plays', 'rgb(255, 194, 26)'],
+    ['New Accounts and Ratings', 'New Accounts', 'rgb(43, 80, 232)'],
+    ['Rooms, messages and Voice', 'Rooms created', 'rgb(18, 163, 122)'],
+    ['Swipe feed', 'Swipe feed Plays', 'rgb(255, 79, 43)'],
+    ['Reports waiting', null, 'rgb(255, 79, 43)'],
+  ] as const;
+
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.goto('/admin/analytics');
+    const totals = page.getByRole('region', { name: 'Totals for the range' });
+    for (const [region, total, colour] of groups) {
+      const band = page.getByRole('region', { name: region }).getByRole('heading', { level: 2 });
+      await expect(band.locator('..')).toHaveCSS('background-color', colour);
+      if (total) {
+        await expect(
+          totals.locator('div', { has: page.getByRole('term').getByText(total, { exact: true }) }),
+        ).toHaveCSS('border-left-color', colour);
+      }
+    }
+    await expect(
+      page
+        .getByRole('region', { name: 'Top Games' })
+        .getByRole('heading', { level: 2 })
+        .locator('..'),
+    ).toHaveCSS('background-color', 'rgb(255, 194, 26)');
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  }
+});
+
 test('a Player who opens /admin/analytics sees the not-found page', async ({ page, request }) => {
   await page.goto('/');
   await signInFromHeader(page, request, uniqueEmail('player'));
