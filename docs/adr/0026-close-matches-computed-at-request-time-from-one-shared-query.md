@@ -16,7 +16,7 @@ This means no new table, migration, job, package or vendor, and tuning the rule 
 
 ## Consequences
 
-- Each uncached page read scores every active Game against one Game. `hasGamesLikePage` pairs one Game with every active Game, and the sitemap list pairs every active Game with every other per call. That is fine on the sample Catalog and probably on ~2,900 Games behind the 10-minute cache, but it is unmeasured. Both functions carry a `// shortcut:` naming the upgrade.
+- Each uncached page read scores every active Game against one Game. `hasGamesLikePage` pairs one Game with every active Game, and the sitemap list pairs every active Game with every other per call. That is fine on the sample Catalog and probably on ~2,900 Games behind the 10-minute cache, but it is unmeasured. Measured on 2026-12-23 (#298) with 8,000 seeded Games: pairing the whole Catalog took 18 s and about 1.5 GB of temp disk for every sitemap page, whatever its size. `listIndexableGamesLikePages` now checks each Game's Close matches one Game at a time in slug order, stopping at 8 matches per Game and at the page limit: about 7 ms for one Game's `hasGamesLikePage`, about 2.5 s for a page of 500. A call naming every Game (a `cache-purge` after a first full Feed sync) still visits each Game once. Both functions carry a `// shortcut:` naming the upgrade.
 - The 7-day play join adds one aggregate over `game_stats_daily` per request (index on `(date, plays)`).
 - Every Game page read costs one extra query for `hasGamesLikePage`, cached like the rest of the Game read.
 
