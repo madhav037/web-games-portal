@@ -103,20 +103,7 @@ async function syncDownload<Entry extends FeedEntry>(
   for (const [index, entry] of (firstRun ? adapter.firstRunOrder(entries) : entries).entries()) {
     const existing = games.get(entry.id);
     if (existing) {
-      const fields = adapter.feedOwnedFields(entry, existing.slug);
-      const data = {
-        ...fields,
-        sameScreenTwoPlayer: existing.sameScreenTwoPlayerOverride ?? fields.sameScreenTwoPlayer,
-        ...syncedStatus(existing, filterReasonOf(entry)),
-      };
-      const changed = (Object.keys(data) as (keyof typeof data)[]).some(
-        (key) => existing[key] !== data[key],
-      );
-      if (changed) {
-        await prisma.game.update({
-          where: { id: existing.id },
-          data: { ...data, ...staleThumbnailKeys(existing, data) },
-        });
+      if (await updateExisting(prisma, existing, entry, adapter, filterReasonOf(entry))) {
         updatedIds.add(existing.id);
       }
       synced.push([existing.id, entry]);
@@ -191,6 +178,40 @@ async function syncDownload<Entry extends FeedEntry>(
   const changedIds = new Set([...addedIds, ...updatedIds]);
   const changedGames = [...games.values()].filter((game) => changedIds.has(game.id));
   return [...changedGames, ...removed].map((game) => game.slug).sort();
+}
+
+async function updateExisting<Entry extends FeedEntry>(
+  prisma: PrismaClient,
+  read: Game,
+  entry: Entry,
+  adapter: FeedAdapter<Entry>,
+  filterReason: HiddenReason | null,
+): Promise<boolean> {
+  let existing: Game | null = read;
+  while (existing) {
+    const fields = adapter.feedOwnedFields(entry, existing.slug);
+    const data = {
+      ...fields,
+      sameScreenTwoPlayer: existing.sameScreenTwoPlayerOverride ?? fields.sameScreenTwoPlayer,
+      ...syncedStatus(existing, filterReason),
+    };
+    const current = existing;
+    if (!(Object.keys(data) as (keyof typeof data)[]).some((key) => current[key] !== data[key])) {
+      return false;
+    }
+    const { count } = await prisma.game.updateMany({
+      where: {
+        id: existing.id,
+        status: existing.status,
+        hiddenReason: existing.hiddenReason,
+        sameScreenTwoPlayerOverride: existing.sameScreenTwoPlayerOverride,
+      },
+      data: { ...data, ...staleThumbnailKeys(existing, data) },
+    });
+    if (count > 0) return true;
+    existing = await prisma.game.findUnique({ where: { id: existing.id } });
+  }
+  return false;
 }
 
 async function recordFailedRun(
