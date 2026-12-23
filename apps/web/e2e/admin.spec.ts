@@ -1015,6 +1015,71 @@ test('a Game page in the admin fits a 320 and a 360 pixel wide phone without scr
   }
 });
 
+test('a strike on reports another admin already dismissed says no strike was given', async ({
+  page,
+  request,
+  context,
+}) => {
+  await signInAsAdmin(page, request);
+  const reported = '00000000-0000-7000-8000-00000002c395';
+  runSql(`
+    INSERT INTO users (id, adult_confirmed_at, updated_at, chat_name)
+    VALUES ('${reported}', now(), now(), 'TwoAdmins'),
+      ('00000000-0000-7000-8000-00000000d354', now(), now(), 'TwoFactorReporter')
+    ON CONFLICT (id) DO NOTHING;
+    UPDATE chat_reports SET status = 'dismissed' WHERE status = 'open';
+    INSERT INTO chat_reports (reporter_user_id, reported_user_id, reason)
+    VALUES ('00000000-0000-7000-8000-00000000d354', '${reported}', 'spam');`);
+  await page.goto(`/admin/chat-reports/${reported}`);
+  await expect(page.getByRole('heading', { name: 'TwoAdmins' })).toBeVisible();
+
+  const other = await context.newPage();
+  await other.goto(`/admin/chat-reports/${reported}`);
+  await other.getByRole('button', { name: 'Dismiss reports' }).click();
+  await expect(other.getByText('Reports dismissed.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Give a strike' }).click();
+  await page.getByRole('button', { name: 'Give the strike' }).click();
+
+  await expect(
+    page.getByText('No strike given: these reports were already decided.'),
+  ).toBeVisible();
+  await expect(page.getByText('Strike given.')).toHaveCount(0);
+  await expect(page.getByText('0 strikes in 180 days')).toBeVisible();
+});
+
+test('a dismiss on reports another admin already struck says nothing was dismissed', async ({
+  page,
+  request,
+  context,
+}) => {
+  await signInAsAdmin(page, request);
+  const reported = '00000000-0000-7000-8000-00000003c395';
+  runSql(`
+    INSERT INTO users (id, adult_confirmed_at, updated_at, chat_name)
+    VALUES ('${reported}', now(), now(), 'StruckFirst'),
+      ('00000000-0000-7000-8000-00000000d354', now(), now(), 'TwoFactorReporter')
+    ON CONFLICT (id) DO NOTHING;
+    UPDATE chat_reports SET status = 'dismissed' WHERE status = 'open';
+    INSERT INTO chat_reports (reporter_user_id, reported_user_id, reason)
+    VALUES ('00000000-0000-7000-8000-00000000d354', '${reported}', 'spam');`);
+  await page.goto(`/admin/chat-reports/${reported}`);
+  await expect(page.getByRole('heading', { name: 'StruckFirst' })).toBeVisible();
+
+  const other = await context.newPage();
+  await other.goto(`/admin/chat-reports/${reported}`);
+  await other.getByRole('button', { name: 'Give a strike' }).click();
+  await other.getByRole('button', { name: 'Give the strike' }).click();
+  await expect(other.getByText('Strike given.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Dismiss reports' }).click();
+
+  await expect(
+    page.getByText('Nothing dismissed: another admin gave a strike first.'),
+  ).toBeVisible();
+  await expect(page.getByText('Reports dismissed.')).toHaveCount(0);
+});
+
 test('the two-factor screens sit in a main landmark and pass axe in light and dark', async ({
   page,
   request,
