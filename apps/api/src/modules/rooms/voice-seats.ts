@@ -12,6 +12,9 @@ const utcDate = (time: number) => new Date(time).toISOString().slice(0, 10);
 const joinsKey = (time: number) => `stats:voice-joins:${utcDate(time)}`;
 const secondsKey = (time: number) => `stats:voice-seconds:${utcDate(time)}`;
 
+const heldSeconds = (expiry: string, now: string, seat: string) =>
+  `math.floor(math.min(math.max(tonumber(${now}) - (tonumber(${expiry}) - tonumber(${seat})), 0), tonumber(${seat})) / 1000)`;
+
 const takeScript = `
 redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', ARGV[1])
 local seated = redis.call('ZSCORE', KEYS[1], ARGV[3])
@@ -20,20 +23,23 @@ if not seated and redis.call('ZCARD', KEYS[1]) >= tonumber(ARGV[4]) then
 end
 redis.call('ZADD', KEYS[1], ARGV[2], ARGV[3])
 redis.call('PEXPIRE', KEYS[1], ARGV[5])
+local added
+if seated then
+  added = redis.pcall('INCRBY', KEYS[3], ${heldSeconds('seated', 'ARGV[1]', 'ARGV[5]')})
+else
+  added = redis.pcall('INCR', KEYS[2])
+end
 local counted = 1
-if not seated then
-  local added = redis.pcall('INCR', KEYS[2])
-  if type(added) == 'table' and added.err then
-    counted = 0
-  else
-    redis.call('EXPIRE', KEYS[2], ARGV[6])
-  end
+if type(added) == 'table' and added.err then
+  counted = 0
+else
+  redis.call('EXPIRE', seated and KEYS[3] or KEYS[2], ARGV[6])
 end
 return {redis.call('ZRANGE', KEYS[1], 0, -1), counted}
 `;
 
 const addHeldSeconds = `
-local held = math.floor(math.min(math.max(tonumber(ARGV[2]) - (tonumber(expiry) - tonumber(ARGV[3])), 0), tonumber(ARGV[3])) / 1000)
+local held = ${heldSeconds('expiry', 'ARGV[2]', 'ARGV[3]')}
 local added = redis.pcall('INCRBY', KEYS[2], held)
 if type(added) == 'table' and added.err then
   return {1, 0}
@@ -72,9 +78,10 @@ export class VoiceSeats {
     const now = this.clock.now().getTime();
     const taken = (await this.redis.eval(
       takeScript,
-      2,
+      3,
       seatKey(roomId),
       joinsKey(now),
+      secondsKey(now),
       now,
       now + seatSeconds * 1000,
       userId,
