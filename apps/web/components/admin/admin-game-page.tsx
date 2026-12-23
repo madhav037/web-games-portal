@@ -2,7 +2,7 @@
 
 import type { AdminGameDetail } from '@wgp/api-contract/admin';
 import { ApiError } from '@wgp/api-contract/api-error';
-import { useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { adminApi, hiddenBecause } from '../../lib/admin';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
@@ -16,26 +16,48 @@ import { StatusPill, SwipeFeedPill, SwipeFeedReasons } from './status-pill';
 import { gameArt } from '../../lib/thumbnails';
 
 type Loaded = AdminGameDetail | 'loading' | 'failed' | 'missing';
+export type SaveGame = (change: () => Promise<AdminGameDetail>) => Promise<AdminGameDetail>;
 
 export function AdminGamePage({ slug }: { slug: string }) {
   const refused = useAdminRefusal();
   const [game, setGame] = useState<Loaded>('loading');
   const [attempt, setAttempt] = useState(0);
+  const asked = useRef(0);
+  const shown = useRef(0);
+
+  const ask = useCallback(async (load: () => Promise<AdminGameDetail>) => {
+    const mine = ++asked.current;
+    const answer = await load();
+    if (mine > shown.current) {
+      shown.current = mine;
+      setGame(answer);
+    }
+    return answer;
+  }, []);
+
+  const save = useCallback<SaveGame>(
+    async (change) => {
+      try {
+        return await ask(change);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 409) {
+          ask(() => adminApi().getAdminGame(slug)).catch(() => undefined);
+        }
+        throw error;
+      }
+    },
+    [ask, slug],
+  );
 
   useEffect(() => {
     const controller = new AbortController();
     setGame('loading');
-    adminApi(controller.signal)
-      .getAdminGame(slug)
-      .then(setGame)
-      .catch((error: unknown) => {
-        if (controller.signal.aborted || refused(error)) return;
-        setGame(
-          error instanceof ApiError && error.code === 'GAME_NOT_FOUND' ? 'missing' : 'failed',
-        );
-      });
+    ask(() => adminApi(controller.signal).getAdminGame(slug)).catch((error: unknown) => {
+      if (controller.signal.aborted || refused(error)) return;
+      setGame(error instanceof ApiError && error.code === 'GAME_NOT_FOUND' ? 'missing' : 'failed');
+    });
     return () => controller.abort();
-  }, [slug, attempt, refused]);
+  }, [slug, attempt, refused, ask]);
 
   if (game === 'loading') return <AdminSkeleton />;
   if (game === 'failed') return <Retry onRetry={() => setAttempt(attempt + 1)} />;
@@ -72,17 +94,14 @@ export function AdminGamePage({ slug }: { slug: string }) {
           </p>
         </div>
       </div>
-      <StatusCard game={game} onChange={setGame} />
-      <WhereItShowsCard game={game} onChange={setGame} />
-      <GameTextCard game={game} onChange={setGame} />
+      <StatusCard game={game} save={save} />
+      <WhereItShowsCard game={game} save={save} />
+      <GameTextCard game={game} save={save} />
     </main>
   );
 }
 
-function useGameChange(
-  onChange: (game: AdminGameDetail) => void,
-  refusals: Partial<Record<string, string>>,
-) {
+function useGameChange(save: SaveGame, refusals: Partial<Record<string, string>>) {
   const refused = useAdminRefusal();
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -93,7 +112,7 @@ function useGameChange(
     setSaved(false);
     setFailure(undefined);
     try {
-      onChange(await change());
+      await save(change);
       setSaved(true);
     } catch (error) {
       if (!refused(error)) {
@@ -108,16 +127,10 @@ function useGameChange(
   return { busy, saved, failure, act };
 }
 
-function StatusCard({
-  game,
-  onChange,
-}: {
-  game: AdminGameDetail;
-  onChange: (game: AdminGameDetail) => void;
-}) {
+function StatusCard({ game, save }: { game: AdminGameDetail; save: SaveGame }) {
   const titleId = useId();
   const [confirming, setConfirming] = useState(false);
-  const { busy, failure, act } = useGameChange(onChange, {
+  const { busy, failure, act } = useGameChange(save, {
     GAME_STATUS_LOCKED: 'This Game can’t be shown again from here.',
   });
 
@@ -182,16 +195,10 @@ function StatusCard({
   );
 }
 
-function WhereItShowsCard({
-  game,
-  onChange,
-}: {
-  game: AdminGameDetail;
-  onChange: (game: AdminGameDetail) => void;
-}) {
+function WhereItShowsCard({ game, save }: { game: AdminGameDetail; save: SaveGame }) {
   const featuredHintId = useId();
   const sameScreenHintId = useId();
-  const { busy, saved, failure, act } = useGameChange(onChange, {
+  const { busy, saved, failure, act } = useGameChange(save, {
     GAME_STATUS_LOCKED: 'Only active Games can be featured.',
     GAME_NOT_SWIPE_READY: `Can’t add ${game.title}: the swipe feed shows only Games that play on phones held upright.`,
   });
