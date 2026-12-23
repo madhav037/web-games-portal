@@ -249,7 +249,9 @@
           </li>
           <li>
             <b>Each entry is validated</b> against the Feed's own entry shape. An entry with missing
-            or malformed fields is skipped and counted as failed; the rest of the run carries on. A
+            or malformed fields, or one Postgres cannot store (a NUL character, an id over 200
+            characters, or over 100,000 characters in all), is skipped and counted as failed; the
+            rest of the run carries on. A
             Game whose entry is downloaded but invalid keeps its row and is not treated as removed.
           </li>
           <li>
@@ -276,13 +278,15 @@
             <b>Categories are mapped.</b> Each Feed has its own versioned mapping file onto our 17
             Categories: Playgama's genres, GamePix's one <code>category</code> value,
             GameDistribution's <code>Category</code> list. Playgama and GameDistribution send Tags;
-            they lose a trailing <code>-games</code>, brand, platform and boys/girls Tags are
-            dropped, and GameDistribution's rating labels never become Tags.
+            they lose a trailing <code>-games</code>, brand, platform and boys/girls Tags and Tags
+            over 100 characters are dropped, and GameDistribution's rating labels never become Tags.
           </li>
           <li>
             <b>The duplicate rule.</b> The Feed priority is one list in the worker: Playgama, then
             GamePix, then GameDistribution. The shared sync loads the titles of the active Games of every earlier Feed and
-            hides an entry with the same slug-normalised title as <code>duplicate</code>, so a Player
+            hides an entry with the same normalised title (the whole title, ignoring case, accents
+            and punctuation; a title with no Latin letter or digit must match as written) as
+            <code>duplicate</code>, so a Player
             never sees a Game twice and Playgama's URLs never change. Playgama is first, so its runs
             hide nothing this way. When the Playgama copy stops being active, the GamePix copy comes
             back on the next GamePix run.
