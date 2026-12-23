@@ -30,9 +30,6 @@ export function ReportsWaiting() {
     return () => controller.abort();
   }, [attempt, refused]);
 
-  if (waiting === 'failed') {
-    return <Retry titleAs="h2" onRetry={() => setAttempt((held) => held + 1)} />;
-  }
   const now = new Date();
   return (
     <section aria-labelledby="waiting-heading">
@@ -40,6 +37,8 @@ export function ReportsWaiting() {
         <BandHeading id="waiting-heading" tone="tomato" title="Reports waiting" />
         {waiting === 'loading' ? (
           <AdminSkeleton />
+        ) : waiting === 'failed' ? (
+          <Retry titleAs="h2" onRetry={() => setAttempt((held) => held + 1)} />
         ) : (
           <ul className="grid">
             <WaitingRow

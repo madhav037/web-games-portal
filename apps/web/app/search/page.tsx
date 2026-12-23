@@ -28,7 +28,8 @@ type Props = { searchParams: Promise<{ q?: string | string[] }> };
 
 export default async function SearchPage({ searchParams }: Props) {
   const raw = (await searchParams).q;
-  const q = (typeof raw === 'string' ? raw : '').trim().slice(0, maxQueryLength);
+  const typed = (typeof raw === 'string' ? raw : '').replaceAll('\u0000', '').trim();
+  const q = Array.from(typed).slice(0, maxQueryLength).join('').trim();
   const games = q ? (await uncachedApiClient().searchGames({ q, limit: resultCount })).data : [];
   const suggestions =
     q && games.length === 0 ? (await apiClient().listGames({ limit: suggestionCount })).data : [];

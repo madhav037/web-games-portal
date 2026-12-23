@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { blockGameHosts } from './block-game-hosts';
 
@@ -57,4 +58,33 @@ test('a search with no match says so and offers new Games and the Categories', a
     page.getByRole('region', { name: 'New games to try' }).getByRole('link'),
   ).not.toHaveCount(0);
   await expect(page.getByRole('region', { name: 'More categories' })).toBeVisible();
+});
+
+test('a search the player pastes with odd characters still opens a results page', async ({
+  page,
+}) => {
+  const typed = [
+    'golf\u0000',
+    `${'a'.repeat(99)}😀`,
+    Array.from({ length: 40 }, () => 'golf').join(' '),
+  ];
+  for (const q of typed) {
+    const response = await page.goto(`/search?q=${encodeURIComponent(q)}`);
+
+    expect(response?.status(), q).toBe(200);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Results for');
+  }
+});
+
+test('the search page and the page-not-found page pass axe with the top bar search beside their own', async ({
+  page,
+}) => {
+  for (const path of ['/search?q=golf', '/no-such-page']) {
+    await page.goto(path);
+
+    expect(
+      (await new AxeBuilder({ page }).analyze()).violations.map(({ id }) => id),
+      path,
+    ).toEqual([]);
+  }
 });

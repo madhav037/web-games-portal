@@ -67,6 +67,30 @@ test('Allow, then Cookie settings off: no more page views on navigation and the 
   await expect(banner(page)).toBeHidden();
 });
 
+test('Allow in one tab, then No thanks in a second tab: the first tab sends no more page views', async ({
+  page,
+  context,
+}) => {
+  const traffic = await fakeGa4(page);
+  await page.goto('/');
+  await banner(page).getByRole('button', { name: 'Allow analytics' }).click();
+  await expectOnePageView(traffic, '/');
+
+  const second = await context.newPage();
+  await blockGameHosts({ page: second });
+  await fakeGa4(second);
+  await second.goto('/terms');
+  await openSettings(second);
+  await choice(second, 'No thanks').click();
+  await expect(settings(second)).toContainText('Analytics off');
+
+  await page.bringToFront();
+  await legal(page).getByRole('link', { name: 'Privacy' }).click();
+  await expect(page).toHaveURL(/\/privacy$/);
+  await settle(page);
+  expect(traffic.pageViews).toHaveLength(1);
+});
+
 test('No thanks, then Cookie settings on: GA4 starts without a reload', async ({ page }) => {
   const traffic = await fakeGa4(page);
   await page.goto('/');

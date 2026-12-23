@@ -330,6 +330,29 @@ describe('the site-stats-rollup job and the site stats backfill', () => {
       ]);
     });
 
+    it('counts by UTC day in the rollup and the backfill whatever time zone the database session uses', async () => {
+      const url = new URL(postgres.getConnectionUri());
+      url.searchParams.set('options', '-c timezone=America/New_York');
+      const newYork = createPrismaClient(url.toString());
+      try {
+        const player = await account('2026-12-21T23:30:00.000Z');
+        await account('2026-12-22T00:01:00.000Z');
+        await account('2026-12-19T23:30:00.000Z');
+        await rate(player, 0, 1, '2026-12-22T02:00:00.000Z');
+
+        await rollUpSiteStats(newYork, now);
+        await backfillSiteStats(newYork);
+
+        expect(await accountAndRatingRows()).toEqual([
+          { date: '2026-12-19', newAccounts: 1, likes: null, dislikes: null },
+          { date: day(1), newAccounts: 1, likes: 0, dislikes: 0 },
+          { date: day(0), newAccounts: 1, likes: 1, dislikes: 0 },
+        ]);
+      } finally {
+        await newYork.$disconnect();
+      }
+    });
+
     it('backfills new Accounts exactly into empty columns only and leaves Likes and Dislikes empty', async () => {
       await account('2026-12-15T10:00:00.000Z');
       await account('2026-12-15T23:00:00.000Z', '2026-12-16T00:00:00.000Z');

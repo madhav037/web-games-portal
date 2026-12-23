@@ -80,6 +80,10 @@ describe('GET /v1/search', () => {
     expect(await slugsFor('sudoku')).not.toContain('sudoku-online');
   });
 
+  it('ignores a null character in the words', async () => {
+    expect((await slugsFor('golf\u0000'))[0]).toBe('golf-orbit');
+  });
+
   it('returns an empty list when nothing matches', async () => {
     expect(await slugsFor('zzzzqqqq')).toEqual([]);
   });
@@ -102,6 +106,12 @@ describe('GET /v1/search', () => {
 
     it('lets an earlier title word outweigh two later ones', async () => {
       expect((await slugsFor('chess sort color zzz'))[0]).toBe('master-chess');
+    });
+
+    it('answers a long run of words instead of failing', async () => {
+      const words = ['chess', 'puzzle', ...Array.from({ length: 44 }, () => 'a')].join(' ');
+
+      expect((await slugsFor(words))[0]).toBe('master-chess');
     });
 
     it('still never returns a hidden Game', async () => {
@@ -131,6 +141,7 @@ describe('GET /v1/search', () => {
   it.each([
     ['no q', ''],
     ['a blank q', 'q=%20%20'],
+    ['a q of only null characters', 'q=%00%00'],
     ['a q over 100 characters', `q=${'a'.repeat(101)}`],
     ['limit=49', 'q=golf&limit=49'],
   ])('rejects %s as VALIDATION_FAILED', async (_case, query) => {

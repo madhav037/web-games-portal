@@ -32,14 +32,16 @@ export async function rollUpRoomStats(
       SELECT ${day}::date, counts.rooms_created, counts.messages_sent, ${voiceJoins}, ${voiceMinutes}, now()
       FROM counts
       ON CONFLICT (date) DO UPDATE
-        SET rooms_created = EXCLUDED.rooms_created,
-          messages_sent = EXCLUDED.messages_sent,
-          voice_joins = EXCLUDED.voice_joins,
-          voice_minutes = EXCLUDED.voice_minutes,
+        SET rooms_created = greatest(site_stats_daily.rooms_created, EXCLUDED.rooms_created),
+          messages_sent = greatest(site_stats_daily.messages_sent, EXCLUDED.messages_sent),
+          voice_joins = greatest(site_stats_daily.voice_joins, EXCLUDED.voice_joins),
+          voice_minutes = greatest(site_stats_daily.voice_minutes, EXCLUDED.voice_minutes),
           updated_at = now()
-        WHERE (site_stats_daily.rooms_created, site_stats_daily.messages_sent,
-            site_stats_daily.voice_joins, site_stats_daily.voice_minutes)
-          IS DISTINCT FROM (EXCLUDED.rooms_created, EXCLUDED.messages_sent,
-            EXCLUDED.voice_joins, EXCLUDED.voice_minutes)`;
+        WHERE site_stats_daily.rooms_created IS NULL OR site_stats_daily.messages_sent IS NULL
+          OR site_stats_daily.voice_joins IS NULL OR site_stats_daily.voice_minutes IS NULL
+          OR EXCLUDED.rooms_created > site_stats_daily.rooms_created
+          OR EXCLUDED.messages_sent > site_stats_daily.messages_sent
+          OR EXCLUDED.voice_joins > site_stats_daily.voice_joins
+          OR EXCLUDED.voice_minutes > site_stats_daily.voice_minutes`;
   }
 }
