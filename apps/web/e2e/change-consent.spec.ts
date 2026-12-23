@@ -91,6 +91,26 @@ test('Allow in one tab, then No thanks in a second tab: the first tab sends no m
   expect(traffic.pageViews).toHaveLength(1);
 });
 
+test('a choice in one tab takes the banner away in another open tab', async ({ page, context }) => {
+  const traffic = await fakeGa4(page);
+  await page.goto('/');
+  await expect(banner(page)).toBeVisible();
+
+  const second = await context.newPage();
+  await blockGameHosts({ page: second });
+  await fakeGa4(second);
+  await second.goto('/terms');
+  await banner(second).getByRole('button', { name: 'No thanks' }).click();
+  await expect(banner(second)).toBeHidden();
+
+  await page.bringToFront();
+  await expect(banner(page)).toBeHidden();
+  await legal(page).getByRole('link', { name: 'Privacy' }).click();
+  await expect(page).toHaveURL(/\/privacy$/);
+  await settle(page);
+  expect(traffic.pageViews).toHaveLength(0);
+});
+
 test('No thanks, then Cookie settings on: GA4 starts without a reload', async ({ page }) => {
   const traffic = await fakeGa4(page);
   await page.goto('/');
