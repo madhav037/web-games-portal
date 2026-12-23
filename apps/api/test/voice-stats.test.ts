@@ -81,7 +81,7 @@ describe('Voice use day counters', () => {
     expect(await seats.seated('room-a')).toEqual([]);
   });
 
-  it('adds the seconds held before a repeat take, as on a reconnect or a second tab', async () => {
+  it('keeps the seconds held before a repeat take, as when a second tab or a reconnect joins again', async () => {
     await seats.take('room-a', 'ada');
     clock.advance(15_000);
     await seats.take('room-a', 'ada');

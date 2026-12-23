@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { blockGameHosts } from './block-game-hosts';
-import { holdFirstAnswer } from './held-answer';
+import { holdFirstAnswer, holdFirstRequest } from './held-answer';
 import {
   signInByEmailLink,
   signInFromHeader,
@@ -98,4 +98,30 @@ test('a failed save leaves the heart as it was and says so', async ({ page, requ
     page.getByRole('status').filter({ hasText: "Couldn't save right now, try again" }),
   ).toBeAttached();
   await expect(heart(page)).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('on a slow network, a quick save then remove leaves the Game out of Favorites', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/');
+  await signInFromHeader(page, request, uniqueEmail('quick-saver'));
+  const releaseSave = await holdFirstRequest(page, '**/v1/library/favorites/backgammon');
+
+  await page.goto('/game/backgammon');
+  await expect(heart(page)).toHaveAccessibleName('Add to Favorites');
+  await heart(page).click();
+  const removed = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/v1/library/favorites/backgammon') &&
+      response.request().method() === 'DELETE',
+  );
+  await heart(page).click();
+  await expect(heart(page)).toHaveAccessibleName('Add to Favorites');
+  releaseSave();
+  await removed;
+  await page.waitForLoadState('networkidle');
+
+  await page.goto('/library?tab=favorites');
+  await expect(page.getByText('No Favorites yet')).toBeVisible();
 });

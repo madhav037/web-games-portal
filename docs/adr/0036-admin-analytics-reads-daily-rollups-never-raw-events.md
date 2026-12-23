@@ -6,7 +6,7 @@ Status: accepted and built, provisional (spec #250, spec 28, "Admin analytics", 
 
 - §2: the rollup runs as two steps per day, `rollUpSiteStats` (Plays, minutes, Swipe feed, new Accounts, Ratings) and `rollUpRoomStats` (rooms, messages, Voice), each with its own upsert that writes only changed values. A missing Voice counter is written as 0. Rooms, messages and the Voice numbers never go below the stored value (#269), and day bounds are `date::timestamp AT TIME ZONE 'UTC'` in both steps and the backfill (#268). The job writes no log line of its own per run.
 - §2: `pnpm site-stats-backfill` is a direct command, not a queued job. It fills `NULL` `plays`, `minutes` and `new_accounts` on every day its sources cover (not only days before the first row), which is the same in practice and also repairs days missed while the worker was down.
-- §5: a seat taken again after it lapsed counts as a new Voice join; `release()` became one Lua script so it stays one round trip; `renew()` became one too, so concurrent renews count an interval once (#270).
+- §5: a seat taken again after it lapsed counts as a new Voice join; `release()` became one Lua script so it stays one round trip; `renew()` became one too, so concurrent renews count an interval once (#270). A repeat `take()` of a held seat (a reconnect or a second tab) adds the seconds held since the last renew before it moves the seat's expiry, so they are not lost (#303).
 - §6: the charts are CSS bars drawn from the tokens by one shared `DayBars` component, not SVG, following the #251 design pick (A · Report); there is still no chart package. Every card has a "Show table" table.
 - The page shows the Reports waiting and GA4 cards above the totals, and the Top and Few-minutes Games at the end. When merging #255 its own rooms card was replaced by #254's shared `DayMetricsCard`, so the four rooms and Voice charts stack in one column.
 
@@ -77,8 +77,8 @@ Three endpoints rather than one let each section of the page load and fail on it
 
 `VoiceSeats` (ADR 0031) already runs every seat change through Redis. It now also:
 
-- adds 1 to `stats:voice-joins:<UTC date>` when `take()` seats someone who was not seated (a repeat take adds no join), and
-- adds the seconds held since the seat's last renew (its sorted-set score minus 45 seconds, capped at 45) to `stats:voice-seconds:<UTC date>` on `renew()`, `release()` and a repeat `take()` (a reconnect or a second tab joining Voice, #303).
+- adds 1 to `stats:voice-joins:<UTC date>` when `take()` seats someone who was not seated (a repeat take adds nothing), and
+- adds the seconds held since the seat's last renew (its sorted-set score minus 45 seconds, capped at 45) to `stats:voice-seconds:<UTC date>` on `renew()` and `release()`.
 
 Both run inside the existing Lua script or `MULTI`, so a Voice request gains no round trip. Each key expires after 3 days, long enough for the 5-minute rollup to copy it into `site_stats_daily`. The counters hold no Account or room ID. A counter error is logged (`voice-stats-failed`) and never fails the Voice call.
 
