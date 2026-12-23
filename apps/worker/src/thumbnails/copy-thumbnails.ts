@@ -165,18 +165,22 @@ async function copyGame(
   }
   let uploaded = false;
   let keyed = false;
-  for (const [art, sourceUrl] of missing) {
-    const copy = await copyArt(
-      prisma,
-      storage,
-      game,
-      art,
-      sourceUrl,
-      imageOrigin,
-      downloadTimeoutMs,
-    );
-    uploaded ||= copy.uploaded;
-    keyed ||= copy.keyed;
+  try {
+    for (const [art, sourceUrl] of missing) {
+      const copy = await copyArt(
+        prisma,
+        storage,
+        game,
+        art,
+        sourceUrl,
+        imageOrigin,
+        downloadTimeoutMs,
+      );
+      uploaded ||= copy.uploaded;
+      keyed ||= copy.keyed;
+    }
+  } catch {
+    return { outcome: 'failed', keyed };
   }
   return { outcome: uploaded ? 'copied' : 'skipped', keyed };
 }
@@ -204,12 +208,7 @@ export async function copyThumbnails(
     },
     orderBy: { publishedAt: 'desc' },
   });
-  const results = await inBatches(games, (game) =>
-    copyGame(prisma, storage, game, options).catch(() => ({
-      outcome: 'failed' as const,
-      keyed: false,
-    })),
-  );
+  const results = await inBatches(games, (game) => copyGame(prisma, storage, game, options));
   const counts = { copied: 0, skipped: 0, failed: 0 };
   for (const { outcome } of results) {
     counts[outcome] += 1;

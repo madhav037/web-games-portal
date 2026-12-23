@@ -371,6 +371,19 @@ describe('thumbnails job', () => {
     );
   });
 
+  it('names a Game in cache-purge when its wide art is keyed and its square art fails', async () => {
+    await addGames([
+      { slug: 'alpha', square: 'https://static.playgama.com/p-img/missing/square.png' },
+    ]);
+
+    const lines = await captureLogs(copyThumbnails);
+
+    expect(await keys()).toEqual({ alpha: thumbnailKey('alpha', wideArt('alpha')) });
+    expect(await squareKeys()).toEqual({ alpha: null });
+    expect(lines).toContainEqual(expect.objectContaining({ context: 'Thumbnails', failed: 1 }));
+    expect(await payloads('cache-purge')).toEqual([{ version: 1, gameSlugs: ['alpha'] }]);
+  });
+
   const playgamaEntry = (art: string) => ({
     id: '1',
     slug: 'game-1',
