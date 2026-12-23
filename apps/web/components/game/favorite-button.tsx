@@ -7,6 +7,7 @@ import { browserApi } from '../../lib/browser-api';
 import { deviceStorage } from '../../lib/device-list';
 import { rememberPendingFavorite } from '../../lib/favorites';
 import { type AccountRead, useAccountAnswer } from '../../lib/use-account-answer';
+import { useInOrder } from '../../lib/use-in-order';
 import { useSignedIn } from '../../lib/use-signed-in';
 import { useSignInSheet } from '../account/use-sign-in-sheet';
 import { Button } from '../ui/button';
@@ -20,6 +21,7 @@ export function FavoriteButton({ slug, icon }: { slug: string; icon: ReactNode }
   const [saved, setSaved] = useAccountAnswer(signedIn, slug, readSaved);
   const [failed, setFailed] = useState(false);
   const signIn = useSignInSheet();
+  const inOrder = useInOrder();
   const on = signedIn && saved === true;
 
   useEffect(() => {
@@ -38,9 +40,11 @@ export function FavoriteButton({ slug, icon }: { slug: string; icon: ReactNode }
     setFailed(false);
     setSaved(!on);
     try {
-      const api = await browserApi();
-      if (on) await api.removeFavorite(slug);
-      else await api.addFavorite(slug);
+      await inOrder(async () => {
+        const api = await browserApi();
+        if (on) await api.removeFavorite(slug);
+        else await api.addFavorite(slug);
+      });
     } catch (error) {
       setSaved(on);
       if (error instanceof ApiError && error.code === 'NOT_SIGNED_IN') {
