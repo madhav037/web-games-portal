@@ -21,13 +21,17 @@ end
 redis.call('ZADD', KEYS[1], ARGV[2], ARGV[3])
 redis.call('PEXPIRE', KEYS[1], ARGV[5])
 local counted = 1
-if not seated then
-  local added = redis.pcall('INCR', KEYS[2])
-  if type(added) == 'table' and added.err then
-    counted = 0
-  else
-    redis.call('EXPIRE', KEYS[2], ARGV[6])
-  end
+local added
+if seated then
+  local held = math.floor(math.min(math.max(tonumber(ARGV[1]) - (tonumber(seated) - tonumber(ARGV[5])), 0), tonumber(ARGV[5])) / 1000)
+  added = redis.pcall('INCRBY', KEYS[3], held)
+else
+  added = redis.pcall('INCR', KEYS[2])
+end
+if type(added) == 'table' and added.err then
+  counted = 0
+else
+  redis.call('EXPIRE', seated and KEYS[3] or KEYS[2], ARGV[6])
 end
 return {redis.call('ZRANGE', KEYS[1], 0, -1), counted}
 `;
@@ -72,9 +76,10 @@ export class VoiceSeats {
     const now = this.clock.now().getTime();
     const taken = (await this.redis.eval(
       takeScript,
-      2,
+      3,
       seatKey(roomId),
       joinsKey(now),
+      secondsKey(now),
       now,
       now + seatSeconds * 1000,
       userId,

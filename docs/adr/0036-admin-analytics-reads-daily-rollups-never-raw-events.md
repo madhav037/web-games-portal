@@ -77,8 +77,8 @@ Three endpoints rather than one let each section of the page load and fail on it
 
 `VoiceSeats` (ADR 0031) already runs every seat change through Redis. It now also:
 
-- adds 1 to `stats:voice-joins:<UTC date>` when `take()` seats someone who was not seated (a repeat take adds nothing), and
-- adds the seconds held since the seat's last renew (its sorted-set score minus 45 seconds, capped at 45) to `stats:voice-seconds:<UTC date>` on `renew()` and `release()`.
+- adds 1 to `stats:voice-joins:<UTC date>` when `take()` seats someone who was not seated (a repeat take adds no join), and
+- adds the seconds held since the seat's last renew (its sorted-set score minus 45 seconds, capped at 45) to `stats:voice-seconds:<UTC date>` on `renew()`, `release()` and a repeat `take()` (a reconnect or a second tab joining Voice, #303).
 
 Both run inside the existing Lua script or `MULTI`, so a Voice request gains no round trip. Each key expires after 3 days, long enough for the 5-minute rollup to copy it into `site_stats_daily`. The counters hold no Account or room ID. A counter error is logged (`voice-stats-failed`) and never fails the Voice call.
 
