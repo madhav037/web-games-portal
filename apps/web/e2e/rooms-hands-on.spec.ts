@@ -169,6 +169,33 @@ test('a member whose connection comes back sees who left meanwhile, also on the 
   await friend.context().close();
 });
 
+test('a member who sends while their connection is down still gets what others sent before it', async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  const code = await makeRoom(page, request);
+  await pickChatName(page, 'Mia');
+  const friend = await friendPage(browser, testInfo);
+  const realtime = await cuttableRealtime(friend);
+  await friend.goto('/');
+  await signInFromHeader(friend, request, uniqueEmail('friend'));
+  await friend.goto(`/r/${code}`);
+  await pickChatName(friend, 'Leo');
+  await expect(panel(page)).toContainText('2 of 8 in this room');
+  await expect.poll(realtime.connected).toBe(1);
+
+  await realtime.cut();
+  await expect(panel(friend)).toContainText('Reconnecting…');
+  await say(page, 'sent while you were away');
+  await say(friend, 'sent while reconnecting');
+  realtime.restore();
+
+  await expect(panel(friend).getByRole('status')).toBeHidden({ timeout: 20_000 });
+  await expect(messages(friend)).toContainText('sent while you were away');
+  await friend.context().close();
+});
+
 test('a member removed while their connection was down sees the removed state once it is back', async ({
   page,
   request,
