@@ -6,6 +6,7 @@ import { codeFor, grantAdmin, signInAsAdmin } from './admin-steps';
 import { blockGameHosts } from './block-game-hosts';
 import { clearRedisKeys } from './clear-redis-keys';
 import { fakeGa4, settle } from './fake-ga4';
+import { holdFirstAnswer } from './held-answer';
 import { runSql } from './run-sql';
 import { comparable, signedInCookie } from './same-html';
 import { signInFromHeader, uniqueEmail, useFreshClientIp } from './sign-in-steps';
@@ -16,6 +17,9 @@ const ownDescription = 'Sort the nuts onto matching bolts, one colour per bolt.'
 const sameScreenSlug = 'golf-orbit';
 const swipeSlug = 'mahjong-lines';
 const suggestedSlug = 'master-chess';
+const lateAnswerSlug = 'tower-of-tiles';
+const conflictSlug = 'penalty-heroes';
+const slowTextSlug = 'turbo-lanes';
 
 async function openSetUp(page: Page, request: APIRequestContext): Promise<string> {
   const email = uniqueEmail('admin');
@@ -255,6 +259,81 @@ test("an admin writes our own description, and clearing it brings the Feed's bac
   await expect
     .poll(() => gamePageText(page, textSlug), { timeout: 30_000 })
     .toEqual([feedMeta, false]);
+});
+
+test('a text save that answers after a Hide does not bring the old status back', async ({
+  page,
+  request,
+}) => {
+  await turnOnTwoFactor(page, await openSetUp(page, request));
+  await page.goto(`/admin/games/${lateAnswerSlug}`);
+  const textSave = await holdFirstAnswer(page, `**/v1/admin/games/${lateAnswerSlug}/text`);
+  await page
+    .getByRole('textbox', { name: 'Description Ours (Players see this)' })
+    .fill(ownDescription);
+  await page.getByRole('button', { name: 'Save text' }).click();
+  await textSave.asked;
+
+  await page.getByRole('button', { name: 'Hide…' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Hide Tower of Tiles' }).click();
+  await expect(page.getByText('Hidden by an admin')).toBeVisible();
+
+  await textSave.answer();
+  await expect(page.getByText('Saved. Players see it within minutes.')).toBeVisible();
+  await expect(page.getByText('Hidden by an admin')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Show again' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Show again' }).click();
+  await expect(page.getByRole('button', { name: 'Hide…' })).toBeVisible();
+  await page.getByRole('button', { name: 'Clear our text…' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Clear our text' }).click();
+  await expect(
+    page.getByRole('textbox', { name: 'Description Ours (Players see this)' }),
+  ).toHaveValue('');
+});
+
+test('words typed while a text save is on its way stay in the box', async ({ page, request }) => {
+  await turnOnTwoFactor(page, await openSetUp(page, request));
+  await page.goto(`/admin/games/${slowTextSlug}`);
+  const description = page.getByRole('textbox', { name: 'Description Ours (Players see this)' });
+  const textSave = await holdFirstAnswer(page, `**/v1/admin/games/${slowTextSlug}/text`);
+  await description.fill(ownDescription);
+  await page.getByRole('button', { name: 'Save text' }).click();
+  await textSave.asked;
+  await description.pressSequentially(' Mind the red ones.');
+
+  await textSave.answer();
+  await expect(page.getByText('Saved. Players see it within minutes.')).toBeVisible();
+  await expect(description).toHaveValue(`${ownDescription} Mind the red ones.`);
+
+  await page.getByRole('button', { name: 'Clear our text…' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Clear our text' }).click();
+  await expect(description).toHaveValue('');
+});
+
+test('a Feature refused because another tab hid the Game shows the Game as it now is', async ({
+  page,
+  request,
+}) => {
+  await turnOnTwoFactor(page, await openSetUp(page, request));
+  await page.goto(`/admin/games/${conflictSlug}`);
+  const featured = page.getByRole('switch', { name: 'Featured' });
+  await expect(featured).toHaveAttribute('aria-checked', 'false');
+
+  const otherTab = await page.context().newPage();
+  await otherTab.goto(`/admin/games/${conflictSlug}`);
+  await otherTab.getByRole('button', { name: 'Hide…' }).click();
+  await otherTab.getByRole('dialog').getByRole('button', { name: 'Hide Penalty Heroes' }).click();
+  await expect(otherTab.getByText('Hidden by an admin')).toBeVisible();
+  await otherTab.close();
+
+  await featured.click();
+  await expect(page.getByText('Only active Games can be featured.').first()).toBeVisible();
+  await expect(page.getByText('Hidden by an admin')).toBeVisible();
+  await expect(featured).toBeDisabled();
+
+  await page.getByRole('button', { name: 'Show again' }).click();
+  await expect(page.getByRole('button', { name: 'Hide…' })).toBeVisible();
 });
 
 test('an admin marks a Game Same-screen 2-player and unmarks it', async ({ page, request }) => {

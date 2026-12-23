@@ -8,18 +8,13 @@ import { Card } from '../ui/card';
 import { fieldClassName } from '../ui/field';
 import { closeSheet, Sheet } from '../ui/sheet';
 import { useAdminRefusal } from './admin-shell';
+import type { SaveGame } from './admin-game-page';
 import { ErrorLine } from './admin-states';
 
 const maxLength = 2000;
 const count = (text: string) => text.trim().length.toLocaleString('en-US');
 
-export function GameTextCard({
-  game,
-  onChange,
-}: {
-  game: AdminGameDetail;
-  onChange: (game: AdminGameDetail) => void;
-}) {
+export function GameTextCard({ game, save: saveGame }: { game: AdminGameDetail; save: SaveGame }) {
   const refused = useAdminRefusal();
   const sheetTitleId = useId();
   const [description, setDescription] = useState(game.descriptionOverride ?? '');
@@ -29,13 +24,15 @@ export function GameTextCard({
   const [status, setStatus] = useState<'saved' | 'failed'>();
 
   const save = async (text: GameText) => {
+    const shown = { description, howToPlay };
     setBusy(true);
     setStatus(undefined);
     try {
-      const saved = await adminApi().setGameText(game.slug, text);
-      setDescription(saved.descriptionOverride ?? '');
-      setHowToPlay(saved.howToPlayOverride ?? '');
-      onChange(saved);
+      const saved = await saveGame(() => adminApi().setGameText(game.slug, text));
+      const unlessEdited = (before: string, answer: string | null) => (current: string) =>
+        current === before ? (answer ?? '') : current;
+      setDescription(unlessEdited(shown.description, saved.descriptionOverride));
+      setHowToPlay(unlessEdited(shown.howToPlay, saved.howToPlayOverride));
       setStatus('saved');
     } catch (error) {
       if (!refused(error)) setStatus('failed');
