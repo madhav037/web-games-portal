@@ -310,7 +310,9 @@
           </li>
           <li>
             <b>After the run</b>, the worker queues one <code>cache-purge</code> job with the changed
-            Games' slugs when anything changed, and on every attempt, ok or failed, one
+            Games' slugs when anything changed. The sync keeps those slugs in
+            <code>feeds.unpurged_game_slugs</code> until the purge is queued, so when queuing fails
+            the retry still names them. On every attempt, ok or failed, one
             <code>health-check</code> job for that Feed. The health check covers Playgama and GamePix, each
             with its own safety stop, and skips GameDistribution until it consents in writing (see <code>health-check.html</code>). When the run succeeded and the four
             <code>THUMBNAIL_STORAGE_*</code> settings are set, it also queues one
