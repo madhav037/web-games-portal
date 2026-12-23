@@ -550,4 +550,25 @@ describe('the Catalog over HTTP', () => {
       });
     });
   });
+
+  it.each([
+    ['a Game slug', '/v1/games/mahjong%00lines', 'slug'],
+    ['a Similar Games slug', '/v1/games/%00/similar', 'slug'],
+    ['a Games like slug', '/v1/games/%00/games-like', 'slug'],
+    ['a Tag slug', '/v1/tags/%00', 'slug'],
+    ['a search', '/v1/search?q=chess%00', 'q'],
+  ])(
+    'answers 400 VALIDATION_FAILED, not 500, for a NUL character in %s',
+    async (_case, path, field) => {
+      const response = await fetch(`${api.baseUrl}${path}`);
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({
+        error: {
+          code: 'VALIDATION_FAILED',
+          details: [{ field, message: `${field} must not contain a NUL character` }],
+        },
+      });
+    },
+  );
 });

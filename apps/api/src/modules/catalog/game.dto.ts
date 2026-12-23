@@ -307,9 +307,7 @@ export class ListGamesQuery {
 
 export class SearchGamesQuery {
   @ApiProperty({ minLength: 1, maxLength: 100, description: 'What the player typed' })
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.replaceAll('\u0000', '').trim() : value,
-  )
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @IsNotEmpty()
   @MaxLength(100)
