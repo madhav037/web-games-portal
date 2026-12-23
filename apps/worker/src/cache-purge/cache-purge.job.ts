@@ -11,6 +11,7 @@ const defaultIndexNowEndpoint = 'https://api.indexnow.org/indexnow';
 const maxUrlsPerPing = 10_000;
 const minActiveGamesOfIndexableTag = 3;
 const maxLeftGamesPerCall = 1000;
+const gamesLikeBatch = 500;
 
 function linkedToGames(gameSlugs: string[]) {
   return { games: { some: { game: { slug: { in: gameSlugs } } } } };
@@ -137,10 +138,18 @@ export class CachePurgeJob implements OnApplicationBootstrap {
     const games = await this.prisma.game.findMany({
       where: { slug: { in: gameSlugs } },
       select: { id: true },
+      orderBy: { slug: 'asc' },
     });
-    return listIndexableGamesLikePages(this.prisma, {
-      gameIds: games.map(({ id }) => id),
-      limit: games.length,
-    });
+    const pages = [];
+    for (let start = 0; start < games.length; start += gamesLikeBatch) {
+      const batch = games.slice(start, start + gamesLikeBatch);
+      pages.push(
+        ...(await listIndexableGamesLikePages(this.prisma, {
+          gameIds: batch.map(({ id }) => id),
+          limit: batch.length,
+        })),
+      );
+    }
+    return pages;
   }
 }
