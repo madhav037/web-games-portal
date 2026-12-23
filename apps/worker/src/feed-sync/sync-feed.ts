@@ -9,6 +9,8 @@ const safetyStopPercent = 80;
 
 const longestFeedGameId = 200;
 
+const longestEntryJson = 100_000;
+
 const longestSlug = 100;
 
 const logger = new Logger('FeedSync');
@@ -98,7 +100,8 @@ async function syncDownload<Entry extends FeedEntry>(
   const synced: [string, Entry][] = [];
   const takenTitles = await titlesActiveInEarlierFeeds(prisma, feedName);
   const filterReasonOf = (entry: Entry) =>
-    adapter.filterReason(entry) ?? (takenTitles.has(slugify(entry.title)) ? 'duplicate' : null);
+    adapter.filterReason(entry) ??
+    (takenTitles.has(duplicateKey(entry.title)) ? 'duplicate' : null);
 
   for (const [index, entry] of (firstRun ? adapter.firstRunOrder(entries) : entries).entries()) {
     const existing = games.get(entry.id);
@@ -250,8 +253,11 @@ async function recordFailedRun(
 }
 
 function storable(raw: unknown): boolean {
+  const json = JSON.stringify(raw);
   return (
-    !JSON.stringify(raw).includes('\\u0000') && (feedEntryId(raw)?.length ?? 0) <= longestFeedGameId
+    json.length <= longestEntryJson &&
+    !json.includes('\\u0000') &&
+    (feedEntryId(raw)?.length ?? 0) <= longestFeedGameId
   );
 }
 
@@ -296,7 +302,7 @@ async function titlesActiveInEarlierFeeds(
     where: { status: 'active', feed: { name: { in: earlierFeeds } } },
     select: { title: true },
   });
-  return new Set(games.map((game) => slugify(game.title)));
+  return new Set(games.map((game) => duplicateKey(game.title)));
 }
 
 async function freeSlug(prisma: PrismaClient, base: string): Promise<string> {
@@ -312,13 +318,21 @@ async function freeSlug(prisma: PrismaClient, base: string): Promise<string> {
   return slug;
 }
 
-function slugify(title: string): string {
-  const slug = title
+function foldedTitle(title: string, separators: RegExp): string {
+  return title
     .normalize('NFKD')
     .replace(/\p{M}/gu, '')
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
+    .replace(separators, '-')
     .replace(/^-|-$/g, '');
+}
+
+function duplicateKey(title: string): string {
+  return foldedTitle(title, /[^\p{L}\p{N}]+/gu) || title.trim().toLowerCase();
+}
+
+function slugify(title: string): string {
+  const slug = foldedTitle(title, /[^a-z0-9]+/g);
   const cut = slug.length > longestSlug ? slug.slice(0, longestSlug + 1) : slug;
   return (cut.length > longestSlug ? cut.slice(0, cut.lastIndexOf('-')) : cut) || 'game';
 }

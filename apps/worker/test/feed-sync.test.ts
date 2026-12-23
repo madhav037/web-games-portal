@@ -1060,6 +1060,33 @@ describe('feed-sync job', () => {
     expect(words.replaceAll(' ', '-').startsWith(`${slug}-`)).toBe(true);
   });
 
+  it('drops a Tag too long to store and syncs the Game with its other Tags', async () => {
+    const longTag = Array.from({ length: 1500 }, (_, index) => index.toString(36)).join('-');
+    catalog = [
+      playgamaEntry('1', { tags: [longTag, 'puzzle-games'] }),
+      playgamaEntry('2', { tags: ['puzzle-games'] }),
+    ];
+
+    await syncFeed('Playgama');
+
+    expect(await prisma.feedSyncRun.findMany()).toEqual([
+      expect.objectContaining({ status: 'ok', entries: 2, added: 2 }),
+    ]);
+    expect((await prisma.tag.findMany()).map(({ slug }) => slug)).toEqual(['puzzle']);
+  });
+
+  it('skips an entry whose text is too big to search and syncs the rest', async () => {
+    const hugeDescription = Array.from({ length: 200_000 }, (_, index) => `w${index}`).join(' ');
+    catalog = [playgamaEntry('1', { description: hugeDescription }), playgamaEntry('2')];
+
+    await syncFeed('Playgama');
+
+    expect((await prisma.game.findMany()).map(({ feedGameId }) => feedGameId)).toEqual(['2']);
+    expect(await prisma.feedSyncRun.findMany()).toEqual([
+      expect.objectContaining({ status: 'ok', entries: 1, added: 1, failed: 1 }),
+    ]);
+  });
+
   it('hides a removed Game when the Feed lists more Games than one query can name', async () => {
     const feed = await prisma.feed.create({ data: { name: 'Playgama' } });
     const ids = Array.from({ length: 33_000 }, (_, index) => String(index));
@@ -1924,6 +1951,25 @@ describe('feed-sync job', () => {
       expect(urlList).toContain('https://playnest.test/game/game-10');
     }, 15_000);
 
+    it('adds the Games like pages of more changed Games than one query checks at a time', async () => {
+      catalog = Array.from({ length: 1001 }, (_, index) =>
+        playgamaEntry(String(index + 1), { genres: ['puzzle'], tags: ['golf-games'] }),
+      );
+      await startWorker(indexingEnv());
+
+      await syncFeed('Playgama');
+      await cachePurgeCompleted();
+
+      const { urlList } = calls.find(({ url }) => url === '/indexnow')?.body as {
+        urlList: string[];
+      };
+      expect(urlList.filter((url) => url.includes('/games-like/'))).toEqual(
+        Array.from({ length: 1001 }, (_, index) => `game-${index + 1}`)
+          .sort()
+          .map((slug) => `https://playnest.test/games-like/${slug}`),
+      );
+    }, 60_000);
+
     it('still pings when web is not configured for refresh calls', async () => {
       await startWorker(indexingEnv({ WEB_INTERNAL_URL: '' }));
 
@@ -2263,6 +2309,51 @@ describe('feed-sync job', () => {
 
       expect(await gamepixBackgammon()).toMatchObject({ status: 'active', hiddenReason: null });
     });
+
+    it.each([
+      ['Шахматы!', 'Шахматы'],
+      ['  ШАХМАТЫ. ', 'Шахматы'],
+      ['麻将 3D!', '麻将 3D'],
+    ])(
+      'counts the GamePix title %j as the same Game as the Playgama title %j',
+      async (gamepixTitle, playgamaTitle) => {
+        catalog = playgamaSample.map((entry) =>
+          entry.id === '98051' ? { ...entry, title: playgamaTitle } : entry,
+        );
+        gamepixItems = gamepixSample.map((item) =>
+          item.namespace === 'backgammon-classic' ? { ...item, title: gamepixTitle } : item,
+        );
+        await syncFeed('Playgama');
+        await syncFeed('GamePix');
+
+        expect(await gamepixBackgammon()).toMatchObject({
+          status: 'hidden',
+          hiddenReason: 'duplicate',
+        });
+      },
+    );
+
+    const sharedStart = Array.from({ length: 30 }, (_, index) => `word${index}`).join(' ');
+    it.each([
+      ['Тетрис', 'Судоку'],
+      ['Тетрис 2', 'Судоку 2'],
+      ['俄罗斯方块 3D', '麻将 3D'],
+      [`${sharedStart} Red`, `${sharedStart} Blue`],
+    ])(
+      'keeps a GamePix Game active when its title %j only shares a slug with the Playgama title %j',
+      async (gamepixTitle, playgamaTitle) => {
+        catalog = playgamaSample.map((entry) =>
+          entry.id === '98051' ? { ...entry, title: playgamaTitle } : entry,
+        );
+        gamepixItems = gamepixSample.map((item) =>
+          item.namespace === 'backgammon-classic' ? { ...item, title: gamepixTitle } : item,
+        );
+        await syncFeed('Playgama');
+        await syncFeed('GamePix');
+
+        expect(await gamepixBackgammon()).toMatchObject({ status: 'active', hiddenReason: null });
+      },
+    );
 
     it('gives an earlier reason before duplicate', async () => {
       gamepixItems = gamepixSample.map((item) =>

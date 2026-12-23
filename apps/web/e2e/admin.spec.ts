@@ -98,6 +98,27 @@ test('admin pages tell search engines to stay out', async ({ page }) => {
   }
 });
 
+test('an admin locked out by too many codes can type a new one once the wait is over', async ({
+  page,
+  request,
+}) => {
+  const key = await openSetUp(page, request);
+  const code = page.getByLabel('Type the six-digit code the app shows');
+  const turnOn = page.getByRole('button', { name: 'Turn on two-factor' });
+  for (let attempt = 0; attempt < 5; attempt++) {
+    await code.fill(attempt % 2 === 0 ? '000000' : '111111');
+    await turnOn.click();
+    await expect(page.getByText("That code didn't work")).toBeVisible();
+  }
+  await code.fill('222222');
+  await turnOn.click();
+  await expect(page.getByText('Too many tries, wait a few minutes.')).toBeVisible();
+
+  clearRedisKeys('rate:admin-second-factor:*');
+
+  await turnOnTwoFactor(page, key);
+});
+
 test('an admin sets up two-factor, hides a Game and shows it again', async ({ page, request }) => {
   const key = await openSetUp(page, request);
   await expect(page.getByRole('link', { name: 'On this phone: open the app' })).toHaveAttribute(

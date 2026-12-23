@@ -1,61 +1,11 @@
-import { createServer, type Server, type Socket } from 'node:net';
-import type { AddressInfo } from 'node:net';
 import type { INestApplication } from '@nestjs/common';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { RedisContainer, type StartedRedisContainer } from '@testcontainers/redis';
 import { applyMigrations } from '@wgp/db';
+import { type BlackHole, blackHoleProxy } from '@wgp/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { testEnv } from './start-api.js';
-
-interface BlackHole {
-  url: string;
-  swallow(): void;
-  heal(): void;
-  close(): Promise<void>;
-}
-
-async function blackHoleProxy(target: URL): Promise<BlackHole> {
-  let swallowing = false;
-  const pairs = new Set<[Socket, Socket]>();
-  const server: Server = createServer((client) => {
-    const upstream = new (client.constructor as typeof Socket)();
-    upstream.connect(Number(target.port), target.hostname);
-    const pair: [Socket, Socket] = [client, upstream];
-    pairs.add(pair);
-    const relay = (from: Socket, to: Socket) =>
-      from.on('data', (chunk: Buffer) => {
-        if (!swallowing) to.write(chunk);
-      });
-    relay(client, upstream);
-    relay(upstream, client);
-    for (const socket of pair) {
-      socket.on('error', () => undefined);
-      socket.on('close', () => {
-        pairs.delete(pair);
-        client.destroy();
-        upstream.destroy();
-      });
-    }
-  });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const { port } = server.address() as AddressInfo;
-  const url = new URL(target.href);
-  url.hostname = '127.0.0.1';
-  url.port = String(port);
-  return {
-    url: url.href,
-    swallow: () => (swallowing = true),
-    heal: () => {
-      swallowing = false;
-      for (const pair of pairs) for (const socket of pair) socket.destroy();
-    },
-    close: async () => {
-      for (const pair of pairs) for (const socket of pair) socket.destroy();
-      await new Promise((resolve) => server.close(resolve));
-    },
-  };
-}
 
 const listGames = (baseUrl: string) =>
   fetch(`${baseUrl}/v1/games`, {

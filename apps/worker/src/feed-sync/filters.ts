@@ -234,10 +234,12 @@ export function gamedistributionFilterReason(
 
 const kebabCase = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
+const longestTagSlug = 100;
+
 export function tagSlugs(tags: readonly string[]): string[] {
   const slugs = tags
     .filter((tag) => !deniedTags.has(tag) && !mentions([tag], deniedTagPhrases))
     .map((tag) => tag.replace(/-games$/, ''))
-    .filter((slug) => kebabCase.test(slug));
+    .filter((slug) => slug.length <= longestTagSlug && kebabCase.test(slug));
   return [...new Set(slugs)];
 }
