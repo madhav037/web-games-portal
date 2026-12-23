@@ -105,8 +105,14 @@ export function RoomChat({
     let socket: RoomSocket | undefined;
     let closed = false;
     let connectedOnce = false;
-    const take = (incoming: ChatMessage[]) => setMessages((held) => mergeMessages(held, incoming));
-    const catchUp = () => messagesSince(api, code, newest.current).then(take, () => undefined);
+    let caughtUpTo: string | undefined;
+    const take = (incoming: ChatMessage[]) => {
+      for (const { id } of incoming) {
+        if (caughtUpTo === undefined || id > caughtUpTo) caughtUpTo = id;
+      }
+      setMessages((held) => mergeMessages(held, incoming));
+    };
+    const catchUp = () => messagesSince(api, code, caughtUpTo).then(take, () => undefined);
     messagesSince(api, code, undefined).then(
       (history) => {
         take(history);

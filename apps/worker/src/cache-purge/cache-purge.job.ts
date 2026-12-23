@@ -10,6 +10,7 @@ const callTimeoutMs = 10_000;
 const defaultIndexNowEndpoint = 'https://api.indexnow.org/indexnow';
 const maxUrlsPerPing = 10_000;
 const minActiveGamesOfIndexableTag = 3;
+const maxLeftGamesPerCall = 1000;
 
 function linkedToGames(gameSlugs: string[]) {
   return { games: { some: { game: { slug: { in: gameSlugs } } } } };
@@ -41,15 +42,21 @@ export class CachePurgeJob implements OnApplicationBootstrap {
       return;
     }
     const leftGameSlugs = await this.leftGameSlugs(gameSlugs);
-    const response = await fetch(new URL(revalidateRoute, webUrl), {
-      method: 'POST',
-      headers: { authorization: `Bearer ${secret}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ leftGameSlugs }),
-      signal: AbortSignal.timeout(callTimeoutMs),
-    });
-    if (!response.ok) {
-      throw new Error(`web answered HTTP ${response.status} to POST ${revalidateRoute}`);
-    }
+    let start = 0;
+    do {
+      const response = await fetch(new URL(revalidateRoute, webUrl), {
+        method: 'POST',
+        headers: { authorization: `Bearer ${secret}`, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          leftGameSlugs: leftGameSlugs.slice(start, start + maxLeftGamesPerCall),
+        }),
+        signal: AbortSignal.timeout(callTimeoutMs),
+      });
+      if (!response.ok) {
+        throw new Error(`web answered HTTP ${response.status} to POST ${revalidateRoute}`);
+      }
+      start += maxLeftGamesPerCall;
+    } while (start < leftGameSlugs.length);
     this.logger.log(
       `Marked web's cached catalog stale after ${gameSlugs.length} Games changed and expired ${leftGameSlugs.length} that left the Catalog`,
     );
