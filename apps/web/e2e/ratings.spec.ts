@@ -10,7 +10,7 @@ import {
   uniqueEmail,
   useFreshClientIp,
 } from './sign-in-steps';
-import { comparable, signedInCookie } from './same-html';
+import { comparable, randomIp, signedInCookie } from './same-html';
 
 test.beforeEach(async ({ page }, testInfo) => {
   await blockGameHosts({ page });
@@ -19,8 +19,6 @@ test.beforeEach(async ({ page }, testInfo) => {
 
 const ratingButton = (page: Page, name: 'Like' | 'Dislike') =>
   page.getByRole('group', { name: 'Rate this game' }).getByRole('button', { name, exact: true });
-
-const randomIp = () => `10.${[0, 0, 0].map(() => Math.floor(Math.random() * 250) + 1).join('.')}`;
 
 async function rateAsNewAccount(
   request: APIRequestContext,
@@ -249,4 +247,36 @@ test('on a slow network, a quick Like then Dislike keeps the Dislike after a rel
   await page.reload();
   await expect(ratingButton(page, 'Dislike')).toHaveAttribute('aria-pressed', 'true');
   await expect(ratingButton(page, 'Like')).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('on a slow network, a Like that fails after a quick Dislike leaves the saved Dislike pressed', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/');
+  await signInFromHeader(page, request, uniqueEmail('lost-like'));
+  let releaseLike = () => {};
+  const likeReleased = new Promise<void>((resolve) => (releaseLike = resolve));
+  await page.route(
+    '**/v1/ratings/word-finder',
+    async (route) => {
+      await likeReleased;
+      await route.abort('connectionreset');
+    },
+    { times: 1 },
+  );
+
+  await page.goto('/game/word-finder');
+  await expect(ratingButton(page, 'Like')).toHaveAttribute('aria-pressed', 'false');
+  await ratingButton(page, 'Like').click();
+  const dislikeSaved = page.waitForResponse(
+    (response) => response.url().endsWith('/v1/ratings/word-finder') && response.ok(),
+  );
+  await ratingButton(page, 'Dislike').click();
+  releaseLike();
+  await dislikeSaved;
+
+  await expect(ratingButton(page, 'Dislike')).toHaveAttribute('aria-pressed', 'true');
+  await page.reload();
+  await expect(ratingButton(page, 'Dislike')).toHaveAttribute('aria-pressed', 'true');
 });

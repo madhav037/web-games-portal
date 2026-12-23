@@ -1,11 +1,14 @@
 import { type APIRequestContext, expect } from '@playwright/test';
 import { linkMailedTo, uniqueEmail } from './sign-in-steps';
 
+export const randomIp = () =>
+  `10.${[0, 0, 0].map(() => Math.floor(Math.random() * 250) + 1).join('.')}`;
+
 export async function signedInCookie(
   request: APIRequestContext,
   baseURL: string,
   email = uniqueEmail('html'),
-  clientIp = '192.0.2.251',
+  clientIp = randomIp(),
 ): Promise<string> {
   const headers = { origin: baseURL, 'x-forwarded-for': clientIp };
   const asked = await request.post('/v1/auth/email-link', {
