@@ -58,11 +58,14 @@ function writeSignedIn(storage: Storage | undefined, letter: string | null): voi
   } catch (error) {
     console.warn('This browser would not keep the sign-in hint', error);
   }
-  if (typeof document !== 'undefined') {
-    if (letter === null) delete document.documentElement.dataset.signedIn;
-    else document.documentElement.dataset.signedIn = '';
-  }
+  showSignedIn(letter);
   listeners.forEach((listener) => listener());
+}
+
+function showSignedIn(letter: string | null): void {
+  if (typeof document === 'undefined') return;
+  if (letter === null) delete document.documentElement.dataset.signedIn;
+  else document.documentElement.dataset.signedIn = '';
 }
 
 export function rememberSignedIn(storage: Storage | undefined, email: string | null): void {
@@ -79,7 +82,9 @@ export function forgetSignedIn(storage: Storage | undefined): void {
 
 export function subscribeToSignedIn(listener: () => void): () => void {
   const onStorage = (event: StorageEvent) => {
-    if (event.key === signedInKey || event.key === null) listener();
+    if (event.key !== signedInKey && event.key !== null) return;
+    showSignedIn(event.key === null ? null : event.newValue);
+    listener();
   };
   listeners.add(listener);
   window.addEventListener('storage', onStorage);
