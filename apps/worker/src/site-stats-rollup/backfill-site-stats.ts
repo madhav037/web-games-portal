@@ -22,8 +22,8 @@ export async function backfillSiteStats(
     INSERT INTO site_stats_daily (date, new_accounts, updated_at)
     SELECT days.date, count(users.created_at), now()
     FROM days
-    LEFT JOIN users ON users.created_at >= days.date AT TIME ZONE 'UTC'
-      AND users.created_at < (days.date + 1) AT TIME ZONE 'UTC'
+    LEFT JOIN users ON users.created_at >= days.date::timestamp AT TIME ZONE 'UTC'
+      AND users.created_at < (days.date + 1)::timestamp AT TIME ZONE 'UTC'
     GROUP BY days.date
     ON CONFLICT (date) DO UPDATE
       SET new_accounts = EXCLUDED.new_accounts, updated_at = now()
