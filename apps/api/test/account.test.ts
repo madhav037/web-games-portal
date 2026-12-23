@@ -100,6 +100,43 @@ describe('Signing out everywhere and deleting the Account over HTTP', () => {
     expect(await prisma.session.count({ where: { user: { email } } })).toBe(0);
   });
 
+  it('keeps a session signed out everywhere while a request on it was still loading', async () => {
+    const email = freshEmail();
+    const laptop = await signIn(email);
+    const phone = await signIn(email);
+    expect((await me(phone)).status).toBe(200);
+    let release = () => {};
+    const released = new Promise<void>((resolve) => (release = resolve));
+    let locked = () => {};
+    const usersLocked = new Promise<void>((resolve) => (locked = resolve));
+    const lock = prisma.$transaction(
+      async (db) => {
+        await db.$executeRaw`LOCK TABLE users IN ACCESS EXCLUSIVE MODE`;
+        locked();
+        await released;
+      },
+      { timeout: 60_000 },
+    );
+    await usersLocked;
+    const loading = me(laptop);
+    await expect
+      .poll(
+        async () =>
+          (
+            await prisma.$queryRaw<{ waiting: bigint }[]>`
+              SELECT count(*) AS waiting FROM pg_stat_activity WHERE wait_event_type = 'Lock'`
+          )[0]?.waiting,
+      )
+      .toBe(1n);
+
+    expect((await call('POST', '/v1/auth/sign-out-everywhere', phone)).status).toBe(204);
+    release();
+    await lock;
+    await loading;
+
+    expect((await me(laptop)).status).toBe(401);
+  });
+
   it('tells realtime to end the live connections of the Account when it signs out everywhere', async () => {
     const email = freshEmail();
     const cookie = await signIn(email);
