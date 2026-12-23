@@ -1535,18 +1535,21 @@ describe('feed-sync job', () => {
 
   describe("calling web's revalidate endpoint", () => {
     const revalidateSecret = 'test-revalidate-secret-0123456789abcdef';
+    const webMaxLeftGames = 1000;
     const web = createServer((request, response) => {
       let body = '';
       request.on('data', (chunk: Buffer) => (body += chunk.toString()));
       request.on('end', () => {
+        const parsed = body ? (JSON.parse(body) as { leftGameSlugs?: string[] }) : undefined;
         webCalls.push({
           method: request.method,
           url: request.url,
           authorization: request.headers.authorization,
           contentType: request.headers['content-type'],
-          body: body ? (JSON.parse(body) as unknown) : undefined,
+          body: parsed,
         });
-        response.writeHead(webStatus).end();
+        const overWebLimit = (parsed?.leftGameSlugs?.length ?? 0) > webMaxLeftGames;
+        response.writeHead(overWebLimit ? 400 : webStatus).end();
       });
     });
     let webCalls: {
@@ -1622,6 +1625,23 @@ describe('feed-sync job', () => {
           }),
         { timeout: 10_000, interval: 100 },
       );
+    }, 15_000);
+
+    it('names more Games than web takes in one call over several calls', async () => {
+      const gameSlugs = Array.from({ length: 2500 }, (_, index) => `gone-${index}`);
+
+      await jobQueue.add('cache-purge', { version: 1, gameSlugs });
+
+      await vi.waitFor(
+        () =>
+          expect(
+            webCalls.flatMap((call) => (call.body as { leftGameSlugs: string[] }).leftGameSlugs),
+          ).toEqual(gameSlugs),
+        { timeout: 10_000, interval: 100 },
+      );
+      expect(
+        webCalls.map((call) => (call.body as { leftGameSlugs: string[] }).leftGameSlugs.length),
+      ).toEqual([1000, 1000, 500]);
     }, 15_000);
 
     it('retries a refused call 3 times, then dead-letters it without ever printing the secret', async () => {
