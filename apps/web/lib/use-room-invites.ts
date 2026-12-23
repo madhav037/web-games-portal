@@ -1,5 +1,6 @@
 import type { RoomInvite } from '@wgp/api-contract/friends';
 import { useCallback, useEffect, useState } from 'react';
+import { freshAnswers } from './fresh-answers';
 import type { UserEvent } from './friend-presence';
 import { friendsApi } from './friends-api';
 import {
@@ -22,16 +23,19 @@ export function useRoomInvites(exceptRoom?: string): RoomInvites {
   const [held, setHeld] = useState<RoomInvite[]>([]);
   const [announcement, setAnnouncement] = useState('');
   const [now, setNow] = useState(() => Date.now());
+  const [answers] = useState(freshAnswers);
 
   const refetch = useCallback(() => {
-    friendsApi()
-      .listRoomInvites()
-      .then((invites) => {
-        setNow(Date.now());
-        setHeld(invites);
-      })
+    answers
+      .ask(
+        () => friendsApi().listRoomInvites(),
+        (invites) => {
+          setNow(Date.now());
+          setHeld(invites);
+        },
+      )
       .catch(() => undefined);
-  }, []);
+  }, [answers]);
 
   const apply = useCallback(
     (event: UserEvent) => {
@@ -39,18 +43,23 @@ export function useRoomInvites(exceptRoom?: string): RoomInvites {
         setAnnouncement(inviteLine(event.invite));
       }
       setNow(Date.now());
+      answers.changed();
       setHeld((invites) => applyInviteEvent(invites, event));
       if (event.type === 'friend-removed') refetch();
     },
-    [exceptRoom, refetch],
+    [exceptRoom, refetch, answers],
   );
 
-  const dismiss = useCallback((code: string) => {
-    setHeld((invites) => invites.filter(({ roomCode }) => roomCode !== code));
-    void friendsApi()
-      .dismissRoomInvite(code)
-      .catch(() => undefined);
-  }, []);
+  const dismiss = useCallback(
+    (code: string) => {
+      answers.changed();
+      setHeld((invites) => invites.filter(({ roomCode }) => roomCode !== code));
+      void friendsApi()
+        .dismissRoomInvite(code)
+        .catch(() => undefined);
+    },
+    [answers],
+  );
 
   const expiry = nextInviteExpiry(held, now);
   useEffect(() => {
