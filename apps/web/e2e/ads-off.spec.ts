@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { blockGameHosts } from './block-game-hosts';
 import { fakeAdsenseScript } from './fake-adsense';
@@ -23,3 +24,15 @@ for (const path of ['/', '/game/master-chess']) {
 test('built without an AdSense client, /ads.txt is not found', async ({ request }) => {
   expect((await request.get('/ads.txt')).status()).toBe(404);
 });
+
+for (const width of [390, 1440]) {
+  test(`built without an AdSense client, at ${width} px the home page passes axe`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    await settle(page);
+    const { violations } = await new AxeBuilder({ page }).include('main').analyze();
+    expect(violations).toEqual([]);
+  });
+}
