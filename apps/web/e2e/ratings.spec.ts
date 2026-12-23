@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
 import { blockGameHosts } from './block-game-hosts';
-import { holdFirstAnswer } from './held-answer';
+import { holdFirstAnswer, holdFirstRequest } from './held-answer';
 import {
   openSignIn,
   signInByEmailLink,
@@ -224,4 +224,29 @@ test('the round Like and Dislike buttons and the Guest bar pass axe', async ({ p
     .include('[role="status"]:has(> p)')
     .analyze();
   expect(violations).toEqual([]);
+});
+
+test('on a slow network, a quick Like then Dislike keeps the Dislike after a reload', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/');
+  await signInFromHeader(page, request, uniqueEmail('quick-rater'));
+  const releaseLike = await holdFirstRequest(page, '**/v1/ratings/word-finder');
+
+  await page.goto('/game/word-finder');
+  await expect(ratingButton(page, 'Like')).toHaveAttribute('aria-pressed', 'false');
+  await ratingButton(page, 'Like').click();
+  const dislikeSaved = page.waitForResponse(
+    (response) => response.url().endsWith('/v1/ratings/word-finder') && response.ok(),
+  );
+  await ratingButton(page, 'Dislike').click();
+  await expect(ratingButton(page, 'Dislike')).toHaveAttribute('aria-pressed', 'true');
+  releaseLike();
+  await dislikeSaved;
+  await page.waitForLoadState('networkidle');
+
+  await page.reload();
+  await expect(ratingButton(page, 'Dislike')).toHaveAttribute('aria-pressed', 'true');
+  await expect(ratingButton(page, 'Like')).toHaveAttribute('aria-pressed', 'false');
 });

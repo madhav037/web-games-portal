@@ -14,8 +14,8 @@ export async function rollUpSiteStats(prisma: PrismaClient, now: Date): Promise<
         WHERE date = ${day}::date
       ),
       utc_day AS (
-        SELECT ${day}::date AT TIME ZONE 'UTC' AS starts,
-          (${day}::date + 1) AT TIME ZONE 'UTC' AS ends
+        SELECT ${day}::date::timestamp AT TIME ZONE 'UTC' AS starts,
+          (${day}::date + 1)::timestamp AT TIME ZONE 'UTC' AS ends
       ),
       account_totals AS (
         SELECT count(*) AS new_accounts

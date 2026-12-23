@@ -151,6 +151,26 @@ describe('the site-stats-rollup room, message and Voice numbers', () => {
     expect([today.plays, today.minutes, today.roomsCreated]).toEqual([5n, 6n, 1n]);
   });
 
+  it("keeps yesterday's counted messages and Voice when an Account deletion removes the messages and Redis loses its counters", async () => {
+    await makeRoom(at(day(1), '10:00:00'), [
+      { at: at(day(1), '10:01:00') },
+      { at: at(day(1), '10:02:00') },
+    ]);
+    await voice(day(1), 3, 180);
+    await voice(day(0), 1, 60);
+    await rollUpRoomStats(prisma, redis, now);
+
+    await prisma.chatMessage.deleteMany({});
+    await redis.flushall();
+    await voice(day(0), 1, 30);
+    await rollUpRoomStats(prisma, redis, now);
+
+    expect(await rows()).toEqual([
+      { date: day(1), roomsCreated: 1, messagesSent: 2, voiceJoins: 3, voiceMinutes: 3 },
+      { date: day(0), roomsCreated: 0, messagesSent: 0, voiceJoins: 1, voiceMinutes: 1 },
+    ]);
+  });
+
   it('keeps a day older than yesterday as counted after its rooms and messages are deleted and its counters expire', async () => {
     await makeRoom(at(day(1), '10:00:00'), [{ at: at(day(1), '10:01:00') }]);
     await voice(day(1), 3, 180);

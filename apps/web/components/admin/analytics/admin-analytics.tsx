@@ -17,7 +17,9 @@ import { useAdminRefusal } from '../admin-shell';
 import { AdminSkeleton, Retry } from '../admin-states';
 import { adminAnalyticsMarker } from './admin-analytics-marker';
 import { AnalyticsGames } from './analytics-games';
+import { BandHeading } from './band-heading';
 import { BarLegend } from './bar-legend';
+import { type Tone, toneEdge } from './chart-marks';
 import { DayBars } from './day-bars';
 import { DayMetricsCard } from './day-metrics-card';
 import { DayTable } from './day-table';
@@ -45,6 +47,13 @@ const roomMetrics: { metric: AnalyticsMetric; label: string }[] = [
 const swipeMetrics: { metric: AnalyticsMetric; label: string; within: AnalyticsMetric }[] = [
   { metric: 'swipePlays', label: 'Swipe feed Plays', within: 'plays' },
   { metric: 'swipeMinutes', label: 'Swipe feed minutes', within: 'minutes' },
+];
+
+const totalGroups: { tone: Tone; metrics: { metric: AnalyticsMetric; label: string }[] }[] = [
+  { tone: 'sun', metrics: playMetrics },
+  { tone: 'cobalt', metrics: accountMetrics },
+  { tone: 'safe', metrics: roomMetrics },
+  { tone: 'tomato', metrics: swipeMetrics },
 ];
 
 type Daily = AdminAnalyticsDay[] | 'loading' | 'failed';
@@ -100,16 +109,16 @@ export function AdminAnalytics({ range }: { range: AnalyticsRange }) {
         <div className="grid gap-4">
           <section aria-label="Totals for the range">
             <dl className="grid grid-cols-2 gap-2 md:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]">
-              {[...playMetrics, ...accountMetrics, ...roomMetrics].map(({ metric, label }) => (
-                <RangeTotal key={metric} days={daily} metric={metric} label={label} />
-              ))}
-              {swipeMetrics.map(({ metric, label }) => (
-                <RangeTotal key={metric} days={daily} metric={metric} label={label} />
-              ))}
+              {totalGroups.map(({ tone, metrics }) =>
+                metrics.map(({ metric, label }) => (
+                  <RangeTotal key={metric} days={daily} metric={metric} label={label} tone={tone} />
+                )),
+              )}
             </dl>
           </section>
           <DayMetricsCard
             id="plays-heading"
+            tone="sun"
             title="Plays and minutes played"
             caption="Plays and minutes played per day, newest first (UTC)"
             days={daily}
@@ -124,6 +133,7 @@ export function AdminAnalytics({ range }: { range: AnalyticsRange }) {
           />
           <DayMetricsCard
             id="accounts-heading"
+            tone="cobalt"
             title="New Accounts and Ratings"
             caption="New Accounts, Likes and Dislikes per day, newest first (UTC)"
             days={daily}
@@ -131,6 +141,7 @@ export function AdminAnalytics({ range }: { range: AnalyticsRange }) {
           />
           <DayMetricsCard
             id="rooms-heading"
+            tone="safe"
             title="Rooms, messages and Voice"
             caption="Rooms created, messages sent and Voice use per day, newest first (UTC)"
             days={daily}
@@ -138,12 +149,10 @@ export function AdminAnalytics({ range }: { range: AnalyticsRange }) {
           />
           <section aria-labelledby="swipe-heading">
             <Card>
-              <h2 id="swipe-heading" className="text-display-sm">
-                Swipe feed
-              </h2>
+              <BandHeading id="swipe-heading" tone="tomato" title="Swipe feed" />
               {daily.some(({ swipePlays }) => (swipePlays ?? 0) > 0) ? (
                 <>
-                  <BarLegend series="Swipe feed" within="All Plays on the site" />
+                  <BarLegend tone="tomato" series="Swipe feed" within="All Plays on the site" />
                   <div className="grid gap-4 md:grid-cols-2">
                     {swipeMetrics.map(({ metric, label, within }) => (
                       <DayBars
@@ -151,6 +160,7 @@ export function AdminAnalytics({ range }: { range: AnalyticsRange }) {
                         days={daily}
                         metric={metric}
                         label={`${label} beside the site total`}
+                        tone="tomato"
                         within={within}
                       />
                     ))}
@@ -184,15 +194,19 @@ function RangeTotal({
   days,
   metric,
   label,
+  tone,
 }: {
   days: AdminAnalyticsDay[];
   metric: AnalyticsMetric;
   label: string;
+  tone: Tone;
 }) {
   const { sum, measured, from } = rangeTotal(days, metric);
   const note = measured === days.length ? '' : from ? `from ${dayLabel(from)}` : 'not measured';
   return (
-    <div className="grid content-start gap-0.5 rounded-sm border-line border-ink bg-panel px-3 py-2.5">
+    <div
+      className={`grid content-start gap-0.5 rounded-sm border-line border-ink bg-panel px-3 py-2.5 ${toneEdge[tone]}`}
+    >
       <dt className="text-xs font-extrabold">{label}</dt>
       <dd className="font-display text-display-md font-bold">
         {measured ? formatCount(sum) : '–'}
