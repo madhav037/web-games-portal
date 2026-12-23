@@ -76,7 +76,11 @@ export function AdminGamesList() {
     };
     try {
       const { data, meta } = await adminApi().listAdminGames(query);
-      setListing({ games: [...current.games, ...data], nextCursor: meta.nextCursor });
+      setListing((held) =>
+        held === current
+          ? { games: [...current.games, ...data], nextCursor: meta.nextCursor }
+          : held,
+      );
     } catch (error) {
       if (!refused(error)) setMoreFailed(true);
     }

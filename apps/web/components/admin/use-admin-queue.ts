@@ -35,8 +35,13 @@ export function useAdminQueue<T>(
       if (!current.nextCursor) return;
       setFailure('');
       try {
-        const { data, meta } = await fetchPage(current.nextCursor);
-        setQueue({ items: [...current.items, ...data], nextCursor: meta.nextCursor });
+        const cursor = current.nextCursor;
+        const { data, meta } = await fetchPage(cursor);
+        setQueue((held) =>
+          typeof held === 'object' && held.nextCursor === cursor
+            ? { items: [...held.items, ...data], nextCursor: meta.nextCursor }
+            : held,
+        );
       } catch (error) {
         if (!refused(error)) setFailure('Couldn’t load more, try again.');
       }

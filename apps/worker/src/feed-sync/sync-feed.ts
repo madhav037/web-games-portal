@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import type { Game, GameStatus, HiddenReason, PrismaClient } from '@wgp/db';
+import { type Game, type GameStatus, type HiddenReason, Prisma, type PrismaClient } from '@wgp/db';
 import { type FeedAdapter, type FeedEntry, feedEntryId } from './feed-adapter.js';
 import { feedPriority } from './feeds.js';
 import { filterReasons } from './filters.js';
@@ -8,6 +8,8 @@ import { replaceCategoryLinks, replaceTagLinks } from './game-links.js';
 const safetyStopPercent = 80;
 
 const longestFeedGameId = 200;
+
+const longestEntryJson = 100_000;
 
 const longestSlug = 100;
 
@@ -98,25 +100,13 @@ async function syncDownload<Entry extends FeedEntry>(
   const synced: [string, Entry][] = [];
   const takenTitles = await titlesActiveInEarlierFeeds(prisma, feedName);
   const filterReasonOf = (entry: Entry) =>
-    adapter.filterReason(entry) ?? (takenTitles.has(slugify(entry.title)) ? 'duplicate' : null);
+    adapter.filterReason(entry) ??
+    (takenTitles.has(duplicateKey(entry.title)) ? 'duplicate' : null);
 
   for (const [index, entry] of (firstRun ? adapter.firstRunOrder(entries) : entries).entries()) {
     const existing = games.get(entry.id);
     if (existing) {
-      const fields = adapter.feedOwnedFields(entry, existing.slug);
-      const data = {
-        ...fields,
-        sameScreenTwoPlayer: existing.sameScreenTwoPlayerOverride ?? fields.sameScreenTwoPlayer,
-        ...syncedStatus(existing, filterReasonOf(entry)),
-      };
-      const changed = Object.fromEntries(
-        Object.entries(data).filter(([key, value]) => existing[key as keyof Game] !== value),
-      );
-      if (Object.keys(changed).length > 0) {
-        await prisma.game.update({
-          where: { id: existing.id },
-          data: { ...changed, ...staleThumbnailKeys(existing, data) },
-        });
+      if (await updateExisting(prisma, existing, entry, adapter, filterReasonOf(entry))) {
         updatedIds.add(existing.id);
       }
       synced.push([existing.id, entry]);
@@ -204,6 +194,47 @@ export async function forgetPurgedGameSlugs(prisma: PrismaClient, feedName: stri
   await prisma.feed.update({ where: { name: feedName }, data: { unpurgedGameSlugs: [] } });
 }
 
+async function updateExisting<Entry extends FeedEntry>(
+  prisma: PrismaClient,
+  read: Game,
+  entry: Entry,
+  adapter: FeedAdapter<Entry>,
+  filterReason: HiddenReason | null,
+): Promise<boolean> {
+  let existing: Game | null = read;
+  while (existing) {
+    const fields = adapter.feedOwnedFields(entry, existing.slug);
+    const data = {
+      ...fields,
+      sameScreenTwoPlayer: existing.sameScreenTwoPlayerOverride ?? fields.sameScreenTwoPlayer,
+      ...syncedStatus(existing, filterReason),
+    };
+    const current = existing;
+    const changed = Object.fromEntries(
+      Object.entries(data).filter(([key, value]) => current[key as keyof Game] !== value),
+    );
+    if (Object.keys(changed).length === 0) return false;
+    try {
+      await prisma.game.update({
+        where: {
+          id: existing.id,
+          status: existing.status,
+          hiddenReason: existing.hiddenReason,
+          sameScreenTwoPlayerOverride: existing.sameScreenTwoPlayerOverride,
+        },
+        data: { ...changed, ...staleThumbnailKeys(existing, data) },
+      });
+      return true;
+    } catch (error) {
+      if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025')) {
+        throw error;
+      }
+    }
+    existing = await prisma.game.findUnique({ where: { id: existing.id } });
+  }
+  return false;
+}
+
 async function recordFailedRun(
   prisma: PrismaClient,
   run: RunFields,
@@ -222,8 +253,11 @@ async function recordFailedRun(
 }
 
 function storable(raw: unknown): boolean {
+  const json = JSON.stringify(raw);
   return (
-    !JSON.stringify(raw).includes('\\u0000') && (feedEntryId(raw)?.length ?? 0) <= longestFeedGameId
+    json.length <= longestEntryJson &&
+    !json.includes('\\u0000') &&
+    (feedEntryId(raw)?.length ?? 0) <= longestFeedGameId
   );
 }
 
@@ -268,7 +302,7 @@ async function titlesActiveInEarlierFeeds(
     where: { status: 'active', feed: { name: { in: earlierFeeds } } },
     select: { title: true },
   });
-  return new Set(games.map((game) => slugify(game.title)));
+  return new Set(games.map((game) => duplicateKey(game.title)));
 }
 
 async function freeSlug(prisma: PrismaClient, base: string): Promise<string> {
@@ -284,13 +318,21 @@ async function freeSlug(prisma: PrismaClient, base: string): Promise<string> {
   return slug;
 }
 
-function slugify(title: string): string {
-  const slug = title
+function foldedTitle(title: string, separators: RegExp): string {
+  return title
     .normalize('NFKD')
     .replace(/\p{M}/gu, '')
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
+    .replace(separators, '-')
     .replace(/^-|-$/g, '');
+}
+
+function duplicateKey(title: string): string {
+  return foldedTitle(title, /[^\p{L}\p{N}]+/gu) || title.trim().toLowerCase();
+}
+
+function slugify(title: string): string {
+  const slug = foldedTitle(title, /[^a-z0-9]+/g);
   const cut = slug.length > longestSlug ? slug.slice(0, longestSlug + 1) : slug;
   return (cut.length > longestSlug ? cut.slice(0, cut.lastIndexOf('-')) : cut) || 'game';
 }

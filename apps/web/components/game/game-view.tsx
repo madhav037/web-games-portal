@@ -73,7 +73,7 @@ export function GameView({
             />
           </GameTopBar>
           <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(280px,340px)] lg:grid-rows-[auto_auto_1fr] lg:gap-x-7">
-            <div className="lg:col-start-1">
+            <div className="max-md:overflow-x-clip lg:col-start-1">
               <GameStage
                 key={game.slug}
                 game={game}

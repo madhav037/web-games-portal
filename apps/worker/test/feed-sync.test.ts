@@ -623,6 +623,57 @@ describe('feed-sync job', () => {
     });
   });
 
+  it("keeps an admin's hide over a new filter reason, a health check's broken and an admin's Same-screen mark made while the run is writing", async () => {
+    catalog = ['a', 'b', 'c'].map((id) => playgamaEntry(id));
+    await syncFeed('Playgama');
+    catalog = [
+      playgamaEntry('a', { title: 'Skibidi Arena', description: 'New text a' }),
+      playgamaEntry('b', { description: 'New text b' }),
+      playgamaEntry('c', { description: 'New text c' }),
+    ];
+    let changedMidRun = false;
+    const racing = prisma.$extends({
+      query: {
+        game: {
+          async findMany({ args, query }) {
+            const games = await query(args);
+            if (!changedMidRun && args.where?.feedId !== undefined) {
+              changedMidRun = true;
+              const set = (feedGameId: string, data: Prisma.GameUpdateManyMutationInput) =>
+                prisma.game.updateMany({ where: { feedGameId }, data });
+              await set('a', { status: 'hidden', hiddenReason: 'manual', featured: false });
+              await set('b', { status: 'broken' });
+              await set('c', { sameScreenTwoPlayer: true, sameScreenTwoPlayerOverride: true });
+            }
+            return games;
+          },
+        },
+      },
+    });
+
+    await syncFeedRun(
+      racing as unknown as PrismaClient,
+      'Playgama',
+      playgamaAdapter(async () => catalog),
+    );
+
+    expect(changedMidRun).toBe(true);
+    const games = await prisma.game.findMany({ orderBy: { feedGameId: 'asc' } });
+    expect(
+      games.map(({ feedGameId, status, hiddenReason, sameScreenTwoPlayer, description }) => [
+        feedGameId,
+        status,
+        hiddenReason,
+        sameScreenTwoPlayer,
+        description,
+      ]),
+    ).toEqual([
+      ['a', 'hidden', 'manual', false, 'New text a'],
+      ['b', 'broken', null, false, 'New text b'],
+      ['c', 'active', null, true, 'New text c'],
+    ]);
+  });
+
   it('hides brand, not Family-safe and off-host Games with their reason and keeps the rest active', async () => {
     catalog = [
       playgamaEntry('a', { title: 'Sprunki Adventure 3' }),
@@ -1007,6 +1058,33 @@ describe('feed-sync job', () => {
     expect(slug.length).toBeLessThanOrEqual(100);
     expect(slug.length).toBeGreaterThan(90);
     expect(words.replaceAll(' ', '-').startsWith(`${slug}-`)).toBe(true);
+  });
+
+  it('drops a Tag too long to store and syncs the Game with its other Tags', async () => {
+    const longTag = Array.from({ length: 1500 }, (_, index) => index.toString(36)).join('-');
+    catalog = [
+      playgamaEntry('1', { tags: [longTag, 'puzzle-games'] }),
+      playgamaEntry('2', { tags: ['puzzle-games'] }),
+    ];
+
+    await syncFeed('Playgama');
+
+    expect(await prisma.feedSyncRun.findMany()).toEqual([
+      expect.objectContaining({ status: 'ok', entries: 2, added: 2 }),
+    ]);
+    expect((await prisma.tag.findMany()).map(({ slug }) => slug)).toEqual(['puzzle']);
+  });
+
+  it('skips an entry whose text is too big to search and syncs the rest', async () => {
+    const hugeDescription = Array.from({ length: 200_000 }, (_, index) => `w${index}`).join(' ');
+    catalog = [playgamaEntry('1', { description: hugeDescription }), playgamaEntry('2')];
+
+    await syncFeed('Playgama');
+
+    expect((await prisma.game.findMany()).map(({ feedGameId }) => feedGameId)).toEqual(['2']);
+    expect(await prisma.feedSyncRun.findMany()).toEqual([
+      expect.objectContaining({ status: 'ok', entries: 1, added: 1, failed: 1 }),
+    ]);
   });
 
   it('hides a removed Game when the Feed lists more Games than one query can name', async () => {
@@ -2231,6 +2309,51 @@ describe('feed-sync job', () => {
 
       expect(await gamepixBackgammon()).toMatchObject({ status: 'active', hiddenReason: null });
     });
+
+    it.each([
+      ['Шахматы!', 'Шахматы'],
+      ['  ШАХМАТЫ. ', 'Шахматы'],
+      ['麻将 3D!', '麻将 3D'],
+    ])(
+      'counts the GamePix title %j as the same Game as the Playgama title %j',
+      async (gamepixTitle, playgamaTitle) => {
+        catalog = playgamaSample.map((entry) =>
+          entry.id === '98051' ? { ...entry, title: playgamaTitle } : entry,
+        );
+        gamepixItems = gamepixSample.map((item) =>
+          item.namespace === 'backgammon-classic' ? { ...item, title: gamepixTitle } : item,
+        );
+        await syncFeed('Playgama');
+        await syncFeed('GamePix');
+
+        expect(await gamepixBackgammon()).toMatchObject({
+          status: 'hidden',
+          hiddenReason: 'duplicate',
+        });
+      },
+    );
+
+    const sharedStart = Array.from({ length: 30 }, (_, index) => `word${index}`).join(' ');
+    it.each([
+      ['Тетрис', 'Судоку'],
+      ['Тетрис 2', 'Судоку 2'],
+      ['俄罗斯方块 3D', '麻将 3D'],
+      [`${sharedStart} Red`, `${sharedStart} Blue`],
+    ])(
+      'keeps a GamePix Game active when its title %j only shares a slug with the Playgama title %j',
+      async (gamepixTitle, playgamaTitle) => {
+        catalog = playgamaSample.map((entry) =>
+          entry.id === '98051' ? { ...entry, title: playgamaTitle } : entry,
+        );
+        gamepixItems = gamepixSample.map((item) =>
+          item.namespace === 'backgammon-classic' ? { ...item, title: gamepixTitle } : item,
+        );
+        await syncFeed('Playgama');
+        await syncFeed('GamePix');
+
+        expect(await gamepixBackgammon()).toMatchObject({ status: 'active', hiddenReason: null });
+      },
+    );
 
     it('gives an earlier reason before duplicate', async () => {
       gamepixItems = gamepixSample.map((item) =>

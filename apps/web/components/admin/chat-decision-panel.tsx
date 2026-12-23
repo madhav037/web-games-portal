@@ -1,10 +1,12 @@
 'use client';
 
 import type { AdminAccountChatReports } from '@wgp/api-contract/admin';
+import { ApiError } from '@wgp/api-contract/api-error';
 import { useState } from 'react';
 import { adminApi, ordinal, strikeOutcome } from '../../lib/admin';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
+import { useAdminRefusal } from './admin-shell';
 import { ErrorLine } from './admin-states';
 import { ChatAccessPill } from './status-pill';
 
@@ -14,23 +16,32 @@ export interface Decision {
   busy: boolean;
   done: string | null;
   failure: string | null;
-  decide: (done: string, call: () => Promise<void>) => Promise<void>;
+  decide: (done: string, call: () => Promise<void>, gone?: string) => Promise<void>;
 }
 
 export function useDecision(reload: () => Promise<void>): Decision {
+  const refused = useAdminRefusal();
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
-  const decide = async (message: string, call: () => Promise<void>) => {
+  const decide = async (message: string, call: () => Promise<void>, gone?: string) => {
     setBusy(true);
     setDone(null);
     setFailure(null);
     try {
       await call();
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'NOT_FOUND') {
+        setFailure(gone ?? 'That Account is no longer there, so nothing changed.');
+      } else if (!refused(error)) setFailure('That didn’t go through. Try again.');
+      setBusy(false);
+      return;
+    }
+    setDone(message);
+    try {
       await reload();
-      setDone(message);
-    } catch {
-      setFailure('That didn’t go through. Try again.');
+    } catch (error) {
+      if (!refused(error)) setFailure('Couldn’t refresh this page. Reload it to see the latest.');
     } finally {
       setBusy(false);
     }
