@@ -25,49 +25,69 @@ export async function openRealtimeSocket<Event>(
   handlers: RealtimeHandlers<Event>,
   listeners: Record<string, (payload: unknown) => void> = {},
 ): Promise<RealtimeSocket> {
-  const [{ io }, first] = await Promise.all([import('socket.io-client'), getTicket()]);
-  let unused: string | undefined = first.ticket;
-  const address = new URL(first.url);
-  const socket = io(address.origin, {
-    path: `${address.pathname.replace(/\/$/, '')}/socket.io/`,
-    transports: ['websocket'],
-    reconnectionDelayMax: retryMs,
-    auth: (send) => {
-      const ticket = unused;
-      unused = undefined;
-      (ticket ? Promise.resolve(ticket) : getTicket().then((next) => next.ticket))
-        .then((value) => send({ ticket: value }))
-        .catch(() => send({}));
-    },
-  });
+  const firstTicket = getTicket();
+  firstTicket.catch(() => undefined);
+  const { io } = await import('socket.io-client');
+  let socket: ReturnType<typeof io> | undefined;
   let retry: ReturnType<typeof setTimeout> | undefined;
+  let closed = false;
   let down = false;
   const lost = () => {
     if (down) return;
     down = true;
     handlers.onDisconnect();
   };
-  socket.on('connect', () => {
-    down = false;
-    handlers.onConnect();
-  });
-  socket.on('disconnect', lost);
-  socket.io.on('close', lost);
-  socket.on('connect_error', () => {
-    lost();
-    if (!socket.active) retry = setTimeout(() => socket.connect(), retryMs);
-  });
-  socket.on(eventName, handlers.onEvent);
-  if (handlers.onUserEvent && eventName !== 'user-event')
-    socket.on('user-event', handlers.onUserEvent);
-  for (const [name, listener] of Object.entries(listeners)) socket.on(name, listener);
+  const open = (first: Ticket) => {
+    let unused: string | undefined = first.ticket;
+    const address = new URL(first.url);
+    const opened = io(address.origin, {
+      path: `${address.pathname.replace(/\/$/, '')}/socket.io/`,
+      transports: ['websocket'],
+      reconnectionDelayMax: retryMs,
+      auth: (send) => {
+        const ticket = unused;
+        unused = undefined;
+        (ticket ? Promise.resolve(ticket) : getTicket().then((next) => next.ticket))
+          .then((value) => send({ ticket: value }))
+          .catch(() => send({}));
+      },
+    });
+    opened.on('connect', () => {
+      down = false;
+      handlers.onConnect();
+    });
+    opened.on('disconnect', lost);
+    opened.io.on('close', lost);
+    opened.on('connect_error', () => {
+      lost();
+      if (!opened.active) retry = setTimeout(() => opened.connect(), retryMs);
+    });
+    opened.on(eventName, handlers.onEvent);
+    if (handlers.onUserEvent && eventName !== 'user-event')
+      opened.on('user-event', handlers.onUserEvent);
+    for (const [name, listener] of Object.entries(listeners)) opened.on(name, listener);
+    return opened;
+  };
+  const start = (ticket = getTicket()) => {
+    ticket.then(
+      (first) => {
+        if (!closed) socket = open(first);
+      },
+      () => {
+        lost();
+        if (!closed) retry = setTimeout(start, retryMs);
+      },
+    );
+  };
+  start(firstTicket);
   return {
     close: () => {
+      closed = true;
       clearTimeout(retry);
-      socket.disconnect();
+      socket?.disconnect();
     },
     emit: (name, payload) => {
-      socket.emit(name, payload);
+      socket?.emit(name, payload);
     },
   };
 }

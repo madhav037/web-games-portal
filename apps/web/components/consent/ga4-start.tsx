@@ -4,7 +4,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { isAdminPath } from '../../lib/admin-path';
 import { whenLoadedAndIdle } from '../../lib/after-load';
-import { consentChangeEvent, readConsent } from '../../lib/consent';
+import { consentChangeEvent, consentKey, readConsent } from '../../lib/consent';
 import { deviceStorage } from '../../lib/device-list';
 import { ga4MeasurementId, stopGa4 } from '../../lib/ga4';
 
@@ -36,11 +36,16 @@ export function Ga4Start() {
         stopGa4(id);
       }
     };
+    const followOtherTab = (event: StorageEvent) => {
+      if (event.key === consentKey || event.key === null) followConsent();
+    };
     followConsent();
     window.addEventListener(consentChangeEvent, followConsent);
+    window.addEventListener('storage', followOtherTab);
     return () => {
       leftForAdmin = true;
       window.removeEventListener(consentChangeEvent, followConsent);
+      window.removeEventListener('storage', followOtherTab);
     };
   }, [admin]);
 

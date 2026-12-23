@@ -162,8 +162,8 @@
             <b>Voice adds to two day counters.</b> When <code>VoiceSeats</code> seats a Member who
             was not seated, it adds 1 to <code>stats:voice-joins:&lt;date&gt;</code>; on each renew
             (every 20 s) and on release it adds the seconds held since the last renew, capped at 45,
-            to <code>stats:voice-seconds:&lt;date&gt;</code>. Same Lua script or
-            <code>MULTI</code>, no extra round trip; no Account or room ID; keys expire after 3 days
+            to <code>stats:voice-seconds:&lt;date&gt;</code>. Inside the take, renew or release Lua
+            script, so it is counted once and costs no extra round trip; no Account or room ID; keys expire after 3 days
             (ADR 0036 §5).
           </li>
           <li>

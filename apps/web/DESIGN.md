@@ -268,6 +268,8 @@ Mood chips take the colour of the Category they mostly map to. The mapping itsel
 
 **The Colour Comes From Meaning Rule.** Every saturated fill means something: a brand role (tomato for today, cobalt for new, sun for the one action) or a Category. Never pick a colour from a list by position, and never add a stock colour that belongs to no game or Category.
 
+**The Analytics Groups Rule.** The admin Analytics page colours each group of numbers, never each chart: Plays and minutes (and Top Games) in sun, new Accounts and Ratings in cobalt, rooms, messages and Voice in safe, and the Swipe feed plus everything waiting for an Admin (Reports waiting, Games with Plays but few minutes) in tomato. Each card heading is a band in its group colour (`on-brand` text, white on cobalt), each total has a 10 px edge in it, and each bar is filled with it inside a 2 px ink outline so it reads at 3:1 on the panel in both themes. Today stays the ink hatch, not measured stays the grey dashed stripes and zero stays the thin `soft` line, so neither is ever mistaken for a coloured day. The tones live in `components/admin/analytics/chart-marks.ts` (#260).
+
 ## Typography
 
 **Display Font:** Fredoka 600 / 700 (fallback `system-ui, sans-serif`) [8.2]

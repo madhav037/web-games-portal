@@ -4,13 +4,15 @@ export function SearchField({
   defaultValue,
   autoFocus = false,
   className = '',
+  label,
 }: {
   defaultValue?: string;
   autoFocus?: boolean;
   className?: string;
+  label?: string;
 }) {
   return (
-    <form action="/search" role="search" className={className}>
+    <form action="/search" role="search" aria-label={label} className={className}>
       <label className="flex h-12.5 items-center gap-2 rounded-full border-line border-ink bg-panel px-4.5 text-soft has-focus-visible:focus-ring">
         <Icon name="search" size={20} />
         <input

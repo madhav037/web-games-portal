@@ -156,14 +156,15 @@ export class RoomsService implements OnModuleDestroy {
     await this.chatAccess.ensureChatAllowed(userId);
     await this.rateLimiter.hit(joinLimit, userId);
     const joined = await this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM rooms WHERE id = ${room.id}::uuid FOR UPDATE`;
+      const [locked] = await tx.$queryRaw<{ closed: boolean }[]>`
+        SELECT closed_at IS NOT NULL AS closed FROM rooms WHERE id = ${room.id}::uuid FOR UPDATE`;
       const own = await tx.roomMember.findUnique({
         where: { roomId_userId: { roomId: room.id, userId } },
         select: { leftAt: true, removedAt: true },
       });
       if (own?.removedAt) throw new AppError('REMOVED_FROM_ROOM', 'Removed from this room');
       if (own && own.leftAt === null) return false;
-      if (room.closedAt) throw roomClosed();
+      if (locked?.closed) throw roomClosed();
       if (!(await this.users.chatName(userId))) {
         throw new AppError('CHAT_NAME_REQUIRED', 'Pick a chat name first');
       }
@@ -367,8 +368,14 @@ export class RoomsService implements OnModuleDestroy {
 
   async ticket(userId: string, typedCode: string): Promise<RealtimeTicketDto> {
     await this.chatAccess.ensureChatAllowed(userId);
-    const room = await this.openMemberRoom(userId, typedCode);
-    const ticket = await this.realtime.issueTicket({ roomId: room.id, userId });
+    const { id: roomId } = await this.find(typedCode);
+    const ticket = await this.realtime.issueTicket({ roomId, userId });
+    try {
+      await this.openMemberRoom(userId, typedCode);
+    } catch (error) {
+      await this.realtime.voidTickets(userId, roomId);
+      throw error;
+    }
     return { ticket, url: this.env.REALTIME_PUBLIC_URL };
   }
 

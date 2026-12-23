@@ -114,7 +114,14 @@ export function RoomChat({
       },
       () => setHistoryLoaded(true),
     );
-    openRoomSocket(api, code, {
+    const ticketApi = {
+      getRealtimeTicket: (room: string) =>
+        api.getRealtimeTicket(room).catch((error: unknown) => {
+          handlers.current.onMembersChanged();
+          throw error;
+        }),
+    };
+    openRoomSocket(ticketApi, code, {
       onConnect: () => {
         if (connectedOnce) link.deliver({ connection: 'back' });
         connectedOnce = true;

@@ -77,3 +77,34 @@ test('signing out everywhere ends the sign-in on the other device too', async ({
     await other.close();
   }
 });
+
+test('an account page left open after signing out everywhere says so instead of a network error', async ({
+  page,
+  browser,
+  request,
+}, testInfo) => {
+  const email = uniqueEmail('stale');
+  await page.goto('/');
+  await signInFromHeader(page, request, email);
+  await page.goto('/account');
+  await expect(page.getByRole('region', { name: 'Your Library' })).toBeVisible();
+
+  const other = await browser.newContext();
+  try {
+    const laptop = await other.newPage();
+    await blockGameHosts({ page: laptop });
+    await useFreshClientIp(laptop, testInfo, '100.64.75');
+    await laptop.goto('/');
+    await signInFromHeader(laptop, request, email);
+    await laptop.goto('/account');
+    await laptop.getByRole('button', { name: 'Log out everywhere' }).click();
+    await expect(laptop).toHaveURL('/');
+  } finally {
+    await other.close();
+  }
+
+  await page.getByRole('button', { name: 'Log out everywhere' }).click();
+  await expect(page.getByText("You're not logged in on this device.")).toBeVisible();
+  await expect(header(page).getByRole('button', { name: 'Log in' })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
+});
