@@ -112,13 +112,13 @@ async function syncDownload<Entry extends FeedEntry>(
         sameScreenTwoPlayer: existing.sameScreenTwoPlayerOverride ?? fields.sameScreenTwoPlayer,
         ...syncedStatus(existing, filterReasonOf(entry)),
       };
-      const changed = (Object.keys(data) as (keyof typeof data)[]).some(
-        (key) => existing[key] !== data[key],
+      const changed = Object.fromEntries(
+        Object.entries(data).filter(([key, value]) => existing[key as keyof Game] !== value),
       );
-      if (changed) {
+      if (Object.keys(changed).length > 0) {
         await prisma.game.update({
           where: { id: existing.id },
-          data: { ...data, ...staleThumbnailKeys(existing, data) },
+          data: { ...changed, ...staleThumbnailKeys(existing, data) },
         });
         updatedIds.add(existing.id);
       }
@@ -178,6 +178,16 @@ async function syncDownload<Entry extends FeedEntry>(
   });
   const uncategorised = await prisma.game.count({ where: { feedId, categories: { none: {} } } });
 
+  const changedIds = new Set([...addedIds, ...updatedIds]);
+  const changedGames = [...games.values()].filter((game) => changedIds.has(game.id));
+  const { unpurgedGameSlugs } = await prisma.feed.findUniqueOrThrow({ where: { id: feedId } });
+  const gameSlugs = [
+    ...new Set([...unpurgedGameSlugs, ...[...changedGames, ...removed].map((game) => game.slug)]),
+  ].sort();
+  if (gameSlugs.length > 0) {
+    await prisma.feed.update({ where: { id: feedId }, data: { unpurgedGameSlugs: gameSlugs } });
+  }
+
   await prisma.feedSyncRun.create({
     data: {
       ...run,
@@ -190,10 +200,11 @@ async function syncDownload<Entry extends FeedEntry>(
     },
   });
   options.onRunRecorded?.('ok');
+  return gameSlugs;
+}
 
-  const changedIds = new Set([...addedIds, ...updatedIds]);
-  const changedGames = [...games.values()].filter((game) => changedIds.has(game.id));
-  return [...changedGames, ...removed].map((game) => game.slug).sort();
+export async function forgetPurgedGameSlugs(prisma: PrismaClient, feedName: string): Promise<void> {
+  await prisma.feed.update({ where: { name: feedName }, data: { unpurgedGameSlugs: [] } });
 }
 
 async function recordFailedRun(

@@ -86,13 +86,14 @@ enum ReportStatus {
 }
 
 model Feed {
-  id              String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  name            String           @unique
-  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt       DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
-  games           Game[]
-  syncRuns        FeedSyncRun[]
-  healthCheckRuns HealthCheckRun[]
+  id                String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name              String           @unique
+  unpurgedGameSlugs String[]         @default([]) @map("unpurged_game_slugs")
+  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  games             Game[]
+  syncRuns          FeedSyncRun[]
+  healthCheckRuns   HealthCheckRun[]
 
   @@map("feeds")
 }
