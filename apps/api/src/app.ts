@@ -4,6 +4,7 @@ import { NestFactory } from '@nestjs/core';
 import { JsonLogger, Registry, startSentry } from '@wgp/observability';
 import { AppModule } from './app.module.js';
 import type { Clock } from './common/clock.js';
+import { DrainingExpressAdapter } from './common/draining-express-adapter.js';
 import type { Env } from './common/env.js';
 import { sendNotFound } from './common/error.filter.js';
 import { sameOriginWrites } from './common/same-origin-writes.js';
@@ -21,10 +22,14 @@ export async function createApp(
   imports: DynamicModule['imports'] = [],
   { preview = false, clock }: { preview?: boolean; clock?: Clock } = {},
 ): Promise<INestApplication> {
-  const app = await NestFactory.create(AppModule.forEnv(env, imports, clock), {
-    logger: preview ? false : new JsonLogger(),
-    preview,
-  });
+  const app = await NestFactory.create(
+    AppModule.forEnv(env, imports, clock),
+    new DrainingExpressAdapter(),
+    {
+      logger: preview ? false : new JsonLogger(),
+      preview,
+    },
+  );
   app.use(requestIdMiddleware);
   app.use(sameOriginWrites(new URL(env.WEB_ORIGIN).origin));
   app.use(requestLogMiddleware);

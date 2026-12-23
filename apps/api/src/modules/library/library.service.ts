@@ -61,7 +61,7 @@ export class LibraryService implements OnModuleDestroy {
     guestRatings: OwnRatingDto[] = [],
   ): Promise<LibraryDto> {
     await this.rateLimiter.hit(libraryWrites, userId);
-    const gameIds = await this.catalog.activeGameIds(recentlyPlayed);
+    const gameIds = await this.catalog.activeGameIds([...new Set(recentlyPlayed)]);
     const playedAt = gameIds.map((_, order) => new Date(startedAt.getTime() - order));
     await this.prisma.$executeRaw`
       insert into play_history (user_id, game_id, last_played_at, play_count)

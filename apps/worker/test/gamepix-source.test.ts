@@ -127,4 +127,16 @@ describe('GamePix catalog source', () => {
     );
     expect(requests).toHaveLength(1);
   });
+
+  it('fails instead of looping when next_url points back to a page it already fetched', async () => {
+    const url = await fakeGamepix((requested, response, origin) => {
+      const page = Number(requested.searchParams.get('page'));
+      sendPage(response, feedPage(origin, items([page]), page === 1 ? 2 : 1));
+    });
+
+    await expect(gamepixCatalogSource(url, 'test-sid')()).rejects.toThrow(
+      'GamePix feed sent a next_url it already sent on page 2',
+    );
+    expect(requests).toHaveLength(2);
+  }, 10_000);
 });
