@@ -11,6 +11,7 @@ import {
   Query,
   Req,
   Res,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -48,7 +49,7 @@ import {
   AnalyticsRangeQuery,
 } from './admin-analytics.dto.js';
 import { AdminAnalyticsService } from './admin-analytics.service.js';
-import { AdminAccess } from './admin-access.service.js';
+import { AdminAccess, AdminGuard } from './admin-access.service.js';
 import { AdminGamesService } from './admin-games.service.js';
 import {
   type AdminAccountChatReportsDto,
@@ -85,6 +86,7 @@ const tooManyCodes = {
 };
 
 @Controller('admin')
+@UseGuards(AdminGuard)
 @ApiDefaultResponse({ description: 'Error', type: ErrorResponse })
 @ApiUnauthorizedResponse({ description: 'NOT_SIGNED_IN', type: ErrorResponse })
 @ApiNotFoundResponse({

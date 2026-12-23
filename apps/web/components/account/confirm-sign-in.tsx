@@ -2,7 +2,7 @@
 
 import { ApiError } from '@wgp/api-contract/api-error';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { readAgeAnswer } from '../../lib/account';
 import { browserApi } from '../../lib/browser-api';
 import { deviceStorage } from '../../lib/device-list';
@@ -31,6 +31,7 @@ export function ConfirmSignIn({ art }: { art: FanGame[] }) {
   const [step, setStep] = useState<Step>('ready');
   const [signingIn, setSigningIn] = useState(false);
   const [failure, setFailure] = useState<string>();
+  const linkAccepted = useRef(false);
 
   useEffect(() => {
     if (!linkToken()) setStep('expired');
@@ -41,7 +42,10 @@ export function ConfirmSignIn({ art }: { art: FanGame[] }) {
     setFailure(undefined);
     try {
       const api = await browserApi();
-      await api.confirmEmailLink({ token: linkToken(), ageConfirmed: ageConfirmed || undefined });
+      if (!linkAccepted.current) {
+        await api.confirmEmailLink({ token: linkToken(), ageConfirmed: ageConfirmed || undefined });
+        linkAccepted.current = true;
+      }
       await finishSignIn(api);
       router.replace(await pathAfterSignIn());
     } catch (error) {

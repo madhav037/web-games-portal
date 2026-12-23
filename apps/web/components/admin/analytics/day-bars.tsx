@@ -7,7 +7,14 @@ import {
   notMeasuredRuns,
   rangeTotal,
 } from '../../../lib/admin-analytics';
-import { notMeasuredStripes, outlinedBar, soFarTag, todayHatch } from './chart-marks';
+import {
+  notMeasuredStripes,
+  outlinedBar,
+  soFarTag,
+  type Tone,
+  todayHatch,
+  toneBar,
+} from './chart-marks';
 
 const denseFrom = 31;
 const labelledShare = 0.22;
@@ -22,11 +29,13 @@ export function DayBars({
   days,
   metric,
   label,
+  tone,
   within,
 }: {
   days: AdminAnalyticsDay[];
   metric: AnalyticsMetric;
   label: string;
+  tone: Tone;
   within?: AnalyticsMetric;
 }) {
   const count = days.length;
@@ -68,7 +77,7 @@ export function DayBars({
                   style={{ height: `${(height(day) / busiest) * 100}%` }}
                 >
                   <i
-                    className={`block w-full ${index === count - 1 ? todayHatch : 'bg-ink'}`}
+                    className={`block w-full ${index === count - 1 ? todayHatch : toneBar[tone]}`}
                     style={{ height: `${(value / height(day)) * 100}%` }}
                   />
                 </div>
@@ -77,7 +86,7 @@ export function DayBars({
               <div
                 key={day.date}
                 data-today={index === count - 1 || undefined}
-                className={`min-w-0 flex-1 ${index === count - 1 ? todayHatch : 'bg-ink'}`}
+                className={`min-w-0 flex-1 ${index === count - 1 ? todayHatch : toneBar[tone]}`}
                 style={{ height: `${(value / busiest) * 100}%` }}
               />
             );
