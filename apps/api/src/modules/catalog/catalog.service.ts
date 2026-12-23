@@ -76,6 +76,8 @@ const swipeFeedFilters = {
 
 export type GameChange = { gameId: string; changed: boolean };
 
+const likeLiteral = (text: string) => text.replace(/[\\%_]/g, '\\$&');
+
 export const categoriesBySize = {
   select: { category: { select: { slug: true, name: true, _count: { select: { games: true } } } } },
 } as const;
@@ -510,8 +512,8 @@ export class CatalogService implements OnModuleDestroy {
         ...(swipeFeed && swipeFeedFilters[swipeFeed]),
         ...(q && {
           OR: [
-            { title: { contains: q, mode: 'insensitive' } },
-            { slug: { contains: q, mode: 'insensitive' } },
+            { title: { contains: likeLiteral(q), mode: 'insensitive' } },
+            { slug: { contains: likeLiteral(q), mode: 'insensitive' } },
           ],
         }),
         ...(after && {
