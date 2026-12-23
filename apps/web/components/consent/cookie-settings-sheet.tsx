@@ -1,21 +1,42 @@
 'use client';
 
 import { useState } from 'react';
-import { type AnalyticsChoice, type Consent, readConsent } from '../../lib/consent';
+import {
+  type AnalyticsChoice,
+  type Consent,
+  type Purpose,
+  purposesAsked,
+  readConsent,
+  stopAsking,
+  writeConsent,
+} from '../../lib/consent';
 import { deviceStorage } from '../../lib/device-list';
 import { privacyPath } from '../../lib/legal';
 import { TextLink } from '../legal/text-link';
 import { Button } from '../ui/button';
 import { Icon } from '../ui/icon';
 import { Sheet } from '../ui/sheet';
-import { chooseAnalytics } from './consent-choice-button';
+import { answerLabels, chooseAnalytics, ConsentGrid, purposeNames } from './consent-choice-button';
 
 const chosenDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'long' });
+
+const privacySignalReason =
+  'Your browser sends Global Privacy Control, so we treat that as “No thanks”.';
 
 const choices: { analytics: AnalyticsChoice; label: string }[] = [
   { analytics: 'granted', label: 'Allow analytics' },
   { analytics: 'denied', label: 'No thanks' },
 ];
+
+function RightNowLine({ state, reason }: { state: string; reason: string }) {
+  return (
+    <p aria-live="polite" className="mt-2.5 rounded-md bg-skeleton px-3.5 py-2.5 text-sm font-bold">
+      Right now: <b className="font-display text-base">{state}</b>
+      <br />
+      {reason}
+    </p>
+  );
+}
 
 function RightNow({ consent: { analytics, chosenAt } }: { consent: Consent }) {
   const label = choices.find((choice) => choice.analytics === analytics)?.label;
@@ -23,21 +44,37 @@ function RightNow({ consent: { analytics, chosenAt } }: { consent: Consent }) {
     chosenAt && label
       ? `You chose “${label}” on ${chosenDate.format(new Date(chosenAt))}.`
       : analytics === 'denied'
-        ? 'Your browser sends Global Privacy Control, so we treat that as “No thanks”.'
+        ? privacySignalReason
         : "You haven't chosen yet.";
   return (
-    <p aria-live="polite" className="mt-2.5 rounded-md bg-skeleton px-3.5 py-2.5 text-sm font-bold">
-      Right now:{' '}
-      <b className="font-display text-base">
-        {analytics === 'granted' ? 'Analytics on' : 'Analytics off'}
-      </b>
-      <br />
-      {reason}
-    </p>
+    <RightNowLine
+      state={analytics === 'granted' ? 'Analytics on' : 'Analytics off'}
+      reason={reason}
+    />
   );
 }
 
-export function CookieSettingsSheet({ onClose }: { onClose: () => void }) {
+export function ChoicesRightNow({ consent, purposes }: { consent: Consent; purposes: Purpose[] }) {
+  const answer = (purpose: Purpose) =>
+    answerLabels[consent[purpose] === 'granted' ? 'granted' : 'denied'];
+  const reason = consent.chosenAt
+    ? `You chose ${purposes.map((purpose) => `“${answer(purpose)}” for ${purposeNames[purpose].toLowerCase()}`).join(' and ')} on ${chosenDate.format(new Date(consent.chosenAt))}.`
+    : purposes.every((purpose) => consent[purpose] === 'denied')
+      ? privacySignalReason
+      : "You haven't chosen yet.";
+  return (
+    <RightNowLine
+      state={purposes
+        .map(
+          (purpose) => `${purposeNames[purpose]} ${consent[purpose] === 'granted' ? 'on' : 'off'}`,
+        )
+        .join(' · ')}
+      reason={reason}
+    />
+  );
+}
+
+function AnalyticsSettings() {
   const [consent, setConsent] = useState(() => readConsent(deviceStorage()));
 
   const choose = (analytics: AnalyticsChoice) => {
@@ -46,7 +83,7 @@ export function CookieSettingsSheet({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Sheet titleId="cookie-settings-title" title="Cookie settings" onClose={onClose}>
+    <>
       <p className="mt-2 text-sm text-soft">
         We ask about one kind of cookie: analytics. Analytics cookies let us see which pages people
         visit and where they come from, so we can improve the site. Every game plays the same either
@@ -67,6 +104,43 @@ export function CookieSettingsSheet({ onClose }: { onClose: () => void }) {
           </Button>
         ))}
       </div>
+    </>
+  );
+}
+
+function ChoicesSettings({ purposes }: { purposes: Purpose[] }) {
+  const [consent, setConsent] = useState(() => readConsent(deviceStorage()));
+
+  const choose = (purpose: Purpose, choice: AnalyticsChoice) => {
+    writeConsent(deviceStorage(), { [purpose]: choice });
+    stopAsking();
+    setConsent(readConsent(deviceStorage()));
+  };
+
+  return (
+    <>
+      <p className="mt-2 text-sm text-soft">
+        {purposes.includes('analytics')
+          ? 'We ask about two kinds of cookie: analytics, to see which pages people visit so we can improve the site, and ads, so Google can show the ads that keep every game free.'
+          : 'We ask about one kind of cookie: ads. Ad cookies let Google show and measure the ads on the home page and Game pages.'}{' '}
+        Saying no to ads removes the ad spaces at once. Every game plays the same either way.
+      </p>
+      <ChoicesRightNow consent={consent} purposes={purposes} />
+      <ConsentGrid purposes={purposes} pressed={consent} onChoose={choose} />
+    </>
+  );
+}
+
+export function CookieSettingsSheet({
+  onClose,
+  purposes = purposesAsked,
+}: {
+  onClose: () => void;
+  purposes?: Purpose[];
+}) {
+  return (
+    <Sheet titleId="cookie-settings-title" title="Cookie settings" onClose={onClose}>
+      {purposes.includes('ads') ? <ChoicesSettings purposes={purposes} /> : <AnalyticsSettings />}
       <p className="mt-3 text-sm">
         <TextLink href={privacyPath}>Read the privacy policy</TextLink>
       </p>
