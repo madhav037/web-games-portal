@@ -568,7 +568,14 @@ test.describe('on a phone', () => {
 
   test('the chat bar says when the phone is offline', async ({ page, request, context }) => {
     await makeRoom(page, request);
+    const live = page
+      .waitForEvent('websocket', (socket) => socket.url().includes(':3008/'))
+      .then((socket) =>
+        socket.waitForEvent('framereceived', (frame) => String(frame.payload).startsWith('40')),
+      );
     await pickChatName(page, 'Mia');
+    await expect(panel(page)).toContainText('1 of 8 in this room');
+    await live;
     await chatDrawer(page).getByRole('button', { name: 'Close room chat' }).tap();
     await context.setOffline(true);
     await expect(openChatButton(page)).toContainText("You're offline");
