@@ -3,7 +3,9 @@ import { PrismaClient } from '@wgp/db';
 import type { JobQueue } from '@wgp/jobs';
 import { Env } from '../common/env.js';
 import { JOB_QUEUE } from '../common/tokens.js';
+import { PLAYGAMA } from '../feed-sync/playgama-source.js';
 import { checkReportedGames } from './check-reported-games.js';
+import { forgetPurgedGameSlugs, unpurgedGameSlugs } from './unpurged-game-slugs.js';
 
 const everyQuarterHour = '*/15 * * * *';
 
@@ -17,9 +19,11 @@ export class ReportedGamesCheckJob implements OnApplicationBootstrap {
 
   async onApplicationBootstrap(): Promise<void> {
     this.jobQueue.process('reported-games-check', async () => {
-      const gameSlugs = await checkReportedGames(this.prisma, this.env.PLAYGAMA_GAME_ORIGIN);
+      await checkReportedGames(this.prisma, this.env.PLAYGAMA_GAME_ORIGIN);
+      const gameSlugs = await unpurgedGameSlugs(this.prisma, PLAYGAMA);
       if (gameSlugs.length > 0) {
         await this.jobQueue.add('cache-purge', { version: 1, gameSlugs });
+        await forgetPurgedGameSlugs(this.prisma, PLAYGAMA, gameSlugs);
       }
     });
     await this.jobQueue.schedule(
