@@ -67,6 +67,20 @@ describe('Voice use day counters', () => {
     expect(await counter(secondsKey)).toBe(50);
   });
 
+  it('adds the held seconds once when two tabs renew, or a renew and a release run, at the same time', async () => {
+    await seats.take('room-a', 'ada');
+    clock.advance(20_000);
+    expect(await Promise.all([seats.renew('room-a', 'ada'), seats.renew('room-a', 'ada')])).toEqual(
+      [true, true],
+    );
+    expect(await counter(secondsKey)).toBe(20);
+
+    clock.advance(20_000);
+    await Promise.all([seats.renew('room-a', 'ada'), seats.release('room-a', 'ada')]);
+    expect(await counter(secondsKey)).toBe(40);
+    expect(await seats.seated('room-a')).toEqual([]);
+  });
+
   it('caps the seconds added at the 45-second seat', async () => {
     await seats.take('room-a', 'ada');
     clock.advance(10 * 60_000);
