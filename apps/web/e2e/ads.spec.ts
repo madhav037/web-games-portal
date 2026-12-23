@@ -1,5 +1,8 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { blockGameHosts } from './block-game-hosts';
 import { fakeAdsenseScript } from './fake-adsense';
+import { settle } from './fake-ga4';
 
 test('built with an AdSense client, /ads.txt names it as a direct Google seller', async ({
   request,
@@ -103,3 +106,87 @@ test('the fake AdSense helper aborts and records any other Google ad host reques
     .poll(() => traffic.blockedAdRequests)
     .toEqual(['https://googleads.g.doubleclick.net/pagead/ads?client=x']);
 });
+
+const flagsAtFirstContent = async (page: Page, stored?: object) => {
+  await page.addInitScript((record) => {
+    if (record) localStorage.setItem('consent', JSON.stringify(record));
+    new MutationObserver((_, observer) => {
+      if (!document.querySelector('header')) return;
+      observer.disconnect();
+      (window as unknown as { flagsAtHeader: string[] }).flagsAtHeader = [
+        'data-ads-allowed',
+        'data-consent-ask',
+      ].filter((name) => document.documentElement.hasAttribute(name));
+    }).observe(document, { childList: true, subtree: true });
+  }, stored);
+  const response = await page.goto('/');
+  expect(await response?.text()).not.toContain('data-ads-allowed=');
+  return page.evaluate(() => (window as unknown as { flagsAtHeader?: string[] }).flagsAtHeader);
+};
+
+const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+
+test('before first paint, ad spaces are allowed only by a stored choice that allows ads', async ({
+  page,
+}) => {
+  expect(
+    await flagsAtFirstContent(page, { v: 2, analytics: 'denied', ads: 'granted', at: daysAgo(1) }),
+  ).toEqual(['data-ads-allowed']);
+});
+
+for (const [name, stored] of [
+  ['no choice', undefined],
+  ['an analytics-only choice from before ads', { v: 1, analytics: 'granted', at: daysAgo(1) }],
+  ['a choice over a year old', { v: 2, analytics: 'granted', ads: 'granted', at: daysAgo(367) }],
+] as const) {
+  test(`before first paint, ${name} asks for consent and allows no ad space`, async ({ page }) => {
+    expect(await flagsAtFirstContent(page, stored)).toEqual(['data-consent-ask']);
+  });
+}
+
+test('before first paint, a stored choice of no ads allows no ad space and does not ask', async ({
+  page,
+}) => {
+  expect(
+    await flagsAtFirstContent(page, { v: 2, analytics: 'granted', ads: 'denied', at: daysAgo(1) }),
+  ).toEqual([]);
+});
+
+const layoutShift = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        let total = 0;
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries() as unknown as {
+            value: number;
+            hadRecentInput: boolean;
+          }[]) {
+            if (!entry.hadRecentInput) total += entry.value;
+          }
+        }).observe({ type: 'layout-shift', buffered: true });
+        setTimeout(() => resolve(total), 500);
+      }),
+  );
+
+for (const [name, stored] of [
+  ['with no choice the Consent banner', undefined],
+  ['with ads allowed the page', { v: 2, analytics: 'denied', ads: 'granted', at: daysAgo(1) }],
+] as const) {
+  test(`built with an AdSense client, ${name} passes axe and shifts no layout`, async ({
+    page,
+  }) => {
+    await blockGameHosts({ page });
+    await fakeAdsenseScript(page);
+    await flagsAtFirstContent(page, stored);
+    await settle(page);
+    const banner = page.getByRole('region', { name: 'Analytics cookies' });
+    if (stored) await expect(banner).toBeHidden();
+    else await expect(banner).toBeVisible();
+    const { violations } = await new AxeBuilder({ page })
+      .include(stored ? 'main' : 'section[aria-label="Analytics cookies"]')
+      .analyze();
+    expect(violations).toEqual([]);
+    expect(await layoutShift(page)).toBeLessThan(0.01);
+  });
+}

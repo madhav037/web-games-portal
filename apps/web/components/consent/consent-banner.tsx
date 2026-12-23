@@ -1,4 +1,4 @@
-import { ga4MeasurementId } from '../../lib/ga4';
+import { askForConsent } from '../../lib/consent';
 import { privacyPath } from '../../lib/legal';
 import { TextLink } from '../legal/text-link';
 import { ConsentChoiceButton } from './consent-choice-button';
@@ -10,7 +10,7 @@ const placements = {
 };
 
 export function ConsentBanner({ placement }: { placement: keyof typeof placements }) {
-  if (!ga4MeasurementId) return null;
+  if (!askForConsent) return null;
   const banner = (
     <section
       aria-label="Analytics cookies"

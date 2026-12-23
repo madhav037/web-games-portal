@@ -1,6 +1,5 @@
 import { signedInKey } from '../../lib/account';
-import { consentAskScript } from '../../lib/consent';
-import { ga4MeasurementId } from '../../lib/ga4';
+import { askForConsent, consentAskScript } from '../../lib/consent';
 import { recentGamesFlag } from '../../lib/recent-games';
 
 const signedInScript = `try{if(localStorage.getItem(${JSON.stringify(signedInKey)}))document.documentElement.dataset.signedIn=""}catch(e){}`;
@@ -14,7 +13,5 @@ export function SignedInFlag() {
 }
 
 export function ConsentFlag() {
-  return ga4MeasurementId ? (
-    <script dangerouslySetInnerHTML={{ __html: consentAskScript }} />
-  ) : null;
+  return askForConsent ? <script dangerouslySetInnerHTML={{ __html: consentAskScript }} /> : null;
 }

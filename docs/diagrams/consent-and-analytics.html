@@ -140,7 +140,8 @@
           <li>
             <b>No valid choice comes back:</b> nothing stored, a record older than one calendar
             year from its <code>at</code>, a missing date, or a version other than
-            <code>v: 1</code>. Blocked storage counts the same.
+            <code>v: 1</code> (<code>v: 2</code> with an <code>ads</code> choice when the AdSense
+            switch is set). Blocked storage counts the same.
           </li>
           <li>
             <b>With no Global Privacy Control signal, the script sets
@@ -295,8 +296,9 @@
           </li>
           <li>
             <b>A choice lasts one calendar year from its <code>at</code> date (UTC).</b> After that,
-            or when the stored version differs (ads will raise <code>v</code> to 2 with a new
-            purpose), the record reads as unset and the banner asks again.
+            or when the stored version differs (with the AdSense switch set the record is
+            <code>{ v: 2, analytics, ads, at }</code>, so a <code>v: 1</code> record no longer
+            counts), the record reads as unset and the banner asks again.
           </li>
         </ol>
       </figure>
