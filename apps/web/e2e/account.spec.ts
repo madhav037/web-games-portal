@@ -1,6 +1,12 @@
 import { expect, type Page, test } from '@playwright/test';
 import { blockGameHosts } from './block-game-hosts';
-import { playOnThisDevice, signInFromHeader, uniqueEmail, useFreshClientIp } from './sign-in-steps';
+import {
+  linkMailedTo,
+  playOnThisDevice,
+  signInFromHeader,
+  uniqueEmail,
+  useFreshClientIp,
+} from './sign-in-steps';
 
 test.beforeEach(async ({ page }, testInfo) => {
   await blockGameHosts({ page });
@@ -140,4 +146,51 @@ test('a second tap on a slow delete still ends on the deleted confirmation', asy
   await expect.poll(() => answering).toBe(0);
 
   await expect(page.getByRole('heading', { name: 'Your account is deleted' })).toBeVisible();
+});
+
+test('an account page left open never deletes an Account signed in later in another tab', async ({
+  page,
+  request,
+}, testInfo) => {
+  const shown = uniqueEmail('shown');
+  const later = uniqueEmail('later');
+  await page.goto('/');
+  await signInFromHeader(page, request, shown);
+  await page.goto('/account');
+  const library = page.getByRole('region', { name: 'Your Library' });
+  await expect(library).toContainText(shown);
+
+  const otherTab = await page.context().newPage();
+  await blockGameHosts({ page: otherTab });
+  await useFreshClientIp(otherTab, testInfo, '100.64.75');
+  await otherTab.goto('/');
+  expect(
+    await otherTab.evaluate(
+      async (email) =>
+        (
+          await fetch('/v1/auth/email-link', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ email, ageConfirmed: true }),
+          })
+        ).status,
+      later,
+    ),
+  ).toBe(202);
+  const link = new URL(await linkMailedTo(request, later));
+  await otherTab.goto(link.pathname + link.search);
+  await otherTab.getByRole('main').getByRole('button', { name: 'Log in' }).click();
+  await expect(otherTab).toHaveURL('/');
+  await otherTab.close();
+
+  await page.getByRole('button', { name: 'Delete my account' }).click();
+  await page
+    .getByRole('group', { name: 'Delete your account?' })
+    .getByRole('button', { name: 'Delete my account' })
+    .click();
+
+  await expect(library).toContainText(later);
+  await expect(page.getByRole('heading', { name: 'Your account is deleted' })).toHaveCount(0);
+  await page.goto('/account');
+  await expect(page.getByRole('region', { name: 'Your Library' })).toContainText(later);
 });
