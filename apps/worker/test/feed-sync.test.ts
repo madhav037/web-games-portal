@@ -7,6 +7,7 @@ import { applyMigrations, createPrismaClient, type Prisma, type PrismaClient } f
 import { BullMqJobQueue, type JobName, type JobPayloads } from '@wgp/jobs';
 import { captureLogs, freePort } from '@wgp/observability/testing';
 import { Job, Queue, QueueEvents } from 'bullmq';
+import { Redis } from 'ioredis';
 import {
   afterAll,
   afterEach,
@@ -591,10 +592,45 @@ describe('feed-sync job', () => {
     ]);
   });
 
-  it("keeps an admin's hide, a health check's broken and an admin's Same-screen mark made while the run is writing", async () => {
+  it('keeps a Game broken when the reported-Games check marks it broken while a sync is changing it', async () => {
+    catalog = [playgamaEntry('a'), playgamaEntry('b')];
+    await syncFeed('Playgama');
+    catalog = [playgamaEntry('a', { title: 'Renamed A' }), playgamaEntry('b')];
+    const checkedDuringSync = prisma.$extends({
+      query: {
+        game: {
+          async update({ args, query }) {
+            await prisma.game.updateMany({
+              where: { feedGameId: 'a', status: 'active' },
+              data: { status: 'broken' },
+            });
+            return query(args);
+          },
+        },
+      },
+    });
+
+    await syncFeedRun(
+      checkedDuringSync as unknown as PrismaClient,
+      'Playgama',
+      playgamaAdapter(async () => catalog),
+    );
+
+    expect(await prisma.game.findFirstOrThrow({ where: { feedGameId: 'a' } })).toMatchObject({
+      title: 'Renamed A',
+      status: 'broken',
+      hiddenReason: null,
+    });
+  });
+
+  it("keeps an admin's hide over a new filter reason, a health check's broken and an admin's Same-screen mark made while the run is writing", async () => {
     catalog = ['a', 'b', 'c'].map((id) => playgamaEntry(id));
     await syncFeed('Playgama');
-    catalog = ['a', 'b', 'c'].map((id) => playgamaEntry(id, { description: `New text ${id}` }));
+    catalog = [
+      playgamaEntry('a', { title: 'Skibidi Arena', description: 'New text a' }),
+      playgamaEntry('b', { description: 'New text b' }),
+      playgamaEntry('c', { description: 'New text c' }),
+    ];
     let changedMidRun = false;
     const racing = prisma.$extends({
       query: {
@@ -1568,6 +1604,32 @@ describe('feed-sync job', () => {
       gameSlugs: ['game-1', 'mahjong-lines', 'master-chess'],
     });
   });
+
+  it('queues the cache-purge on the retry when queuing it failed after a sync that succeeded', async () => {
+    await syncFeed('Playgama');
+    catalog = playgamaSample.map((entry) =>
+      entry.id === '86262' ? { ...entry, title: 'Master Chess 2' } : entry,
+    );
+    const redisClient = new Redis(redis.getConnectionUrl());
+    const lastPurgeId = await redisClient.get('bull:cache-purge:id');
+    await redisClient.set('bull:cache-purge:id', 'refused');
+    const jobId = await jobQueue.add('feed-sync', { version: 1, feedName: 'Playgama' });
+    try {
+      await vi.waitFor(
+        async () =>
+          expect((await Job.fromId(feedSyncQueue, jobId))?.attemptsMade).toBeGreaterThan(0),
+        { timeout: 10_000, interval: 50 },
+      );
+    } finally {
+      await redisClient.set('bull:cache-purge:id', lastPurgeId ?? '0');
+      redisClient.disconnect();
+    }
+    await (await Job.fromId(feedSyncQueue, jobId))?.waitUntilFinished(feedSyncEvents, 15_000);
+
+    expect((await cachePurgePayloads()).slice(1)).toEqual([
+      { version: 1, gameSlugs: ['master-chess'] },
+    ]);
+  }, 30_000);
 
   it('queues a health-check of the Feed after an ok run and after a failed run', async () => {
     await syncFeed('Playgama');
