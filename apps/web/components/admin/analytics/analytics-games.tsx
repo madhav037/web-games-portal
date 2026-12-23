@@ -10,12 +10,14 @@ import { EmptyState } from '../../ui/empty-state';
 import { useAdminRefusal } from '../admin-shell';
 import { AdminSkeleton, Retry } from '../admin-states';
 import { StatusPill } from '../status-pill';
+import { BandHeading } from './band-heading';
 
 type Games = { top: AdminAnalyticsGame[]; fewMinutes: AdminAnalyticsGame[] } | 'loading' | 'failed';
 
 const lists = [
   {
     key: 'top',
+    tone: 'sun',
     id: 'top-games-heading',
     title: 'Top Games',
     note: 'Most Plays in the range',
@@ -24,6 +26,7 @@ const lists = [
   },
   {
     key: 'fewMinutes',
+    tone: 'tomato',
     id: 'few-minutes-heading',
     title: 'Games with Plays but few minutes',
     note: 'Active, at least 50 Plays, under half a minute per Play: probably broken',
@@ -51,15 +54,10 @@ export function AnalyticsGames({ range }: { range: AnalyticsRange }) {
 
   return (
     <div className="mt-4 grid gap-4 lg:grid-cols-2">
-      {lists.map(({ key, id, title, note, empty, emptyNote }) => (
+      {lists.map(({ key, tone, id, title, note, empty, emptyNote }) => (
         <section key={key} aria-labelledby={id}>
           <Card>
-            <div className="grid gap-1">
-              <h2 id={id} className="text-display-sm">
-                {title}
-              </h2>
-              <p className="text-sm font-bold text-soft">{note}</p>
-            </div>
+            <BandHeading id={id} tone={tone} title={title} note={note} />
             {games === 'loading' ? (
               <AdminSkeleton />
             ) : games === 'failed' ? (
