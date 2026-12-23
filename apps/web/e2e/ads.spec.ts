@@ -1,7 +1,10 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { blockGameHosts } from './block-game-hosts';
-import { fakeAdsenseScript } from './fake-adsense';
+import { adsMarker } from '../components/ads/ads-marker';
+import { adPlacements } from '../lib/ad-placements';
+import { adBreakpoints, adSizes } from '../lib/ad-sizes';
+import { blockGameHosts, gameHosts } from './block-game-hosts';
+import { type AdsenseTraffic, fakeAdsenseScript } from './fake-adsense';
 import { settle } from './fake-ga4';
 
 test('built with an AdSense client, /ads.txt names it as a direct Google seller', async ({
@@ -190,3 +193,271 @@ for (const [name, stored] of [
     expect(await layoutShift(page)).toBeLessThan(0.01);
   });
 }
+
+const grantedAds = { v: 2, analytics: 'denied', ads: 'granted', at: daysAgo(1) };
+const deniedAds = { v: 2, analytics: 'granted', ads: 'denied', at: daysAgo(1) };
+const breakpointMinimums = { phone: 0, md: 768, lg: 1024, xl: 1280 } as const;
+
+const expectedSizes = (viewportWidth: number) => {
+  const breakpoint =
+    [...adBreakpoints].reverse().find((name) => viewportWidth >= breakpointMinimums[name]) ??
+    'phone';
+  return adPlacements.flatMap((placement) => {
+    const size = adSizes[placement][breakpoint];
+    return size === 'none' ? [] : [{ placement, ...size }];
+  });
+};
+
+const adSpaces = (page: Page) => page.getByRole('complementary', { name: /^Advertisement/ });
+const adSpace = (page: Page, placement: string) =>
+  page.getByRole('region', { name: placement }).locator('aside');
+
+async function openTestPage(
+  page: Page,
+  {
+    stored,
+    fill,
+    privacySignal = false,
+  }: { stored?: object; fill?: 'none'; privacySignal?: boolean } = {},
+): Promise<AdsenseTraffic> {
+  await page.route(gameHosts, (route) => route.abort());
+  const traffic = await fakeAdsenseScript(page);
+  await page.addInitScript(
+    ({ record, noFill, gpc }) => {
+      if (record) localStorage.setItem('consent', JSON.stringify(record));
+      if (noFill) {
+        document.addEventListener('DOMContentLoaded', () => {
+          document.documentElement.dataset.fakeAdsenseFill = 'none';
+        });
+      }
+      if (gpc)
+        Object.defineProperty(Navigator.prototype, 'globalPrivacyControl', { get: () => true });
+    },
+    { record: stored, noFill: fill === 'none', gpc: privacySignal },
+  );
+  await page.goto('/ads-test');
+  return traffic;
+}
+
+const pushCount = (page: Page) =>
+  page.evaluate(() => (window as unknown as { adsbygoogle?: unknown[] }).adsbygoogle?.length ?? 0);
+
+const withdrawAds = (page: Page) =>
+  page.evaluate(
+    (record) => {
+      localStorage.setItem('consent', JSON.stringify(record));
+      document.documentElement.removeAttribute('data-ads-allowed');
+      window.dispatchEvent(new Event('consentchange'));
+    },
+    { ...deniedAds, at: new Date().toISOString() },
+  );
+
+test('the ad spaces test page is not indexed', async ({ page }) => {
+  await openTestPage(page);
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+});
+
+test('before an answer, the ad spaces are hidden and no AdSense request is made', async ({
+  page,
+}) => {
+  const traffic = await openTestPage(page);
+  await settle(page);
+
+  await expect(adSpaces(page)).toHaveCount(0);
+  expect(await page.locator('aside[aria-label^="Advertisement"]').count()).toBe(
+    adPlacements.length,
+  );
+  expect(traffic.scriptLoads).toEqual([]);
+  expect(traffic.blockedAdRequests).toEqual([]);
+});
+
+for (const [name, options] of [
+  ['a stored choice of no ads', { stored: deniedAds }],
+  ['Global Privacy Control', { privacySignal: true }],
+] as const) {
+  test(`with ${name}, the ad spaces stay hidden and no AdSense request is made`, async ({
+    page,
+  }) => {
+    const traffic = await openTestPage(page, options);
+    await settle(page);
+
+    await expect(adSpaces(page)).toHaveCount(0);
+    expect(traffic.scriptLoads).toEqual([]);
+    expect(traffic.blockedAdRequests).toEqual([]);
+  });
+}
+
+test('with ads allowed, the spaces show in the first paint at their size and the fake fills each once', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    new MutationObserver((_, observer) => {
+      const space = document.querySelector('aside[aria-label^="Advertisement"]');
+      if (!space) return;
+      observer.disconnect();
+      (window as unknown as { shownAtFirstSpace: boolean }).shownAtFirstSpace =
+        document.documentElement.hasAttribute('data-ads-allowed');
+    }).observe(document, { childList: true, subtree: true });
+  });
+  const traffic = await openTestPage(page, { stored: grantedAds });
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { shownAtFirstSpace?: boolean }).shownAtFirstSpace,
+    ),
+  ).toBe(true);
+  const expected = expectedSizes(page.viewportSize()?.width ?? 0);
+  await expect(adSpaces(page)).toHaveCount(expected.length);
+
+  for (const { placement, width, height } of expected) {
+    const ins = adSpace(page, placement).locator('ins.adsbygoogle');
+    await expect(adSpace(page, placement)).toContainText('Ad');
+    await expect(ins).toHaveAttribute('data-ad-status', 'filled');
+    expect(await cssSize(ins)).toEqual({ width, height });
+  }
+  await settle(page);
+  expect(await pushCount(page)).toBe(expected.length);
+  expect(traffic.scriptLoads).toEqual([
+    'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-0000000000000000',
+  ]);
+  expect(await page.locator('script[src*="adsbygoogle.js"]').getAttribute('crossorigin')).toBe(
+    'anonymous',
+  );
+  expect(traffic.blockedAdRequests).toEqual([]);
+});
+
+test('an unfilled space keeps its size', async ({ page }) => {
+  await openTestPage(page, { stored: grantedAds, fill: 'none' });
+
+  for (const { placement, width, height } of expectedSizes(page.viewportSize()?.width ?? 0)) {
+    const ins = adSpace(page, placement).locator('ins.adsbygoogle');
+    await expect(ins).toHaveAttribute('data-ad-status', 'unfilled');
+    expect(await cssSize(ins)).toEqual({ width, height });
+  }
+});
+
+test('withdrawing ads hides the spaces and no new push happens, even after a client navigation', async ({
+  page,
+}) => {
+  const traffic = await openTestPage(page, { stored: grantedAds });
+  await expect(adSpaces(page).first().locator('ins')).toHaveAttribute('data-ad-status', 'filled');
+  await settle(page);
+  const pushed = await pushCount(page);
+
+  await withdrawAds(page);
+  await expect(adSpaces(page)).toHaveCount(0);
+  await page.getByRole('link', { name: 'Next test page' }).click();
+  await expect(page).toHaveURL('/ads-test/next');
+  await settle(page);
+
+  await expect(adSpaces(page)).toHaveCount(0);
+  expect(await pushCount(page)).toBe(pushed);
+  expect(traffic.scriptLoads).toHaveLength(1);
+});
+
+test('allowing ads on the page shows the spaces and starts the loader', async ({ page }) => {
+  const traffic = await openTestPage(page, { stored: deniedAds });
+  await settle(page);
+  expect(traffic.scriptLoads).toEqual([]);
+
+  await page.evaluate(
+    (record) => {
+      localStorage.setItem('consent', JSON.stringify(record));
+      document.documentElement.setAttribute('data-ads-allowed', '');
+      window.dispatchEvent(new Event('consentchange'));
+    },
+    { ...grantedAds, at: new Date().toISOString() },
+  );
+
+  await expect(adSpaces(page).first().locator('ins')).toHaveAttribute('data-ad-status', 'filled');
+  expect(traffic.scriptLoads).toHaveLength(1);
+});
+
+test('slots mounted by a client navigation push once each', async ({ page }) => {
+  const traffic = await openTestPage(page, { stored: grantedAds });
+  const visible = expectedSizes(page.viewportSize()?.width ?? 0).length;
+  await expect(adSpaces(page).first().locator('ins')).toHaveAttribute('data-ad-status', 'filled');
+
+  await page.getByRole('link', { name: 'Next test page' }).click();
+  await expect(page).toHaveURL('/ads-test/next');
+  await expect(adSpaces(page)).toHaveCount(visible);
+  for (const ins of await adSpaces(page).locator('ins').all()) {
+    await expect(ins).toHaveAttribute('data-ad-status', 'filled');
+  }
+  await settle(page);
+  expect(await pushCount(page)).toBe(2 * visible);
+  expect(traffic.scriptLoads).toHaveLength(1);
+});
+
+for (const width of [390, 1440]) {
+  for (const fill of [undefined, 'none'] as const) {
+    test(`at ${width} px, ${fill ? 'unfilled' : 'filled'} spaces shift no layout through load, fill and scroll`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await openTestPage(page, { stored: grantedAds, fill });
+      await expect(adSpaces(page).first().locator('ins')).toHaveAttribute(
+        'data-ad-status',
+        fill === 'none' ? 'unfilled' : 'filled',
+      );
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      expect(await layoutShift(page)).toBeLessThan(0.1);
+    });
+  }
+}
+
+for (const [name, stored] of [
+  ['shown', grantedAds],
+  ['hidden', undefined],
+] as const) {
+  test(`the ad spaces test page passes axe with the spaces ${name}`, async ({ page }) => {
+    await openTestPage(page, { stored });
+    await settle(page);
+    if (stored)
+      await expect(adSpaces(page).first().locator('ins')).toHaveAttribute(
+        'data-ad-status',
+        'filled',
+      );
+    const { violations } = await new AxeBuilder({ page }).include('main').analyze();
+    expect(violations).toEqual([]);
+  });
+}
+
+async function firstLoadScripts(page: Page, path: string): Promise<string[]> {
+  const bodies: Promise<string>[] = [];
+  const collect = (response: {
+    request(): { resourceType(): string };
+    text(): Promise<string>;
+  }) => {
+    if (response.request().resourceType() === 'script') bodies.push(response.text());
+  };
+  page.on('response', collect);
+  await page.goto(path, { waitUntil: 'load' });
+  page.off('response', collect);
+  return Promise.all(bodies);
+}
+
+for (const path of ['/', '/game/master-chess']) {
+  test(`${path} loads no ad loader code in its first load`, async ({ page }) => {
+    await page.route(gameHosts, (route) => route.abort());
+    await fakeAdsenseScript(page);
+    await page.addInitScript(
+      (record) => localStorage.setItem('consent', JSON.stringify(record)),
+      grantedAds,
+    );
+    const scripts = await firstLoadScripts(page, path);
+
+    expect(scripts.length).toBeGreaterThan(0);
+    for (const script of scripts) expect(script).not.toContain(adsMarker);
+  });
+}
+
+test('the ad spaces test page loads the ad loader code after its first load', async ({ page }) => {
+  const scripts: Promise<string>[] = [];
+  page.on('response', (response) => {
+    if (response.request().resourceType() === 'script') scripts.push(response.text());
+  });
+  const traffic = await openTestPage(page, { stored: grantedAds });
+  await expect.poll(() => traffic.scriptLoads.length).toBe(1);
+
+  expect((await Promise.all(scripts)).some((script) => script.includes(adsMarker))).toBe(true);
+});

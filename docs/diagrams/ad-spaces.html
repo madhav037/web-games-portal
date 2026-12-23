@@ -139,7 +139,7 @@
         </figcaption>
         <ol class="steps">
           <li>
-            <b>The web server sends the page.</b> With <code>NEXT_PUBLIC_ADSENSE_CLIENT</code> set, <code>/</code> and <code>/game/&lt;slug&gt;</code> carry each Ad space at its exact size per breakpoint (CSS from <code>lib/ad-placements.ts</code>), hidden. The bytes are the same for every visitor, so public pages stay cacheable (ADR 0011). With the switch empty there is no Ad space, no loader and nothing below happens.
+            <b>The web server sends the page.</b> With <code>NEXT_PUBLIC_ADSENSE_CLIENT</code> set, <code>/</code> and <code>/game/&lt;slug&gt;</code> carry each Ad space at its exact size per breakpoint (CSS from <code>lib/ad-sizes.ts</code>), hidden. The bytes are the same for every visitor, so public pages stay cacheable (ADR 0011). With the switch empty there is no Ad space, no loader and nothing below happens.
           </li>
           <li>
             <b>The flag script reads the Consent choice</b> before first paint: the same inline script that already decides whether the Consent banner shows.
