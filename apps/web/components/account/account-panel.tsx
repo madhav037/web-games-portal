@@ -80,9 +80,7 @@ export function AccountPanel({ friendRooms }: { friendRooms: boolean }) {
   };
   const goHome = () => router.replace('/');
   const signOut = () => leave(() => browserApi().then((api) => api.signOut()), goHome);
-  const signOutEverywhere = () =>
-    leave(() => browserApi().then((api) => api.signOutEverywhere()), goHome);
-  const deleteAccount = async () => {
+  const leaveShownAccount = async (end: () => Promise<void>, then: () => void) => {
     if (state.name !== 'signed-in') return;
     setFailure(undefined);
     setLeaving(true);
@@ -98,14 +96,18 @@ export function AccountPanel({ friendRooms }: { friendRooms: boolean }) {
       setConfirming(false);
       setState({ name: 'signed-in', email: current });
       return setFailure(
-        'You logged in as someone else in another tab. Check the account above before deleting.',
+        'You logged in as someone else in another tab. Check the account above, then try again.',
       );
     }
-    await leave(
+    await leave(end, then);
+  };
+  const signOutEverywhere = () =>
+    leaveShownAccount(() => browserApi().then((api) => api.signOutEverywhere()), goHome);
+  const deleteAccount = () =>
+    leaveShownAccount(
       () => browserApi().then((api) => api.deleteAccount()),
       () => setState({ name: 'deleted' }),
     );
-  };
 
   if (state.name === 'loading') {
     return (

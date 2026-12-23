@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { type APIRequestContext, expect, type Page, type TestInfo, test } from '@playwright/test';
 import { blockGameHosts } from './block-game-hosts';
 import {
   linkMailedTo,
@@ -148,40 +148,52 @@ test('a second tap on a slow delete still ends on the deleted confirmation', asy
   await expect(page.getByRole('heading', { name: 'Your account is deleted' })).toBeVisible();
 });
 
-test('an account page left open never deletes an Account signed in later in another tab', async ({
-  page,
-  request,
-}, testInfo) => {
-  const shown = uniqueEmail('shown');
-  const later = uniqueEmail('later');
-  await page.goto('/');
-  await signInFromHeader(page, request, shown);
-  await page.goto('/account');
-  const library = page.getByRole('region', { name: 'Your Library' });
-  await expect(library).toContainText(shown);
-
+async function logInAnotherAccountInNewTab(
+  page: Page,
+  request: APIRequestContext,
+  email: string,
+  testInfo: TestInfo,
+) {
   const otherTab = await page.context().newPage();
   await blockGameHosts({ page: otherTab });
   await useFreshClientIp(otherTab, testInfo, '100.64.75');
   await otherTab.goto('/');
   expect(
     await otherTab.evaluate(
-      async (email) =>
+      async (address) =>
         (
           await fetch('/v1/auth/email-link', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ email, ageConfirmed: true }),
+            body: JSON.stringify({ email: address, ageConfirmed: true }),
           })
         ).status,
-      later,
+      email,
     ),
   ).toBe(202);
-  const link = new URL(await linkMailedTo(request, later));
+  const link = new URL(await linkMailedTo(request, email));
   await otherTab.goto(link.pathname + link.search);
   await otherTab.getByRole('main').getByRole('button', { name: 'Log in' }).click();
   await expect(otherTab).toHaveURL('/');
   await otherTab.close();
+}
+
+async function openAccountPage(page: Page, request: APIRequestContext, email: string) {
+  await page.goto('/');
+  await signInFromHeader(page, request, email);
+  await page.goto('/account');
+  const library = page.getByRole('region', { name: 'Your Library' });
+  await expect(library).toContainText(email);
+  return library;
+}
+
+test('an account page left open never deletes an Account signed in later in another tab', async ({
+  page,
+  request,
+}, testInfo) => {
+  const later = uniqueEmail('later');
+  const library = await openAccountPage(page, request, uniqueEmail('shown'));
+  await logInAnotherAccountInNewTab(page, request, later, testInfo);
 
   await page.getByRole('button', { name: 'Delete my account' }).click();
   await page
@@ -192,5 +204,21 @@ test('an account page left open never deletes an Account signed in later in anot
   await expect(library).toContainText(later);
   await expect(page.getByRole('heading', { name: 'Your account is deleted' })).toHaveCount(0);
   await page.goto('/account');
+  await expect(page.getByRole('region', { name: 'Your Library' })).toContainText(later);
+});
+
+test('an account page left open never logs out everywhere an Account signed in later in another tab', async ({
+  page,
+  request,
+}, testInfo) => {
+  const later = uniqueEmail('later-everywhere');
+  const library = await openAccountPage(page, request, uniqueEmail('shown-everywhere'));
+  await logInAnotherAccountInNewTab(page, request, later, testInfo);
+
+  await page.getByRole('button', { name: 'Log out everywhere' }).click();
+
+  await expect(library).toContainText(later);
+  await expect(page).toHaveURL('/account');
+  await page.reload();
   await expect(page.getByRole('region', { name: 'Your Library' })).toContainText(later);
 });
