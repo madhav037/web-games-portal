@@ -104,6 +104,12 @@ describe('GET /v1/search', () => {
       expect((await slugsFor('chess sort color zzz'))[0]).toBe('master-chess');
     });
 
+    it('answers a search of as many short words as fit, still putting the first word first', async () => {
+      const fillers = Array.from({ length: 44 }, (_, index) => `${index % 10}`);
+
+      expect((await slugsFor(['chess', ...fillers, 'puzzle'].join(' ')))[0]).toBe('master-chess');
+    });
+
     it('still never returns a hidden Game', async () => {
       const slugs = await slugsFor('sudoku chess 3d');
 
