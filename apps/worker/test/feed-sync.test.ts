@@ -1089,8 +1089,8 @@ describe('feed-sync job', () => {
 
   it('skips an entry whose URL passes the URL check but cannot be parsed and syncs the rest', async () => {
     catalog = [
-      playgamaEntry('1', { gameURL: 'https://xn--a.com/export/game/game-1' }),
-      playgamaEntry('2', { images: ['https://xn--a.com/game-2/big.png'] }),
+      playgamaEntry('1', { gameURL: 'https://playgama\ufffd.com/export/game/game-1' }),
+      playgamaEntry('2', { images: ['https://playgama\ufffd.com/game-2/big.png'] }),
       playgamaEntry('3'),
     ];
 
@@ -2632,7 +2632,7 @@ describe('feed-sync job', () => {
     it('skips a GamePix item whose URL passes the URL check but cannot be parsed and syncs the rest', async () => {
       gamepixItems = gamepixSample.map((item) =>
         item.namespace === 'marble-garden'
-          ? { ...item, url: 'https://xn--a.com/marble-garden/embed' }
+          ? { ...item, url: 'https://play.gamepix\ufffd.com/marble-garden/embed' }
           : item,
       );
 
@@ -2862,7 +2862,7 @@ describe('feed-sync job', () => {
     it('skips an entry whose URL passes the URL check but cannot be parsed and syncs the rest', async () => {
       gamedistributionEntries = withEntry(0xa1, (entry) => ({
         ...entry,
-        Url: `https://xn--a.com/${md5(0xa1)}/`,
+        Url: `https://html5.gamedistribution\ufffd.com/${md5(0xa1)}/`,
       }));
 
       await syncFeed('GameDistribution');
