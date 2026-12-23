@@ -125,3 +125,39 @@ test('on a slow network, a quick save then remove leaves the Game out of Favorit
   await page.goto('/library?tab=favorites');
   await expect(page.getByText('No Favorites yet')).toBeVisible();
 });
+
+test('on a slow network, a save that fails after a quick remove and save again leaves the heart on', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/');
+  await signInFromHeader(page, request, uniqueEmail('lost-save'));
+  let releaseSave = () => {};
+  const saveReleased = new Promise<void>((resolve) => (releaseSave = resolve));
+  await page.route(
+    '**/v1/library/favorites/backgammon',
+    async (route) => {
+      await saveReleased;
+      await route.abort('connectionreset');
+    },
+    { times: 1 },
+  );
+
+  await page.goto('/game/backgammon');
+  await expect(heart(page)).toHaveAccessibleName('Add to Favorites');
+  await heart(page).click();
+  await heart(page).click();
+  const savedAgain = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/v1/library/favorites/backgammon') &&
+      response.request().method() === 'PUT' &&
+      response.ok(),
+  );
+  await heart(page).click();
+  releaseSave();
+  await savedAgain;
+
+  await expect(heart(page)).toHaveAccessibleName('Remove from Favorites');
+  await page.goto('/library?tab=favorites');
+  await expect(favorites(page)).toHaveCount(1);
+});
