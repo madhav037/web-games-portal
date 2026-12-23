@@ -127,6 +127,7 @@ model Game {
   squareThumbnailKey          String?          @map("square_thumbnail_key")
   status                      GameStatus       @default(active)
   hiddenReason                HiddenReason?    @map("hidden_reason")
+  hiddenWhileBroken           Boolean          @default(false) @map("hidden_while_broken")
   publishedAt                 DateTime         @map("published_at") @db.Timestamptz
   createdAt                   DateTime         @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                   DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz

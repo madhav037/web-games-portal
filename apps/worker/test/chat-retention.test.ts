@@ -375,6 +375,8 @@ describe('the chat-retention job', () => {
     );
 
     expect(messages).toEqual([expect.stringMatching(/^Queued chat-retention job \S+$/)]);
+    const queuedId = messages[0]?.split(' ').at(-1) ?? '';
+    await (await Job.fromId(queue, queuedId))?.waitUntilFinished(events, 10_000);
   });
 
   it('lands in the dead-letter queue after its retries and shows in wgp_queue_dead_letter_jobs', async () => {

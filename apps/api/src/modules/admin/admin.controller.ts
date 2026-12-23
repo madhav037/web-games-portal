@@ -205,6 +205,10 @@ export class AdminController {
     description: 'The Game is Hidden by an admin and not Featured',
     type: AdminGameResponse,
   })
+  @ApiConflictResponse({
+    description: 'GAME_STATUS_LOCKED for a Game hidden by a Feed sync filter',
+    type: ErrorResponse,
+  })
   async hide(
     @Param('slug') slug: string,
     @Req() request: IncomingMessage,
@@ -217,7 +221,10 @@ export class AdminController {
   @Post('games/:slug/show')
   @HttpCode(200)
   @Header(...personal)
-  @ApiOkResponse({ description: 'The Game is active again', type: AdminGameResponse })
+  @ApiOkResponse({
+    description: 'The Game is active again, or broken again when it was broken before its Hide',
+    type: AdminGameResponse,
+  })
   @ApiConflictResponse({
     description: 'GAME_STATUS_LOCKED for a Game hidden by a Feed sync filter, or broken',
     type: ErrorResponse,

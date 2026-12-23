@@ -1,6 +1,7 @@
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@wgp/db';
 import { Clock } from '../../common/clock.js';
+import { AppError } from '../../common/errors.js';
 import { FriendErasure } from '../friends/friend-erasure.js';
 import { RatingTotals } from '../ratings/rating-totals.js';
 import { RealtimeChannel } from '../rooms/realtime-channel.js';
@@ -60,7 +61,11 @@ export class UsersService implements OnModuleDestroy {
   }
 
   async setChatName(id: string, chatName: string): Promise<void> {
-    await this.prisma.user.update({ where: { id }, data: { chatName } });
+    const { count } = await this.prisma.user.updateMany({
+      where: { id, deletedAt: null },
+      data: { chatName },
+    });
+    if (count === 0) throw new AppError('NOT_SIGNED_IN', 'Not signed in');
   }
 
   async isAdmin(id: string): Promise<boolean> {
@@ -146,6 +151,8 @@ export class UsersService implements OnModuleDestroy {
     await this.prisma.$transaction([
       this.prisma.$queryRaw`select 1 from users where id = ${id}::uuid for update`,
       this.prisma.userBlock.deleteMany({ where: { OR: [{ userId: id }, { blockedUserId: id }] } }),
+      this.prisma.friendship.deleteMany({ where: { OR: [{ userAId: id }, { userBId: id }] } }),
+      this.prisma.friendLink.deleteMany({ where: { userId: id } }),
       this.prisma.chatStrike.deleteMany({ where: { userId: id } }),
       this.prisma.chatReport.updateMany({
         where: { reportedUserId: id, status: 'open' },
