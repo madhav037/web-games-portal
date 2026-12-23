@@ -530,6 +530,45 @@ describe('Admin API over HTTP', () => {
       await prisma.game.update({ where: { slug }, data: { status: 'active', hiddenReason: null } });
     });
 
+    it('puts a broken Game hidden and shown again back to broken, for the health check', async () => {
+      const { cookie } = await enrolledAdmin();
+      const slug = 'solitaire-the-collection';
+      await prisma.game.update({ where: { slug }, data: { status: 'broken', hiddenReason: null } });
+
+      expect((await call('POST', `/v1/admin/games/${slug}/hide`, cookie)).status).toBe(200);
+      const shown = await call('POST', `/v1/admin/games/${slug}/show`, cookie);
+
+      expect(shown.status).toBe(200);
+      expect(((await shown.json()) as Envelope<AdminGame>).data).toMatchObject({
+        status: 'broken',
+        hiddenReason: null,
+      });
+      expect(await prisma.game.findUniqueOrThrow({ where: { slug } })).toMatchObject({
+        status: 'broken',
+        hiddenReason: null,
+      });
+      await prisma.game.update({ where: { slug }, data: { status: 'active', hiddenReason: null } });
+    });
+
+    it('answers GAME_STATUS_LOCKED to hiding a Game a Feed sync filter hides', async () => {
+      const { cookie } = await enrolledAdmin();
+      const slug = 'sudoku-online';
+      await prisma.game.update({
+        where: { slug },
+        data: { status: 'hidden', hiddenReason: 'brand' },
+      });
+
+      const response = await call('POST', `/v1/admin/games/${slug}/hide`, cookie);
+
+      expect(response.status).toBe(409);
+      expect(await errorCode(response)).toBe('GAME_STATUS_LOCKED');
+      expect(await prisma.game.findUniqueOrThrow({ where: { slug } })).toMatchObject({
+        status: 'hidden',
+        hiddenReason: 'brand',
+      });
+      await prisma.game.update({ where: { slug }, data: { status: 'active', hiddenReason: null } });
+    });
+
     it('features and unfeatures a Game once, logging and purging each change', async () => {
       const { cookie } = await enrolledAdmin();
       const slug = 'sudoku-online';
