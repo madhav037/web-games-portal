@@ -118,6 +118,13 @@ jobs:
         run: >-
           bash infra/ci/build-web.sh && bash infra/ci/restart-web.sh
           && pnpm --filter @wgp/web exec playwright test --project=consent-desktop --project=consent-phone
+      - name: Rebuild web with a test AdSense client and ad unit ids, then check /ads.txt and the fake AdSense script, against a stub of the Google ad hosts
+        env:
+          NEXT_PUBLIC_ADSENSE_CLIENT: ca-pub-0000000000000000
+          NEXT_PUBLIC_ADSENSE_SLOTS: game-below=0000000001,game-side=0000000002,home-row=0000000003,home-side=0000000004
+        run: >-
+          bash infra/ci/build-web.sh && bash infra/ci/restart-web.sh
+          && pnpm --filter @wgp/web exec playwright test --project=ads-desktop --project=ads-phone
       - name: Rebuild web without the browser DSN but with a source-map upload to the fake, then check no request goes to Sentry and no source map is served
         env:
           NEXT_PUBLIC_SENTRY_DSN: ''

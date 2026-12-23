@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  readAdsenseClient,
+  readAdsenseSlots,
   readApiBaseUrl,
   readCatalogRevalidateSeconds,
   readContactEmail,
@@ -220,5 +222,84 @@ describe('GA4 measurement ID check', () => {
         /NEXT_PUBLIC_GA4_MEASUREMENT_ID .*apps\/web\/\.env\.example/,
       );
     }
+  });
+});
+
+describe('AdSense publisher id check', () => {
+  it('reads an empty, off-like or missing value as off', () => {
+    expect(readAdsenseClient(undefined)).toBeUndefined();
+    expect(readAdsenseClient('')).toBeUndefined();
+    expect(readAdsenseClient('off')).toBeUndefined();
+  });
+
+  it('accepts ca-pub- and 16 digits', () => {
+    expect(readAdsenseClient('ca-pub-0000000000000000')).toBe('ca-pub-0000000000000000');
+    expect(readAdsenseClient('ca-pub-1234567890123456')).toBe('ca-pub-1234567890123456');
+  });
+
+  it('refuses anything else, naming the example env file and quoting the value', () => {
+    for (const value of [
+      'pub-1234567890123456',
+      'ca-pub-123456789012345',
+      'ca-pub-12345678901234567',
+      'CA-PUB-1234567890123456',
+      'ca-pub-123456789012345a',
+      ' ca-pub-1234567890123456',
+      'on',
+    ]) {
+      expect(() => readAdsenseClient(value), value).toThrow(
+        new RegExp(
+          `NEXT_PUBLIC_ADSENSE_CLIENT .*apps/web/\\.env\\.example.*got: ${JSON.stringify(value)}`,
+        ),
+      );
+    }
+  });
+});
+
+describe('AdSense ad unit ids check', () => {
+  it('reads an empty, off-like or missing value as no ad units', () => {
+    expect(readAdsenseSlots(undefined)).toEqual({});
+    expect(readAdsenseSlots('')).toEqual({});
+    expect(readAdsenseSlots('off')).toEqual({});
+  });
+
+  it('reads placement=id pairs separated by commas', () => {
+    expect(
+      readAdsenseSlots('game-side=1234567890,game-below=2345678901, home-row=3456789012'),
+    ).toEqual({
+      'game-side': '1234567890',
+      'game-below': '2345678901',
+      'home-row': '3456789012',
+    });
+    expect(readAdsenseSlots('home-side=0000000004')).toEqual({ 'home-side': '0000000004' });
+  });
+
+  it('refuses an id that is not 10 digits, naming the example env file and quoting the value', () => {
+    for (const value of [
+      'game-side=123456789',
+      'game-side=12345678901',
+      'game-side=12345a7890',
+      'game-side=',
+      'game-side',
+      'game-side=1234567890,,home-row=3456789012',
+    ]) {
+      expect(() => readAdsenseSlots(value), value).toThrow(
+        new RegExp(
+          `NEXT_PUBLIC_ADSENSE_SLOTS .*apps/web/\\.env\\.example.*got: ${JSON.stringify(value)}`,
+        ),
+      );
+    }
+  });
+
+  it('refuses a placement name that is not in the size table', () => {
+    expect(() => readAdsenseSlots('game-top=1234567890')).toThrow(
+      /NEXT_PUBLIC_ADSENSE_SLOTS .*game-top.*apps\/web\/\.env\.example.*got: "game-top=1234567890"/,
+    );
+  });
+
+  it('refuses a placement named twice', () => {
+    expect(() => readAdsenseSlots('home-row=1234567890,home-row=2345678901')).toThrow(
+      /NEXT_PUBLIC_ADSENSE_SLOTS .*home-row.*apps\/web\/\.env\.example/,
+    );
   });
 });
