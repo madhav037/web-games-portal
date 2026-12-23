@@ -754,3 +754,24 @@ test('two Accounts: B blocks A after inviting A, and the invite leaves A’s /fr
   await expect(page.getByRole('heading', { name: 'No friends here yet' })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Room invites' })).toHaveCount(0);
 });
+
+test('logging out everywhere from another device takes an open /friends to the log-in card without a reload', async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  await signedIn(page, request, 'friend-a');
+  const friend = await newPlayer(browser, testInfo);
+  await signedIn(friend, request, 'friend-b');
+  await befriended(page, friend, 'Mia', 'Leo');
+  await page.reload();
+  await expectOnlyFriend(page, 'Leo');
+
+  const ended = await page.request.post('/v1/auth/sign-out-everywhere', {
+    headers: { origin: new URL(page.url()).origin },
+  });
+  expect(ended.status()).toBe(204);
+  await expect(page.getByRole('heading', { name: 'Log in to see your friends' })).toBeVisible();
+  await expect(friendRows(page)).toHaveCount(0);
+  await friend.context().close();
+});

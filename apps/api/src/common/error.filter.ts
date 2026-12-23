@@ -20,12 +20,17 @@ const databaseUnreachableCodes = new Set([
   ...postgresShutdownCodes,
 ]);
 const pgPoolLostConnectionMessage = 'Connection terminated';
+const pgUnansweredMessages = new Set([
+  'Query read timeout',
+  'timeout exceeded when trying to connect',
+]);
 const redisUnreachableMessages = new Set(['Command timed out', 'Connection is closed.']);
 const redisGaveUpName = 'MaxRetriesPerRequestError';
 
 function isDependencyUnreachable(exception: unknown): boolean {
   if (!(exception instanceof Error)) return false;
   if (exception.message.startsWith(pgPoolLostConnectionMessage)) return true;
+  if (pgUnansweredMessages.has(exception.message)) return true;
   if (redisUnreachableMessages.has(exception.message) || exception.name === redisGaveUpName) {
     return true;
   }
