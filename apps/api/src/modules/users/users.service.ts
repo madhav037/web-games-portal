@@ -82,16 +82,17 @@ export class UsersService implements OnModuleDestroy {
   }
 
   async signInWithEmail(email: string, adultConfirmedAt: Date): Promise<string> {
-    const { id } = await this.prisma.user.upsert({
+    await this.prisma.user.createMany({
+      data: [{ email, adultConfirmedAt }],
+      skipDuplicates: true,
+    });
+    const { id } = await this.prisma.user.findUniqueOrThrow({
       where: { email },
-      create: { email, adultConfirmedAt },
-      update: {},
       select: { id: true },
     });
-    await this.prisma.authIdentity.upsert({
-      where: { provider_providerUserId: { provider: 'email', providerUserId: email } },
-      create: { userId: id, provider: 'email', providerUserId: email },
-      update: {},
+    await this.prisma.authIdentity.createMany({
+      data: [{ userId: id, provider: 'email', providerUserId: email }],
+      skipDuplicates: true,
     });
     return id;
   }
