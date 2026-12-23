@@ -27,6 +27,7 @@ import {
   say,
   showFullscreenControls,
   showMembers,
+  uniqueChatName,
   voiceBar,
 } from './room-steps';
 import { signInFromHeader, uniqueEmail, useFreshClientIp } from './sign-in-steps';
@@ -263,7 +264,7 @@ test('Report on a Voice tile opens the report view for that Member, and the repo
   request,
   browser,
 }, testInfo) => {
-  const pest = `Pest${Date.now().toString(36)}`;
+  const pest = uniqueChatName('Pest');
   await page.addInitScript(watchVoice);
   const code = await makeRoom(page, request);
   await pickChatName(page, 'Mia');

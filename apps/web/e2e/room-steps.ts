@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import {
   type Browser,
   expect,
@@ -59,6 +61,13 @@ export async function say(page: Page, text: string) {
   await panel(page).getByRole('button', { name: 'Send' }).click();
   await expect(panel(page).getByLabel('Message your friends')).toHaveValue('');
 }
+
+const safeChatNameScript = fileURLToPath(
+  new URL('../../../infra/ci/safe-chat-name.mjs', import.meta.url),
+);
+
+export const uniqueChatName = (prefix: string) =>
+  execFileSync('node', [safeChatNameScript, prefix, String(Date.now())], { encoding: 'utf8' });
 
 export async function pickChatName(page: Page, chatName: string) {
   await openChatOnPhones(page);
