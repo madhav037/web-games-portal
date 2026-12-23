@@ -26,5 +26,5 @@ export default async function GamePage({ params }: Params) {
     getGameOrNotFound(slug),
     listSimilarGamesOrNone(slug, similarCount),
   ]);
-  return <GameView game={game} similar={similar} />;
+  return <GameView game={game} similar={similar} ads />;
 }

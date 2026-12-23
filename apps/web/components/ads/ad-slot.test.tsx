@@ -1,12 +1,16 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { AdBreakpoint } from '../../lib/ad-sizes';
 
-const renderSlot = async (env: { client?: string; slots?: string }) => {
+const renderSlot = async (
+  env: { client?: string; slots?: string },
+  shownAt?: readonly AdBreakpoint[],
+) => {
   vi.resetModules();
   vi.stubEnv('NEXT_PUBLIC_ADSENSE_CLIENT', env.client ?? '');
   vi.stubEnv('NEXT_PUBLIC_ADSENSE_SLOTS', env.slots ?? '');
   const { AdSlot } = await import('./ad-slot');
-  return renderToStaticMarkup(<AdSlot placement="game-below" />);
+  return renderToStaticMarkup(<AdSlot placement="game-below" shownAt={shownAt} />);
 };
 
 const client = 'ca-pub-0000000000000000';
@@ -32,5 +36,27 @@ describe('AdSlot', () => {
     expect(html).toMatch(/<ins class="adsbygoogle /);
     expect(html).toContain('--ad-w-phone:300px');
     expect(html).toContain('--ad-h-phone:250px');
+  });
+  it('says why ads are there beside the Ad badge', async () => {
+    const html = await renderSlot({ client, slots: 'game-below=0000000001' });
+
+    expect(html).toContain('>Ad</span>Ads help keep every game free<');
+  });
+
+  it('shows at every breakpoint of its size table by default', async () => {
+    const html = await renderSlot({ client, slots: 'game-below=0000000001' });
+
+    for (const breakpoint of ['phone', 'md', 'lg', 'xl'])
+      expect(html).toContain(`--ad-d-${breakpoint}:flex`);
+  });
+
+  it('hides at the breakpoints it is not shown at', async () => {
+    const html = await renderSlot({ client, slots: 'game-below=0000000001' }, ['lg', 'xl']);
+
+    expect(html).toContain('--ad-d-phone:none');
+    expect(html).toContain('--ad-d-md:none');
+    expect(html).toContain('--ad-d-lg:flex');
+    expect(html).toContain('--ad-w-xl:728px');
+    expect(html).not.toContain('--ad-w-phone:');
   });
 });
