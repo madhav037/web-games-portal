@@ -523,6 +523,33 @@ describe('Friend rooms over HTTP', () => {
     expect(await redis.ttl(key)).toBeLessThanOrEqual(60);
   });
 
+  it('voids the unused realtime tickets of a member who is removed, leaves or logs out everywhere', async () => {
+    const ticketOf = async (cookie: string, path: string) => {
+      const response = await call('POST', path, cookie);
+      expect(response.status).toBe(201);
+      return `rooms:ticket:${((await response.json()) as { data: { ticket: string } }).data.ticket}`;
+    };
+
+    const removed = await roomWithFriend();
+    const heldByRemoved = await ticketOf(removed.friend, `/v1/rooms/${removed.code}/ticket`);
+    const friendId = await memberIdOf(removed.friend, removed.code);
+    expect((await remove(removed.owner, removed.code, friendId)).status).toBe(204);
+    expect(await redis.exists(heldByRemoved)).toBe(0);
+
+    const left = await roomWithFriend();
+    const heldByLeaver = await ticketOf(left.friend, `/v1/rooms/${left.code}/ticket`);
+    const keptByOwner = await ticketOf(left.owner, `/v1/rooms/${left.code}/ticket`);
+    expect((await leave(left.friend, left.code)).status).toBe(204);
+    expect(await redis.exists(heldByLeaver)).toBe(0);
+    expect(await redis.exists(keptByOwner)).toBe(1);
+
+    const signedOut = await roomWithFriend();
+    const roomTicket = await ticketOf(signedOut.friend, `/v1/rooms/${signedOut.code}/ticket`);
+    const accountTicket = await ticketOf(signedOut.friend, '/v1/me/realtime-ticket');
+    expect((await call('POST', '/v1/auth/sign-out-everywhere', signedOut.friend)).status).toBe(204);
+    expect(await redis.exists(roomTicket, accountTicket)).toBe(0);
+  });
+
   it('publishes each stored message and each join on rooms:v1 as plain versioned JSON', async () => {
     const owner = await signInNamed('Mia');
     const code = await makeRoom(owner);
@@ -741,6 +768,42 @@ describe('Friend rooms over HTTP', () => {
       'ROOM_CLOSED',
     );
   });
+
+  it('refuses a join that waited on the last member leaving, so a closed room never gains a member', async () => {
+    const owner = await signInNamed('Mia');
+    const code = await makeRoom(owner);
+    const friend = await signInNamed('Leo');
+    const room = await prisma.room.findUniqueOrThrow({ where: { code } });
+
+    const { joining } = await prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT id FROM rooms WHERE id = ${room.id}::uuid FOR UPDATE`;
+        const joining = join(friend, code);
+        await expect
+          .poll(
+            async () =>
+              (
+                await prisma.$queryRaw<{ waiting: bigint }[]>`
+                  SELECT count(*) AS waiting FROM pg_stat_activity
+                  WHERE wait_event_type = 'Lock' AND query LIKE '%FOR UPDATE%'`
+              )[0]?.waiting,
+          )
+          .toBe(1n);
+        await tx.roomMember.updateMany({
+          where: { roomId: room.id },
+          data: { leftAt: new Date() },
+        });
+        await tx.room.update({ where: { id: room.id }, data: { closedAt: new Date() } });
+        return { joining };
+      },
+      { timeout: 20_000 },
+    );
+
+    await expectError(await joining, 410, 'ROOM_CLOSED');
+    expect(
+      await prisma.roomMember.count({ where: { roomId: room.id, leftAt: null, removedAt: null } }),
+    ).toBe(0);
+  }, 30_000);
 
   it('lets the owner remove a member, who cannot read, send or rejoin through the same link', async () => {
     const { owner, friend, code } = await roomWithFriend();

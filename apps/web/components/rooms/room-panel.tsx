@@ -173,7 +173,11 @@ export function RoomPanel({ code, gameSlug }: { code: string; gameSlug: string }
 
   const refreshMembers = useCallback(async () => {
     try {
-      const settled = settledView(await roomsApi().getRoomStatus(code));
+      const room = await roomsApi().getRoomStatus(code);
+      const settled: View | null =
+        !room.member && !room.removed && room.chatAccess.state === 'ok'
+          ? { name: 'notice', notice: room.status === 'closed' ? leftLast : leftRoom }
+          : settledView(room);
       if (!settled) return;
       setView((shown) => {
         if (shown.name !== 'room') return shown;
