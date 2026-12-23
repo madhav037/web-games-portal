@@ -894,6 +894,53 @@ test('a Game page in the admin fits a 320 and a 360 pixel wide phone without scr
   }
 });
 
+test('the two-factor screens sit in a main landmark and pass axe in light and dark', async ({
+  page,
+  request,
+}) => {
+  const key = await openSetUp(page, request);
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expect(page.getByRole('main')).toContainText('Set up two-factor sign-in');
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  }
+
+  await turnOnTwoFactor(page, key);
+  runSql(`
+    UPDATE sessions SET second_factor_at = now() - interval '13 hours'
+    WHERE second_factor_at = (SELECT max(second_factor_at) FROM sessions);`);
+  await page.goto('/admin');
+  await expect(page.getByRole('heading', { name: 'Enter your code' })).toBeVisible();
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expect(page.getByRole('main')).toContainText('Enter your code');
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  }
+});
+
+test('a chat report page with a 20-character chat name fits a 320 pixel wide phone', async ({
+  page,
+  request,
+}) => {
+  await signInAsAdmin(page, request);
+  const reported = '00000000-0000-7000-8000-00000004c395';
+  runSql(`
+    INSERT INTO users (id, adult_confirmed_at, updated_at, chat_name)
+    VALUES ('${reported}', now(), now(), 'Wwwwwwwwwwwwwwwwwwww'),
+      ('00000000-0000-7000-8000-00000000d354', now(), now(), 'TwoFactorReporter')
+    ON CONFLICT (id) DO NOTHING;
+    INSERT INTO chat_reports (reporter_user_id, reported_user_id, reason)
+    VALUES ('00000000-0000-7000-8000-00000000d354', '${reported}', 'spam');`);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto(`/admin/chat-reports/${reported}`);
+  await expect(page.getByRole('heading', { name: 'Wwwwwwwwwwwwwwwwwwww' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+
+  await page.getByRole('button', { name: 'Give a strike' }).click();
+  await expect(page.getByRole('group', { name: 'Confirm strike' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
 test('a chat decision that went through says so even when the page cannot refresh afterwards', async ({
   page,
   request,
