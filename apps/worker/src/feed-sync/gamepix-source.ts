@@ -6,7 +6,6 @@ import {
   IsNumber,
   IsOptional,
   IsString,
-  IsUrl,
   ValidateIf,
   validateSync,
 } from 'class-validator';
@@ -15,6 +14,7 @@ import {
   type CatalogSource,
   type FeedAdapter,
   type FeedOwnedFields,
+  IsHttpsUrl,
   withSearchParam,
 } from './feed-adapter.js';
 import { gamepixFilterReason } from './filters.js';
@@ -23,8 +23,6 @@ import { gamepixCategorySlugs } from './gamepix-categories.js';
 export const GAMEPIX = 'GamePix';
 
 export const GAMEPIX_FEED_URL = 'https://feeds.gamepix.com/v2/json';
-
-const httpsUrl = { protocols: ['https'], require_protocol: true };
 
 const pageSize = 96;
 
@@ -42,15 +40,15 @@ export class GamepixEntry {
   @IsNotEmpty()
   title!: string;
 
-  @IsUrl(httpsUrl)
+  @IsHttpsUrl()
   url!: string;
 
   @ValidateIf((entry: GamepixEntry) => entry.image != null || entry.banner_image == null)
-  @IsUrl(httpsUrl)
+  @IsHttpsUrl()
   image?: string;
 
   @IsOptional()
-  @IsUrl(httpsUrl)
+  @IsHttpsUrl()
   banner_image?: string;
 
   @IsOptional()

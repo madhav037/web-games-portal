@@ -1,3 +1,4 @@
+import { isURL, ValidateBy, type ValidationOptions } from 'class-validator';
 import type { Game } from '@wgp/db';
 import type { filterReasons } from './filters.js';
 
@@ -65,4 +66,20 @@ export function withSearchParam(href: string, name: string, value: string): stri
   const url = new URL(href);
   url.searchParams.set(name, value);
   return url.href;
+}
+
+export function IsHttpsUrl(options?: ValidationOptions): PropertyDecorator {
+  return ValidateBy(
+    {
+      name: 'isHttpsUrl',
+      validator: {
+        validate: (value: unknown) =>
+          typeof value === 'string' &&
+          isURL(value, { protocols: ['https'], require_protocol: true }) &&
+          URL.canParse(value),
+        defaultMessage: () => '$property must be an https URL',
+      },
+    },
+    options,
+  );
 }

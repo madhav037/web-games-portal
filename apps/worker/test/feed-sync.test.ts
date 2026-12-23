@@ -1087,6 +1087,21 @@ describe('feed-sync job', () => {
     ]);
   });
 
+  it('skips an entry whose URL passes the URL check but cannot be parsed and syncs the rest', async () => {
+    catalog = [
+      playgamaEntry('1', { gameURL: 'https://xn--a.com/export/game/game-1' }),
+      playgamaEntry('2', { images: ['https://xn--a.com/game-2/big.png'] }),
+      playgamaEntry('3'),
+    ];
+
+    await syncFeed('Playgama');
+
+    expect((await prisma.game.findMany()).map(({ feedGameId }) => feedGameId)).toEqual(['3']);
+    expect(await prisma.feedSyncRun.findMany()).toEqual([
+      expect.objectContaining({ status: 'ok', entries: 1, added: 1, failed: 2 }),
+    ]);
+  });
+
   it('hides a removed Game when the Feed lists more Games than one query can name', async () => {
     const feed = await prisma.feed.create({ data: { name: 'Playgama' } });
     const ids = Array.from({ length: 33_000 }, (_, index) => String(index));
@@ -2614,6 +2629,23 @@ describe('feed-sync job', () => {
       ).toMatchObject({ status: 'failed', entries: 6, added: 0, updated: 0 });
     });
 
+    it('skips a GamePix item whose URL passes the URL check but cannot be parsed and syncs the rest', async () => {
+      gamepixItems = gamepixSample.map((item) =>
+        item.namespace === 'marble-garden'
+          ? { ...item, url: 'https://xn--a.com/marble-garden/embed' }
+          : item,
+      );
+
+      await syncFeed('GamePix');
+
+      const slugs = (await gamepixGames()).map(({ slug }) => slug);
+      expect(slugs).not.toContain('marble-garden');
+      expect(slugs).toContain('rocket-rally');
+      expect(await prisma.feedSyncRun.findMany()).toEqual([
+        expect.objectContaining({ status: 'ok', entries: 11, failed: 2 }),
+      ]);
+    });
+
     it('schedules a GamePix feed-sync at 03:30 UTC beside Playgama, and drops it without GAMEPIX_SID', async () => {
       const schedules = async () =>
         (await feedSyncQueue.getJobSchedulers())
@@ -2825,6 +2857,22 @@ describe('feed-sync job', () => {
       await syncFeed('GameDistribution');
 
       expect(await gameOf(0xa1)).toMatchObject({ status: 'hidden', hiddenReason: reason });
+    });
+
+    it('skips an entry whose URL passes the URL check but cannot be parsed and syncs the rest', async () => {
+      gamedistributionEntries = withEntry(0xa1, (entry) => ({
+        ...entry,
+        Url: `https://xn--a.com/${md5(0xa1)}/`,
+      }));
+
+      await syncFeed('GameDistribution');
+
+      const ids = (await gamedistributionGames()).map(({ feedGameId }) => feedGameId);
+      expect(ids).not.toContain(md5(0xa1));
+      expect(ids).toContain(md5(0xa2));
+      expect(await prisma.feedSyncRun.findMany()).toEqual([
+        expect.objectContaining({ status: 'ok' }),
+      ]);
     });
 
     it('gives brand before not-family-safe before unsupported-host before low-quality', async () => {

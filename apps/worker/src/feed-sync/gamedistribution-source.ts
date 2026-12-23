@@ -1,21 +1,14 @@
 import 'reflect-metadata';
 import { type GameOrientation, isSwipeFeedSuggestion } from '@wgp/db';
 import { Expose, plainToInstance } from 'class-transformer';
-import {
-  IsArray,
-  IsNotEmpty,
-  IsNumber,
-  IsOptional,
-  IsString,
-  IsUrl,
-  validateSync,
-} from 'class-validator';
+import { IsArray, IsNotEmpty, IsNumber, IsOptional, IsString, validateSync } from 'class-validator';
 import { gamePagePath } from '../common/game-page-path.js';
 import {
   addUnseen,
   type CatalogSource,
   type FeedAdapter,
   type FeedOwnedFields,
+  IsHttpsUrl,
   withSearchParam,
 } from './feed-adapter.js';
 import { gamedistributionCategorySlugs } from './gamedistribution-categories.js';
@@ -31,8 +24,6 @@ export const GAMEDISTRIBUTION = 'GameDistribution';
 
 export const GAMEDISTRIBUTION_FEED_URL =
   'https://catalog.api.gamedistribution.com/api/v2.0/rss/All/';
-
-const httpsUrl = { protocols: ['https'], require_protocol: true };
 
 const pageSize = 100;
 
@@ -91,13 +82,13 @@ export class GamedistributionEntry {
   status?: number | null;
 
   @Expose({ name: 'Url' })
-  @IsUrl(httpsUrl)
+  @IsHttpsUrl()
   url!: string;
 
   @Expose({ name: 'Asset' })
   @IsOptional()
   @IsArray()
-  @IsUrl(httpsUrl, { each: true })
+  @IsHttpsUrl({ each: true })
   assets?: string[] | null;
 
   @Expose({ name: 'Category' })
