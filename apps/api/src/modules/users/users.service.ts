@@ -138,6 +138,7 @@ export class UsersService implements OnModuleDestroy {
     });
     const now = this.clock.now();
     await this.prisma.$transaction([
+      this.prisma.$queryRaw`select 1 from users where id = ${id}::uuid for update`,
       this.prisma.userBlock.deleteMany({ where: { OR: [{ userId: id }, { blockedUserId: id }] } }),
       this.prisma.chatStrike.deleteMany({ where: { userId: id } }),
       this.prisma.chatReport.updateMany({
