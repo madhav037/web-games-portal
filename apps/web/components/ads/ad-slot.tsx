@@ -27,15 +27,17 @@ export function AdSlot({
   placement,
   shownAt = adBreakpoints,
   className = '',
+  label = adSpaceNames[placement],
 }: {
   placement: AdPlacement;
   shownAt?: readonly AdBreakpoint[];
   className?: string;
+  label?: string;
 }) {
   if (!adSpaceOn(placement)) return null;
   return (
     <aside
-      aria-label={adSpaceNames[placement]}
+      aria-label={label}
       style={reservedBox(placement, shownAt)}
       className={`hidden flex-col gap-2.5 rounded-lg border-line border-ink bg-panel px-2 pt-2.5 pb-3.5 text-xs font-bold text-soft [html[data-ads-allowed]_&]:[display:var(--ad-d)] ${perBreakpoint} ${className}`}
     >
