@@ -227,7 +227,7 @@
 <li><b>Mic off</b> stops sending audio without leaving; others see the mic-off mark, and the Member still hears them. The Voice bar and, in fullscreen, the separate Mic off pill toggle the same state.</li>
 <li><b>Mic on</b> turns it back on.</li>
 <li><b>Back to Voice off</b> on Leave voice, on leaving or being removed from the room, on a sanction, when the room closes, or when the seat expires after 45 seconds without renewal. The microphone is always released.</li>
-<li><b>The room socket is lost</b> (a network drop): the Voice bar shows “Reconnecting Voice… Your mic stays as you set it.” A connection that reaches <code>failed</code> meanwhile gets one ICE restart from the side that offered.</li>
+<li><b>The room socket is lost</b> (a network drop): the Voice bar shows “Reconnecting Voice… Your mic stays as you set it.” A connection that reaches <code>failed</code> meanwhile gets one ICE restart from the side that offered; if it is still <code>failed</code> 15 seconds later both sides close it, so the tile of a Member who vanished without leaving (a crash, a lost network, whose seat lapses with no event) shows “connecting” and then goes (#343).</li>
 <li><b>The socket is back:</b> the browser takes its seat again, closes its connections and offers to every peer; a peer that sees <code>voice-joined</code> from someone it was connected to drops that connection and answers the new offer. No reload needed.</li>
         </ol>
       </figure>

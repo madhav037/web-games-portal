@@ -14,6 +14,7 @@ import { browserApi } from '../../lib/browser-api';
 import { deviceStorage } from '../../lib/device-list';
 import { friendsPath } from '../../lib/friend-path';
 import { refreshLibrary } from '../../lib/library-mirror';
+import { useSignedIn } from '../../lib/use-signed-in';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Icon } from '../ui/icon';
@@ -33,8 +34,14 @@ function forgetWhenSignedOut(error: unknown): boolean {
   return true;
 }
 
+const unlessDeleted =
+  (next: State) =>
+  (current: State): State =>
+    current.name === 'deleted' ? current : next;
+
 export function AccountPanel({ friendRooms }: { friendRooms: boolean }) {
   const router = useRouter();
+  const signedIn = useSignedIn();
   const [state, setState] = useState<State>({ name: 'loading' });
   const [failure, setFailure] = useState<string>();
   const [confirming, setConfirming] = useState(false);
@@ -48,16 +55,21 @@ export function AccountPanel({ friendRooms }: { friendRooms: boolean }) {
       .then((api) => api.getMe())
       .then(({ email }) => {
         rememberSignedIn(deviceStorage(), email);
-        setState({ name: 'signed-in', email });
+        setState(unlessDeleted({ name: 'signed-in', email }));
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
-        if (forgetWhenSignedOut(error)) return setState({ name: 'guest' });
-        setState({ name: 'failed', message: failureMessage(error) });
+        if (forgetWhenSignedOut(error)) return setState(unlessDeleted({ name: 'guest' }));
+        setState(unlessDeleted({ name: 'failed', message: failureMessage(error) }));
       });
     return () => controller.abort();
-  }, []);
+  }, [signedIn]);
 
+  const showFailure = (error: unknown) => {
+    setLeaving(false);
+    if (forgetWhenSignedOut(error)) return setState({ name: 'guest' });
+    setFailure(failureMessage(error));
+  };
   const leave = async (end: () => Promise<void>, then: () => void) => {
     setFailure(undefined);
     setLeaving(true);
@@ -66,9 +78,7 @@ export function AccountPanel({ friendRooms }: { friendRooms: boolean }) {
       forgetSignedIn(deviceStorage());
       then();
     } catch (error) {
-      setLeaving(false);
-      if (forgetWhenSignedOut(error)) return setState({ name: 'guest' });
-      setFailure(failureMessage(error));
+      showFailure(error);
     }
   };
   const keepAccount = () => {
@@ -77,10 +87,31 @@ export function AccountPanel({ friendRooms }: { friendRooms: boolean }) {
   };
   const goHome = () => router.replace('/');
   const signOut = () => leave(() => browserApi().then((api) => api.signOut()), goHome);
+  const leaveShownAccount = async (end: () => Promise<void>, then: () => void) => {
+    if (state.name !== 'signed-in') return;
+    setFailure(undefined);
+    setLeaving(true);
+    let current: string | null;
+    try {
+      current = (await (await browserApi()).getMe()).email;
+    } catch (error) {
+      return showFailure(error);
+    }
+    if (current !== state.email) {
+      setLeaving(false);
+      rememberSignedIn(deviceStorage(), current);
+      setConfirming(false);
+      setState({ name: 'signed-in', email: current });
+      return setFailure(
+        'You logged in as someone else in another tab. Check the account above, then try again.',
+      );
+    }
+    await leave(end, then);
+  };
   const signOutEverywhere = () =>
-    leave(() => browserApi().then((api) => api.signOutEverywhere()), goHome);
+    leaveShownAccount(() => browserApi().then((api) => api.signOutEverywhere()), goHome);
   const deleteAccount = () =>
-    leave(
+    leaveShownAccount(
       () => browserApi().then((api) => api.deleteAccount()),
       () => setState({ name: 'deleted' }),
     );
@@ -122,7 +153,7 @@ export function AccountPanel({ friendRooms }: { friendRooms: boolean }) {
   }
   return (
     <div className="grid items-start gap-4 md:grid-cols-[1fr_1.3fr]">
-      <LibraryCard email={state.email} />
+      <LibraryCard key={state.email} email={state.email} />
       <div className="grid gap-3.5">
         {confirming ? (
           <Card className="border-tomato!">

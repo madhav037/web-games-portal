@@ -1,5 +1,6 @@
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
-import { PrismaClient } from '@wgp/db';
+import { type Prisma, PrismaClient } from '@wgp/db';
+import { writeForLiveAccount } from '../../common/live-account.js';
 import { RateLimiter } from '../../common/rate-limiter.js';
 import { CatalogService } from '../catalog/catalog.service.js';
 import { RatingTotals } from './rating-totals.js';
@@ -19,11 +20,13 @@ export class RatingsService implements OnModuleDestroy {
   async rate(userId: string, slug: string, value: RatingValue): Promise<void> {
     await this.rateLimiter.hit(ratingWrites, userId);
     const gameId = await this.catalog.activeGameId(slug);
-    await this.prisma.rating.upsert({
-      where: { userId_gameId: { userId, gameId } },
-      create: { userId, gameId, value },
-      update: { value },
-    });
+    await writeForLiveAccount(this.prisma, userId, (db) =>
+      db.rating.upsert({
+        where: { userId_gameId: { userId, gameId } },
+        create: { userId, gameId, value },
+        update: { value },
+      }),
+    );
     await this.totals.forget([gameId]);
   }
 
@@ -36,18 +39,26 @@ export class RatingsService implements OnModuleDestroy {
     await this.totals.forget(removed.map(({ gameId }) => gameId));
   }
 
-  async fillUnrated(userId: string, ratings: OwnRatingDto[]): Promise<void> {
+  async fillUnrated(
+    db: Prisma.TransactionClient,
+    userId: string,
+    ratings: OwnRatingDto[],
+  ): Promise<string[]> {
     const ids = await this.catalog.activeGameIdsBySlug(ratings.map(({ slug }) => slug));
     const rows = ratings.flatMap(({ slug, value }) => {
       const gameId = ids.get(slug);
       return gameId === undefined ? [] : [{ userId, gameId, value }];
     });
-    const added = await this.prisma.rating.createManyAndReturn({
+    const added = await db.rating.createManyAndReturn({
       data: rows,
       skipDuplicates: true,
       select: { gameId: true },
     });
-    await this.totals.forget(added.map(({ gameId }) => gameId));
+    return added.map(({ gameId }) => gameId);
+  }
+
+  forgetTotals(gameIds: string[]): Promise<void> {
+    return this.totals.forget(gameIds);
   }
 
   async own(userId: string, slugs: string[]): Promise<OwnRatingDto[]> {

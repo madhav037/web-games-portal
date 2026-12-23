@@ -147,8 +147,10 @@ function ReportCard({
                       disabled={decision.busy}
                       aria-label="Hide this message for everyone"
                       onClick={() =>
-                        void decision.decide('Message hidden for everyone in the room.', () =>
-                          adminApi().hideChatMessage(line.messageId),
+                        void decision.decide(
+                          'Message hidden for everyone in the room.',
+                          () => adminApi().hideChatMessage(line.messageId),
+                          'That message is already gone from the room, so there’s nothing to hide.',
                         )
                       }
                     >

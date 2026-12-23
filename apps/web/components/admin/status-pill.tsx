@@ -9,8 +9,9 @@ const looks: Record<GameStatus, string> = {
   broken: 'border-on-brand bg-tomato text-on-brand',
 };
 
-const pillClassName =
-  'inline-flex min-h-6.5 items-center gap-1 rounded-full border-2 px-2.5 text-xs font-extrabold whitespace-nowrap';
+const pillShape =
+  'inline-flex min-h-6.5 items-center gap-1 rounded-full border-2 px-2.5 text-xs font-extrabold';
+const pillClassName = `${pillShape} whitespace-nowrap`;
 
 const flagLook = 'border-ink bg-sun text-on-brand';
 
@@ -92,10 +93,7 @@ export function SwipeFeedReasons({ checks }: { checks: SwipeFeedCheck[] }) {
   return (
     <ul aria-label="Swipe feed checks" className="flex flex-wrap gap-1.5">
       {checks.map((check) => (
-        <li
-          key={check.rule}
-          className={`${pillClassName} ${check.passed ? flagLook : looks.hidden}`}
-        >
+        <li key={check.rule} className={`${pillShape} ${check.passed ? flagLook : looks.hidden}`}>
           <Icon name={check.passed ? 'check' : 'close'} size={16} />
           <span className="sr-only">{check.passed ? 'Passed: ' : 'Failed: '}</span>
           {swipeFeedCheckLabel(check)}

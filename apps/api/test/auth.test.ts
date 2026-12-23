@@ -220,6 +220,43 @@ describe('Email-link sign-in over HTTP', () => {
     expect((await me(second)).status).toBe(200);
   });
 
+  it('signs in through every link of a new email confirmed at the same time, to one Account', async () => {
+    const email = freshEmail();
+    const tokens: string[] = [];
+    for (let link = 0; link < 3; link++) {
+      expect((await requestLink(email)).status).toBe(202);
+      tokens.push(lastToken(email));
+    }
+    let release = () => {};
+    const released = new Promise<void>((resolve) => (release = resolve));
+    let locked = () => {};
+    const usersLocked = new Promise<void>((resolve) => (locked = resolve));
+    const lock = prisma.$transaction(
+      async (db) => {
+        await db.$executeRaw`LOCK TABLE users IN ACCESS EXCLUSIVE MODE`;
+        locked();
+        await released;
+      },
+      { timeout: 60_000 },
+    );
+    await usersLocked;
+    const confirming = Promise.all(tokens.map((token) => confirm(token)));
+    await expect
+      .poll(
+        async () =>
+          (
+            await prisma.$queryRaw<{ waiting: bigint }[]>`
+              SELECT count(*) AS waiting FROM pg_stat_activity WHERE wait_event_type = 'Lock'`
+          )[0]?.waiting,
+      )
+      .toBe(3n);
+    release();
+    await lock;
+
+    expect((await confirming).map(({ status }) => status)).toEqual([204, 204, 204]);
+    expect(await prisma.user.count({ where: { email } })).toBe(1);
+  });
+
   it('answers NOT_SIGNED_IN without a cookie or with an unknown one', async () => {
     for (const cookie of [undefined, '__Host-session=nope', `__Host-session=${'B'.repeat(43)}`]) {
       const response = await me(cookie);

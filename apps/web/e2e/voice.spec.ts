@@ -440,6 +440,32 @@ test('after the room socket is cut and restored, two Members in Voice connect ag
   await friend.context().close();
 });
 
+for (const order of ['first', 'second'] as const) {
+  test(`a Member whose browser vanishes without leaving Voice shows as connecting and then leaves the one who joined Voice ${order}`, async ({
+    page,
+    request,
+    browser,
+  }, testInfo) => {
+    test.setTimeout(150_000);
+    const code = await makeRoom(page, request);
+    await pickChatName(page, 'Mia');
+    const friend = await joinAsFriend(browser, testInfo, request, code);
+    const [early, late] = order === 'first' ? [page, friend] : [friend, page];
+    await joinVoice(early);
+    await joinVoice(late);
+    await expectConnected(page, ['Leo']);
+
+    await friend.route(`**/v1/rooms/${code}/voice`, (route) => route.abort());
+    await friend.context().close();
+
+    await expect(tile(page, 'Leo')).toHaveAttribute('data-voice-state', 'connecting', {
+      timeout: 30_000,
+    });
+    await expect(tile(page, 'Leo')).toBeHidden({ timeout: 90_000 });
+    await expect(tiles(page).getByRole('listitem')).toHaveCount(1);
+  });
+}
+
 test('Mute silences a Member in Voice and unmute restores them; Voice is labelled, keyboard-reachable and passes axe', async ({
   page,
   request,

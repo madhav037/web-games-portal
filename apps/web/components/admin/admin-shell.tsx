@@ -41,6 +41,8 @@ export function AdminShell({
       });
   }, []);
 
+  const recheck = useCallback(() => load(), [load]);
+
   useEffect(() => {
     const controller = new AbortController();
     load(controller.signal);
@@ -102,7 +104,7 @@ export function AdminShell({
           {verified ? (
             children
           ) : (
-            <Gate state={state} onRetry={() => load()} onDone={() => setState('verified')} />
+            <Gate state={state} onRetry={recheck} onDone={() => setState('verified')} />
           )}
         </div>
       </RecheckContext>
@@ -120,7 +122,7 @@ function Gate({
   onDone: () => void;
 }) {
   if (state === 'setup-required' || state === 'required') {
-    return <TwoFactorCard setUp={state === 'setup-required'} onDone={onDone} />;
+    return <TwoFactorCard setUp={state === 'setup-required'} onDone={onDone} onRecheck={onRetry} />;
   }
   return (
     <div className="mx-auto max-w-140">

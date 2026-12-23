@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import type { Game, GameStatus, HiddenReason, PrismaClient } from '@wgp/db';
+import { type Game, type GameStatus, type HiddenReason, Prisma, type PrismaClient } from '@wgp/db';
 import { type FeedAdapter, type FeedEntry, feedEntryId } from './feed-adapter.js';
 import { feedPriority } from './feeds.js';
 import { filterReasons } from './filters.js';
@@ -103,20 +103,7 @@ async function syncDownload<Entry extends FeedEntry>(
   for (const [index, entry] of (firstRun ? adapter.firstRunOrder(entries) : entries).entries()) {
     const existing = games.get(entry.id);
     if (existing) {
-      const fields = adapter.feedOwnedFields(entry, existing.slug);
-      const data = {
-        ...fields,
-        sameScreenTwoPlayer: existing.sameScreenTwoPlayerOverride ?? fields.sameScreenTwoPlayer,
-        ...syncedStatus(existing, filterReasonOf(entry)),
-      };
-      const changed = (Object.keys(data) as (keyof typeof data)[]).some(
-        (key) => existing[key] !== data[key],
-      );
-      if (changed) {
-        await prisma.game.update({
-          where: { id: existing.id },
-          data: { ...data, ...staleThumbnailKeys(existing, data) },
-        });
+      if (await updateExisting(prisma, existing, entry, adapter, filterReasonOf(entry))) {
         updatedIds.add(existing.id);
       }
       synced.push([existing.id, entry]);
@@ -175,6 +162,16 @@ async function syncDownload<Entry extends FeedEntry>(
   });
   const uncategorised = await prisma.game.count({ where: { feedId, categories: { none: {} } } });
 
+  const changedIds = new Set([...addedIds, ...updatedIds]);
+  const changedGames = [...games.values()].filter((game) => changedIds.has(game.id));
+  const { unpurgedGameSlugs } = await prisma.feed.findUniqueOrThrow({ where: { id: feedId } });
+  const gameSlugs = [
+    ...new Set([...unpurgedGameSlugs, ...[...changedGames, ...removed].map((game) => game.slug)]),
+  ].sort();
+  if (gameSlugs.length > 0) {
+    await prisma.feed.update({ where: { id: feedId }, data: { unpurgedGameSlugs: gameSlugs } });
+  }
+
   await prisma.feedSyncRun.create({
     data: {
       ...run,
@@ -187,10 +184,52 @@ async function syncDownload<Entry extends FeedEntry>(
     },
   });
   options.onRunRecorded?.('ok');
+  return gameSlugs;
+}
 
-  const changedIds = new Set([...addedIds, ...updatedIds]);
-  const changedGames = [...games.values()].filter((game) => changedIds.has(game.id));
-  return [...changedGames, ...removed].map((game) => game.slug).sort();
+export async function forgetPurgedGameSlugs(prisma: PrismaClient, feedName: string): Promise<void> {
+  await prisma.feed.update({ where: { name: feedName }, data: { unpurgedGameSlugs: [] } });
+}
+
+async function updateExisting<Entry extends FeedEntry>(
+  prisma: PrismaClient,
+  read: Game,
+  entry: Entry,
+  adapter: FeedAdapter<Entry>,
+  filterReason: HiddenReason | null,
+): Promise<boolean> {
+  let existing: Game | null = read;
+  while (existing) {
+    const fields = adapter.feedOwnedFields(entry, existing.slug);
+    const data = {
+      ...fields,
+      sameScreenTwoPlayer: existing.sameScreenTwoPlayerOverride ?? fields.sameScreenTwoPlayer,
+      ...syncedStatus(existing, filterReason),
+    };
+    const current = existing;
+    const changed = Object.fromEntries(
+      Object.entries(data).filter(([key, value]) => current[key as keyof Game] !== value),
+    );
+    if (Object.keys(changed).length === 0) return false;
+    try {
+      await prisma.game.update({
+        where: {
+          id: existing.id,
+          status: existing.status,
+          hiddenReason: existing.hiddenReason,
+          sameScreenTwoPlayerOverride: existing.sameScreenTwoPlayerOverride,
+        },
+        data: { ...changed, ...staleThumbnailKeys(existing, data) },
+      });
+      return true;
+    } catch (error) {
+      if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025')) {
+        throw error;
+      }
+    }
+    existing = await prisma.game.findUnique({ where: { id: existing.id } });
+  }
+  return false;
 }
 
 async function recordFailedRun(

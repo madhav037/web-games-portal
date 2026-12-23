@@ -220,6 +220,49 @@ describe('Signing out everywhere and deleting the Account over HTTP', () => {
     expect(await prisma.favorite.count({ where: { user: { email: bystander } } })).toBe(1);
   });
 
+  it('erases a Favorite, Recently played entry and Rating still being saved when the deletion starts', async () => {
+    const email = freshEmail();
+    const cookie = await signIn(email);
+    const { id } = await userOf(email);
+    const waitingOnLocks = async () =>
+      Number(
+        (
+          await prisma.$queryRaw<{ waiting: bigint }[]>`
+            SELECT count(*) AS waiting FROM pg_stat_activity WHERE wait_event_type = 'Lock'`
+        )[0]?.waiting,
+      );
+    let release = () => {};
+    const released = new Promise<void>((resolve) => (release = resolve));
+    let locked = () => {};
+    const gameLocked = new Promise<void>((resolve) => (locked = resolve));
+    const lock = prisma.$transaction(
+      async (db) => {
+        await db.$queryRaw`SELECT id FROM games WHERE slug = 'golf-orbit' FOR UPDATE`;
+        locked();
+        await released;
+      },
+      { timeout: 60_000 },
+    );
+    await gameLocked;
+    const saving = Promise.all([
+      call('PUT', '/v1/library/favorites/golf-orbit', cookie),
+      call('PUT', '/v1/library/history/golf-orbit', cookie),
+      call('PUT', '/v1/ratings/golf-orbit', cookie, { value: 1 }),
+    ]);
+    await expect.poll(waitingOnLocks).toBe(3);
+    let deleted = false;
+    const deleting = call('DELETE', '/v1/me', cookie).finally(() => (deleted = true));
+    await expect.poll(async () => deleted || (await waitingOnLocks()) > 3).toBe(true);
+    release();
+    await lock;
+
+    expect((await deleting).status).toBe(204);
+    await saving;
+    expect(await prisma.favorite.count({ where: { userId: id } })).toBe(0);
+    expect(await prisma.playHistory.count({ where: { userId: id } })).toBe(0);
+    expect(await prisma.rating.count({ where: { userId: id } })).toBe(0);
+  });
+
   it('lets a deleted Account’s email sign up again as a new Account', async () => {
     const email = freshEmail();
     const before = await signIn(email);
