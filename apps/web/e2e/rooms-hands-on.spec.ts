@@ -17,7 +17,7 @@ import {
   say,
   showMembers,
 } from './room-steps';
-import { openSignIn, useFreshClientIp } from './sign-in-steps';
+import { openSignIn, signInFromHeader, uniqueEmail, useFreshClientIp } from './sign-in-steps';
 
 test.beforeEach(async ({ page }, testInfo) => {
   await blockGameHosts({ page });
@@ -167,6 +167,84 @@ test('a member whose connection comes back sees who left meanwhile, also on the 
   await expect(panel(page)).toContainText('1 of 8 in this room', { timeout: 20_000 });
   await expect(panel(page).getByText('Leo left.')).toBeVisible();
   await friend.context().close();
+});
+
+test('a member removed while their connection was down sees the removed state once it is back', async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  const code = await makeRoom(page, request);
+  await pickChatName(page, 'Mia');
+  const friend = await friendPage(browser, testInfo);
+  const realtime = await cuttableRealtime(friend);
+  await friend.goto('/');
+  await signInFromHeader(friend, request, uniqueEmail('friend'));
+  await friend.goto(`/r/${code}`);
+  await pickChatName(friend, 'Leo');
+  await expect(panel(page)).toContainText('2 of 8 in this room');
+  await expect.poll(realtime.connected).toBe(1);
+
+  await realtime.cut();
+  await expect(panel(friend)).toContainText('Reconnecting…');
+  await showMembers(page);
+  const leo = panel(page).getByRole('listitem').filter({ hasText: /^Leo/ });
+  await leo.getByRole('button', { name: 'Remove' }).click();
+  await leo
+    .getByRole('group', { name: 'Remove Leo' })
+    .getByRole('button', { name: 'Remove Leo' })
+    .click();
+  await expect(panel(page)).toContainText('1 of 8 in this room');
+  realtime.restore();
+
+  await expect(friend.getByRole('region', { name: 'You were removed from this room' })).toBeVisible(
+    { timeout: 20_000 },
+  );
+  await friend.context().close();
+});
+
+test('a member who left from another tab while this one was offline sees that they left', async ({
+  page,
+  request,
+}) => {
+  const realtime = await cuttableRealtime(page);
+  const code = await makeRoom(page, request);
+  await pickChatName(page, 'Mia');
+  const other = await page.context().newPage();
+  await blockGameHosts({ page: other });
+  await other.goto(`/r/${code}`);
+  await openChatOnPhones(other);
+  await expect(panel(other)).toContainText('1 of 8 in this room');
+
+  await realtime.cut();
+  await expect(panel(page)).toContainText('Reconnecting…');
+  await leaveRoom(other, 'so it closes for good');
+  realtime.restore();
+
+  await expect(page.getByRole('region', { name: /^You left this room/ })).toBeVisible({
+    timeout: 20_000,
+  });
+});
+
+test('a realtime ticket that fails once while the room opens is asked for again', async ({
+  page,
+  request,
+}) => {
+  let refused = 0;
+  await page.route('**/v1/rooms/*/ticket', (route) =>
+    refused++ === 0 ? route.fulfill({ status: 503 }) : route.fallback(),
+  );
+  const code = await makeRoom(page, request);
+  await pickChatName(page, 'Mia');
+  await expect.poll(() => refused).toBeGreaterThan(1);
+  await expect(panel(page).getByRole('status')).toBeHidden({ timeout: 20_000 });
+
+  const response = await page.request.post(`/v1/rooms/${code}/messages`, {
+    data: { body: 'from elsewhere' },
+    headers: { origin: new URL(page.url()).origin },
+  });
+  expect(response.status()).toBe(201);
+  await expect(messages(page)).toContainText('from elsewhere');
 });
 
 test('a new chat name reaches the Friends tab of the others at once', async ({
