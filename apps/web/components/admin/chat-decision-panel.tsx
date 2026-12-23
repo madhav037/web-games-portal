@@ -16,15 +16,27 @@ export interface Decision {
   busy: boolean;
   done: string | null;
   failure: string | null;
-  decide: (done: string, call: () => Promise<void>, gone?: string) => Promise<void>;
+  decide: (
+    done: string,
+    call: () => Promise<void>,
+    gone?: string,
+    outcome?: Outcome,
+  ) => Promise<void>;
 }
 
-export function useDecision(reload: () => Promise<void>): Decision {
+type Outcome = (fresh: AdminAccountChatReports) => string | null;
+
+export function useDecision(reload: () => Promise<AdminAccountChatReports>): Decision {
   const refused = useAdminRefusal();
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
-  const decide = async (message: string, call: () => Promise<void>, gone?: string) => {
+  const decide = async (
+    message: string,
+    call: () => Promise<void>,
+    gone?: string,
+    outcome?: Outcome,
+  ) => {
     setBusy(true);
     setDone(null);
     setFailure(null);
@@ -37,10 +49,12 @@ export function useDecision(reload: () => Promise<void>): Decision {
       setBusy(false);
       return;
     }
-    setDone(message);
+    if (!outcome) setDone(message);
     try {
-      await reload();
+      const fresh = await reload();
+      if (outcome) setDone(outcome(fresh) ?? message);
     } catch (error) {
+      if (outcome) setDone(message);
       if (!refused(error)) setFailure('Couldn’t refresh this page. Reload it to see the latest.');
     } finally {
       setBusy(false);
@@ -71,10 +85,12 @@ export function ChatDecisionPanel({
   const reportedMessages = new Set(account.reports.flatMap(({ messageId }) => messageId ?? []))
     .size;
   const api = adminApi();
-  const act = (message: string, call: () => Promise<void>) => {
+  const act = (message: string, call: () => Promise<void>, outcome?: Outcome) => {
     setConfirming(null);
-    void decide(message, call);
+    void decide(message, call, undefined, outcome);
   };
+  const struckSince = (fresh: AdminAccountChatReports) =>
+    fresh.strikes.length > account.strikes.length;
 
   return (
     <Card>
@@ -99,7 +115,14 @@ export function ChatDecisionPanel({
               size="sm"
               disabled={busy || confirming !== null}
               onClick={() =>
-                act('Reports dismissed.', () => api.dismissChatReports(account.memberId))
+                act(
+                  'Reports dismissed.',
+                  () => api.dismissChatReports(account.memberId),
+                  (fresh) =>
+                    struckSince(fresh)
+                      ? 'Nothing dismissed: another admin gave a strike first.'
+                      : null,
+                )
               }
             >
               Dismiss reports
@@ -162,7 +185,16 @@ export function ChatDecisionPanel({
               variant="ink"
               size="sm"
               disabled={busy}
-              onClick={() => act('Strike given.', () => api.giveChatStrike(account.memberId))}
+              onClick={() =>
+                act(
+                  'Strike given.',
+                  () => api.giveChatStrike(account.memberId),
+                  (fresh) =>
+                    struckSince(fresh)
+                      ? null
+                      : 'No strike given: these reports were already decided.',
+                )
+              }
             >
               Give the strike
             </Button>

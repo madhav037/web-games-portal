@@ -28,6 +28,7 @@ export function AdminChatReportsPage({ memberId }: { memberId: string }) {
     const loaded = await adminApi().getAdminChatReports(memberId);
     setNow(new Date());
     setAccount(loaded);
+    return loaded;
   }, [memberId]);
   const decision = useDecision(reload);
 
