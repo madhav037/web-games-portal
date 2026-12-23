@@ -7,7 +7,7 @@ import { CatalogModule } from '../catalog/catalog.module.js';
 import { ReportsModule } from '../reports/reports.module.js';
 import { ChatModeration } from '../rooms/chat-moderation.js';
 import { UsersModule } from '../users/users.module.js';
-import { AdminAccess } from './admin-access.service.js';
+import { AdminAccess, AdminGuard } from './admin-access.service.js';
 import { AdminActionsService } from './admin-actions.service.js';
 import { AdminAnalyticsService } from './admin-analytics.service.js';
 import { AdminController } from './admin.controller.js';
@@ -21,6 +21,7 @@ import { SecondFactorService } from './second-factor.service.js';
   controllers: [AdminController],
   providers: [
     AdminAccess,
+    AdminGuard,
     AdminActionsService,
     AdminAnalyticsService,
     AdminGamesService,
