@@ -824,3 +824,51 @@ test('an admin signed out while setting up two-factor sees the not-found page, n
   await page.getByRole('button', { name: 'Turn on two-factor' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wrong turn');
 });
+
+test('hiding a reported message that chat retention already deleted says it is gone and keeps the admin on the page', async ({
+  page,
+  request,
+}) => {
+  await signInAsAdmin(page, request);
+  const reported = '00000000-0000-7000-8000-00000000e354';
+  const evidence = JSON.stringify([
+    {
+      messageId: '00000000-0000-7000-8000-00000000f354',
+      memberId: reported,
+      chatName: 'RetentionReported',
+      body: 'A message chat retention deleted',
+      sentAt: '2026-11-01T10:00:00.000Z',
+      reported: true,
+      hidden: false,
+    },
+  ]);
+  runSql(`
+    INSERT INTO users (id, adult_confirmed_at, updated_at, chat_name)
+    VALUES ('${reported}', now(), now(), 'RetentionReported'),
+      ('00000000-0000-7000-8000-00000000d354', now(), now(), 'TwoFactorReporter')
+    ON CONFLICT (id) DO NOTHING;
+    UPDATE chat_reports SET status = 'dismissed' WHERE status = 'open';
+    INSERT INTO chat_reports (reporter_user_id, reported_user_id, reason, evidence)
+    VALUES ('00000000-0000-7000-8000-00000000d354', '${reported}', 'spam', '${evidence}'::jsonb);`);
+
+  await page.goto(`/admin/chat-reports/${reported}`);
+  await page.getByRole('button', { name: 'Hide this message for everyone' }).click();
+
+  await expect(
+    page.getByText('That message is already gone from the room, so there’s nothing to hide.'),
+  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'RetentionReported' })).toBeVisible();
+});
+
+test('a Game page in the admin fits a 320 and a 360 pixel wide phone without scrolling sideways', async ({
+  page,
+  request,
+}) => {
+  await signInAsAdmin(page, request);
+  for (const width of [320, 360]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(`/admin/games/${textSlug}`);
+    await expect(page.getByRole('list', { name: 'Swipe feed checks' })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+});
