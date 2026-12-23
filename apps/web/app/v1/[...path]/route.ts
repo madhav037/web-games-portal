@@ -1,6 +1,7 @@
 import { readApiBaseUrl } from '../../../lib/env';
 
 const timeoutMs = 5000;
+const apiBodyLimitBytes = 100 * 1024;
 const requestHeaders = [
   'accept',
   'content-type',
@@ -25,19 +26,48 @@ function clientIp(headers: Headers): string | undefined {
   return headers.get('cf-connecting-ip') ?? headers.get('x-forwarded-for')?.split(',')[0]?.trim();
 }
 
+async function readBody(request: Request): Promise<Uint8Array<ArrayBuffer> | 'too large'> {
+  if (Number(request.headers.get('content-length')) > apiBodyLimitBytes) return 'too large';
+  const reader = request.body?.getReader();
+  const chunks: Uint8Array[] = [];
+  let bytes = 0;
+  for (let read = await reader?.read(); read && !read.done; read = await reader?.read()) {
+    bytes += read.value.byteLength;
+    if (bytes > apiBodyLimitBytes) {
+      await reader?.cancel();
+      return 'too large';
+    }
+    chunks.push(read.value);
+  }
+  const body = new Uint8Array(bytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return body;
+}
+
 async function forward(request: Request): Promise<Response> {
   const { pathname, search } = new URL(request.url);
   const headers = pick(request.headers, requestHeaders);
   const ip = clientIp(request.headers);
   if (ip) headers.set('x-forwarded-for', ip);
-  const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
   try {
+    const body =
+      request.method !== 'GET' && request.method !== 'HEAD' ? await readBody(request) : undefined;
+    if (body === 'too large') {
+      return Response.json(
+        { error: { code: 'VALIDATION_FAILED', message: 'Invalid request', requestId: '' } },
+        { status: 413 },
+      );
+    }
     const response = await fetch(
       new URL(pathname + search, readApiBaseUrl(process.env.API_BASE_URL)),
       {
         method: request.method,
         headers,
-        body: hasBody ? await request.arrayBuffer() : undefined,
+        body,
         cache: 'no-store',
         redirect: 'manual',
         signal: AbortSignal.timeout(timeoutMs),
