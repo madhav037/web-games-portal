@@ -21,7 +21,7 @@ export function FavoriteButton({ slug, icon }: { slug: string; icon: ReactNode }
   const [saved, setSaved] = useAccountAnswer(signedIn, slug, readSaved);
   const [failed, setFailed] = useState(false);
   const signIn = useSignInSheet();
-  const inOrder = useInOrder<boolean>();
+  const inOrder = useInOrder<boolean>(slug);
   const on = signedIn && saved === true;
 
   useEffect(() => {

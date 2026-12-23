@@ -42,7 +42,7 @@ export function RatingButtons({ slug, likeIcon, dislikeIcon, closeIcon }: Props)
   const [guestLine, setGuestLine] = useState(false);
   const signIn = useSignInSheet();
   const onDevice = useDeviceList(guestRatings);
-  const inOrder = useInOrder<RatingValue | null>();
+  const inOrder = useInOrder<RatingValue | null>(slug);
   const current = signedIn ? (own ?? null) : guestRatingOf(onDevice ?? [], slug);
 
   useEffect(() => {
