@@ -175,8 +175,10 @@
             the job is not retried.
           </li>
           <li>
-            <b>Changed Games are purged together.</b> If any Game changed status, the job queues one
-            <code>cache-purge</code> job with their slugs.
+            <b>Changed Games are purged together.</b> The status changes and their slugs, kept in
+            the Feed's <code>health_check_unpurged_game_slugs</code>, are written in one
+            transaction. The job queues one <code>cache-purge</code> job with those slugs, then
+            removes them, so a retry after a failed attempt still purges them.
           </li>
           <li>
             <b>The existing <code>cache-purge</code> job</b> tells <code>web</code> to mark its
@@ -339,7 +341,7 @@
           </li>
           <li>
             <b>Broken Games are purged together</b> through the existing <code>cache-purge</code>
-            job, as in figure 1. Worst case, a report is checked about 30 minutes after it arrives:
+            job and Playgama's <code>health_check_unpurged_game_slugs</code>, as in figure 1. Worst case, a report is checked about 30 minutes after it arrives:
             it waits until the last check is 15 minutes old, then for the next run.
           </li>
         </ol>
