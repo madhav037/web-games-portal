@@ -168,6 +168,10 @@ _Avoid_: Cookie consent (as a noun for the stored answer), opt-in flag
 The footer link that reopens the Consent choice so a Player can change it. Turning analytics off stops GA4 at once and removes its cookies.
 _Avoid_: Privacy settings, preferences
 
+**Ad space**:
+A fixed-size, clearly labelled place on one of our own pages where a Google AdSense display ad can show: today only on the Game page (below the Game, and beside it on desktop) and between sections of the home page, never between Play and the Game or inside a Game. Its size is reserved so the page never jumps. It shows only when ads are switched on and the Player has allowed ads in the Consent choice; when no ad fills it, the labelled box stays. Ads inside a Game come from the Feed's own SDK and are not Ad spaces (ADR 0037).
+_Avoid_: Ad slot (except as the `AdSlot` component name), banner, ad unit (AdSense's own term for the id behind a space)
+
 ### Friends
 
 **Friend**:
