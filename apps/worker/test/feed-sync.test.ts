@@ -20,7 +20,8 @@ import {
 } from 'vitest';
 import { loadEnv } from '../src/common/env.js';
 import { gamepixQualityFloor, handLists } from '../src/feed-sync/filters.js';
-import type { PlaygamaEntry } from '../src/feed-sync/playgama-source.js';
+import { playgamaAdapter, type PlaygamaEntry } from '../src/feed-sync/playgama-source.js';
+import { syncFeed as syncFeedRun } from '../src/feed-sync/sync-feed.js';
 import { queueJob } from '../src/queue-job.js';
 import { createWorker } from '../src/worker.js';
 import gamedistributionSample from './fixtures/gamedistribution-sample.json' with { type: 'json' };
@@ -940,6 +941,77 @@ describe('feed-sync job', () => {
     ]);
   });
 
+  it('skips an entry Postgres cannot store, counts it as failed and syncs the rest', async () => {
+    catalog = [
+      playgamaEntry('1'),
+      playgamaEntry('2', { title: 'Nul\u0000Game' }),
+      playgamaEntry('3', { description: 'About\u0000' }),
+      playgamaEntry('4'.repeat(3000), {
+        gameURL: 'https://playgama.com/export/game/four',
+        images: ['https://static.playgama.com/four/big.png'],
+      }),
+      playgamaEntry('5'),
+    ];
+
+    await syncFeed('Playgama');
+
+    expect(
+      (await prisma.game.findMany({ orderBy: { feedGameId: 'asc' } })).map(
+        (game) => game.feedGameId,
+      ),
+    ).toEqual(['1', '5']);
+    expect(await prisma.feedSyncRun.findMany()).toEqual([
+      expect.objectContaining({ status: 'ok', entries: 2, added: 2, failed: 3 }),
+    ]);
+  });
+
+  it('cuts the slug of a very long title to at most 100 characters at a word break', async () => {
+    const words = Array.from({ length: 1000 }, (_, index) => index.toString(36)).join(' ');
+    catalog = [playgamaEntry('1', { title: words })];
+
+    await syncFeed('Playgama');
+
+    const { slug } = await prisma.game.findFirstOrThrow();
+    expect(slug.length).toBeLessThanOrEqual(100);
+    expect(slug.length).toBeGreaterThan(90);
+    expect(words.replaceAll(' ', '-').startsWith(`${slug}-`)).toBe(true);
+  });
+
+  it('hides a removed Game when the Feed lists more Games than one query can name', async () => {
+    const feed = await prisma.feed.create({ data: { name: 'Playgama' } });
+    const ids = Array.from({ length: 33_000 }, (_, index) => String(index));
+    await prisma.game.createMany({
+      data: ids.map((id) => ({
+        feedId: feed.id,
+        feedGameId: id,
+        slug: `game-${id}`,
+        title: `Game ${id}`,
+        description: `About Game ${id}`,
+        howToPlay: `Play Game ${id}`,
+        orientation: 'both' as const,
+        playsOnPhone: true,
+        playsOnPc: true,
+        embedUrl: `https://playgama.com/export/game/game-${id}`,
+        thumbnailUrl: `https://static.playgama.com/game-${id}/big.png`,
+        squareThumbnailUrl: `https://static.playgama.com/game-${id}/icon/square.png`,
+        publishedAt: new Date(),
+      })),
+    });
+    catalog = ids.slice(1).map((id) => playgamaEntry(id));
+
+    await syncFeedRun(
+      prisma,
+      'Playgama',
+      playgamaAdapter(async () => catalog),
+    );
+
+    expect(await prisma.game.findFirstOrThrow({ where: { feedGameId: '0' } })).toMatchObject({
+      status: 'hidden',
+      hiddenReason: 'removedFromFeed',
+    });
+    expect(await prisma.game.count({ where: { status: 'active' } })).toBe(32_999);
+  }, 90_000);
+
   it('changes nothing and records a failed run when under 80% of the last ok run is valid', async () => {
     await syncFeed('Playgama');
     const before = await prisma.game.findMany({ orderBy: { id: 'asc' } });
@@ -1463,18 +1535,21 @@ describe('feed-sync job', () => {
 
   describe("calling web's revalidate endpoint", () => {
     const revalidateSecret = 'test-revalidate-secret-0123456789abcdef';
+    const webMaxLeftGames = 1000;
     const web = createServer((request, response) => {
       let body = '';
       request.on('data', (chunk: Buffer) => (body += chunk.toString()));
       request.on('end', () => {
+        const parsed = body ? (JSON.parse(body) as { leftGameSlugs?: string[] }) : undefined;
         webCalls.push({
           method: request.method,
           url: request.url,
           authorization: request.headers.authorization,
           contentType: request.headers['content-type'],
-          body: body ? (JSON.parse(body) as unknown) : undefined,
+          body: parsed,
         });
-        response.writeHead(webStatus).end();
+        const overWebLimit = (parsed?.leftGameSlugs?.length ?? 0) > webMaxLeftGames;
+        response.writeHead(overWebLimit ? 400 : webStatus).end();
       });
     });
     let webCalls: {
@@ -1550,6 +1625,23 @@ describe('feed-sync job', () => {
           }),
         { timeout: 10_000, interval: 100 },
       );
+    }, 15_000);
+
+    it('names more Games than web takes in one call over several calls', async () => {
+      const gameSlugs = Array.from({ length: 2500 }, (_, index) => `gone-${index}`);
+
+      await jobQueue.add('cache-purge', { version: 1, gameSlugs });
+
+      await vi.waitFor(
+        () =>
+          expect(
+            webCalls.flatMap((call) => (call.body as { leftGameSlugs: string[] }).leftGameSlugs),
+          ).toEqual(gameSlugs),
+        { timeout: 10_000, interval: 100 },
+      );
+      expect(
+        webCalls.map((call) => (call.body as { leftGameSlugs: string[] }).leftGameSlugs.length),
+      ).toEqual([1000, 1000, 500]);
     }, 15_000);
 
     it('retries a refused call 3 times, then dead-letters it without ever printing the secret', async () => {

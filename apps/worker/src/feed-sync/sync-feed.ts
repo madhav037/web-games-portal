@@ -7,6 +7,10 @@ import { replaceCategoryLinks, replaceTagLinks } from './game-links.js';
 
 const safetyStopPercent = 80;
 
+const longestFeedGameId = 200;
+
+const longestSlug = 100;
+
 const logger = new Logger('FeedSync');
 
 interface RunFields {
@@ -41,7 +45,7 @@ export async function syncFeed<Entry extends FeedEntry>(
   try {
     const download = await adapter.download();
     const entries = download
-      .map((raw) => adapter.validEntry(raw))
+      .map((raw) => (storable(raw) ? adapter.validEntry(raw) : undefined))
       .filter((entry) => entry !== undefined);
     run = {
       ...run,
@@ -152,10 +156,14 @@ async function syncDownload<Entry extends FeedEntry>(
     updatedIds.add(gameId);
   }
 
+  const downloadedIds = new Set(download.flatMap((raw) => feedEntryId(raw) ?? []));
   const removed = await prisma.game.updateManyAndReturn({
     where: {
-      feedId,
-      feedGameId: { notIn: download.flatMap((raw) => feedEntryId(raw) ?? []) },
+      id: {
+        in: [...games.values()]
+          .filter((game) => !downloadedIds.has(game.feedGameId))
+          .map((game) => game.id),
+      },
       OR: [{ status: { in: ['active', 'broken'] } }, { hiddenReason: { in: [...filterReasons] } }],
     },
     data: { status: 'hidden', hiddenReason: 'removedFromFeed' },
@@ -200,6 +208,12 @@ async function recordFailedRun(
   });
   await prisma.feedSyncRun.create({ data: { ...run, finishedAt: new Date(), status: 'failed' } });
   onRunRecorded?.('failed');
+}
+
+function storable(raw: unknown): boolean {
+  return (
+    !JSON.stringify(raw).includes('\\u0000') && (feedEntryId(raw)?.length ?? 0) <= longestFeedGameId
+  );
 }
 
 function messageOf(error: unknown): string {
@@ -260,12 +274,12 @@ async function freeSlug(prisma: PrismaClient, base: string): Promise<string> {
 }
 
 function slugify(title: string): string {
-  return (
-    title
-      .normalize('NFKD')
-      .replace(/\p{M}/gu, '')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '') || 'game'
-  );
+  const slug = title
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+  const cut = slug.length > longestSlug ? slug.slice(0, longestSlug + 1) : slug;
+  return (cut.length > longestSlug ? cut.slice(0, cut.lastIndexOf('-')) : cut) || 'game';
 }

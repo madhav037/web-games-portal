@@ -109,8 +109,10 @@ export function gamepixCatalogSource(feedUrl: string, sid: string): CatalogSourc
     firstPage.searchParams.set('page', '1');
     const entries: unknown[] = [];
     const seenIds = new Set<string>();
+    const fetchedUrls = new Set<string>();
     let pageUrl: URL | undefined = firstPage;
     for (let pageNumber = 1; pageUrl; pageNumber++) {
+      fetchedUrls.add(pageUrl.href);
       const response = await fetch(pageUrl, { signal: AbortSignal.timeout(60_000) });
       if (!response.ok) {
         throw new Error(`GamePix feed answered HTTP ${response.status} on page ${pageNumber}`);
@@ -125,6 +127,9 @@ export function gamepixCatalogSource(feedUrl: string, sid: string): CatalogSourc
       }
       if (nextUrl && nextUrl.origin !== firstPage.origin) {
         throw new Error(`GamePix feed sent a next_url off its origin on page ${pageNumber}`);
+      }
+      if (nextUrl && fetchedUrls.has(nextUrl.href)) {
+        throw new Error(`GamePix feed sent a next_url it already sent on page ${pageNumber}`);
       }
       addUnseen(entries, page.items, seenIds);
       pageUrl = nextUrl;
