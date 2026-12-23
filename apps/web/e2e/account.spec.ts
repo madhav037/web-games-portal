@@ -108,3 +108,36 @@ test('an account page left open after signing out everywhere says so instead of 
   await expect(header(page).getByRole('button', { name: 'Log in' })).toBeVisible();
   await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
 });
+
+test('a second tap on a slow delete still ends on the deleted confirmation', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/');
+  await signInFromHeader(page, request, uniqueEmail('slow-delete'));
+  await page.goto('/account');
+  let answering = 0;
+  let deletedOnServer = () => {};
+  const deleted = new Promise<void>((resolve) => (deletedOnServer = resolve));
+  const isDelete = (url: string, method: string) => method === 'DELETE' && url.endsWith('/v1/me');
+  await page.route('**/v1/me', async (route) => {
+    if (!isDelete(route.request().url(), route.request().method())) return route.fallback();
+    answering += 1;
+    const response = await route.fetch();
+    deletedOnServer();
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    await route.fulfill({ response });
+    answering -= 1;
+  });
+
+  await page.getByRole('button', { name: 'Delete my account' }).click();
+  const confirmDelete = page
+    .getByRole('group', { name: 'Delete your account?' })
+    .getByRole('button', { name: 'Delete my account' });
+  await confirmDelete.click();
+  await deleted;
+  await confirmDelete.click({ force: true });
+  await expect.poll(() => answering).toBe(0);
+
+  await expect(page.getByRole('heading', { name: 'Your account is deleted' })).toBeVisible();
+});
