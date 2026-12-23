@@ -21,7 +21,7 @@ export function FavoriteButton({ slug, icon }: { slug: string; icon: ReactNode }
   const [saved, setSaved] = useAccountAnswer(signedIn, slug, readSaved);
   const [failed, setFailed] = useState(false);
   const signIn = useSignInSheet();
-  const inOrder = useInOrder();
+  const inOrder = useInOrder<boolean>();
   const on = signedIn && saved === true;
 
   useEffect(() => {
@@ -40,13 +40,17 @@ export function FavoriteButton({ slug, icon }: { slug: string; icon: ReactNode }
     setFailed(false);
     setSaved(!on);
     try {
-      await inOrder(async () => {
-        const api = await browserApi();
-        if (on) await api.removeFavorite(slug);
-        else await api.addFavorite(slug);
+      await inOrder({
+        shown: on,
+        next: !on,
+        send: async () => {
+          const api = await browserApi();
+          if (on) await api.removeFavorite(slug);
+          else await api.addFavorite(slug);
+        },
+        undo: setSaved,
       });
     } catch (error) {
-      setSaved(on);
       if (error instanceof ApiError && error.code === 'NOT_SIGNED_IN') {
         forgetSignedIn(deviceStorage());
         return askToSignIn();
