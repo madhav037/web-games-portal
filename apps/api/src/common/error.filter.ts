@@ -24,11 +24,16 @@ const pgUnansweredMessages = new Set([
   'Query read timeout',
   'timeout exceeded when trying to connect',
 ]);
+const redisUnreachableMessages = new Set(['Command timed out', 'Connection is closed.']);
+const redisGaveUpName = 'MaxRetriesPerRequestError';
 
-function isDatabaseUnreachable(exception: unknown): boolean {
+function isDependencyUnreachable(exception: unknown): boolean {
   if (!(exception instanceof Error)) return false;
   if (exception.message.startsWith(pgPoolLostConnectionMessage)) return true;
   if (pgUnansweredMessages.has(exception.message)) return true;
+  if (redisUnreachableMessages.has(exception.message) || exception.name === redisGaveUpName) {
+    return true;
+  }
   return 'code' in exception && databaseUnreachableCodes.has(String(exception.code));
 }
 
@@ -71,7 +76,7 @@ export class ErrorFilter implements ExceptionFilter {
       }
     }
     this.logger.error(exception);
-    if (isDatabaseUnreachable(exception)) {
+    if (isDependencyUnreachable(exception)) {
       return sendError(response, new AppError('SERVICE_UNAVAILABLE', 'Service unavailable'));
     }
     const request = host.switchToHttp().getRequest<IncomingMessage>();

@@ -60,7 +60,7 @@ export class SessionsService implements OnModuleDestroy {
       return null;
     }
     const extended = now - session.lastSeenAt >= day;
-    if (extended) await this.extend(tokenHash, session, now);
+    if (extended && !(await this.extend(tokenHash, session, now))) return null;
     return {
       userId: session.userId,
       email: session.email,
@@ -116,7 +116,7 @@ export class SessionsService implements OnModuleDestroy {
   }
 
   private async cached(tokenHash: string): Promise<CachedSession | null> {
-    const hit = await this.redis.get(cacheKey(tokenHash));
+    const hit = await this.redis.get(cacheKey(tokenHash)).catch(() => null);
     if (hit) return JSON.parse(hit) as CachedSession;
     const row = await this.prisma.session.findUnique({ where: { tokenHash } });
     if (!row) return null;
@@ -128,20 +128,27 @@ export class SessionsService implements OnModuleDestroy {
       lastSeenAt: row.lastSeenAt.getTime(),
       startedAt: row.createdAt.getTime(),
     };
-    await this.cache(tokenHash, session);
-    return session;
+    return (await this.cache(tokenHash, session)) ? session : null;
   }
 
-  private async extend(tokenHash: string, session: CachedSession, now: number): Promise<void> {
+  private async extend(tokenHash: string, session: CachedSession, now: number): Promise<boolean> {
     const expiresAt = now + sessionLifetimeSeconds * 1000;
     await this.prisma.session.updateMany({
       where: { id: session.id },
       data: { lastSeenAt: new Date(now), expiresAt: new Date(expiresAt) },
     });
-    await this.cache(tokenHash, { ...session, lastSeenAt: now, expiresAt });
+    return this.cache(tokenHash, { ...session, lastSeenAt: now, expiresAt });
   }
 
-  private async cache(tokenHash: string, session: CachedSession): Promise<void> {
-    await this.redis.set(cacheKey(tokenHash), JSON.stringify(session), 'EX', cacheSeconds);
+  private async cache(tokenHash: string, session: CachedSession): Promise<boolean> {
+    const cached = await this.redis
+      .set(cacheKey(tokenHash), JSON.stringify(session), 'EX', cacheSeconds)
+      .then(
+        () => true,
+        () => false,
+      );
+    if ((await this.prisma.session.count({ where: { id: session.id } })) > 0) return true;
+    if (cached) await this.evict([tokenHash]);
+    return false;
   }
 }

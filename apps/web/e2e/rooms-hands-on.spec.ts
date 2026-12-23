@@ -330,13 +330,14 @@ test('a friend with the widest name can be invited, removed and blocked on a nar
   page,
   request,
 }) => {
+  const friendId = crypto.randomUUID();
   await page.route('**/v1/me/friends', (route) =>
     route.fulfill({
       json: {
         data: {
           friends: [
             {
-              friendId: crypto.randomUUID(),
+              friendId,
               chatName: 'W'.repeat(20),
               presence: { state: 'none', until: null, gameTitle: null },
             },

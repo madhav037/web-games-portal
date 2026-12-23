@@ -38,6 +38,7 @@ export function AccountPanel({ friendRooms }: { friendRooms: boolean }) {
   const [state, setState] = useState<State>({ name: 'loading' });
   const [failure, setFailure] = useState<string>();
   const [confirming, setConfirming] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const confirmTitleId = useId();
   const deleteLink = useRef<HTMLButtonElement>(null);
 
@@ -59,11 +60,13 @@ export function AccountPanel({ friendRooms }: { friendRooms: boolean }) {
 
   const leave = async (end: () => Promise<void>, then: () => void) => {
     setFailure(undefined);
+    setLeaving(true);
     try {
       await end();
       forgetSignedIn(deviceStorage());
       then();
     } catch (error) {
+      setLeaving(false);
       if (forgetWhenSignedOut(error)) return setState({ name: 'guest' });
       setFailure(failureMessage(error));
     }
@@ -152,7 +155,7 @@ export function AccountPanel({ friendRooms }: { friendRooms: boolean }) {
                 <Button variant="outline" onClick={keepAccount}>
                   Keep my account
                 </Button>
-                <Button variant="outline" onClick={() => void deleteAccount()}>
+                <Button variant="outline" onClick={() => void deleteAccount()} disabled={leaving}>
                   Delete my account
                 </Button>
               </div>
@@ -174,11 +177,15 @@ export function AccountPanel({ friendRooms }: { friendRooms: boolean }) {
             ) : null}
             <Card>
               <div className="flex flex-wrap gap-2.5">
-                <Button variant="outline" onClick={() => void signOut()}>
+                <Button variant="outline" onClick={() => void signOut()} disabled={leaving}>
                   <Icon name="signOut" size={20} />
                   Log out
                 </Button>
-                <Button variant="outline" onClick={() => void signOutEverywhere()}>
+                <Button
+                  variant="outline"
+                  onClick={() => void signOutEverywhere()}
+                  disabled={leaving}
+                >
                   <Icon name="devices" size={20} />
                   Log out everywhere
                 </Button>
