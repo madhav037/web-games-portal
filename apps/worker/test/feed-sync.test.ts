@@ -2182,9 +2182,34 @@ describe('feed-sync job', () => {
       expect(await gamepixBackgammon()).toMatchObject({ status: 'active', hiddenReason: null });
     });
 
+    it.each([
+      ['Шахматы!', 'Шахматы'],
+      ['  ШАХМАТЫ. ', 'Шахматы'],
+      ['麻将 3D!', '麻将 3D'],
+    ])(
+      'counts the GamePix title %j as the same Game as the Playgama title %j',
+      async (gamepixTitle, playgamaTitle) => {
+        catalog = playgamaSample.map((entry) =>
+          entry.id === '98051' ? { ...entry, title: playgamaTitle } : entry,
+        );
+        gamepixItems = gamepixSample.map((item) =>
+          item.namespace === 'backgammon-classic' ? { ...item, title: gamepixTitle } : item,
+        );
+        await syncFeed('Playgama');
+        await syncFeed('GamePix');
+
+        expect(await gamepixBackgammon()).toMatchObject({
+          status: 'hidden',
+          hiddenReason: 'duplicate',
+        });
+      },
+    );
+
     const sharedStart = Array.from({ length: 30 }, (_, index) => `word${index}`).join(' ');
     it.each([
       ['Тетрис', 'Судоку'],
+      ['Тетрис 2', 'Судоку 2'],
+      ['俄罗斯方块 3D', '麻将 3D'],
       [`${sharedStart} Red`, `${sharedStart} Blue`],
     ])(
       'keeps a GamePix Game active when its title %j only shares a slug with the Playgama title %j',

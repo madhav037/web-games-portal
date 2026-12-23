@@ -279,21 +279,21 @@ async function freeSlug(prisma: PrismaClient, base: string): Promise<string> {
   return slug;
 }
 
-function normalisedTitle(title: string): string {
+function foldedTitle(title: string, separators: RegExp): string {
   return title
     .normalize('NFKD')
     .replace(/\p{M}/gu, '')
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
+    .replace(separators, '-')
     .replace(/^-|-$/g, '');
 }
 
 function duplicateKey(title: string): string {
-  return normalisedTitle(title) || title.trim().toLowerCase();
+  return foldedTitle(title, /[^\p{L}\p{N}]+/gu) || title.trim().toLowerCase();
 }
 
 function slugify(title: string): string {
-  const slug = normalisedTitle(title);
+  const slug = foldedTitle(title, /[^a-z0-9]+/g);
   const cut = slug.length > longestSlug ? slug.slice(0, longestSlug + 1) : slug;
   return (cut.length > longestSlug ? cut.slice(0, cut.lastIndexOf('-')) : cut) || 'game';
 }
