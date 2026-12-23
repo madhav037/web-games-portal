@@ -4,7 +4,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { isAdminPath } from '../../lib/admin-path';
 import { whenLoadedAndIdle } from '../../lib/after-load';
-import { consentChangeEvent, consentKey, readConsent } from '../../lib/consent';
+import { consentChangeEvent, consentKey, readConsent, stopAsking } from '../../lib/consent';
 import { deviceStorage } from '../../lib/device-list';
 import { ga4MeasurementId, stopGa4 } from '../../lib/ga4';
 
@@ -37,7 +37,9 @@ export function Ga4Start() {
       }
     };
     const followOtherTab = (event: StorageEvent) => {
-      if (event.key === consentKey || event.key === null) followConsent();
+      if (event.key !== consentKey && event.key !== null) return;
+      if (readConsent(deviceStorage()).analytics !== 'unset') stopAsking();
+      followConsent();
     };
     followConsent();
     window.addEventListener(consentChangeEvent, followConsent);
