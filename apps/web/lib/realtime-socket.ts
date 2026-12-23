@@ -44,6 +44,8 @@ export async function openRealtimeSocket<Event>(
       path: `${address.pathname.replace(/\/$/, '')}/socket.io/`,
       transports: ['websocket'],
       reconnectionDelayMax: retryMs,
+      autoConnect: false,
+      forceNew: true,
       auth: (send) => {
         const ticket = unused;
         unused = undefined;
@@ -66,6 +68,29 @@ export async function openRealtimeSocket<Event>(
     if (handlers.onUserEvent && eventName !== 'user-event')
       opened.on('user-event', handlers.onUserEvent);
     for (const [name, listener] of Object.entries(listeners)) opened.on(name, listener);
+    const manager = opened.io;
+    const openManager = manager.open.bind(manager);
+    let watched: typeof manager.engine | undefined;
+    manager.open = (done) => {
+      openManager(done);
+      const { engine } = manager;
+      if (engine === watched) return manager;
+      watched = engine;
+      let settled = false;
+      const settle = () => {
+        settled = true;
+      };
+      engine.once('open', settle);
+      engine.once('error', settle);
+      engine.once('close', () => {
+        if (settled || closed) return;
+        opened.disconnect();
+        lost();
+        retry = setTimeout(() => opened.connect(), retryMs);
+      });
+      return manager;
+    };
+    opened.connect();
     return opened;
   };
   const start = (ticket = getTicket()) => {
