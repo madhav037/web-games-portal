@@ -205,10 +205,10 @@ function RangeTotal({
   const note = measured === days.length ? '' : from ? `from ${dayLabel(from)}` : 'not measured';
   return (
     <div
-      className={`grid content-start gap-0.5 rounded-sm border-line border-ink bg-panel px-3 py-2.5 ${toneEdge[tone]}`}
+      className={`grid min-w-0 content-start gap-0.5 rounded-sm border-line border-ink bg-panel px-3 py-2.5 ${toneEdge[tone]}`}
     >
       <dt className="text-xs font-extrabold">{label}</dt>
-      <dd className="font-display text-display-md font-bold">
+      <dd className="font-display text-display-md font-bold wrap-anywhere">
         {measured ? formatCount(sum) : '–'}
       </dd>
       {note ? <dd className="text-xs font-bold text-soft">{note}</dd> : null}

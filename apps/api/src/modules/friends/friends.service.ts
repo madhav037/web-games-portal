@@ -124,7 +124,13 @@ export class FriendsService implements OnModuleDestroy {
       });
       if (used.count === 0) throw linkNotFound();
       const both = [userId, link.userId].sort();
-      await tx.$queryRaw`SELECT id FROM users WHERE id = ANY(${both}::uuid[]) ORDER BY id FOR UPDATE`;
+      const live = await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM users WHERE id = ANY(${both}::uuid[]) AND deleted_at IS NULL
+        ORDER BY id FOR UPDATE`;
+      if (!live.some(({ id }) => id === userId)) {
+        throw new AppError('NOT_SIGNED_IN', 'Not signed in');
+      }
+      if (live.length < both.length) throw linkNotFound();
       if (await this.blocks.isBlockedEitherWay(userId, link.userId, tx)) throw linkNotFound();
       for (const id of both) {
         const count = await tx.friendship.count({

@@ -1966,6 +1966,25 @@ describe('feed-sync job', () => {
       expect(urlList).toContain('https://playnest.test/game/game-10');
     }, 15_000);
 
+    it('adds the Games like pages of more changed Games than one query checks at a time', async () => {
+      catalog = Array.from({ length: 1001 }, (_, index) =>
+        playgamaEntry(String(index + 1), { genres: ['puzzle'], tags: ['golf-games'] }),
+      );
+      await startWorker(indexingEnv());
+
+      await syncFeed('Playgama');
+      await cachePurgeCompleted();
+
+      const { urlList } = calls.find(({ url }) => url === '/indexnow')?.body as {
+        urlList: string[];
+      };
+      expect(urlList.filter((url) => url.includes('/games-like/'))).toEqual(
+        Array.from({ length: 1001 }, (_, index) => `game-${index + 1}`)
+          .sort()
+          .map((slug) => `https://playnest.test/games-like/${slug}`),
+      );
+    }, 60_000);
+
     it('still pings when web is not configured for refresh calls', async () => {
       await startWorker(indexingEnv({ WEB_INTERNAL_URL: '' }));
 

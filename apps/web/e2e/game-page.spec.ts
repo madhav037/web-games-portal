@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { blockGameHosts } from './block-game-hosts';
+import { sidewaysOverflow, widestSidewaysOverflowThroughAnimations } from './sideways-overflow';
 
 test.beforeEach(blockGameHosts);
 
@@ -81,10 +82,16 @@ test.describe('at 360 px wide', () => {
       await page.goto(path);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
-      const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      );
-      expect(overflow).toBe(0);
+      expect(await sidewaysOverflow(page)).toBe(0);
     });
   }
+
+  test('the Game stage stays inside the screen through every frame of its start bounce', async ({
+    page,
+  }) => {
+    await page.goto('/game/master-chess');
+    await expect(page.getByText('Loading Master Chess')).toBeHidden();
+
+    expect(await widestSidewaysOverflowThroughAnimations(page)).toBe(0);
+  });
 });

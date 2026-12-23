@@ -4790,6 +4790,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description GAME_STATUS_LOCKED for a Game hidden by a Feed sync filter */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description ADMIN_NOT_CONFIGURED when the server has no ADMIN_TOTP_KEY */
             503: {
                 headers: {
@@ -4821,7 +4830,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The Game is active again */
+            /** @description The Game is active again, or broken again when it was broken before its Hide */
             200: {
                 headers: {
                     [name: string]: unknown;

@@ -98,6 +98,27 @@ test('admin pages tell search engines to stay out', async ({ page }) => {
   }
 });
 
+test('an admin locked out by too many codes can type a new one once the wait is over', async ({
+  page,
+  request,
+}) => {
+  const key = await openSetUp(page, request);
+  const code = page.getByLabel('Type the six-digit code the app shows');
+  const turnOn = page.getByRole('button', { name: 'Turn on two-factor' });
+  for (let attempt = 0; attempt < 5; attempt++) {
+    await code.fill(attempt % 2 === 0 ? '000000' : '111111');
+    await turnOn.click();
+    await expect(page.getByText("That code didn't work")).toBeVisible();
+  }
+  await code.fill('222222');
+  await turnOn.click();
+  await expect(page.getByText('Too many tries, wait a few minutes.')).toBeVisible();
+
+  clearRedisKeys('rate:admin-second-factor:*');
+
+  await turnOnTwoFactor(page, key);
+});
+
 test('an admin sets up two-factor, hides a Game and shows it again', async ({ page, request }) => {
   const key = await openSetUp(page, request);
   await expect(page.getByRole('link', { name: 'On this phone: open the app' })).toHaveAttribute(
@@ -609,6 +630,48 @@ test('when Reports waiting fails to load, its own card says so and Try again loa
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await waiting.getByRole('button', { name: 'Try again' }).click();
   await expect(waiting.getByRole('link', { name: /^Game reports/ })).toBeVisible();
+});
+
+test('on a 320 px phone the range totals of a 1M-player site stay inside their tiles and the page does not scroll sideways', async ({
+  page,
+  request,
+}) => {
+  await signInAsAdmin(page, request);
+  await page.route('**/v1/admin/analytics/daily?days=90', async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as { data: { days: Record<string, unknown>[] } };
+    body.data.days = body.data.days.map(({ date }) => ({
+      date,
+      plays: 4_000_000,
+      minutes: 30_000_000,
+      swipePlays: 900_000,
+      swipeMinutes: 5_000_000,
+      newAccounts: 120_000,
+      likes: 400_000,
+      dislikes: 90_000,
+      roomsCreated: 80_000,
+      messagesSent: 9_000_000,
+      voiceJoins: 70_000,
+      voiceMinutes: 1_200_000,
+    }));
+    await route.fulfill({ response, json: body });
+  });
+  await page.setViewportSize({ width: 320, height: 800 });
+
+  await page.goto('/admin/analytics?days=90');
+
+  const totals = page.getByRole('region', { name: 'Totals for the range' });
+  await expect(totals).toContainText('2,700,000,000');
+  const sticksOut = await totals.locator('dl > div').evaluateAll((tiles) =>
+    tiles.flatMap((tile) => {
+      const edge = tile.getBoundingClientRect();
+      return [...tile.children]
+        .filter((part) => part.getBoundingClientRect().right > edge.right + 0.5)
+        .map((part) => part.textContent);
+    }),
+  );
+  expect(sticksOut).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
 test('the Analytics page colours each group of numbers and passes axe in light and dark', async ({

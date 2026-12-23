@@ -604,18 +604,33 @@ export class CatalogService implements OnModuleDestroy {
 
   async hideGame(db: Prisma.TransactionClient, slug: string): Promise<GameChange> {
     const gameId = await this.gameIdOf(db, slug);
-    const { count } = await db.game.updateMany({
-      where: {
-        id: gameId,
-        OR: [{ status: { not: 'hidden' } }, { hiddenReason: { not: 'manual' } }],
-      },
-      data: { status: 'hidden', hiddenReason: 'manual', featured: false },
+    const hidden = { status: 'hidden', hiddenReason: 'manual', featured: false } as const;
+    const broken = await db.game.updateMany({
+      where: { id: gameId, status: 'broken' },
+      data: { ...hidden, hiddenWhileBroken: true },
     });
-    return { gameId, changed: count > 0 };
+    const active = await db.game.updateMany({
+      where: { id: gameId, status: 'active' },
+      data: { ...hidden, hiddenWhileBroken: false },
+    });
+    if (broken.count + active.count > 0) return { gameId, changed: true };
+    const { hiddenReason } = await db.game.findUniqueOrThrow({
+      where: { id: gameId },
+      select: { hiddenReason: true },
+    });
+    if (hiddenReason !== 'manual') {
+      throw new AppError('GAME_STATUS_LOCKED', 'A Game a Feed sync filter hides stays hidden');
+    }
+    return { gameId, changed: false };
   }
 
   async showGame(db: Prisma.TransactionClient, slug: string): Promise<GameChange> {
     const gameId = await this.gameIdOf(db, slug);
+    const broken = await db.game.updateMany({
+      where: { id: gameId, status: 'hidden', hiddenReason: 'manual', hiddenWhileBroken: true },
+      data: { status: 'broken', hiddenReason: null, hiddenWhileBroken: false },
+    });
+    if (broken.count > 0) return { gameId, changed: true };
     const { count } = await db.game.updateMany({
       where: { id: gameId, status: 'hidden', hiddenReason: 'manual' },
       data: { status: 'active', hiddenReason: null },

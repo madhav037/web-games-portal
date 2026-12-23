@@ -2,7 +2,15 @@ import AxeBuilder from '@axe-core/playwright';
 import { type Browser, expect, type Page, test, type TestInfo } from '@playwright/test';
 import { friendsMarker } from '../components/friends/friends-marker';
 import { blockGameHosts } from './block-game-hosts';
-import { blockInRoom, memberMenu, openChatOnPhones, panel, showMembers } from './room-steps';
+import { holdFirstAnswer, holdFirstRequest } from './held-answer';
+import {
+  blockInRoom,
+  memberMenu,
+  openChatOnPhones,
+  panel,
+  showMembers,
+  uniqueChatName,
+} from './room-steps';
 import { runSql } from './run-sql';
 import {
   signInByEmailLink,
@@ -79,8 +87,6 @@ async function befriended(page: Page, friend: Page, senderName: string, friendNa
 }
 
 const linkHeading = (page: Page, name: string) => page.getByRole('heading', { level: 1, name });
-
-const uniqueName = (prefix: string) => `${prefix}${Date.now().toString(36).slice(-6)}`;
 
 async function expectNoFriends(page: Page) {
   await page.goto('/friends');
@@ -279,7 +285,7 @@ test('while chat is paused, Add a friend and accepting say so, and the Friends l
   request,
   browser,
 }, testInfo) => {
-  const pausedName = uniqueName('Paused');
+  const pausedName = uniqueChatName('Paused');
   await signedIn(page, request, 'paused-a');
   const link = await makeFriendLink(page, 'Mia');
   const friend = await newPlayer(browser, testInfo);
@@ -323,7 +329,7 @@ test('accepting when one side has 200 Friends shows "Friends list full", and Dec
   request,
   browser,
 }, testInfo) => {
-  const fullName = uniqueName('Full');
+  const fullName = uniqueChatName('Full');
   await signedIn(page, request, 'limit-a');
   const link = await makeFriendLink(page, 'Mia');
   const friend = await newPlayer(browser, testInfo);
@@ -436,7 +442,7 @@ test('two Accounts: B starts with activity off, and once B turns it on A sees B 
   browser,
 }, testInfo) => {
   test.setTimeout(120_000);
-  const [mia, leo] = [uniqueName('Mia'), uniqueName('Leo')];
+  const [mia, leo] = [uniqueChatName('Mia'), uniqueChatName('Leo')];
   await signedIn(page, request, 'presence-a');
   const friend = await newPlayer(browser, testInfo);
   await signedIn(friend, request, 'presence-b');
@@ -512,7 +518,7 @@ test('a Friend added or removed on another device appears or leaves /friends wit
   request,
   browser,
 }, testInfo) => {
-  const [mia, leo] = [uniqueName('Mia'), uniqueName('Leo')];
+  const [mia, leo] = [uniqueChatName('Mia'), uniqueChatName('Leo')];
   await signedIn(page, request, 'live-a');
   const link = await makeFriendLink(page, mia);
   await page.goto('/friends');
@@ -536,7 +542,7 @@ test('two Accounts: B deletes the Account and disappears from A’s /friends wit
   request,
   browser,
 }, testInfo) => {
-  const [mia, leo] = [uniqueName('Mia'), uniqueName('Leo')];
+  const [mia, leo] = [uniqueChatName('Mia'), uniqueChatName('Leo')];
   await signedIn(page, request, 'erase-a');
   const friend = await newPlayer(browser, testInfo);
   await signedIn(friend, request, 'erase-b');
@@ -562,7 +568,7 @@ test('two Accounts with activity off: B invites A from the room invite sheet, A 
   browser,
 }, testInfo) => {
   test.setTimeout(120_000);
-  const [mia, leo] = [uniqueName('Mia'), uniqueName('Leo')];
+  const [mia, leo] = [uniqueChatName('Mia'), uniqueChatName('Leo')];
   await signedIn(page, request, 'room-invite-a');
   const friend = await newPlayer(browser, testInfo);
   await signedIn(friend, request, 'room-invite-b');
@@ -624,7 +630,7 @@ test('two Accounts: once B accepts one of two open links, that link leaves A’s
   request,
   browser,
 }, testInfo) => {
-  const [mia, leo] = [uniqueName('Mia'), uniqueName('Leo')];
+  const [mia, leo] = [uniqueChatName('Mia'), uniqueChatName('Leo')];
   await signedIn(page, request, 'used-link-a');
   const kept = await makeFriendLink(page, mia);
   await page.getByRole('button', { name: 'Add a friend' }).click();
@@ -670,7 +676,7 @@ test('two Accounts: A blocks B on /friends and B’s Room invite leaves at once'
   browser,
 }, testInfo) => {
   test.setTimeout(120_000);
-  const [mia, leo] = [uniqueName('Mia'), uniqueName('Leo')];
+  const [mia, leo] = [uniqueChatName('Mia'), uniqueChatName('Leo')];
   await signedIn(page, request, 'block-invite-a');
   const friend = await newPlayer(browser, testInfo);
   await signedIn(friend, request, 'block-invite-b');
@@ -698,7 +704,7 @@ test('two Accounts: A blocks B inside a room and B’s invite to another room le
   browser,
 }, testInfo) => {
   test.setTimeout(120_000);
-  const [mia, leo] = [uniqueName('Mia'), uniqueName('Leo')];
+  const [mia, leo] = [uniqueChatName('Mia'), uniqueChatName('Leo')];
   await signedIn(page, request, 'room-block-invite-a');
   const friend = await newPlayer(browser, testInfo);
   await signedIn(friend, request, 'room-block-invite-b');
@@ -732,7 +738,7 @@ test('two Accounts: B blocks A after inviting A, and the invite leaves A’s /fr
   browser,
 }, testInfo) => {
   test.setTimeout(120_000);
-  const [mia, leo] = [uniqueName('Mia'), uniqueName('Leo')];
+  const [mia, leo] = [uniqueChatName('Mia'), uniqueChatName('Leo')];
   await signedIn(page, request, 'blocked-inviter-a');
   const friend = await newPlayer(browser, testInfo);
   await signedIn(friend, request, 'blocked-inviter-b');
@@ -774,4 +780,138 @@ test('logging out everywhere from another device takes an open /friends to the l
   await expect(page.getByRole('heading', { name: 'Log in to see your friends' })).toBeVisible();
   await expect(friendRows(page)).toHaveCount(0);
   await friend.context().close();
+});
+
+const openLinksUrl = '**/v1/me/friend-links';
+const openLinks = (page: Page) =>
+  page.getByRole('list', { name: 'Links waiting to be opened' }).getByRole('listitem');
+
+test('a link list that answers after Add a friend still shows the new link', async ({
+  page,
+  request,
+}) => {
+  await signedIn(page, request, 'late-links-add');
+  await makeFriendLink(page, 'Mia');
+  const onConnect = await holdFirstAnswer(page, openLinksUrl, { skip: 1 });
+  await page.reload();
+  await onConnect.asked;
+
+  const made = page.waitForResponse(
+    (response) => response.url().endsWith('/v1/friend-links') && response.ok(),
+  );
+  await page.getByRole('button', { name: 'Add a friend' }).click();
+  await made;
+  await shownLink(page);
+  await onConnect.answer();
+
+  await expect(page.getByRole('heading', { level: 2, name: 'Your friend link' })).toBeVisible();
+  await expect(openLinks(page)).toHaveCount(2);
+});
+
+test('a link list that answers after Cancel does not bring the cancelled link back', async ({
+  page,
+  request,
+}) => {
+  await signedIn(page, request, 'late-links-cancel');
+  const code = (await makeFriendLink(page, 'Mia')).slice('/f/'.length);
+  const onConnect = await holdFirstAnswer(page, openLinksUrl, { skip: 1 });
+  await page.reload();
+  await onConnect.asked;
+
+  await page.getByRole('button', { name: `Cancel link ${code}` }).click();
+  await expect(openLinks(page)).toHaveCount(0);
+  await onConnect.answer();
+
+  await expect(openLinks(page)).toHaveCount(0);
+});
+
+test('a link list that answers between making a link and hearing back lists it once', async ({
+  page,
+  request,
+}) => {
+  await signedIn(page, request, 'late-links-twice');
+  await makeFriendLink(page, 'Mia');
+  const releaseOnConnect = await holdFirstRequest(page, openLinksUrl, { skip: 1 });
+  const listed = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/v1/me/friend-links') && response.request().method() === 'GET',
+  );
+  await page.reload();
+  await listed;
+  const made = await holdFirstAnswer(page, '**/v1/friend-links');
+  await page.getByRole('button', { name: 'Add a friend' }).click();
+  await made.asked;
+  const relisted = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/v1/me/friend-links') && response.request().method() === 'GET',
+  );
+  releaseOnConnect();
+  await relisted;
+  await expect(openLinks(page)).toHaveCount(2);
+  await made.answer();
+
+  await shownLink(page);
+  await expect(openLinks(page)).toHaveCount(2);
+});
+
+test('a Friends list that answers after Remove does not bring the removed Friend back', async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  await signedIn(page, request, 'late-friends-a');
+  const friend = await newPlayer(browser, testInfo);
+  await signedIn(friend, request, 'late-friends-b');
+  await befriended(page, friend, 'Mia', 'Leo');
+  const onConnect = await holdFirstAnswer(page, '**/v1/me/friends', { skip: 1 });
+  await page.goto('/friends');
+  await expectOnlyFriend(page, 'Leo');
+  await onConnect.asked;
+
+  await friendRows(page).getByRole('button', { name: 'Remove Leo' }).click();
+  await page
+    .getByRole('group', { name: 'Remove Leo' })
+    .getByRole('button', { name: 'Remove' })
+    .click();
+  await expect(page.getByRole('heading', { name: 'No friends here yet' })).toBeVisible();
+  await onConnect.answer();
+
+  await expect(page.getByRole('heading', { name: 'No friends here yet' })).toBeVisible();
+  await expect(friendRows(page)).toHaveCount(0);
+});
+
+test('a Room invite list that answers after a live invite arrived keeps the invite', async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  const [mia, leo] = [uniqueChatName('Mia'), uniqueChatName('Leo')];
+  await signedIn(page, request, 'late-invites-a');
+  const friend = await newPlayer(browser, testInfo);
+  await signedIn(friend, request, 'late-invites-b');
+  await befriended(page, friend, mia, leo);
+  const onConnect = await holdFirstAnswer(page, '**/v1/me/room-invites');
+  await page.goto('/friends');
+  await expectOnlyFriend(page, leo);
+  await onConnect.asked;
+
+  await friend.goto('/game/golf-orbit');
+  await friend.getByRole('button', { name: 'Play with friends' }).click();
+  const sheet = friend.getByRole('dialog', { name: 'Your room is ready' });
+  await sheet.getByRole('tab', { name: 'Your friends' }).click();
+  const miaRow = sheet
+    .getByRole('tabpanel', { name: 'Your friends' })
+    .getByRole('listitem')
+    .filter({ hasText: mia });
+  await miaRow.getByRole('button', { name: `Invite ${mia}` }).click();
+  await expect(miaRow.getByText('Invited')).toBeVisible();
+  const card = page
+    .getByRole('list', { name: 'Room invites' })
+    .getByRole('listitem')
+    .filter({ hasText: `${leo} invited you to play Golf Orbit` });
+  await expect(card).toBeVisible({ timeout: 15_000 });
+  await onConnect.answer();
+
+  await expect(card).toBeVisible();
 });
