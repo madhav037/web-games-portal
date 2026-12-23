@@ -12,9 +12,6 @@ const utcDate = (time: number) => new Date(time).toISOString().slice(0, 10);
 const joinsKey = (time: number) => `stats:voice-joins:${utcDate(time)}`;
 const secondsKey = (time: number) => `stats:voice-seconds:${utcDate(time)}`;
 
-const heldSeconds = (expiry: number, now: number) =>
-  Math.floor(Math.min(Math.max(now - (expiry - seatSeconds * 1000), 0), seatSeconds * 1000) / 1000);
-
 const takeScript = `
 redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', ARGV[1])
 local seated = redis.call('ZSCORE', KEYS[1], ARGV[3])
@@ -35,12 +32,7 @@ end
 return {redis.call('ZRANGE', KEYS[1], 0, -1), counted}
 `;
 
-const releaseScript = `
-local expiry = redis.call('ZSCORE', KEYS[1], ARGV[1])
-if not expiry then
-  return {0, 1}
-end
-redis.call('ZREM', KEYS[1], ARGV[1])
+const addHeldSeconds = `
 local held = math.floor(math.min(math.max(tonumber(ARGV[2]) - (tonumber(expiry) - tonumber(ARGV[3])), 0), tonumber(ARGV[3])) / 1000)
 local added = redis.pcall('INCRBY', KEYS[2], held)
 if type(added) == 'table' and added.err then
@@ -49,6 +41,23 @@ end
 redis.call('EXPIRE', KEYS[2], ARGV[4])
 return {1, 1}
 `;
+
+const renewScript = `
+local expiry = redis.call('ZSCORE', KEYS[1], ARGV[1])
+if not expiry or tonumber(expiry) <= tonumber(ARGV[2]) then
+  return {0, 1}
+end
+redis.call('ZADD', KEYS[1], 'XX', tonumber(ARGV[2]) + tonumber(ARGV[3]), ARGV[1])
+redis.call('PEXPIRE', KEYS[1], ARGV[3])
+${addHeldSeconds}`;
+
+const releaseScript = `
+local expiry = redis.call('ZSCORE', KEYS[1], ARGV[1])
+if not expiry then
+  return {0, 1}
+end
+redis.call('ZREM', KEYS[1], ARGV[1])
+${addHeldSeconds}`;
 
 @Injectable()
 export class VoiceSeats {
@@ -80,25 +89,17 @@ export class VoiceSeats {
   }
 
   async renew(roomId: string, userId: string): Promise<boolean> {
-    const key = seatKey(roomId);
-    const now = this.clock.now().getTime();
-    const expiry = await this.redis.zscore(key, userId);
-    if (expiry === null || Number(expiry) <= now) return false;
-    const results = await this.redis
-      .multi()
-      .zadd(key, 'XX', now + seatSeconds * 1000, userId)
-      .pexpire(key, seatSeconds * 1000)
-      .incrby(secondsKey(now), heldSeconds(Number(expiry), now))
-      .expire(secondsKey(now), statsSeconds)
-      .exec();
-    if (results?.[2]?.[0]) this.statsFailed();
-    return true;
+    return this.endInterval(renewScript, roomId, userId);
   }
 
   async release(roomId: string, userId: string): Promise<boolean> {
+    return this.endInterval(releaseScript, roomId, userId);
+  }
+
+  private async endInterval(script: string, roomId: string, userId: string): Promise<boolean> {
     const now = this.clock.now().getTime();
-    const [released, counted] = (await this.redis.eval(
-      releaseScript,
+    const [done, counted] = (await this.redis.eval(
+      script,
       2,
       seatKey(roomId),
       secondsKey(now),
@@ -108,7 +109,7 @@ export class VoiceSeats {
       statsSeconds,
     )) as [number, number];
     if (counted !== 1) this.statsFailed();
-    return released === 1;
+    return done === 1;
   }
 
   private statsFailed(): void {
