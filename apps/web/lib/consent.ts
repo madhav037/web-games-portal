@@ -1,4 +1,4 @@
-import { adsenseClient } from './ads';
+import { adsenseClient } from './adsense-client';
 import { ga4MeasurementId } from './ga4';
 
 export type AnalyticsChoice = 'granted' | 'denied';

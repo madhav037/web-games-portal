@@ -16,7 +16,8 @@ import { TextLink } from '../legal/text-link';
 import { Button } from '../ui/button';
 import { Icon } from '../ui/icon';
 import { Sheet } from '../ui/sheet';
-import { answerLabels, chooseAnalytics, ConsentGrid, purposeNames } from './consent-choice-button';
+import { chooseAnalytics } from './consent-choice-button';
+import { answerLabels, ConsentGrid, purposeNames } from './consent-questions';
 
 const chosenDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'long' });
 
