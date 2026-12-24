@@ -1,6 +1,8 @@
 import { sentryDsnPattern } from '@wgp/observability/sentry-options';
 import { type AdPlacement, adPlacements, isAdPlacement } from './ad-placements';
 
+export { readAdsenseClient } from './adsense-client';
+
 function readHttpUrl(name: string, example: string, value: string | undefined): string {
   if (!value || !URL.canParse(value) || !/^https?:$/.test(new URL(value).protocol)) {
     throw new Error(
@@ -106,16 +108,6 @@ export function readGa4MeasurementId(value: string | undefined): string | undefi
   if (!/^G-[A-Z0-9]{4,16}$/.test(value)) {
     throw new Error(
       `NEXT_PUBLIC_GA4_MEASUREMENT_ID must be empty or G- and 4 to 16 upper-case letters and digits, such as G-1A2B3C4D5E (see apps/web/.env.example), got: ${JSON.stringify(value)}`,
-    );
-  }
-  return value;
-}
-
-export function readAdsenseClient(value: string | undefined): string | undefined {
-  if (!value || value === 'off') return undefined;
-  if (!/^ca-pub-\d{16}$/.test(value)) {
-    throw new Error(
-      `NEXT_PUBLIC_ADSENSE_CLIENT must be empty or ca-pub- and 16 digits, such as ca-pub-1234567890123456 (see apps/web/.env.example), got: ${JSON.stringify(value)}`,
     );
   }
   return value;

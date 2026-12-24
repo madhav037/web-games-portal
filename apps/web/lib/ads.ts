@@ -1,7 +1,8 @@
 import type { AdPlacement } from './ad-placements';
-import { readAdsenseClient, readAdsenseSlots } from './env';
+import { adsenseClient } from './adsense-client';
+import { readAdsenseSlots } from './env';
 
-export const adsenseClient = readAdsenseClient(process.env.NEXT_PUBLIC_ADSENSE_CLIENT);
+export { adsenseClient };
 
 const adUnitIds = readAdsenseSlots(process.env.NEXT_PUBLIC_ADSENSE_SLOTS);
 

@@ -1,7 +1,8 @@
 import { type Purpose, purposesAsked } from '../../lib/consent';
 import { privacyPath } from '../../lib/legal';
 import { TextLink } from '../legal/text-link';
-import { ConsentChoiceButton, ConsentQuestions } from './consent-choice-button';
+import { ConsentChoiceButton } from './consent-choice-button';
+import { ConsentQuestions } from './consent-questions';
 
 const placements = {
   floating:

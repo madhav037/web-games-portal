@@ -2,7 +2,7 @@
 
 import { type ComponentType, useEffect, useState } from 'react';
 import { whenLoadedAndIdle } from '../../lib/after-load';
-import { adsenseClient } from '../../lib/ads';
+import { adsenseClient } from '../../lib/adsense-client';
 
 export function LazyAdsStart() {
   const [AdsStart, setAdsStart] = useState<ComponentType>();
