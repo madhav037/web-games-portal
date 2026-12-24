@@ -3,7 +3,7 @@
 > **Purpose of this file:** the single source of truth for the business side of the project: market understanding, what we build, how we make money, how we grow, and the month-by-month plan for the first 6 months.
 > **Audience:** humans (project owner and developer) and AI agents working on the project.
 > **Companion file:** `technical-design.md` (architecture and every technical decision).
-> **Last updated:** 2026-12-22 (Admin analytics, the owner's decision of 2026-12-22: the Analytics page in the admin panel, built in spec 28 (#250, ADR 0036); visitor numbers stay in GA4: 5.1 operations row and month 2 deliverable 3; earlier 2026-12-20: GameDistribution moved forward by the owner's decision of 2026-12-20: built now in spec 27 behind a switch that stays off, B6 and 6.7; publisher terms and FAQ read again, correcting 6.2, 6.3 and 6.8; TURN relay for Voice: the owner chose Cloudflare Realtime TURN, 5.2; earlier 2026-12-19: Swipe feed of Games, the owner's decision of 2026-12-19, built in spec 25 behind `SWIPE_FEED`, off: 5.2, and the placement question to Playgama and GamePix: 6.8; earlier: Voice in friend rooms built in spec 23, behind a switch that stays off; earlier: cookie consent and GA4 built in month 2 spec 17; earlier: month 2 deliverable 2: "games like X" built as spec 15, B11 partly settled as provisional; earlier: accounts grilled: month 2 deliverable 1 split into specs 8–10; spec 7 deferred until there is a server; earlier: spec 6 widened) · **Project working name:** TBD (placeholder: "the portal")
+> **Last updated:** 2026-12-24 (Ad spaces, the owner's decision of 2026-12-23: AdSense page ads on the Game page and home built now and switched off, design B · Labelled card, spec 30 (#409, ADR 0037): B7, 7.1, month 3 deliverable 5 and month 4 deliverable 2; earlier 2026-12-22: Admin analytics, the owner's decision of 2026-12-22: the Analytics page in the admin panel, built in spec 28 (#250, ADR 0036); visitor numbers stay in GA4: 5.1 operations row and month 2 deliverable 3; earlier 2026-12-20: GameDistribution moved forward by the owner's decision of 2026-12-20: built now in spec 27 behind a switch that stays off, B6 and 6.7; publisher terms and FAQ read again, correcting 6.2, 6.3 and 6.8; TURN relay for Voice: the owner chose Cloudflare Realtime TURN, 5.2; earlier 2026-12-19: Swipe feed of Games, the owner's decision of 2026-12-19, built in spec 25 behind `SWIPE_FEED`, off: 5.2, and the placement question to Playgama and GamePix: 6.8; earlier: Voice in friend rooms built in spec 23, behind a switch that stays off; earlier: cookie consent and GA4 built in month 2 spec 17; earlier: month 2 deliverable 2: "games like X" built as spec 15, B11 partly settled as provisional; earlier: accounts grilled: month 2 deliverable 1 split into specs 8–10; spec 7 deferred until there is a server; earlier: spec 6 widened) · **Project working name:** TBD (placeholder: "the portal")
 
 ---
 
@@ -43,7 +43,7 @@ We copy Poki's **business model and feature set**, but use **our own name, UI, b
 | B4 | Audience: **general audience, all ages, family-safe games.** Not aimed at children, no "unblocked games" branding. | DECIDED |
 | B5 | Games: take **as many as possible from free HTML5 game feeds**. Our own games only if time allows. Licensed or exclusive games if investment arrives. | DECIDED |
 | B6 | Game feeds: **Playgama at launch, plus GamePix if its terms are acceptable. GameDistribution is built now and switched off (owner's change, 2026-12-20); it is switched on once GameDistribution approves the site. GameSnacks once AdSense is approved.** Brand-name filter at import; duplicates keep the best-paying copy (section 6.7). **Work in progress:** we adjust as we sign up and see real numbers. | DECIDED (2026-11-28, in progress; GameDistribution order changed 2026-12-20) |
-| B7 | Money: feed ads from day 1, then Google AdSense / H5 Games Ads once eligible. **Revenue ≥ costs within 6 months.** | DECIDED |
+| B7 | Money: feed ads from day 1, then Google AdSense / H5 Games Ads once eligible. **Revenue ≥ costs within 6 months.** **Page ads built now and switched off (owner's decision, 2026-12-23):** the Ad spaces on the Game page and home, the AdSense loader and the ads question in the Consent banner are built behind `NEXT_PUBLIC_ADSENSE_CLIENT`, which stays empty until AdSense approves the site (spec #409, ADR 0037, design B · Labelled card picked by the owner on 2026-12-23; section 7.1). | DECIDED |
 | B8 | Launch with the **full player product** (section 5). **Developer portal + our own SDK in phase 2.** | DECIDED |
 | B9 | Timeline: ~2 months to build, ~1 month to launch and measure, then grow. Friends and local people test before launch. | DECIDED |
 | B10 | Growth: SEO + AEO (AI search) + daily short videos + "play with friends" sharing + Meta ads. | DECIDED |
@@ -364,8 +364,17 @@ No publisher accounts were created during this research. Every finding comes fro
 | Phase | Source |
 |---|---|
 | Day 1 | Ads built into feed games (the feed shares revenue with us) |
-| Once eligible | Google AdSense display ads on our pages; Google H5 Games Ads for games we host ourselves |
+| Once eligible | Google AdSense display ads on our pages (**built now and switched off**, see below); Google H5 Games Ads for games we host ourselves |
 | Phase 2+ | Our own SDK ads in directly submitted games; exclusive games; brand deals |
+
+**Page ads: built and switched off (the owner's decision of 2026-12-23, spec #409, ADR 0037).** The owner decided to build our own AdSense page ads now, before AdSense approval, the same way GameDistribution was built (B6), so switching them on is a config change and not a rushed redesign of the two busiest pages at launch. What exists, switched off:
+
+- Ad spaces only on the Game page (one below the game on phones; on desktop one under the title row and a tall 300×600 beside the game under Play next) and on the home page (two, between whole sections). Never between Play and the game, inside a game, above Today's pick, or on admin, account, room or Challenge link pages.
+- The look is **B · Labelled card**, picked by the owner on 2026-12-23: a card with an "Ad" badge and the line "Ads help keep every game free", around a square box of a standard IAB size. Its space is reserved, so pages never jump (layout shift measured 0.0000 [V]).
+- The ads question in the Consent banner, asked separately from analytics with equal "Allow" and "No thanks". Ads load only for Players who allow them, in every country, so page-ad revenue will be a fraction of page views [E].
+- `/ads.txt` and the privacy policy's Advertising section appear only once the switch is set.
+
+**What switching on needs from the owner:** AdSense approval of the live site (month 3 deliverable 5, risk "AdSense rejection"); the publisher id and the ad unit ids, set before the web build; the family-safe category and personalisation settings in AdSense; a Google-certified consent tool before ads serve in the EEA/UK (a new ADR); the `ads.txt` contents confirmed; and a legal review of the Advertising section. Page ads stay out of the revenue model (6.5) until real fill and RPM numbers exist.
 
 ### 7.2 Revenue per 1,000 sessions by country [E]
 
@@ -524,7 +533,7 @@ Running costs stay very low because most traffic is served from Cloudflare's cac
 | 2b | Start the monthly AI-answer check: 20 tracked questions in ChatGPT, Perplexity, Gemini and Google AI Overviews | Project owner |
 | 3 | Start posting 1–2 short videos daily (YouTube Shorts, Instagram Reels, TikTok US) | Project owner |
 | 4 | First small Meta ad tests: find which games and creatives get clicks | Project owner |
-| 5 | Apply for Google AdSense once the site is eligible | Both |
+| 5 | Apply for Google AdSense once the site is eligible (the page ads are already built and switched off, 7.1) | Both |
 | 6 | Weekly fixes based on real player data | Developer |
 
 **Targets**
@@ -557,7 +566,7 @@ Running costs stay very low because most traffic is served from Cloudflare's cac
 | # | Deliverable | Owner |
 |---|---|---|
 | 1 | Expand SEO + AEO pages: categories, "games like X", question pages ("best 2-player games to play with a friend"), reviewed game descriptions | Developer (+ owner review) |
-| 2 | AdSense / H5 Games Ads approval and setup | Both |
+| 2 | AdSense / H5 Games Ads approval and setup: for page ads, setup is switching on what is built (7.1) | Both |
 | 3 | Design the developer portal and SDK (phase 2) | Developer |
 | 3b | **Friend rooms with private text chat** + report/block tools | Developer |
 | 3c | Get mentioned off-site: Reddit, "best game sites" lists, YouTube creators | Project owner |

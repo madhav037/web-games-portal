@@ -159,7 +159,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
 
 <header class="top">
   <div class="wrap">
-    <div class="eyebrow">Business plan · Updated 22 Dec 2026 (Admin analytics, the owner's decision of 22 Dec 2026) · Working name: TBD</div>
+    <div class="eyebrow">Business plan · Updated 24 Dec 2026 (Ad spaces built and switched off, the owner's decision of 23 Dec 2026) · Working name: TBD</div>
     <h1>Web Games Portal: Business Plan</h1>
     <p class="lede">A free, instant-play browser games site in the style of Poki, with our own name, UI and brand. How the market works, what we build, how we make money, and the month-by-month plan to 1 million users.</p>
     <div class="legend">
@@ -209,7 +209,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
         <tr><td class="num">B4</td><td><b>General audience, all ages, family-safe games.</b> Not aimed at children, no "unblocked" branding.</td><td><span class="chip ok">Decided</span></td></tr>
         <tr><td class="num">B5</td><td>As many free feed games as possible; our own games if time allows; licensed games if funded</td><td><span class="chip ok">Decided</span></td></tr>
         <tr><td class="num">B6</td><td>Game feeds: <b>Playgama at launch, plus GamePix if its terms are acceptable; GameDistribution built now and switched off (owner's change, 20 Dec 2026), on once GameDistribution approves the site; GameSnacks once AdSense is approved.</b> Brand filter at import; duplicates keep the best-paying copy (see <a href="#games">Games</a>). <b>Work in progress</b>: we adjust as we go.</td><td><span class="chip ok">Decided</span></td></tr>
-        <tr><td class="num">B7</td><td>Feed ads from day 1, then AdSense / H5 Games Ads; <b>revenue ≥ costs within 6 months</b></td><td><span class="chip ok">Decided</span></td></tr>
+        <tr><td class="num">B7</td><td>Feed ads from day 1, then AdSense / H5 Games Ads; <b>revenue ≥ costs within 6 months</b>. <b>Page ads built now and switched off</b> (owner's decision, 23 Dec 2026): Ad spaces on the Game page and home, the loader and the ads consent question, behind <code>NEXT_PUBLIC_ADSENSE_CLIENT</code>, empty until AdSense approves the site (spec #409, ADR 0037, design B · Labelled card; 7.1)</td><td><span class="chip ok">Decided</span></td></tr>
         <tr><td class="num">B8</td><td>Launch with the full player product; <b>developer portal + SDK in phase 2</b></td><td><span class="chip ok">Decided</span></td></tr>
         <tr><td class="num">B9</td><td>~2 months build, ~1 month launch and measure, then grow; friends test before launch</td><td><span class="chip ok">Decided</span></td></tr>
         <tr><td class="num">B10</td><td>Growth through SEO + AEO, daily short videos, play-with-friends sharing and Meta ads</td><td><span class="chip ok">Decided</span></td></tr>
@@ -540,7 +540,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
       <h3>Revenue sources over time</h3>
       <div class="steps">
         <div class="step"><span class="lvl">Day 1</span><b>Feed game ads</b><span class="small muted">The feed shares ad revenue with us</span></div>
-        <div class="step"><span class="lvl">Once eligible</span><b>AdSense + H5 Games Ads</b><span class="small muted">Our own page ads; games we host ourselves</span></div>
+        <div class="step"><span class="lvl">Once eligible</span><b>AdSense + H5 Games Ads</b><span class="small muted">Our own page ads (built now, switched off); games we host ourselves</span></div>
         <div class="step"><span class="lvl">Phase 2+</span><b>Own SDK, exclusives, brand deals</b><span class="small muted">Higher share per session</span></div>
       </div>
     </div>
@@ -555,6 +555,16 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
       </div>
       <p class="small muted">Scale: $0–20. The planning figure is a blended rate after the feed's costs and share, recalculated from the feed terms (see <a href="#games">Games</a>). Low end: India-heavy traffic; high end: about 40% US/UK. It rises as US traffic grows and our own ads are approved.</p>
     </div>
+  </div>
+  <div class="panel" style="margin-top:1rem">
+    <h3>Page ads: built and switched off <span class="chip ok">Decided</span></h3>
+    <p class="small">The owner's decision of 23 Dec 2026 (spec #409, ADR 0037): our own AdSense page ads are built now, like GameDistribution (B6), so switching on is a config change, not a redesign at launch.</p>
+    <ul class="small">
+      <li><b>Where:</b> Game page (below the game on phones; under the title row and a tall 300×600 under Play next on desktop) and home (two, between sections). Never between Play and the game, inside a game, above Today's pick, or on admin, account, room or Challenge link pages.</li>
+      <li><b>Look:</b> B · Labelled card, picked by the owner on 23 Dec 2026: "Ad" badge, "Ads help keep every game free", a square box of a standard IAB size; space reserved, so no jumps (layout shift 0.0000 <span class="chip v">V</span>).</li>
+      <li><b>Consent:</b> ads asked separately from analytics, in every country; only Players who allow them see ads, so revenue is a fraction of page views <span class="chip est">Est.</span></li>
+      <li><b>Switching on needs:</b> AdSense approval (month 3), the publisher id and ad unit ids before the web build, AdSense family-safe and personalisation settings, a Google-certified consent tool for the EEA/UK, the <code>ads.txt</code> contents and a legal review of the Advertising section. Still not in the revenue model until real fill and RPM numbers exist.</li>
+    </ul>
   </div>
   <div class="callout" style="margin-top:1rem">
     <h4>"Pays for itself" means</h4>
@@ -681,7 +691,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
           <li>Start the monthly AI-answer check: 20 tracked questions in ChatGPT, Perplexity, Gemini, AI Overviews<span class="owner po">Owner</span></li>
           <li>Post 1–2 short videos daily (Shorts, Reels, TikTok US)<span class="owner po">Owner</span></li>
           <li>First small Meta ad tests: which games and creatives get clicks<span class="owner po">Owner</span></li>
-          <li>Apply for Google AdSense once eligible<span class="owner both">Both</span></li>
+          <li>Apply for Google AdSense once eligible (page ads already built, switched off; 7.1)<span class="owner both">Both</span></li>
           <li>Weekly fixes based on real player data<span class="owner dev">Developer</span></li>
         </ul>
         <div class="tbl"><table><thead><tr><th>Metric</th><th>On pace</th><th>Stretch</th></tr></thead><tbody>
@@ -709,7 +719,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
       <div class="month-body">
         <ul class="checks">
           <li>Expand SEO + AEO pages: categories, "games like X", question pages, reviewed descriptions<span class="owner dev">Developer</span></li>
-          <li>AdSense / H5 Games Ads approval and setup<span class="owner both">Both</span></li>
+          <li>AdSense / H5 Games Ads approval and setup (page ads: switch on what is built; 7.1)<span class="owner both">Both</span></li>
           <li>Design the developer portal and SDK<span class="owner dev">Developer</span></li>
           <li>Friend rooms with private text chat + report/block tools<span class="owner dev">Developer</span></li>
           <li>Get mentioned off-site: Reddit, "best game sites" lists, YouTube creators<span class="owner po">Owner</span></li>
