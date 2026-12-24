@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ga4MeasurementId } from '../../lib/ga4';
+import { askForConsent } from '../../lib/consent';
 import { legalPages } from '../../lib/legal';
 import { CookieSettingsButton } from '../consent/cookie-settings';
 
@@ -23,7 +23,7 @@ export function SiteFooter() {
                 </Link>
               </li>
             ))}
-            {ga4MeasurementId && (
+            {askForConsent && (
               <li>
                 <CookieSettingsButton className={legalLinkClass} />
               </li>

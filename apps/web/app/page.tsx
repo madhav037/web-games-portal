@@ -1,5 +1,7 @@
 import { ApiError, type Game, type GameDetail } from '@wgp/api-contract';
 import type { Metadata } from 'next';
+import { AdSlot } from '../components/ads/ad-slot';
+import { LazyAdsStart } from '../components/ads/lazy-ads-start';
 import { MoreCategories } from '../components/discovery/more-categories';
 import { KeepPlayingSlot } from '../components/home/keep-playing';
 import { KeepPlayingAndMoods } from '../components/home/keep-playing-and-moods';
@@ -104,11 +106,17 @@ export default async function HomePage() {
         <div className="mt-10 md:mt-12">
           <NewThisWeek games={newThisWeek} now={now.getTime()} />
         </div>
+        <AdSlot placement="home-row" className="mt-12 md:mt-14" />
         <TrendingAndPopular trending={trending} popular={popular} now={now.getTime()} />
         <div className="mt-12 flex flex-wrap gap-10 md:mt-14">
           <TwoPlayerPanel games={duo} />
           <MosaicSection id="our-picks" title="Our picks" games={ourPicks} now={now.getTime()} />
         </div>
+        <AdSlot
+          placement="home-row"
+          label="Second advertisement between rows of games"
+          className="mt-12 md:mt-14"
+        />
         <div className="mt-12 md:mt-14">
           <MosaicSection
             id="brain-teasers"
@@ -131,6 +139,7 @@ export default async function HomePage() {
           )}
         </section>
       </div>
+      <LazyAdsStart />
     </main>
   );
 }

@@ -1,6 +1,7 @@
 import type { GameDetail, SimilarGame } from '@wgp/api-contract';
 import type { ReactNode } from 'react';
 import { preconnect } from 'react-dom';
+import { adSpaceOn } from '../../lib/ads';
 import { lookOf } from '../../lib/category-looks';
 import { friendRoomsOn } from '../../lib/env';
 import { firstSentence } from '../../lib/first-sentence';
@@ -12,6 +13,8 @@ import { Icon } from '../ui/icon';
 import { GameGrid } from '../ui/game-grid';
 import { JsonLd } from '../ui/json-ld';
 import { SectionHeading } from '../ui/section-heading';
+import { AdSlot } from '../ads/ad-slot';
+import { LazyAdsStart } from '../ads/lazy-ads-start';
 import { ConsentBanner } from '../consent/consent-banner';
 import { PlayWithFriendsButton } from '../rooms/play-with-friends-button';
 import { actionIcons } from './action-icons';
@@ -38,6 +41,7 @@ export function GameView({
   friendsAction,
   side,
   underStage,
+  ads = false,
 }: {
   game: GameDetail;
   similar: SimilarGame[];
@@ -45,11 +49,37 @@ export function GameView({
   friendsAction?: ReactNode;
   side?: ReactNode;
   underStage?: ReactNode;
+  ads?: boolean;
 }) {
   preconnect(new URL(game.embedUrl).origin);
   const picks = similar.slice(0, pickCount);
   const moreLikeThis = similar.slice(playNextCount);
   const playNext = similar.slice(0, playNextCount);
+  const besideAd = ads && adSpaceOn('game-side');
+
+  const moreLikeThisSection =
+    moreLikeThis.length > 0 ? (
+      <section
+        aria-labelledby="more-like-this"
+        className={`mt-10 md:mt-12 ${besideAd ? 'lg:col-[1/span_2] [html[data-ads-allowed]_&]:lg:col-[1]' : ''}`}
+      >
+        <SectionHeading
+          id="more-like-this"
+          action={
+            game.hasGamesLikePage ? (
+              <Button variant="text" href={gamesLikePath(game.slug)}>
+                See all games like {game.title}
+              </Button>
+            ) : null
+          }
+        >
+          More games like this
+        </SectionHeading>
+        <div className="mt-4">
+          <GameGrid games={moreLikeThis} aboveTheFold={false} />
+        </div>
+      </section>
+    ) : null;
 
   return (
     <GameSessionProvider
@@ -72,7 +102,9 @@ export function GameView({
               doneIcon={actionIcons.shared}
             />
           </GameTopBar>
-          <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(280px,340px)] lg:grid-rows-[auto_auto_1fr] lg:gap-x-7">
+          <div
+            className={`lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(280px,340px)] lg:grid-rows-[auto_auto_1fr] lg:gap-x-7 ${besideAd ? '[html[data-ads-allowed]_&]:lg:grid-cols-[minmax(0,1fr)_minmax(324px,340px)] [html[data-ads-allowed]_&]:lg:grid-rows-[auto_auto_auto_1fr]' : ''}`}
+          >
             <div className="max-md:overflow-x-clip lg:col-start-1">
               <GameStage
                 key={game.slug}
@@ -105,38 +137,35 @@ export function GameView({
               <ConsentBanner placement="inPage" />
               <ReportControl picks={picks} />
             </div>
+            {ads ? (
+              <AdSlot
+                placement="game-below"
+                shownAt={['lg', 'xl']}
+                className="mt-6 lg:col-start-1 lg:self-start"
+              />
+            ) : null}
             {side ? (
               <div className="lg:col-start-1">
                 <PlayNext games={playNext} wide />
               </div>
             ) : (
-              <div className="lg:col-start-2 lg:row-span-3 lg:row-start-1">
+              <div
+                className={`lg:col-start-2 lg:row-span-3 lg:row-start-1 ${besideAd ? '[html[data-ads-allowed]_&]:lg:row-[1/span_4]' : ''}`}
+              >
                 <PlayNext games={playNext} />
+                {ads ? <AdSlot placement="game-side" className="mt-6" /> : null}
               </div>
             )}
+            {ads ? (
+              <AdSlot placement="game-below" shownAt={['phone', 'md']} className="mt-8 md:mt-12" />
+            ) : null}
+            {besideAd ? moreLikeThisSection : null}
           </div>
-          {moreLikeThis.length > 0 ? (
-            <section aria-labelledby="more-like-this" className="mt-10 md:mt-12">
-              <SectionHeading
-                id="more-like-this"
-                action={
-                  game.hasGamesLikePage ? (
-                    <Button variant="text" href={gamesLikePath(game.slug)}>
-                      See all games like {game.title}
-                    </Button>
-                  ) : null
-                }
-              >
-                More games like this
-              </SectionHeading>
-              <div className="mt-4">
-                <GameGrid games={moreLikeThis} aboveTheFold={false} />
-              </div>
-            </section>
-          ) : null}
+          {besideAd ? null : moreLikeThisSection}
           <AboutGame game={game} />
           <BackToGame icon={<Icon name="back" size={20} className="rotate-90" />} />
           <RememberGame game={game} />
+          {ads ? <LazyAdsStart /> : null}
         </main>
       </ReportProvider>
     </GameSessionProvider>

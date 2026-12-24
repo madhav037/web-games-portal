@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  askedPurposes,
   consentAskScript,
   consentChangeEvent,
+  consentFlagScript,
   consentKey,
   readConsent,
   writeConsent,
@@ -200,5 +202,205 @@ describe('the flag script that shows the Consent banner before first paint', () 
     }
     expect(askedBefore(null, { privacySignal: false })).toBe(true);
     expect(askedBefore(null, { storage: throwingStorage(), privacySignal: true })).toBe(false);
+  });
+});
+
+const fakeRoot = () => {
+  const flags = new Set<string>();
+  const root = {
+    toggleAttribute: (name: string, on?: boolean) => {
+      if (on) flags.add(name);
+      else flags.delete(name);
+      return Boolean(on);
+    },
+  };
+  return { flags, root };
+};
+
+describe('the Consent choice with ad spaces switched on', () => {
+  const now = new Date('2026-12-11T12:00:00Z');
+  const withAds = true;
+  const both = (analytics: string, ads: string, at = '2026-12-10T12:00:00.000Z') =>
+    memoryStorage({ [consentKey]: JSON.stringify({ v: 2, analytics, ads, at }) });
+
+  it('reads a version 1 record as unset for both purposes', () => {
+    const storage = memoryStorage({ [consentKey]: record('granted', '2026-12-10T12:00:00.000Z') });
+    expect(readConsent(storage, { now, privacySignal: false, withAds })).toEqual({
+      analytics: 'unset',
+      ads: 'unset',
+    });
+  });
+
+  it('reads both purposes from a version 2 record', () => {
+    expect(readConsent(both('denied', 'granted'), { now, privacySignal: false, withAds })).toEqual({
+      analytics: 'denied',
+      ads: 'granted',
+      chosenAt: '2026-12-10T12:00:00.000Z',
+    });
+  });
+
+  it('reads unset from a version 2 record missing a purpose it understands', () => {
+    for (const storage of [both('granted', 'maybe'), both('maybe', 'granted')]) {
+      expect(readConsent(storage, { now, privacySignal: false, withAds })).toEqual({
+        analytics: 'unset',
+        ads: 'unset',
+      });
+    }
+  });
+
+  it('reads denied for both under Global Privacy Control when nothing valid is stored', () => {
+    expect(readConsent(memoryStorage(), { now, privacySignal: true, withAds })).toEqual({
+      analytics: 'denied',
+      ads: 'denied',
+    });
+  });
+
+  it('lets a stored choice beat Global Privacy Control', () => {
+    expect(readConsent(both('granted', 'granted'), { now, privacySignal: true, withAds })).toEqual({
+      analytics: 'granted',
+      ads: 'granted',
+      chosenAt: '2026-12-10T12:00:00.000Z',
+    });
+  });
+
+  it('keeps a choice for one calendar year for both purposes', () => {
+    const storage = both('granted', 'granted', '2025-12-11T09:30:00.000Z');
+    expect(
+      readConsent(storage, { now: new Date('2026-12-11T09:29:59Z'), privacySignal: false, withAds })
+        .ads,
+    ).toBe('granted');
+    expect(
+      readConsent(storage, {
+        now: new Date('2026-12-11T09:30:00Z'),
+        privacySignal: false,
+        withAds,
+      }),
+    ).toEqual({ analytics: 'unset', ads: 'unset' });
+  });
+
+  it('stores version 2 and keeps the other purpose when only one changes', () => {
+    const storage = both('granted', 'granted');
+    const at = new Date('2026-12-11T09:30:00Z');
+    writeConsent(storage, { ads: 'denied' }, new EventTarget(), at, { withAds });
+    expect(JSON.parse(storage.getItem(consentKey) ?? '')).toEqual({
+      v: 2,
+      analytics: 'granted',
+      ads: 'denied',
+      at: '2026-12-11T09:30:00.000Z',
+    });
+
+    writeConsent(storage, 'denied', new EventTarget(), at, { withAds });
+    expect(readConsent(storage, { now, privacySignal: false, withAds })).toEqual({
+      analytics: 'denied',
+      ads: 'denied',
+      chosenAt: '2026-12-11T09:30:00.000Z',
+    });
+  });
+
+  it('stores denied for a purpose never answered when the other one is', () => {
+    const storage = memoryStorage();
+    writeConsent(storage, { ads: 'granted' }, new EventTarget(), now, { withAds });
+    expect(readConsent(storage, { now, privacySignal: false, withAds })).toMatchObject({
+      analytics: 'denied',
+      ads: 'granted',
+    });
+  });
+
+  it('fires consentchange and shows or hides ad spaces at once', () => {
+    const storage = memoryStorage();
+    const target = new EventTarget();
+    const heard = vi.fn();
+    target.addEventListener(consentChangeEvent, heard);
+    const { flags, root } = fakeRoot();
+
+    writeConsent(storage, { analytics: 'denied', ads: 'granted' }, target, now, { withAds, root });
+    expect(flags.has('data-ads-allowed')).toBe(true);
+    writeConsent(storage, { ads: 'denied' }, target, now, { withAds, root });
+    expect(flags.has('data-ads-allowed')).toBe(false);
+    expect(heard).toHaveBeenCalledTimes(2);
+  });
+
+  it('never stores ads or shows ad spaces with the switch off', () => {
+    const storage = memoryStorage();
+    const { flags, root } = fakeRoot();
+    writeConsent(storage, { analytics: 'granted', ads: 'granted' }, new EventTarget(), now, {
+      withAds: false,
+      root,
+    });
+    expect(JSON.parse(storage.getItem(consentKey) ?? '')).toEqual({
+      v: 1,
+      analytics: 'granted',
+      at: now.toISOString(),
+    });
+    expect(readConsent(storage, { now, privacySignal: false })).toEqual({
+      analytics: 'granted',
+      chosenAt: now.toISOString(),
+    });
+    expect(flags.size).toBe(0);
+  });
+});
+
+describe('the flag script with ad spaces switched on', () => {
+  const flagsAfter = (
+    stored: string | null,
+    { withAds = true, privacySignal }: { withAds?: boolean; privacySignal?: boolean } = {},
+  ) => {
+    const attributes = new Set<string>();
+    const document = { documentElement: { setAttribute: (name: string) => attributes.add(name) } };
+    const localStorage = memoryStorage(stored === null ? {} : { [consentKey]: stored });
+    const navigator = privacySignal === undefined ? {} : { globalPrivacyControl: privacySignal };
+    new Function('document', 'localStorage', 'navigator', consentFlagScript(withAds))(
+      document,
+      localStorage,
+      navigator,
+    );
+    return attributes;
+  };
+  const recent = new Date(Date.now() - 86_400_000).toISOString();
+  const v2 = (analytics: string, ads: string, at = recent) =>
+    JSON.stringify({ v: 2, analytics, ads, at });
+
+  it('is the existing script with the switch off', () => {
+    expect(consentFlagScript(false)).toBe(consentAskScript);
+  });
+
+  it('allows ads only for a valid granted version 2 record', () => {
+    const cases: [string | null, boolean][] = [
+      [null, false],
+      [v2('denied', 'granted'), true],
+      [v2('granted', 'denied'), false],
+      [v2('granted', 'maybe'), false],
+      [v2('granted', 'granted', '2020-01-01T00:00:00.000Z'), false],
+      [JSON.stringify({ v: 1, analytics: 'granted', ads: 'granted', at: recent }), false],
+    ];
+    for (const [stored, allowed] of cases) {
+      expect(flagsAfter(stored).has('data-ads-allowed'), String(stored)).toBe(allowed);
+    }
+    expect(
+      flagsAfter(v2('granted', 'granted'), { privacySignal: true }).has('data-ads-allowed'),
+    ).toBe(true);
+  });
+
+  it('asks exactly when no valid version 2 record is stored and no privacy signal is sent', () => {
+    for (const stored of [null, record('granted', recent), v2('granted', 'maybe')]) {
+      expect(flagsAfter(stored).has('data-consent-ask'), String(stored)).toBe(true);
+      expect(flagsAfter(stored, { privacySignal: true }).has('data-consent-ask')).toBe(false);
+    }
+    expect(flagsAfter(v2('denied', 'denied')).has('data-consent-ask')).toBe(false);
+  });
+
+  it('never allows ads with the switch off', () => {
+    expect(flagsAfter(v2('granted', 'granted'), { withAds: false }).has('data-ads-allowed')).toBe(
+      false,
+    );
+  });
+});
+
+describe('the purposes the banner asks about', () => {
+  it('asks only about what is switched on, analytics first', () => {
+    expect(askedPurposes({ analytics: false, ads: false })).toEqual([]);
+    expect(askedPurposes({ analytics: true, ads: false })).toEqual(['analytics']);
+    expect(askedPurposes({ analytics: false, ads: true })).toEqual(['ads']);
+    expect(askedPurposes({ analytics: true, ads: true })).toEqual(['analytics', 'ads']);
   });
 });

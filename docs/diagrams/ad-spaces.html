@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ad spaces · Web Games Portal</title>
+    <link rel="stylesheet" href="assets/diagram.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Ad spaces (spec 30)</h1>
+      <p class="meta">
+        UML sequence diagram · updated 2026-12-24 (as built) · source:
+        <code>docs/adr/0037-ad-spaces-switched-off-reserved-sizes-and-adsense-after-ads-consent.md</code>,
+        spec #409 (built in #412 to #417), <code>docs/technical-design.md</code> §8, §15, ADR 0024,
+        <code>apps/web/components/ads/</code>, <code>lib/ad-sizes.ts</code>, <code>lib/consent.ts</code>
+      </p>
+
+      <p>
+        How an Ad space on the Game page or the home page goes from the server's HTML to a filled
+        ad without the page jumping, and why nothing reaches Google before a Player allows ads.
+        Everything here is built but switched off: with <code>NEXT_PUBLIC_ADSENSE_CLIENT</code>
+        empty, the pages are exactly as they were. The figure follows one Player who already
+        allowed ads, then a first visit, then withdrawing. The spaces are drawn as the owner's pick,
+        B · Labelled card (2026-12-23): on the Game page one below the game on phones, and from
+        1024 px one under the title row plus a tall one under Play next; on the home page two,
+        between whole sections. Sizes and positions are in <code>apps/web/DESIGN.md</code> (Layout,
+        Ad spaces).
+      </p>
+
+      <h2>1. From server HTML to a filled Ad space, then withdrawing</h2>
+      <figure class="diagram" data-animated>
+        <svg
+          viewBox="0 0 1000 720"
+          role="img"
+          aria-label="Sequence diagram: the web server sends the same HTML to everyone with the Ad spaces reserved but hidden. The inline flag script reads the Consent choice; a valid version 2 record with ads granted makes it set data-ads-allowed, so the boxes show in the first paint. After load and idle, LazyAdsStart imports AdsStart, which adds the AdSense script once and each visible space pushes one request; AdSense fills the box or marks it unfilled and the box keeps its size. With no valid choice the banner asks about analytics and ads; allowing ads stores a version 2 record, sets the flag and fires consentchange, which runs the same steps. Later, Cookie settings with no ads removes the flag, hides every space, and no new ad is requested."
+        >
+          <defs>
+            <marker id="arrow-ad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="currentColor" />
+            </marker>
+          </defs>
+
+          <g class="participants">
+            <rect class="object" x="20" y="10" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="80" y="29" text-anchor="middle">web server</text>
+            <text class="sub" x="80" y="45" text-anchor="middle">switch on</text>
+            <rect class="object" x="160" y="10" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="220" y="29" text-anchor="middle">Flag script</text>
+            <text class="sub" x="220" y="45" text-anchor="middle">inline, in &lt;head&gt;</text>
+            <rect class="object" x="300" y="10" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="360" y="29" text-anchor="middle">localStorage</text>
+            <text class="sub" x="360" y="45" text-anchor="middle">key consent</text>
+            <rect class="object" x="440" y="10" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="500" y="29" text-anchor="middle">Banner</text>
+            <text class="sub" x="500" y="45" text-anchor="middle">· Cookie settings</text>
+            <rect class="object" x="580" y="10" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="640" y="29" text-anchor="middle">Ad spaces</text>
+            <text class="sub" x="640" y="45" text-anchor="middle">AdSlot · hidden</text>
+            <rect class="object" x="720" y="10" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="780" y="29" text-anchor="middle">AdsStart</text>
+            <text class="sub" x="780" y="45" text-anchor="middle">via LazyAdsStart</text>
+            <rect class="object" x="860" y="10" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="920" y="29" text-anchor="middle">Google</text>
+            <text class="sub" x="920" y="45" text-anchor="middle">adsbygoogle.js</text>
+            <line class="lane" x1="80" y1="54" x2="80" y2="710" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="220" y1="54" x2="220" y2="710" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="360" y1="54" x2="360" y2="710" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="500" y1="54" x2="500" y2="710" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="640" y1="54" x2="640" y2="710" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="780" y1="54" x2="780" y2="710" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <line class="lane" x1="920" y1="54" x2="920" y2="710" stroke="#d6d3cb" stroke-dasharray="6 4" />
+            <rect class="lane" x="150" y="404" width="700" height="140" fill="none" stroke="#d6d3cb" />
+            <text class="label" x="158" y="420">alt [no valid choice, or a v 1 record]</text>
+            <rect class="lane" x="430" y="560" width="560" height="146" fill="none" stroke="#d6d3cb" />
+            <text class="label" x="438" y="576">opt [later: Cookie settings → no ads]</text>
+          </g>
+
+          <g data-step="1">
+            <path class="flow" d="M80 90 H638" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-ad)" />
+            <text class="label" x="360" y="83" text-anchor="middle">same HTML for all · spaces reserved, display: none</text>
+          </g>
+          <g data-step="2">
+            <path class="flow" d="M220 130 H358" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-ad)" />
+            <text class="label" x="290" y="123" text-anchor="middle">getItem("consent")</text>
+          </g>
+          <g data-step="3">
+            <path class="flow dashed" d="M360 170 H222" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-ad)" />
+            <text class="label" x="290" y="163" text-anchor="middle">{ v: 2, ads: granted }</text>
+          </g>
+          <g data-step="4">
+            <path class="flow" d="M220 210 H638" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-ad)" />
+            <text class="label" x="430" y="203" text-anchor="middle">data-ads-allowed on &lt;html&gt; → boxes in first paint</text>
+          </g>
+          <g data-step="5">
+            <path class="flow" d="M640 250 H778" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-ad)" />
+            <text class="label" x="710" y="243" text-anchor="middle">load + idle</text>
+          </g>
+          <g data-step="6">
+            <path class="flow" d="M780 290 H918" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-ad)" />
+            <text class="label" x="850" y="283" text-anchor="middle">adsbygoogle.js, once</text>
+          </g>
+          <g data-step="7">
+            <path class="flow" d="M780 330 H642" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-ad)" />
+            <text class="label" x="710" y="323" text-anchor="middle">push() per visible space</text>
+          </g>
+          <g data-step="8">
+            <path class="flow dashed" d="M920 370 H642" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-ad)" />
+            <text class="label" x="780" y="363" text-anchor="middle">fill · or unfilled: box kept</text>
+          </g>
+          <g data-step="9">
+            <path class="flow" d="M220 450 H498" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-ad)" />
+            <text class="label" x="360" y="443" text-anchor="middle">[no GPC] data-consent-ask → banner</text>
+          </g>
+          <g data-step="10">
+            <path class="flow" d="M500 490 H362" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-ad)" />
+            <text class="label" x="430" y="483" text-anchor="middle">{ v: 2, analytics, ads, at }</text>
+          </g>
+          <g data-step="11">
+            <path class="flow" d="M500 530 H778" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-ad)" />
+            <text class="label" x="640" y="523" text-anchor="middle">flag + consentchange → steps 5 to 8</text>
+          </g>
+          <g data-step="12">
+            <path class="flow" d="M500 610 H362" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-ad)" />
+            <text class="label" x="430" y="603" text-anchor="middle">ads: denied</text>
+          </g>
+          <g data-step="13">
+            <path class="flow" d="M500 650 H638" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-ad)" />
+            <text class="label" x="570" y="643" text-anchor="middle">remove data-ads-allowed</text>
+          </g>
+          <g data-step="14">
+            <path class="flow" d="M780 676 H820 V698 H782" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-ad)" />
+            <text class="label" x="772" y="686" text-anchor="end">no new push;</text>
+            <text class="label" x="772" y="700" text-anchor="end">script stays</text>
+          </g>
+        </svg>
+        <figcaption>
+          Boxes across the top are the participants, all in the Player's browser except the web
+          server and Google; dashed vertical lines are their lifelines. Solid arrows are calls or
+          events, dashed arrows are answers, and the bent arrow is something a participant does
+          itself. Time runs top to bottom. The <code>alt</code> frame replaces steps 2 to 4 on a
+          visit with no valid choice; the <code>opt</code> frame happens only if the Player
+          withdraws.
+        </figcaption>
+        <ol class="steps">
+          <li>
+            <b>The web server sends the page.</b> With <code>NEXT_PUBLIC_ADSENSE_CLIENT</code> set, <code>/</code> and <code>/game/&lt;slug&gt;</code> carry each Ad space at its exact size per breakpoint (CSS from <code>lib/ad-sizes.ts</code>), hidden. The bytes are the same for every visitor, so public pages stay cacheable (ADR 0011). With the switch empty there is no Ad space, no loader and nothing below happens.
+          </li>
+          <li>
+            <b>The flag script reads the Consent choice</b> before first paint: the same inline script that already decides whether the Consent banner shows.
+          </li>
+          <li>
+            <b>A valid version 2 record with <code>ads: granted</code></b> (less than a year old) is found.
+          </li>
+          <li>
+            <b>The flag script sets <code>data-ads-allowed</code></b> on <code>&lt;html&gt;</code>, so CSS shows the reserved boxes in the first paint. Filling them later moves nothing: no layout shift.
+          </li>
+          <li>
+            <b><code>LazyAdsStart</code> waits for <code>load</code> and idle, then imports <code>AdsStart</code>.</b> The small wrapper is rendered only by the two pages that hold Ad spaces (<code>/game/&lt;slug&gt;</code> and <code>/</code>, never <code>/c/</code> or <code>/r/</code>), so the loader is never in a first load (marker <code>wgp-ads-v1</code>), never on admin, account or room pages, and never runs on the server. The loader module itself is fetched for every Player on those pages; only the next step needs the Player's yes.
+          </li>
+          <li>
+            <b><code>AdsStart</code> adds AdSense's script once</b> (<code>async</code>, <code>crossorigin="anonymous"</code>), with the publisher id, after re-checking the choice and that the path is not an admin path. In CI the host is routed to <code>infra/ci/fake-adsense.js</code>; no test reaches Google.
+          </li>
+          <li>
+            <b>Each visible Ad space pushes one ad request.</b> Spaces with no size at this breakpoint never push; spaces added by a client navigation push when they mount.
+          </li>
+          <li>
+            <b>AdSense fills the box, or marks it unfilled.</b> An unfilled space keeps its size and shows a quiet "Ad" inside a <code>skeleton</code> edge, under the card's "Ad" badge; it never collapses.
+          </li>
+          <li>
+            <b>No valid choice (first visit, expired, or a version 1 record from before ads):</b> without Global Privacy Control, the flag sets <code>data-consent-ask</code> and the banner (B's compact grid) asks about analytics (if GA4 is set) and ads, each with equal "Allow" and "No thanks" and no "Allow all". It stays until every question asked has an answer. With GPC, or while unanswered, ads stay off and the spaces stay hidden.
+          </li>
+          <li>
+            <b>The Player allows ads:</b> the press is saved at once as <code>{ v: 2, analytics, ads, at }</code>. A question left unanswered is stored as <code>denied</code>, so the banner does not ask again after a reload.
+          </li>
+          <li>
+            <b>The writer sets the flag and fires <code>consentchange</code>.</b> <code>AdsStart</code> runs steps 5 to 8 on the same page (on the Game page from 1024 px, the side column also widens to 324 px for the tall space). The spaces appear right after the click, inside the input grace period that layout-shift scoring leaves out.
+          </li>
+          <li>
+            <b>Later, Cookie settings → no ads</b> stores <code>ads: denied</code>.
+          </li>
+          <li>
+            <b>The writer removes the flag</b> and every Ad space hides at once; the Game page goes back to its usual columns.
+          </li>
+          <li>
+            <b>No further ad is requested,</b> including after a client navigation. Another tab follows the choice for new requests, but its spaces hide only on its next page load. AdSense's script stays in memory until the next full page load (a script cannot be unloaded), and Google's own cookies are on Google's domains, which the privacy policy explains.
+          </li>
+        </ol>
+      </figure>
+    </main>
+    <script src="assets/player.js"></script>
+  </body>
+</html>

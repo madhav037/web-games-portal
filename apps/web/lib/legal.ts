@@ -4,6 +4,8 @@ export const legalDraft = true;
 
 export const privacyPath = '/privacy';
 
+export const privacyWithAdsUpdated = '2026-12-23';
+
 export const termsPage = { path: '/terms', label: 'Terms', updated: '2026-12-10' };
 
 export const contactPage = { path: '/contact', label: 'Contact', updated: '2026-12-10' };
