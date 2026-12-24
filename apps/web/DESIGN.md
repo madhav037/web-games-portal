@@ -339,6 +339,25 @@ The display ramp (20 to 72 px) applies to headings. Text sizes snap to Tailwind 
 - **Tap feedback:** a tapped GameTile dims and pulses (LinkPending, `useLinkStatus`) until the next page arrives. There is no route `loading.tsx`, because it would turn the unknown-game 404 into a 200.
 - **The phone top bar** shows the wordmark, not the title, because the title sits right under the stage.
 
+**Ad spaces (spec 30, ADR 0037), design B · Labelled card, DECIDED by the owner on 2026-12-23.** Built and switched off: with `NEXT_PUBLIC_ADSENSE_CLIENT` empty no Ad space renders, and a Player who has not allowed ads sees the page as if it were off (the spaces show only under `html[data-ads-allowed]`). Every space is one `AdSlot` card:
+
+- **Card:** `panel` ground, a `line` `ink` border, `rounded-lg`, 8 px side padding with 10 px top and 14 px bottom, a 10 px gap. On top, the "Ad" Badge-like label (`bar` fill, white, `rounded-sm`) and the line "Ads help keep every game free" in `soft`, 12 px bold.
+- **Creative box:** exactly its IAB size, square corners (an ad never takes a tile's shape), centred in the card.
+- **No fill:** the box keeps its size, with a `line` `skeleton` edge inside it and a centred quiet "Ad" in `soft`. It never collapses.
+- **Sizes** come only from `lib/ad-sizes.ts`, at four breakpoints:
+
+| Placement    | Phone (< 768 px) | `md` (768–1023 px) | `lg` (1024–1279 px) | `xl` (≥ 1280 px) | Where it sits                                                                                    |
+| ------------ | ---------------- | ------------------ | ------------------- | ---------------- | ------------------------------------------------------------------------------------------------ |
+| `game-below` | 300×250          | 300×250            | 300×250             | 728×90           | Below `lg`: after Play next, before More games like this. From `lg`: under the title row         |
+| `game-side`  | none             | none               | 300×600             | 300×600          | Under Play next in the side column, which widens to `minmax(324px, 340px)` while the space shows |
+| `home-row`   | 300×250          | 300×250            | 728×90              | 728×90           | Two spaces: after New this week, and after the Two players / Our picks row                       |
+| `home-side`  | none             | none               | none                | 300×600          | Not rendered: design B has no home side column                                                   |
+
+- **Game page:** on desktop, while `game-side` shows, More games like this moves up into the wide column beside the tall space. Spaces render only on `/game/<slug>`, never on Challenge link (`/c/`) or friend room (`/r/`) pages.
+- **Home:** spaces sit between whole sections with the sections' own `mt-12 md:mt-14` spacing, never above Today's pick and never inside a mosaic, band or rail.
+- **Accessibility:** each space is an `aside` with its own name ("Advertisement below the game", "… beside the game", "… between rows of games", and "Second advertisement between rows of games"), takes no focus, and has nothing a keyboard can reach except what the ad itself holds.
+- Built screenshots: `docs/design/ad-spaces/built/`; the variants the owner chose from: `docs/design/ad-spaces/index.html`.
+
 ### Token block for `globals.css`
 
 This is the token part of `apps/web/app/globals.css` as shipped; keep the two in step. Spec 5 (#29) ships the sound-word tokens (`--text-sound`, and `--font-sound` for Bangers, loaded by `lib/sound-font.ts` on the Game page only) and the `sound-pop`, `stage-bounce`, `sheet-up` and `fade-in` animations. The utilities below the tokens in `globals.css` (`focus-ring`, `motion-lift`, `motion-press`, `motion-press-tile`, `page-container`, `display-title` for the `display-sm` title line, `sun-surface` for the sun fill with `on-brand` text, `halftone` for the loading dot field, `sound-word` for the stroked and echoed sound word, and `no-scrollbar` for sideways rails) build only on these tokens.
@@ -569,6 +588,7 @@ The inventory is the contract that stops anything being built twice. Primitives 
 | **Account page**                 | `account/`                         | Band (sun), Card, Button `ink` / `outline` / `text`                                                                                                    | Owner's pick C (2026-12-20). The sun profile card first (letter, email, real Library counts, "Open your Library"), then the sign-out card, Blocked players and a quiet "Delete my account" link; its confirmation replaces those cards inline and takes focus. Two columns from `md`                                                                                                                                                                                                                                                                                                                                                                            |
 | **Friends list**                 | `friends/`                         | Button `ink` (Add a friend, beside the `h1`), Card (the friend link, the activity Switch, links waiting to be opened), Room invite card, InlineConfirm | Owner's pick C (2026-12-20): Friends grouped under "Playing now" (in a room or playing), "Online" and "Everyone else", each `h2` with its real count; groups with nobody are left out. Each row has a Friend disc, the Chat name, the Presence line and small `outline` buttons (Remove; Block from #204), each asking once with InlineConfirm. Add a friend shows the link in a Card at the top of the page, with Share (phones) and Copy link                                                                                                                                                                                                                 |
 | **Friend link page**             | `friends/`                         | Band (sun, `rounded-xl` and a `heavy` `on-brand` border from `md`, full-bleed on phone), Friend disc, Card                                             | Owner's pick B (2026-12-20): every state's title is a `display-2xl` `h1` in the sun band; the text and Buttons sit under it, and the request and the 200-friend state add a "What being friends means" Card beside them from `lg` (under them on phones). No press shadow                                                                                                                                                                                                                                                                                                                                                                                       |
+| **AdSlot**                       | `ads/`                             | Badge-like `bar` label, the AdSense `<ins>`                                                                                                            | Design B (owner, 2026-12-23), see Layout, Ad spaces. A server component: `<AdSlot placement="game-below" />`, with optional `shownAt` (breakpoints it shows at), `label` (a second space's name) and `className` (page spacing and grid position). Renders `null` unless the switch is set and the placement has an ad unit id. Sizes only from `lib/ad-sizes.ts`. A page that renders one also renders `LazyAdsStart`, which loads the AdSense loader after load and idle, and only after the Player allowed ads                                                                                                                                               |
 
 ## Do's and Don'ts
 
@@ -583,7 +603,7 @@ The inventory is the contract that stops anything being built twice. Primitives 
 - **Do** show real dates ("Added in the last 7 days", "Tue 1 Dec") and real counts only.
 - **Do** end the home page with "Show more games" and the footer; the page is finite.
 - **Do** keep back and home visible on every game screen, and a way out of fullscreen always one tap away: on touch screens the fullscreen controls hide after 3 seconds and leave a small tab at the top middle, with the unread count, that brings them back (the owner's decision of 2026-12-20); the What next sheet always has equal "Back to the game" and "Home" buttons and a close button.
-- **Do** label ads clearly and keep them visually distinct from game tiles, and keep our own ad slots out of the path between Play and the game.
+- **Do** label ads clearly and keep them visually distinct from game tiles, and keep our own Ad spaces out of the path between Play and the game: use `AdSlot` (the labelled card with the "Ad" badge, square creative box) for every Ad space, reserve its size from `lib/ad-sizes.ts`, and keep the box when no ad fills it.
 
 ### Don't:
 
@@ -596,6 +616,7 @@ The inventory is the contract that stops anything being built twice. Primitives 
 - **Don't** show fake or padded counts, "people playing now", fake countdowns or "leaving soon" scarcity.
 - **Don't** use guilt streaks, "you'll lose…" messages, confirmshaming ("No, I don't like fun") or repeated asking.
 - **Don't** trap the player: never intercept the back button, never hide the exit.
+- **Don't** put an Ad space above the game or Today's pick, between the Play disc and the frame, over the frame or fullscreen controls, inside a row, mosaic, band or rail, or on any page but `/game/<slug>` and `/`; don't give an ad a tile's rounded shape, collapse an unfilled space, or nag Players who block ads.
 - **Don't** copy Poki's look (pale-blue background with white tiles) or use mascots and baby-ish styling.
 
 ## Accessibility

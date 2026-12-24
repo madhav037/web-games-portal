@@ -10,10 +10,10 @@
     <main>
       <h1>Consent and analytics (spec 17)</h1>
       <p class="meta">
-        UML sequence and state machine diagrams · updated 2026-12-11 · source:
+        UML sequence and state machine diagrams · updated 2026-12-24 · source:
         <code>docs/adr/0024-self-built-consent-banner-gates-ga4.md</code>, spec #143,
         <code>docs/technical-design.md</code> §14, §15, <code>apps/web/lib/consent.ts</code>,
-        <code>lib/ga4.ts</code>, <code>components/consent/</code>
+        <code>lib/ga4.ts</code>, <code>components/consent/</code>, ADR 0037 (ads)
       </p>
 
       <p>
@@ -22,7 +22,9 @@
         after "Allow analytics", and Cookie settings in the footer can take that back at any time.
         The first figure follows one Player from a first visit to withdrawing; the second shows the
         states one device's Consent choice moves through. None of it renders when
-        <code>NEXT_PUBLIC_GA4_MEASUREMENT_ID</code> is empty.
+        <code>NEXT_PUBLIC_GA4_MEASUREMENT_ID</code> and <code>NEXT_PUBLIC_ADSENSE_CLIENT</code> are
+        both empty. With the AdSense switch set, the banner also asks about ads; that flow is drawn
+        in <code>docs/diagrams/ad-spaces.html</code>.
       </p>
 
       <h2>1. First visit, a "yes", page views, then withdrawing</h2>
@@ -263,6 +265,12 @@
           Rounded boxes are states of the stored Consent choice; the filled circle is the first
           visit. Arrows are transitions labelled <code>event [guard] / action</code>. Dashed
           arrows happen by themselves, when the stored record stops being valid.
+          <b>Version 2 (AdSense switch set, ADR 0037):</b> the record is
+          <code>{ v: 2, analytics, ads, at }</code> and each purpose moves through these same three
+          states on its own, with "Allow" and "No thanks" per question and no "Allow all". Answering
+          one stores the other as <code>denied</code> if it was never answered, both share one
+          <code>at</code> date, Global Privacy Control reads as Declined for both, and moving ads out of
+          Allowed (withdrawing) hides every Ad space at once.
         </figcaption>
         <ol class="steps">
           <li>
