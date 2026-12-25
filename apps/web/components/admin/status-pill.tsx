@@ -1,5 +1,11 @@
-import type { ChatAccess, GameStatus, HiddenReason, SwipeFeedCheck } from '@wgp/api-contract/admin';
-import { statusReason, swipeFeedCheckLabel } from '../../lib/admin';
+import type {
+  ChatAccess,
+  GameStatus,
+  HiddenReason,
+  SwipeFeedCheck,
+  SwipeFeedTurnedDownReason,
+} from '@wgp/api-contract/admin';
+import { statusReason, swipeFeedCheckLabel, turnedDownReasonLabel } from '../../lib/admin';
 import { Icon } from '../ui/icon';
 import { formatChatPauseEnd } from '../../lib/chat-access';
 
@@ -75,10 +81,19 @@ export function SwipeFeedPill({
 export function SwipeFeedMarker({
   approved,
   suggested,
+  turnedDownReason,
 }: {
   approved: boolean | null;
   suggested: boolean;
+  turnedDownReason: SwipeFeedTurnedDownReason | null;
 }) {
+  if (turnedDownReason) {
+    return (
+      <span className="text-xs font-bold text-soft">
+        Turned down: {turnedDownReasonLabel(turnedDownReason)}
+      </span>
+    );
+  }
   if (approved !== true && !(suggested && approved === null)) return null;
   return (
     <span

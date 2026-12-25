@@ -4273,11 +4273,110 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "reason",
+            "required": false,
+            "in": "query",
+            "description": "Without it a reason recorded earlier stays",
+            "schema": {
+              "$ref": "#/components/schemas/SwipeFeedTurnedDownReason"
+            }
           }
         ],
         "responses": {
           "200": {
             "description": "The Game is turned down for the Swipe feed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminGameResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED for an unknown reason",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "NOT_SIGNED_IN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SECOND_FACTOR_SETUP_REQUIRED, SECOND_FACTOR_REQUIRED, or FORBIDDEN_ORIGIN for a write from another site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND for an Account that is not an admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "ADMIN_NOT_CONFIGURED when the server has no ADMIN_TOTP_KEY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/v1/admin/games/{slug}/swipe-feed/reset": {
+      "post": {
+        "operationId": "AdminController_resetSwipeFeed",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Game is not reviewed for the Swipe feed: no verdict and no reason",
             "content": {
               "application/json": {
                 "schema": {
@@ -8476,6 +8575,20 @@
           "duplicate"
         ]
       },
+      "SwipeFeedTurnedDownReason": {
+        "type": "string",
+        "enum": [
+          "swipe-or-drag",
+          "hold-or-aim",
+          "does-not-fit-upright",
+          "slow-or-broken",
+          "ads-in-the-way",
+          "not-family-safe",
+          "not-fun",
+          "other"
+        ],
+        "description": "Why an admin turned the Game down; null: not turned down, or no reason given"
+      },
       "AdminGame": {
         "type": "object",
         "properties": {
@@ -8528,6 +8641,15 @@
             "nullable": true,
             "description": "true: approved for the Swipe feed; false: turned down; null: not reviewed"
           },
+          "swipeFeedTurnedDownReason": {
+            "nullable": true,
+            "description": "Why an admin turned the Game down; null: not turned down, or no reason given",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SwipeFeedTurnedDownReason"
+              }
+            ]
+          },
           "updatedAt": {
             "type": "string",
             "format": "date-time"
@@ -8545,6 +8667,7 @@
           "sameScreenTwoPlayer",
           "swipeFeedSuggested",
           "swipeFeedApproved",
+          "swipeFeedTurnedDownReason",
           "updatedAt"
         ]
       },
@@ -8656,6 +8779,15 @@
             "nullable": true,
             "description": "true: approved for the Swipe feed; false: turned down; null: not reviewed"
           },
+          "swipeFeedTurnedDownReason": {
+            "nullable": true,
+            "description": "Why an admin turned the Game down; null: not turned down, or no reason given",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SwipeFeedTurnedDownReason"
+              }
+            ]
+          },
           "updatedAt": {
             "type": "string",
             "format": "date-time"
@@ -8715,6 +8847,7 @@
           "sameScreenTwoPlayer",
           "swipeFeedSuggested",
           "swipeFeedApproved",
+          "swipeFeedTurnedDownReason",
           "updatedAt",
           "swipeFeedReasons",
           "swipeFeedRank",

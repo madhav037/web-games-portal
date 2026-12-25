@@ -9,6 +9,7 @@ import {
   PrismaClient,
   rankSimilarGames,
   swipeFeedChecks,
+  type SwipeFeedTurnedDownReason,
 } from '@wgp/db';
 import { AppError } from '../../common/errors.js';
 import { Page } from '../../common/page.js';
@@ -31,6 +32,11 @@ import type { CategoryDto, CategorySummaryDto } from './category.dto.js';
 import type { ListTagsQuery, TagDto } from './tag.dto.js';
 import { popular } from './rankings.js';
 import { decodeTagCursor, encodeTagCursor } from './tag-cursor.js';
+import {
+  storedTurnedDownReason,
+  type TurnedDownReasonKey,
+  turnedDownReasonKey,
+} from './turned-down-reasons.js';
 import type {
   GameDetailDto,
   GameDto,
@@ -67,14 +73,25 @@ const adminGameFields = {
   sameScreenTwoPlayer: true,
   swipeFeedSuggested: true,
   swipeFeedApproved: true,
+  swipeFeedTurnedDownReason: true,
   updatedAt: true,
 } as const;
 
 const returnedBroken = { status: 'broken', hiddenWhileBroken: true } as const;
 
-function withNeedsCheck<Row extends { status: GameStatus; hiddenWhileBroken: boolean }>(row: Row) {
-  const { hiddenWhileBroken, ...game } = row;
-  return { ...game, needsCheck: row.status === 'broken' && hiddenWhileBroken };
+function adminView<
+  Row extends {
+    status: GameStatus;
+    hiddenWhileBroken: boolean;
+    swipeFeedTurnedDownReason: SwipeFeedTurnedDownReason | null;
+  },
+>(row: Row) {
+  const { hiddenWhileBroken, swipeFeedTurnedDownReason: reason, ...game } = row;
+  return {
+    ...game,
+    needsCheck: row.status === 'broken' && hiddenWhileBroken,
+    swipeFeedTurnedDownReason: reason && turnedDownReasonKey[reason],
+  };
 }
 
 const swipeFeedFilters = {
@@ -562,10 +579,11 @@ export class CatalogService implements OnModuleDestroy {
           sameScreenTwoPlayer,
           swipeFeedSuggested,
           swipeFeedApproved,
+          swipeFeedTurnedDownReason,
           updatedAt,
         }) =>
           this.gameImages.wide(
-            withNeedsCheck({
+            adminView({
               slug,
               title,
               thumbnailUrl,
@@ -577,6 +595,7 @@ export class CatalogService implements OnModuleDestroy {
               sameScreenTwoPlayer,
               swipeFeedSuggested,
               swipeFeedApproved,
+              swipeFeedTurnedDownReason,
               updatedAt,
             }),
           ),
@@ -590,7 +609,7 @@ export class CatalogService implements OnModuleDestroy {
       where: { id: { in: ids } },
       select: { id: true, ...adminGameFields },
     });
-    return new Map(rows.map(({ id, ...game }) => [id, this.gameImages.wide(withNeedsCheck(game))]));
+    return new Map(rows.map(({ id, ...game }) => [id, this.gameImages.wide(adminView(game))]));
   }
 
   async anyGame(slug: string): Promise<Omit<AdminGameDetailDto, 'publicUrl'>> {
@@ -613,7 +632,7 @@ export class CatalogService implements OnModuleDestroy {
     if (!game) throw new AppError('GAME_NOT_FOUND', 'Game not found');
     const { feed, playsOnPhone, orientation, tags, categories, ...details } = game;
     return {
-      ...this.gameImages.wide(withNeedsCheck(details)),
+      ...this.gameImages.wide(adminView(details)),
       feedName: feed.name,
       swipeFeedReasons: swipeFeedChecks({
         feedName: feed.name,
@@ -748,10 +767,11 @@ export class CatalogService implements OnModuleDestroy {
     return { gameId, changed: count > 0 };
   }
 
-  async setSwipeFeedApproved(
+  async setSwipeFeedVerdict(
     db: Prisma.TransactionClient,
     slug: string,
-    approved: boolean,
+    approved: boolean | null,
+    reasonKey?: TurnedDownReasonKey,
   ): Promise<GameChange> {
     const game = await db.game.findUnique({
       where: { slug },
@@ -764,12 +784,23 @@ export class CatalogService implements OnModuleDestroy {
     if (approved && game.orientation === 'landscape') {
       throw new AppError('GAME_NOT_SWIPE_READY', 'The Game is landscape-only');
     }
+    const reason = reasonKey && storedTurnedDownReason[reasonKey];
     const { count } = await db.game.updateMany({
       where: {
         id: game.id,
-        OR: [{ swipeFeedApproved: !approved }, { swipeFeedApproved: null }],
+        OR: [
+          ...[true, false, null]
+            .filter((verdict) => verdict !== approved)
+            .map((verdict) => ({ swipeFeedApproved: verdict })),
+          ...(reason
+            ? [{ swipeFeedTurnedDownReason: null }, { swipeFeedTurnedDownReason: { not: reason } }]
+            : []),
+        ],
       },
-      data: { swipeFeedApproved: approved },
+      data: {
+        swipeFeedApproved: approved,
+        swipeFeedTurnedDownReason: approved === false ? reason : null,
+      },
     });
     return { gameId: game.id, changed: count > 0 };
   }

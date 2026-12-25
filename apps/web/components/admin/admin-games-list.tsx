@@ -25,6 +25,7 @@ const swipeFeedFilters: {
 }[] = [
   { label: 'Swipe: suggested', value: 'suggested' },
   { label: 'In swipe feed', value: 'approved' },
+  { label: 'Turned down', value: 'declined' },
 ];
 
 type Listing = { games: AdminGame[]; nextCursor: string | null };
@@ -211,6 +212,7 @@ export function AdminGamesList() {
                       <SwipeFeedMarker
                         approved={game.swipeFeedApproved}
                         suggested={game.swipeFeedSuggested}
+                        turnedDownReason={game.swipeFeedTurnedDownReason}
                       />
                     </span>
                   </td>

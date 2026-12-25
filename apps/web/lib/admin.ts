@@ -8,6 +8,7 @@ import {
   type HiddenReason,
   type ReportReasonKey,
   type SwipeFeedCheck,
+  type SwipeFeedTurnedDownReason,
 } from '@wgp/api-contract/admin';
 import { browserClientOptions } from './browser-api';
 
@@ -95,6 +96,20 @@ export function swipeFeedCheckLabel({ rule, passed, match }: SwipeFeedCheck): st
       return passed ? says(match) : 'How to play doesn’t say tap or click';
   }
 }
+
+const turnedDownReasonLabels: Record<SwipeFeedTurnedDownReason, string> = {
+  'swipe-or-drag': 'Needs a swipe or drag',
+  'hold-or-aim': 'Needs holding or aiming',
+  'does-not-fit-upright': 'Doesn’t fit upright',
+  'slow-or-broken': 'Slow or broken',
+  'ads-in-the-way': 'Ads in the way',
+  'not-family-safe': 'Not family-safe',
+  'not-fun': 'Not fun',
+  other: 'Other',
+};
+
+export const turnedDownReasonLabel = (reason: SwipeFeedTurnedDownReason): string =>
+  turnedDownReasonLabels[reason];
 
 export const groupedKey = (key: string): string => key.match(/.{1,4}/g)?.join(' ') ?? key;
 

@@ -4,6 +4,7 @@ import { Env } from '../../common/env.js';
 import type { AdminGameDetailDto, GameTextBody } from '../catalog/admin-game.dto.js';
 import { CatalogService, type GameChange } from '../catalog/catalog.service.js';
 import { SwipeFeedService } from '../catalog/swipe-feed.service.js';
+import type { TurnedDownReasonKey } from '../catalog/turned-down-reasons.js';
 import { AdminActionsService, type AdminActionRecord } from './admin-actions.service.js';
 import { CachePurgeQueue } from './cache-purge-queue.js';
 
@@ -63,13 +64,35 @@ export class AdminGamesService {
     );
   }
 
-  async setSwipeFeed(userId: string, slug: string, approved: boolean): Promise<AdminGameDetailDto> {
-    const game = await this.change(
-      userId,
-      slug,
-      approved ? 'approveSwipeFeed' : 'removeSwipeFeed',
-      (db, game) => this.catalog.setSwipeFeedApproved(db, game, approved),
+  approveSwipeFeed(userId: string, slug: string): Promise<AdminGameDetailDto> {
+    return this.changeSwipeFeed(userId, slug, 'approveSwipeFeed', (db, game) =>
+      this.catalog.setSwipeFeedVerdict(db, game, true),
     );
+  }
+
+  turnDownSwipeFeed(
+    userId: string,
+    slug: string,
+    reason?: TurnedDownReasonKey,
+  ): Promise<AdminGameDetailDto> {
+    return this.changeSwipeFeed(userId, slug, 'removeSwipeFeed', (db, game) =>
+      this.catalog.setSwipeFeedVerdict(db, game, false, reason),
+    );
+  }
+
+  resetSwipeFeed(userId: string, slug: string): Promise<AdminGameDetailDto> {
+    return this.changeSwipeFeed(userId, slug, 'resetSwipeFeed', (db, game) =>
+      this.catalog.setSwipeFeedVerdict(db, game, null),
+    );
+  }
+
+  private async changeSwipeFeed(
+    userId: string,
+    slug: string,
+    action: AdminActionRecord['action'],
+    apply: GameAction,
+  ): Promise<AdminGameDetailDto> {
+    const game = await this.change(userId, slug, action, apply);
     await this.swipeFeed.forget();
     return game;
   }

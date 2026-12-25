@@ -932,6 +932,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/games/{slug}/swipe-feed/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AdminController_resetSwipeFeed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/analytics/daily": {
         parameters: {
             query?: never;
@@ -1909,6 +1925,11 @@ export interface components {
         GameStatus: "active" | "hidden" | "broken";
         /** @enum {string} */
         HiddenReason: "brand" | "notFamilySafe" | "unsupportedHost" | "removedFromFeed" | "manual" | "lowQuality" | "duplicate";
+        /**
+         * @description Why an admin turned the Game down; null: not turned down, or no reason given
+         * @enum {string}
+         */
+        SwipeFeedTurnedDownReason: "swipe-or-drag" | "hold-or-aim" | "does-not-fit-upright" | "slow-or-broken" | "ads-in-the-way" | "not-family-safe" | "not-fun" | "other";
         AdminGame: {
             slug: string;
             title: string;
@@ -1926,6 +1947,8 @@ export interface components {
             swipeFeedSuggested: boolean;
             /** @description true: approved for the Swipe feed; false: turned down; null: not reviewed */
             swipeFeedApproved: boolean | null;
+            /** @description Why an admin turned the Game down; null: not turned down, or no reason given */
+            swipeFeedTurnedDownReason: components["schemas"]["SwipeFeedTurnedDownReason"] | null;
             /** Format: date-time */
             updatedAt: string;
         };
@@ -1958,6 +1981,8 @@ export interface components {
             swipeFeedSuggested: boolean;
             /** @description true: approved for the Swipe feed; false: turned down; null: not reviewed */
             swipeFeedApproved: boolean | null;
+            /** @description Why an admin turned the Game down; null: not turned down, or no reason given */
+            swipeFeedTurnedDownReason: components["schemas"]["SwipeFeedTurnedDownReason"] | null;
             /** Format: date-time */
             updatedAt: string;
             /** @description The Swipe feed suggestion's rules, checked on read from the Feed's data */
@@ -6048,7 +6073,10 @@ export interface operations {
     };
     AdminController_turnDownSwipeFeed: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Without it a reason recorded earlier stays */
+                reason?: components["schemas"]["SwipeFeedTurnedDownReason"];
+            };
             header?: never;
             path: {
                 slug: string;
@@ -6058,6 +6086,82 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description The Game is turned down for the Swipe feed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminGameResponse"];
+                };
+            };
+            /** @description VALIDATION_FAILED for an unknown reason */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_SIGNED_IN */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description SECOND_FACTOR_SETUP_REQUIRED, SECOND_FACTOR_REQUIRED, or FORBIDDEN_ORIGIN for a write from another site */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description NOT_FOUND for an Account that is not an admin */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ADMIN_NOT_CONFIGURED when the server has no ADMIN_TOTP_KEY */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AdminController_resetSwipeFeed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Game is not reviewed for the Swipe feed: no verdict and no reason */
             200: {
                 headers: {
                     [name: string]: unknown;

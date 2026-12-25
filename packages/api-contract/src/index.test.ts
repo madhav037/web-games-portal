@@ -636,7 +636,7 @@ describe('API client', () => {
     ]);
   });
 
-  it('approves and turns down a Swipe-feed Game through the admin client', async () => {
+  it('approves, turns down and resets a Swipe-feed Game through the admin client', async () => {
     const requests: Request[] = [];
     const admin = createAdminApiClient({
       baseUrl: 'http://api.test',
@@ -648,10 +648,14 @@ describe('API client', () => {
 
     await admin.approveSwipeFeed('golf-orbit');
     await admin.turnDownSwipeFeed('golf-orbit');
+    await admin.turnDownSwipeFeed('golf-orbit', 'not-fun');
+    await admin.resetSwipeFeed('golf-orbit');
 
     expect(requests.map(({ method, url }) => `${method} ${url}`)).toEqual([
       'POST http://api.test/v1/admin/games/golf-orbit/swipe-feed',
       'DELETE http://api.test/v1/admin/games/golf-orbit/swipe-feed',
+      'DELETE http://api.test/v1/admin/games/golf-orbit/swipe-feed?reason=not-fun',
+      'POST http://api.test/v1/admin/games/golf-orbit/swipe-feed/reset',
     ]);
   });
 
