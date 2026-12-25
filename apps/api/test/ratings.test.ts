@@ -2,7 +2,7 @@ import { applyMigrations, createPrismaClient, type PrismaClient } from '@wgp/db'
 import { syncFeed } from '@wgp/worker/feed-sync';
 import { PLAYGAMA, playgamaAdapter } from '@wgp/worker/playgama-source';
 import playgamaSample from '@wgp/worker/playgama-sample' with { type: 'json' };
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type FakeResend, startFakeResend } from '../../../infra/ci/fake-resend.mjs';
 import { type StartedApi, startApi, webOrigin } from './start-api.js';
 
@@ -260,6 +260,76 @@ describe('Ratings over HTTP', () => {
     expect(await likedPercent(slug)).toBe(50);
     expect(await prisma.rating.count({ where: { user: { deletedAt: { not: null } } } })).toBe(0);
   });
+
+  describe('Likes and Dislikes given per day', () => {
+    const utcToday = () => new Date(new Date().toISOString().slice(0, 10));
+
+    async function given(date = utcToday()) {
+      const row = await prisma.siteStatsDaily.findUnique({ where: { date } });
+      return { likes: Number(row?.likes ?? 0), dislikes: Number(row?.dislikes ?? 0) };
+    }
+
+    beforeEach(async () => {
+      await prisma.siteStatsDaily.deleteMany();
+    });
+
+    it('counts a Like and a changed Rating when given, and nothing for a repeat', async () => {
+      const cookie = await signIn();
+
+      await rate(cookie, 'golf-orbit', 1);
+      await rate(cookie, 'golf-orbit', 1);
+      expect(await given()).toEqual({ likes: 1, dislikes: 0 });
+
+      await rate(cookie, 'golf-orbit', -1);
+      expect(await given()).toEqual({ likes: 1, dislikes: 1 });
+    });
+
+    it('keeps the count when the Rating is removed or its Account deleted, and still counts later ones', async () => {
+      const leaving = await signIn();
+      const staying = await signIn();
+      await rate(leaving, 'golf-orbit', 1);
+      await rate(staying, 'golf-orbit', -1);
+
+      expect((await unrate(staying, 'golf-orbit')).status).toBe(204);
+      expect((await call('DELETE', '/v1/me', leaving)).status).toBe(204);
+      expect(await given()).toEqual({ likes: 1, dislikes: 1 });
+
+      await rate(staying, 'master-chess', 1);
+      expect(await given()).toEqual({ likes: 2, dislikes: 1 });
+    });
+
+    it('leaves an earlier day alone when its Ratings go or change', async () => {
+      const cookie = await signIn();
+      await rate(cookie, 'golf-orbit', 1);
+      await rate(cookie, 'master-chess', 1);
+      const earlier = new Date(utcToday().getTime() - 3 * 24 * 60 * 60 * 1000);
+      await prisma.siteStatsDaily.updateMany({ data: { date: earlier } });
+
+      await unrate(cookie, 'golf-orbit');
+      await rate(cookie, 'master-chess', -1);
+
+      expect(await given(earlier)).toEqual({ likes: 2, dislikes: 0 });
+      expect(await given()).toEqual({ likes: 0, dislikes: 1 });
+    });
+
+    it('counts Guest Ratings once, on the day sign-in saves them', async () => {
+      const cookie = await signIn();
+      const merge = () =>
+        call('POST', '/v1/library/merge', cookie, {
+          recentlyPlayed: [],
+          ratings: [
+            { slug: 'golf-orbit', value: 1 },
+            { slug: 'master-chess', value: -1 },
+          ],
+        });
+
+      expect((await merge()).status).toBe(200);
+      expect((await merge()).status).toBe(200);
+
+      expect(await given()).toEqual({ likes: 1, dislikes: 1 });
+    });
+  });
+
   it('fills only unrated Games from Guest Ratings at sign-in, and a second merge changes nothing', async () => {
     const email = `rater${nextEmail++}@example.com`;
     const cookie = await signIn(email);

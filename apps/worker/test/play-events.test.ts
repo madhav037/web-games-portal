@@ -11,12 +11,15 @@ import {
   type PlayEventsPayloadV1,
 } from '@wgp/jobs';
 import { Job, Queue, QueueEvents } from 'bullmq';
+import { Redis } from 'ioredis';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { loadEnv } from '../src/common/env.js';
 import { PLAYGAMA, playgamaAdapter } from '../src/feed-sync/playgama-source.js';
 import { syncFeed } from '../src/feed-sync/sync-feed.js';
 import { deleteOldPlayEvents } from '../src/play-events-retention/delete-old-play-events.js';
+import { insertPlayEvents } from '../src/play-events/insert-play-events.js';
 import { rollUpStats } from '../src/stats-rollup/roll-up-stats.js';
+import { markLateDay, settlePastDays } from '../src/stats-rollup/unsettled-days.js';
 import { createWorker } from '../src/worker.js';
 import playgamaSample from './fixtures/playgama-sample.json' with { type: 'json' };
 
@@ -85,7 +88,7 @@ describe('play events and the stats rollup', () => {
   });
 
   beforeEach(async () => {
-    await prisma.$executeRaw`TRUNCATE play_events, game_stats_daily`;
+    await prisma.$executeRaw`TRUNCATE play_events, game_stats_daily, site_stats_daily`;
   });
 
   async function run<N extends 'play-events' | 'stats-rollup' | 'play-events-retention'>(
@@ -345,7 +348,7 @@ describe('play events and the stats rollup', () => {
       expect(await swipeNumbers()).toEqual(first);
     });
 
-    it('also fixes yesterday during the first 10 minutes after midnight UTC, and only then', async () => {
+    it('also fixes yesterday during the first 10 minutes after midnight UTC', async () => {
       await insertEvents('2026-02-28T23:58:00.000Z', [playStart('golf-orbit')]);
       await insertEvents('2026-03-01T00:01:00.000Z', [playStart('master-chess')]);
       await rollUpStats(prisma, new Date('2026-02-28T23:59:00.000Z'));
@@ -357,14 +360,79 @@ describe('play events and the stats rollup', () => {
         { slug: 'golf-orbit', date: '2026-02-28', plays: 2, minutes: 0 },
         { slug: 'master-chess', date: '2026-03-01', plays: 1, minutes: 0 },
       ]);
+    });
 
-      await insertEvents('2026-02-28T23:59:50.000Z', [playStart('golf-orbit')]);
-      await rollUpStats(prisma, new Date('2026-03-01T00:10:00.000Z'));
+    it('counts events that reach the worker after their day ended, per Game and for the site', async () => {
+      const lateDay = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      const sitePlays = async () =>
+        (await prisma.siteStatsDaily.findUnique({ where: { date: new Date(lateDay) } }))?.plays;
+
+      await insertEvents(`${lateDay}T23:58:00.000Z`, [playStart('golf-orbit')]);
+      await run('stats-rollup', { version: 1 });
 
       expect(await summary()).toEqual([
-        { slug: 'golf-orbit', date: '2026-02-28', plays: 2, minutes: 0 },
-        { slug: 'master-chess', date: '2026-03-01', plays: 1, minutes: 0 },
+        { slug: 'golf-orbit', date: lateDay, plays: 1, minutes: 0 },
       ]);
+      expect(await sitePlays()).toBe(1n);
+
+      await insertEvents(`${lateDay}T23:59:00.000Z`, [playStart('golf-orbit')]);
+      await run('stats-rollup', { version: 1 });
+
+      expect(await summary()).toEqual([
+        { slug: 'golf-orbit', date: lateDay, plays: 2, minutes: 0 },
+      ]);
+      expect(await sitePlays()).toBe(2n);
+    });
+
+    describe('settling past days', () => {
+      let marks: Redis;
+
+      beforeAll(() => {
+        marks = new Redis(redis.getConnectionUrl(), { db: 1 });
+      });
+
+      beforeEach(async () => {
+        await marks.flushdb();
+      });
+
+      afterAll(() => {
+        marks.disconnect();
+      });
+
+      it('settles a day whose last events were never rolled up because the job was down over midnight', async () => {
+        await settlePastDays(prisma, marks, new Date('2026-03-01T23:50:00.000Z'));
+        await insertPlayEvents(prisma, {
+          version: 1,
+          receivedAt: '2026-03-01T23:55:00.000Z',
+          events: [playStart('golf-orbit')],
+        });
+
+        await settlePastDays(prisma, marks, new Date('2026-03-02T06:00:00.000Z'));
+
+        expect(await summary()).toEqual([
+          { slug: 'golf-orbit', date: '2026-03-01', plays: 1, minutes: 0 },
+        ]);
+      });
+
+      it('never recounts a day whose raw events the 30-day retention may have deleted', async () => {
+        const lateAt = new Date('2026-03-01T23:55:00.000Z');
+        const event = playStart('golf-orbit');
+        await insertPlayEvents(prisma, {
+          version: 1,
+          receivedAt: lateAt.toISOString(),
+          events: [event, playStart('golf-orbit')],
+        });
+        await rollUpStats(prisma, lateAt);
+        await prisma.playEvent.deleteMany({ where: { viewId: event.viewId } });
+        const now = new Date('2026-03-31T00:30:00.000Z');
+        await markLateDay(marks, lateAt, now);
+
+        await settlePastDays(prisma, marks, now);
+
+        expect(await summary()).toEqual([
+          { slug: 'golf-orbit', date: '2026-03-01', plays: 2, minutes: 0 },
+        ]);
+      });
     });
   });
 

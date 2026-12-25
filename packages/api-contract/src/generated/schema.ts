@@ -3281,7 +3281,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description RATE_LIMITED above 30 per IP per minute */
+            /** @description RATE_LIMITED above 30 per page view or 600 per IP per minute */
             429: {
                 headers: {
                     [name: string]: unknown;

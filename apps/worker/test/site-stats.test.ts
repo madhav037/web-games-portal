@@ -293,41 +293,39 @@ describe('the site-stats-rollup job and the site stats backfill', () => {
         dislikes: dislikes === null ? null : Number(dislikes),
       }));
 
-    it("writes today's and yesterday's new Accounts, Likes and Dislikes by UTC creation day, counting a deleted Account", async () => {
-      const older = await account('2026-12-20T12:00:00.000Z');
-      const yesterday = await account('2026-12-21T23:59:59.999Z');
-      const today = await account('2026-12-22T00:00:00.000Z');
+    it("writes today's and yesterday's new Accounts by UTC creation day, counting a deleted Account", async () => {
+      await account('2026-12-20T12:00:00.000Z');
+      await account('2026-12-21T23:59:59.999Z');
+      await account('2026-12-22T00:00:00.000Z');
       await account('2026-12-22T00:01:00.000Z', '2026-12-22T00:02:00.000Z');
-      await rate(older, 0, 1, '2026-12-20T12:00:00.000Z');
-      await rate(older, 1, 1, '2026-12-21T08:00:00.000Z');
-      await rate(yesterday, 0, -1, '2026-12-21T23:59:59.999Z');
-      await rate(yesterday, 1, 1, '2026-12-22T00:00:00.000Z');
-      await rate(today, 0, -1, '2026-12-22T00:02:00.000Z');
-      await rate(today, 1, -1, '2026-12-22T00:02:30.000Z');
 
       await rollUpSiteStats(prisma, now);
 
       expect(await accountAndRatingRows()).toEqual([
-        { date: day(1), newAccounts: 1, likes: 1, dislikes: 1 },
-        { date: day(0), newAccounts: 2, likes: 1, dislikes: 2 },
+        { date: day(1), newAccounts: 1, likes: 0, dislikes: 0 },
+        { date: day(0), newAccounts: 2, likes: 0, dislikes: 0 },
       ]);
     });
 
-    it('counts a changed Rating once, on its creation day, by its current value', async () => {
-      const player = await account('2026-12-21T08:00:00.000Z');
+    it('keeps the Likes and Dislikes counted when they were given, whatever Ratings are left', async () => {
+      const player = await account('2026-12-20T08:00:00.000Z');
       await rate(player, 0, 1, '2026-12-21T09:00:00.000Z');
-      await rollUpSiteStats(prisma, now);
-
-      await prisma.rating.update({
-        where: { userId_gameId: { userId: player, gameId: gameIds[0] } },
-        data: { value: -1 },
+      await prisma.siteStatsDaily.createMany({
+        data: [
+          { date: new Date(day(1)), likes: 5, dislikes: 2 },
+          { date: new Date(day(0)), likes: 1, dislikes: 0 },
+        ],
       });
+
+      await rollUpSiteStats(prisma, now);
+      const afterFirst = await siteRows();
       await rollUpSiteStats(prisma, now);
 
       expect(await accountAndRatingRows()).toEqual([
-        { date: day(1), newAccounts: 1, likes: 0, dislikes: 1 },
-        { date: day(0), newAccounts: 0, likes: 0, dislikes: 0 },
+        { date: day(1), newAccounts: 0, likes: 5, dislikes: 2 },
+        { date: day(0), newAccounts: 0, likes: 1, dislikes: 0 },
       ]);
+      expect(await siteRows()).toEqual(afterFirst);
     });
 
     it('counts by UTC day in the rollup and the backfill whatever time zone the database session uses', async () => {
@@ -335,10 +333,9 @@ describe('the site-stats-rollup job and the site stats backfill', () => {
       url.searchParams.set('options', '-c timezone=America/New_York');
       const newYork = createPrismaClient(url.toString());
       try {
-        const player = await account('2026-12-21T23:30:00.000Z');
+        await account('2026-12-21T23:30:00.000Z');
         await account('2026-12-22T00:01:00.000Z');
         await account('2026-12-19T23:30:00.000Z');
-        await rate(player, 0, 1, '2026-12-22T02:00:00.000Z');
 
         await rollUpSiteStats(newYork, now);
         await backfillSiteStats(newYork);
@@ -346,7 +343,7 @@ describe('the site-stats-rollup job and the site stats backfill', () => {
         expect(await accountAndRatingRows()).toEqual([
           { date: '2026-12-19', newAccounts: 1, likes: null, dislikes: null },
           { date: day(1), newAccounts: 1, likes: 0, dislikes: 0 },
-          { date: day(0), newAccounts: 1, likes: 1, dislikes: 0 },
+          { date: day(0), newAccounts: 1, likes: 0, dislikes: 0 },
         ]);
       } finally {
         await newYork.$disconnect();

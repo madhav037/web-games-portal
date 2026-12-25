@@ -1,9 +1,6 @@
 import type { PrismaClient } from '@wgp/db';
 import type { Redis } from 'ioredis';
-
-const dayMs = 24 * 60 * 60 * 1000;
-
-const utcDay = (time: number) => new Date(time).toISOString().slice(0, 10);
+import { dayMs, utcDay } from '../common/utc-day.js';
 
 export async function rollUpRoomStats(
   prisma: PrismaClient,

@@ -2,6 +2,7 @@ import type { PlayEvent } from '@wgp/api-contract';
 import { sendPlayEvents } from '../../lib/play-events';
 
 const heartbeatMs = 60_000;
+const heartbeatsPerRequest = 5;
 const maxDurationMs = 65_000;
 
 export type PlayView = { current: { id: string; seq: number } | undefined };
@@ -21,21 +22,34 @@ export function startPlaySession(
   const { id: viewId } = view.current;
   let visibleSince: number | undefined;
   let heartbeat: ReturnType<typeof setInterval> | undefined;
+  let unsent: PlayEvent[] = [];
 
-  const sendVisibleTime = () => {
+  const sendUnsent = () => {
+    if (unsent.length > 0) sendPlayEvents(unsent);
+    unsent = [];
+  };
+
+  const addVisibleTime = () => {
     if (visibleSince === undefined || !view.current) return;
     const now = performance.now();
     const durationMs = Math.min(Math.round(now - visibleSince), maxDurationMs);
     visibleSince = now;
     if (durationMs < 1) return;
     view.current.seq += 1;
-    sendPlayEvents([
-      { type: 'play_time', gameSlug, viewId, seq: view.current.seq, durationMs, ...from },
-    ]);
+    unsent.push({
+      type: 'play_time',
+      gameSlug,
+      viewId,
+      seq: view.current.seq,
+      durationMs,
+      ...from,
+    });
+    if (unsent.length === heartbeatsPerRequest) sendUnsent();
   };
 
   const stop = () => {
-    sendVisibleTime();
+    addVisibleTime();
+    sendUnsent();
     visibleSince = undefined;
     clearInterval(heartbeat);
   };
@@ -43,7 +57,7 @@ export function startPlaySession(
   const start = () => {
     if (visibleSince !== undefined) return;
     visibleSince = performance.now();
-    heartbeat = setInterval(sendVisibleTime, heartbeatMs);
+    heartbeat = setInterval(addVisibleTime, heartbeatMs);
   };
 
   const onVisibilityChange = () => (document.visibilityState === 'visible' ? start() : stop());
