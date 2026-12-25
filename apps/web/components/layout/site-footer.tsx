@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { askForConsent } from '../../lib/consent';
+import { adsSwitchedOn, askForConsent } from '../../lib/consent';
 import { legalPages } from '../../lib/legal';
 import { CookieSettingsButton } from '../consent/cookie-settings';
 
@@ -26,6 +26,11 @@ export function SiteFooter() {
             {askForConsent && (
               <li>
                 <CookieSettingsButton className={legalLinkClass} />
+              </li>
+            )}
+            {adsSwitchedOn && (
+              <li>
+                <CookieSettingsButton className={`${legalLinkClass} text-left`} optOutOfAds />
               </li>
             )}
           </ul>

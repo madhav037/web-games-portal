@@ -23,10 +23,12 @@ export const answerLabels: Record<AnalyticsChoice, string> = {
 export function ConsentGrid({
   purposes,
   pressed,
+  adsLockedOff = false,
   onChoose,
 }: {
   purposes: Purpose[];
   pressed: Partial<Consent>;
+  adsLockedOff?: boolean;
   onChoose: (purpose: Purpose, choice: AnalyticsChoice) => void;
 }) {
   const id = useId();
@@ -43,6 +45,7 @@ export function ConsentGrid({
               variant="outline"
               size="sm"
               aria-pressed={pressed[purpose] === choice}
+              disabled={adsLockedOff && purpose === 'ads' && choice === 'granted'}
               onClick={() => onChoose(purpose, choice)}
             >
               {pressed[purpose] === choice && <Glyph shape={Check} size={18} />}

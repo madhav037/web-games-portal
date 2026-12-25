@@ -10,15 +10,15 @@
     <main>
       <h1>Ad spaces (spec 30)</h1>
       <p class="meta">
-        UML sequence diagram · updated 2026-12-24 (as built) · source:
+        UML sequence diagram · updated 2026-12-25 (as built) · source:
         <code>docs/adr/0037-ad-spaces-switched-off-reserved-sizes-and-adsense-after-ads-consent.md</code>,
-        spec #409 (built in #412 to #417), <code>docs/technical-design.md</code> §8, §15, ADR 0024,
+        spec #409 (built in #412 to #417), <code>docs/technical-design.md</code> §8, §15, ADR 0024, <code>docs/adr/0038-ads-on-by-default-outside-the-eea-uk-and-switzerland.md</code>,
         <code>apps/web/components/ads/</code>, <code>lib/ad-sizes.ts</code>, <code>lib/consent.ts</code>
       </p>
 
       <p>
         How an Ad space on the Game page or the home page goes from the server's HTML to a filled
-        ad without the page jumping, and why nothing reaches Google before a Player allows ads.
+        ad without the page jumping, and why nothing reaches Google before a Player allows ads or, outside the EEA, the UK and Switzerland, before our server confirms the region.
         Everything here is built but switched off: with <code>NEXT_PUBLIC_ADSENSE_CLIENT</code>
         empty, the pages are exactly as they were. The figure follows one Player who already
         allowed ads, then a first visit, then withdrawing. The spaces are drawn as the owner's pick,
@@ -27,6 +27,30 @@
         between whole sections. Sizes and positions are in <code>apps/web/DESIGN.md</code> (Layout,
         Ad spaces).
       </p>
+
+      <h2>Which rule applies (ADR 0038)</h2>
+      <p>
+        The figure below shows the ask-first rule. Outside the EEA, the UK and Switzerland three
+        steps differ, and Global Privacy Control means no ads under both rules:
+      </p>
+      <ul>
+        <li>
+          <b>Steps 2 to 4:</b> with no ads answer stored, the flag script reads the last region
+          (<code>ads-region</code>), or the time zone on a first visit. If ads show by default it
+          sets <code>data-ads-default</code> and <code>data-ads-allowed</code>, so the boxes are
+          reserved in the first paint. An opt-out keeps them hidden and does not lapse.
+        </li>
+        <li>
+          <b>Between steps 5 and 6:</b> <code>AdsStart</code> asks
+          <code>GET /api/ads-region</code>, uncached, which reads the CDN's country header. Only the
+          answer <code>default</code> lets it load Google's script; on <code>ask</code> or a failed
+          call the boxes stay empty for this page and nothing reaches Google.
+        </li>
+        <li>
+          <b>Step 9:</b> the banner asks about analytics alone (nothing, without GA4). The footer's
+          "Do Not Sell or Share My Personal Information" does steps 12 to 14 in one click.
+        </li>
+      </ul>
 
       <h2>1. From server HTML to a filled Ad space, then withdrawing</h2>
       <figure class="diagram" data-animated>
@@ -162,7 +186,7 @@
             <b><code>AdsStart</code> adds AdSense's script once</b> (<code>async</code>, <code>crossorigin="anonymous"</code>), with the publisher id, after re-checking the choice and that the path is not an admin path. In CI the host is routed to <code>infra/ci/fake-adsense.js</code>; no test reaches Google.
           </li>
           <li>
-            <b>Each visible Ad space pushes one ad request.</b> Spaces with no size at this breakpoint never push; spaces added by a client navigation push when they mount.
+            <b>Each visible Ad space pushes one ad request,</b> always for a non-personalised ad (<code>requestNonPersonalizedAds = 1</code>). Spaces with no size at this breakpoint never push; spaces added by a client navigation push when they mount.
           </li>
           <li>
             <b>AdSense fills the box, or marks it unfilled.</b> An unfilled space keeps its size and shows a quiet "Ad" inside a <code>skeleton</code> edge, under the card's "Ad" badge; it never collapses.
@@ -171,7 +195,7 @@
             <b>No valid choice (first visit, expired, or a version 1 record from before ads):</b> without Global Privacy Control, the flag sets <code>data-consent-ask</code> and the banner (B's compact grid) asks about analytics (if GA4 is set) and ads, each with equal "Allow" and "No thanks" and no "Allow all". It stays until every question asked has an answer. With GPC, or while unanswered, ads stay off and the spaces stay hidden.
           </li>
           <li>
-            <b>The Player allows ads:</b> the press is saved at once as <code>{ v: 2, analytics, ads, at }</code>. A question left unanswered is stored as <code>denied</code>, so the banner does not ask again after a reload.
+            <b>The Player allows ads:</b> the press is saved at once as <code>{ v: 2, analytics, ads, at }</code>. Analytics left unanswered is stored as <code>denied</code>; ads left unanswered is left out, so it is never mistaken for an opt-out.
           </li>
           <li>
             <b>The writer sets the flag and fires <code>consentchange</code>.</b> <code>AdsStart</code> runs steps 5 to 8 on the same page (on the Game page from 1024 px, the side column also widens to 324 px for the tall space). The spaces appear right after the click, inside the input grace period that layout-shift scoring leaves out.

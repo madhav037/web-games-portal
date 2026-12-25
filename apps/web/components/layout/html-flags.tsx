@@ -1,5 +1,6 @@
 import { signedInKey } from '../../lib/account';
-import { askForConsent, consentAskScript } from '../../lib/consent';
+import { askForConsent } from '../../lib/consent';
+import { consentAskScript } from '../../lib/consent-flag';
 import { recentGamesFlag } from '../../lib/recent-games';
 
 const signedInScript = `try{if(localStorage.getItem(${JSON.stringify(signedInKey)}))document.documentElement.dataset.signedIn=""}catch(e){}`;

@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  adsAllowed,
   askedPurposes,
-  consentAskScript,
   consentChangeEvent,
-  consentFlagScript,
   consentKey,
   readConsent,
   writeConsent,
 } from './consent';
+import { consentAskScript, consentFlagScript } from './consent-flag';
 import { memoryStorage } from './memory-storage';
 
 const throwingStorage = (): Storage => {
@@ -255,10 +255,10 @@ describe('the Consent choice with ad spaces switched on', () => {
     });
   });
 
-  it('lets a stored choice beat Global Privacy Control', () => {
+  it('denies ads under Global Privacy Control even after an Allow, and keeps the analytics answer', () => {
     expect(readConsent(both('granted', 'granted'), { now, privacySignal: true, withAds })).toEqual({
       analytics: 'granted',
-      ads: 'granted',
+      ads: 'denied',
       chosenAt: '2026-12-10T12:00:00.000Z',
     });
   });
@@ -306,6 +306,57 @@ describe('the Consent choice with ad spaces switched on', () => {
     });
   });
 
+  it('leaves ads unanswered when only analytics is answered', () => {
+    const storage = memoryStorage();
+    writeConsent(storage, 'granted', new EventTarget(), now, { withAds });
+    expect(readConsent(storage, { now, privacySignal: false, withAds })).toMatchObject({
+      analytics: 'granted',
+      ads: 'unset',
+    });
+  });
+
+  it('where ads are on by default, answering analytics keeps the ad spaces and opting out hides them', () => {
+    const storage = memoryStorage();
+    const { flags, root } = fakeRoot();
+    const options = { withAds, adsDefault: true, privacySignal: false, root };
+    writeConsent(storage, 'denied', new EventTarget(), now, options);
+    expect(flags.has('data-ads-allowed')).toBe(true);
+    writeConsent(storage, { ads: 'denied' }, new EventTarget(), now, options);
+    expect(flags.has('data-ads-allowed')).toBe(false);
+  });
+
+  it('never shows ad spaces to a browser that sends Global Privacy Control', () => {
+    const { flags, root } = fakeRoot();
+    for (const adsDefault of [true, false]) {
+      writeConsent(memoryStorage(), { ads: 'granted' }, new EventTarget(), now, {
+        withAds,
+        adsDefault,
+        privacySignal: true,
+        root,
+      });
+      expect(flags.has('data-ads-allowed')).toBe(false);
+    }
+  });
+
+  it('keeps an opt-out past 12 months where ads are on by default, but not an Allow', () => {
+    const read = (ads: string) =>
+      readConsent(both('granted', ads, '2025-01-01T00:00:00.000Z'), {
+        now,
+        privacySignal: false,
+        withAds,
+        adsDefault: true,
+      });
+    expect(read('denied')).toMatchObject({ analytics: 'unset', ads: 'denied' });
+    expect(read('granted')).toEqual({ analytics: 'unset', ads: 'unset' });
+  });
+
+  it('allows ads on a yes anywhere, and without an answer only where they are on by default', () => {
+    expect(adsAllowed('granted', false)).toBe(true);
+    expect(adsAllowed('unset', false)).toBe(false);
+    expect(adsAllowed('unset', true)).toBe(true);
+    expect(adsAllowed('denied', true)).toBe(false);
+  });
+
   it('fires consentchange and shows or hides ad spaces at once', () => {
     const storage = memoryStorage();
     const target = new EventTarget();
@@ -343,17 +394,35 @@ describe('the Consent choice with ad spaces switched on', () => {
 describe('the flag script with ad spaces switched on', () => {
   const flagsAfter = (
     stored: string | null,
-    { withAds = true, privacySignal }: { withAds?: boolean; privacySignal?: boolean } = {},
+    {
+      withAds = true,
+      withAnalytics = true,
+      privacySignal,
+      region,
+      timeZone = 'Europe/Paris',
+    }: {
+      withAds?: boolean;
+      withAnalytics?: boolean;
+      privacySignal?: boolean;
+      region?: string;
+      timeZone?: string;
+    } = {},
   ) => {
     const attributes = new Set<string>();
     const document = { documentElement: { setAttribute: (name: string) => attributes.add(name) } };
-    const localStorage = memoryStorage(stored === null ? {} : { [consentKey]: stored });
+    const localStorage = memoryStorage({
+      ...(stored === null ? {} : { [consentKey]: stored }),
+      ...(region ? { 'ads-region': region } : {}),
+    });
     const navigator = privacySignal === undefined ? {} : { globalPrivacyControl: privacySignal };
-    new Function('document', 'localStorage', 'navigator', consentFlagScript(withAds))(
-      document,
-      localStorage,
-      navigator,
-    );
+    const Intl = { DateTimeFormat: () => ({ resolvedOptions: () => ({ timeZone }) }) };
+    new Function(
+      'document',
+      'localStorage',
+      'navigator',
+      'Intl',
+      consentFlagScript(withAds, withAnalytics),
+    )(document, localStorage, navigator, Intl);
     return attributes;
   };
   const recent = new Date(Date.now() - 86_400_000).toISOString();
@@ -378,7 +447,41 @@ describe('the flag script with ad spaces switched on', () => {
     }
     expect(
       flagsAfter(v2('granted', 'granted'), { privacySignal: true }).has('data-ads-allowed'),
-    ).toBe(true);
+    ).toBe(false);
+  });
+
+  const byDefault = ['data-ads-default', 'data-ads-allowed'];
+
+  it('where ads are on by default, allows them until an opt-out and asks about analytics alone', () => {
+    const region = 'default';
+    expect([...flagsAfter(null, { region })]).toEqual([...byDefault, 'data-consent-ask']);
+    expect([...flagsAfter(null, { region, withAnalytics: false })]).toEqual(byDefault);
+    expect([...flagsAfter(v2('denied', 'granted'), { region })]).toEqual(byDefault);
+    expect([...flagsAfter(record('granted', recent, 2), { region })]).toEqual(byDefault);
+    expect([...flagsAfter(v2('denied', 'denied'), { region })]).toEqual(['data-ads-default']);
+    expect([...flagsAfter(null, { region, privacySignal: true })]).toEqual(['data-ads-default']);
+  });
+
+  it('keeps an opt-out older than 12 months only where ads are on by default', () => {
+    const old = v2('denied', 'denied', '2020-01-01T00:00:00.000Z');
+    expect(flagsAfter(old, { region: 'default' }).has('data-ads-allowed')).toBe(false);
+    expect([...flagsAfter(old, { region: 'ask' })]).toEqual(['data-consent-ask']);
+  });
+
+  it('asks about ads after an analytics-only answer where ads wait for a yes', () => {
+    expect([...flagsAfter(record('granted', recent, 2), { region: 'ask' })]).toEqual([
+      'data-consent-ask',
+    ]);
+  });
+
+  it('guesses from the time zone until a region is stored, and an unclear one asks first', () => {
+    for (const timeZone of ['America/New_York', 'Asia/Kolkata', 'Australia/Sydney']) {
+      expect(flagsAfter(null, { timeZone }).has('data-ads-default'), timeZone).toBe(true);
+      expect(flagsAfter(null, { timeZone, region: 'ask' }).has('data-ads-default')).toBe(false);
+    }
+    for (const timeZone of ['Europe/London', 'Atlantic/Reykjavik', 'UTC', '']) {
+      expect([...flagsAfter(null, { timeZone })], timeZone).toEqual(['data-consent-ask']);
+    }
   });
 
   it('asks exactly when no valid version 2 record is stored and no privacy signal is sent', () => {
