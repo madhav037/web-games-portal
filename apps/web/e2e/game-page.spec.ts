@@ -31,6 +31,18 @@ test('the Game page gives the game the screen: a back button and the title, no t
   await expect(page.getByRole('banner')).toBeHidden();
 });
 
+test('the first paint waits for the loading stage, so no paint shows only the top bar', async ({
+  page,
+  request,
+}) => {
+  const html = await (await request.get('/game/master-chess')).text();
+  const head = html.slice(0, html.indexOf('</head>'));
+  expect(head).toContain('<link rel="expect" href="#game-stage" blocking="render"/>');
+
+  await page.goto('/game/master-chess');
+  await expect(page.locator('#game-stage').getByTitle('Play Master Chess')).toBeAttached();
+});
+
 test('the back button returns to the home page', async ({ page }) => {
   await page.goto('/game/master-chess');
 

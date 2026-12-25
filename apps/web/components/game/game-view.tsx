@@ -87,6 +87,7 @@ export function GameView({
       wholePageFullscreen={side !== undefined}
     >
       <ReportProvider slug={game.slug} doneIcon={actionIcons.done}>
+        <link rel="expect" href="#game-stage" blocking="render" />
         <main className={`page-container pb-12 ${soundFontVariable}`}>
           <JsonLd items={gamePageGraph(game)} />
           <GameTopBar>

@@ -105,6 +105,7 @@ export function GameStage({
     <>
       <div
         ref={stage}
+        id="game-stage"
         data-fullscreen={fullscreen === 'off' ? undefined : fullscreen}
         style={{ '--cat': look.colour } as CSSProperties}
         className={`relative overflow-hidden bg-stage max-md:-mx-4 md:aspect-video md:rounded-lg md:shadow-lift ${
