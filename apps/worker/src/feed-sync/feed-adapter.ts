@@ -1,5 +1,5 @@
 import { isURL, ValidateBy, type ValidationOptions } from 'class-validator';
-import type { Game } from '@wgp/db';
+import { type Game, isSwipeFeedSuggestion, type SwipeFeedFacts, swipeFeedRank } from '@wgp/db';
 import type { filterReasons } from './filters.js';
 
 export type CatalogSource = () => Promise<readonly unknown[]>;
@@ -23,7 +23,15 @@ export type FeedOwnedFields = Pick<
   | 'squareThumbnailUrl'
   | 'sameScreenTwoPlayer'
   | 'swipeFeedSuggested'
+  | 'swipeFeedRank'
+  | 'feedQuality'
 >;
+
+export function swipeFeedFields(
+  facts: SwipeFeedFacts,
+): Pick<FeedOwnedFields, 'swipeFeedSuggested' | 'swipeFeedRank'> {
+  return { swipeFeedSuggested: isSwipeFeedSuggestion(facts), swipeFeedRank: swipeFeedRank(facts) };
+}
 
 export type FilterReason = (typeof filterReasons)[number];
 

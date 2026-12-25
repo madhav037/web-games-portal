@@ -597,6 +597,7 @@ export class CatalogService implements OnModuleDestroy {
       where: { slug },
       select: {
         ...adminGameFields,
+        swipeFeedRank: true,
         description: true,
         howToPlay: true,
         descriptionOverride: true,
@@ -605,10 +606,11 @@ export class CatalogService implements OnModuleDestroy {
         orientation: true,
         feed: { select: { name: true } },
         tags: { select: { tag: { select: { slug: true } } } },
+        categories: { select: { category: { select: { slug: true } } } },
       },
     });
     if (!game) throw new AppError('GAME_NOT_FOUND', 'Game not found');
-    const { feed, playsOnPhone, orientation, tags, ...details } = game;
+    const { feed, playsOnPhone, orientation, tags, categories, ...details } = game;
     return {
       ...this.gameImages.wide(withNeedsCheck(details)),
       feedName: feed.name,
@@ -618,6 +620,9 @@ export class CatalogService implements OnModuleDestroy {
         orientation,
         howToPlay: details.howToPlay,
         tags: tags.map(({ tag }) => tag.slug),
+        hasTapGenre:
+          details.swipeFeedSuggested &&
+          categories.some(({ category }) => category.slug === 'idle-clicker'),
       }),
     };
   }

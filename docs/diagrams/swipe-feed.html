@@ -72,7 +72,7 @@
 
           <g data-step="1">
             <path class="flow" d="M680 100 H828" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-sf)" />
-            <text class="label" x="755" y="90" text-anchor="middle">swipe_feed_suggested</text>
+            <text class="label" x="755" y="90" text-anchor="middle">swipe_feed_rank</text>
             <text class="label" x="755" y="118" text-anchor="middle">every Feed sync</text>
           </g>
           <g data-step="2">
@@ -133,9 +133,11 @@
         <ol class="steps">
           <li>
             <b>The Feed sync suggests.</b> On every run the worker recomputes
-            <code>swipe_feed_suggested</code>: the Game plays on phones, is portrait or both, its
-            how-to-play text names no swipe, drag, joystick, arrow-key or keyboard control, and a Tag
-            or its how-to-play text says tap or click (GamePix Games by phone and orientation alone).
+            <code>swipe_feed_suggested</code> and <code>swipe_feed_rank</code>: the Game plays on
+            phones, is not landscape-only, its how-to-play text and Tags name no swipe, drag or
+            joystick control (keyboard words clash only when the text never says tap or click), and a
+            Tag, a genre or the text says it is played with taps (GamePix Games by phone and
+            orientation alone). Rank 1 is the strongest candidate, 5 has no stated orientation.
             The rule lives in <code>@wgp/db</code>, so the API can show an Admin which checks passed.
             A suggestion is a queue for Admins only: the admin Games list marks it "Review" until
             someone decides. It never shows a Game to Players (ADR 0034 §1).

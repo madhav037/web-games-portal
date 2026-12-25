@@ -284,6 +284,9 @@ function WhereItShowsCard({ game, save }: { game: AdminGameDetail; save: SaveGam
           <SwipeFeedPill approved={game.swipeFeedApproved} suggested={game.swipeFeedSuggested} />
         </div>
         <SwipeFeedReasons checks={game.swipeFeedReasons} />
+        {game.swipeFeedRank === null ? null : (
+          <p className="text-sm font-semibold text-soft">Review rank {game.swipeFeedRank} of 5</p>
+        )}
         <div className="flex flex-wrap gap-2">
           {game.swipeFeedApproved === true ? null : (
             <Button

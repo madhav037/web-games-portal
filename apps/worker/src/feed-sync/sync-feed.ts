@@ -13,6 +13,8 @@ const longestEntryJson = 100_000;
 
 const longestSlug = 100;
 
+const adminOnlyFields = new Set(['swipeFeedSuggested', 'swipeFeedRank', 'feedQuality']);
+
 const logger = new Logger('FeedSync');
 
 interface RunFields {
@@ -227,7 +229,7 @@ async function updateExisting<Entry extends FeedEntry>(
         },
         data: { ...changed, ...staleThumbnailKeys(existing, data) },
       });
-      return true;
+      return Object.keys(changed).some((field) => !adminOnlyFields.has(field));
     } catch (error) {
       if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025')) {
         throw error;

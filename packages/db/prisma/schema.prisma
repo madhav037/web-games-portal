@@ -119,6 +119,8 @@ model Game {
   sameScreenTwoPlayerOverride Boolean?         @map("same_screen_two_player_override")
   swipeFeedSuggested          Boolean          @default(false) @map("swipe_feed_suggested")
   swipeFeedApproved           Boolean?         @map("swipe_feed_approved")
+  swipeFeedRank               Int?             @map("swipe_feed_rank") @db.SmallInt
+  feedQuality                 Float?           @map("feed_quality")
   previewVideoUrl             String?          @map("preview_video_url")
   embedUrl                    String           @map("embed_url")
   thumbnailUrl                String           @map("thumbnail_url")

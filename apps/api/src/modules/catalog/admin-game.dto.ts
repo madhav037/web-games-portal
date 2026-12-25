@@ -96,6 +96,15 @@ export class AdminGameDetailDto extends AdminGameDto {
   })
   swipeFeedReasons!: SwipeFeedCheckDto[];
 
+  @ApiProperty({
+    type: 'integer',
+    minimum: 1,
+    maximum: 5,
+    nullable: true,
+    description: 'Review order set by the Feed sync, 1 is the strongest; null: not a candidate',
+  })
+  swipeFeedRank!: number | null;
+
   @ApiProperty({ type: String, nullable: true, description: "The Feed's description" })
   description!: string | null;
 

@@ -1,5 +1,4 @@
 import 'reflect-metadata';
-import { isSwipeFeedSuggestion } from '@wgp/db';
 import { plainToInstance, Transform } from 'class-transformer';
 import {
   IsNotEmpty,
@@ -15,6 +14,7 @@ import {
   type FeedAdapter,
   type FeedOwnedFields,
   IsHttpsUrl,
+  swipeFeedFields,
   withSearchParam,
 } from './feed-adapter.js';
 import { gamepixFilterReason } from './filters.js';
@@ -147,6 +147,7 @@ function feedOwnedFields(entry: GamepixEntry, sid: string): FeedOwnedFields {
     orientation: orientationOf(entry.orientation),
     playsOnPhone: true,
     tags: [],
+    hasTapGenre: false,
   };
   return {
     title: entry.title,
@@ -160,7 +161,8 @@ function feedOwnedFields(entry: GamepixEntry, sid: string): FeedOwnedFields {
     thumbnailUrl: entry.banner_image ?? entry.image ?? '',
     squareThumbnailUrl: entry.banner_image ? (entry.image ?? null) : null,
     sameScreenTwoPlayer: false,
-    swipeFeedSuggested: isSwipeFeedSuggestion(facts),
+    feedQuality: entry.quality_score ?? null,
+    ...swipeFeedFields(facts),
   };
 }
 

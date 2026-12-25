@@ -23,6 +23,16 @@ The admin endpoints are `POST /v1/admin/games/:slug/swipe-feed` (approve) and `D
 
 The sync suggests a Game when it plays on phones, its orientation is `portrait` or `both`, its how-to-play text names none of the controls that clash with swiping (swipe, drag, slide, joystick, arrow keys, WASD, keyboard, tilt, hold and move), and either a Tag says it is tap-only (such as `clicker`, `tap`, `one-button`, `idle`) or the how-to-play text says tap or click. The rule and its word lists live in `@wgp/db` (`packages/db/src/swipe-feed.ts`), not the worker's filter file, because the API runs the same rule on read to show an Admin which checks passed (`swipeFeedReasons`). GamePix sends no Tags and no how-to-play text, so its Games are suggested from phone and orientation alone and need a closer look. The tap Tag list has not yet been checked against a real Playgama export. Suggestions are a queue in the admin panel (`GET /v1/admin/games?swipeFeed=suggested`, the "Swipe: suggested" filter, rows marked "Review"; approved rows are marked "In feed"), never shown to Players. Approving or turning down also deletes the Redis copy of the swipe list, so the change shows at once.
 
+**Changed 2026-12-26 (#438, spec #425; the owner accepted every provisional decision there):** the suggestion is now a rank, and the rule above changes in five ways. The evidence is the full Playgama export of 2026-12-25 (3,228 Games), counted in `docs/research/swipe-feed-games.md`.
+
+- The Feed sync stores `swipe_feed_rank` (smallint, nullable, 1 to 5) on every run, so an Admin reviews the strongest candidates first: 1 portrait, 2 `both`, 3 a weaker word, 4 upright from a Feed that sends no controls data (GamePix), 5 orientation not stated. The worst that applies wins. `swipe_feed_suggested` now means "the rank is not null".
+- Keyboard words (arrow keys, WASD, keyboard) no longer clash when the how-to-play text also says tap or click, because they describe the desktop controls.
+- Hold, aim, draw, pull, release, connect, rotate, pinch, zoom, scroll, steer and "move the cursor" lower a Game to rank 3 instead of passing unnoticed.
+- Playgama's genres `idle` and `clicker` count as tap evidence, and the Tag `swipe` is a clash. Genres are not stored, so the admin page names the genre only for a suggested Idle & Clicker Game with no other tap evidence.
+- A Game whose orientation the Feed does not state (GamePix `all`, GameDistribution's default 800x600) is a candidate at rank 5. It was never suggested before.
+
+A second column, `feed_quality` (double precision, nullable), keeps GamePix's `quality_score` for ordering Games of the same rank. The Feed sync still never writes `swipe_feed_approved`, and a person still tries every Game before it is approved.
+
 ## 2. One live Game frame at a time, and only after a tap
 
 The Swipe feed creates a Game frame only for the card on screen, and only after the Player taps its picture or its Play button. The next card shows our Thumbnail copy (ADR 0025), loaded as an image. Nothing loads a Game early: no hidden frame, no frame kept running off screen, no `preconnect` or prefetch to a Feed host. When the card leaves the screen its frame is removed, which ends the Play. Going back to browse mode from the Menu button (§3) keeps the frame: the Player is still playing that Game.

@@ -471,6 +471,7 @@ test('the Swipe: suggested filter lists a suggested Game with its reasons', asyn
     'Passed: No swipe, drag, joystick or keyboard words',
     'Passed: How to play says “tap”',
   ]);
+  await expect(page.getByText('Review rank 2 of 5', { exact: true })).toBeVisible();
 });
 
 test('public pages are the same HTML with an admin signed in and signed out', async ({
