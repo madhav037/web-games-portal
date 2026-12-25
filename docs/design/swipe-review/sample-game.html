@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en" class="_99Z10G_variable Dc2vUW_variable">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Sample game</title>
+<link rel="stylesheet" href="app.css">
+<style>
+body{margin:0;height:100vh;display:flex;flex-direction:column;background:var(--color-cobalt);color:var(--color-white);overflow:hidden;user-select:none}
+p{margin:0;padding:20px 20px 0;display:flex;justify-content:space-between;font:700 1.25rem/1.2 var(--font-display)}
+div{flex:1;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(8,1fr);gap:10px;padding:20px 20px 60px}
+button{border:4px solid var(--color-on-brand);border-radius:40%;background:var(--lamp);cursor:pointer;transition:scale .2s var(--ease-spring),opacity .2s}
+button[data-lit]{scale:.3;opacity:0}
+</style>
+</head>
+<body>
+<p><span>Sample game</span><span id="score">0 of 40 lit</span></p>
+<div id="board"></div>
+<script>
+const lamps = ['--color-sun', '--color-white', '--color-tomato'];
+const board = document.getElementById('board');
+let lit = 0;
+for (let i = 0; i < 40; i += 1) {
+  const lamp = document.createElement('button');
+  lamp.setAttribute('aria-label', `Lantern ${i + 1}`);
+  lamp.style.setProperty('--lamp', `var(${lamps[(i * 7 + Math.floor(i / 3)) % 3]})`);
+  lamp.addEventListener('click', () => {
+    if (lamp.dataset.lit) return;
+    lamp.dataset.lit = 'yes';
+    lit += 1;
+    document.getElementById('score').textContent = `${lit} of 40 lit`;
+  });
+  board.append(lamp);
+}
+</script>
+</body>
+</html>
