@@ -62,6 +62,13 @@ Feed Plays carry no source field, so `game_stats_daily` cannot tell them apart. 
 
 `GET /v1/swipe-feed` (catalog module, public, `Cache-Control` like the other catalog reads, cached in Redis like the rankings) answers one page of up to 20 Swipe-feed Games in the ADR 0003 envelope, with `nextCursor` always null, like a ranking. They are ordered by minutes played over the last 7 days from `game_stats_daily` (the Popular ranking's data, without its minimums), then newest first. Each item is the catalog's Game summary plus `howToPlay`, `orientation`, `likedPercent`, the most specific `category` and `previewVideoUrl` (§7). The Redis copy holds the ordered ids for 5 minutes, and every read re-checks that each Game is still active, approved, on phones and not landscape-only. The browser moves Games in the Player's device Recently played list to the end, so the server's list stays the same for everyone.
 
+**Changed 2026-12-26 (#439, spec #425; the owner accepted the provisional decision there):** with more than 20 approved Games, one page can no longer be "the 20 with the most minutes", because the others would never be seen and could never earn the minutes to climb. The page stays at 20 Games and is made of two parts:
+
+- the 10 Games with the most minutes over the last 7 days, then newest, as before;
+- then 10 of the others. They stand in a fixed order, a SHA-256 hash of the Game's id, and each UTC day takes the next 10, starting again at the front after the last one. With 100 approved Games and unchanged play numbers, every Game is shown within nine days.
+
+With 20 approved Games or fewer nothing changes. The list is the same for everyone. The Redis key gains the UTC date (`swipe-feed:<date>`), so a new day starts a new list; the 5-minute life, the checks on every read and "Recently played goes last" stay as they were. Because the 10 most played are still read from live minutes, a Game that climbs into them during the day changes that day's list; the order by hash keeps the other places from moving by more than one.
+
 After the last card comes an **end card**: "That's all for now", with Browse all games, Home and Start again as equal choices. There is no endless loading, no countdown and no automatic start of the next Game.
 
 ## 6. Behind `SWIPE_FEED`, off by default, and loaded only on `/swipe`

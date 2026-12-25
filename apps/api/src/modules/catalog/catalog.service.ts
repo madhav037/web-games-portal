@@ -163,6 +163,8 @@ export function mostSpecificFirst(links: SizedCategory[]): CategoryDto[] {
     .flatMap(({ slug, name }) => (isCategorySlug(slug) ? [{ slug, name }] : []));
 }
 
+export const utcDayNumber = (now: Date) => Math.floor(now.getTime() / 86_400_000);
+
 @Injectable()
 export class CatalogService implements OnModuleDestroy {
   constructor(
@@ -212,9 +214,8 @@ export class CatalogService implements OnModuleDestroy {
       orderBy: { id: 'asc' },
       select: { slug: true },
     });
-    const day = Math.floor(today.getTime() / 86_400_000);
     const pick =
-      featured[day % featured.length] ??
+      featured[utcDayNumber(today) % featured.length] ??
       (await this.prisma.game.findFirst({
         where: { status: 'active' },
         orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
