@@ -1633,6 +1633,18 @@ describe('Admin API over HTTP', () => {
   });
 
   describe('the admin commands', () => {
+    it('closes every Redis connection it opened, so the command ends', async () => {
+      const connections = async () =>
+        String(await redis.client('LIST'))
+          .trim()
+          .split('\n').length;
+      const before = await connections();
+
+      await command('grant', 'nobody-here@example.com');
+
+      await expect.poll(connections).toBe(before);
+    });
+
     it('grants, resets and revokes the admin role without logging the email', async () => {
       const { cookie, email } = await player();
       const granted = await command('grant', email.toUpperCase());

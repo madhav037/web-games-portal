@@ -115,6 +115,7 @@ export class FriendPresence implements OnModuleDestroy {
   }
 
   async onModuleDestroy(): Promise<void> {
+    this.redis.disconnect();
     await this.prisma.$disconnect();
   }
 
