@@ -1,11 +1,17 @@
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { applyMigrations, createPrismaClient, HiddenReason, type PrismaClient } from '@wgp/db';
+import {
+  applyMigrations,
+  createPrismaClient,
+  type Game,
+  HiddenReason,
+  type PrismaClient,
+} from '@wgp/db';
 import { syncFeed } from '@wgp/worker/feed-sync';
 import { PLAYGAMA, playgamaAdapter } from '@wgp/worker/playgama-source';
 import playgamaSample from '@wgp/worker/playgama-sample' with { type: 'json' };
 import { Redis } from 'ioredis';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type FakeGoogle, startFakeGoogle } from '../../../infra/ci/fake-google.mjs';
 import { type FakeResend, startFakeResend } from '../../../infra/ci/fake-resend.mjs';
 import { runAdminCommand } from '../src/admin-command.js';
@@ -39,6 +45,7 @@ interface AdminGame {
   featured: boolean;
   swipeFeedSuggested?: boolean;
   swipeFeedApproved?: boolean | null;
+  swipeFeedTurnedDownReason?: string | null;
   needsCheck?: boolean;
   updatedAt: string;
 }
@@ -967,6 +974,123 @@ describe('Admin API over HTTP', () => {
       expect(await newActions()).toHaveLength(2);
       expect((await purgedSlugs()).slice(jobsBefore)).toHaveLength(2);
       await prisma.game.update({ where: { slug }, data: { ...original, swipeFeedApproved: null } });
+    });
+
+    describe('why a Game was turned down for the Swipe feed', () => {
+      const slug = 'golf-orbit';
+      const path = `/v1/admin/games/${slug}/swipe-feed`;
+      let cookie: string;
+      let original: Pick<Game, 'playsOnPhone' | 'orientation'>;
+      let actionsBefore: number;
+      let jobsBefore: number;
+
+      const verdict = async (response: Response) => {
+        expect(response.status).toBe(200);
+        const { swipeFeedApproved, swipeFeedTurnedDownReason } = (
+          (await response.json()) as Envelope<AdminGame>
+        ).data;
+        return [swipeFeedApproved, swipeFeedTurnedDownReason];
+      };
+      const newActions = async () =>
+        (await actionsFor(slug)).slice(actionsBefore).map(({ action }) => action);
+      const newPurges = async () => (await purgedSlugs()).slice(jobsBefore);
+
+      beforeEach(async () => {
+        ({ cookie } = await enrolledAdmin());
+        original = await prisma.game.findUniqueOrThrow({
+          where: { slug },
+          select: { playsOnPhone: true, orientation: true },
+        });
+        await prisma.game.update({
+          where: { slug },
+          data: { playsOnPhone: true, orientation: 'portrait' },
+        });
+        actionsBefore = (await actionsFor(slug)).length;
+        jobsBefore = (await purgedSlugs()).length;
+      });
+
+      afterEach(async () => {
+        await prisma.game.update({
+          where: { slug },
+          data: { ...original, swipeFeedApproved: null, swipeFeedTurnedDownReason: null },
+        });
+      });
+
+      it('keeps the reason on the Game and lists it, and leaves it null without one', async () => {
+        expect(await verdict(await call('DELETE', path, cookie))).toEqual([false, null]);
+        expect(await verdict(await call('POST', `${path}/reset`, cookie))).toEqual([null, null]);
+
+        expect(await verdict(await call('DELETE', `${path}?reason=hold-or-aim`, cookie))).toEqual([
+          false,
+          'hold-or-aim',
+        ]);
+        const listed = await call('GET', '/v1/admin/games?swipeFeed=declined&limit=100', cookie);
+        expect(((await listed.json()) as Envelope<AdminGame[]>).data).toContainEqual(
+          expect.objectContaining({ slug, swipeFeedTurnedDownReason: 'hold-or-aim' }),
+        );
+      });
+
+      it('changes the reason of a Game already turned down once, and keeps it when none is sent', async () => {
+        await call('DELETE', path, cookie);
+        for (const query of ['?reason=not-fun', '?reason=not-fun', '']) {
+          expect(await verdict(await call('DELETE', `${path}${query}`, cookie))).toEqual([
+            false,
+            'not-fun',
+          ]);
+        }
+        expect(await verdict(await call('DELETE', `${path}?reason=other`, cookie))).toEqual([
+          false,
+          'other',
+        ]);
+        expect(await newActions()).toEqual([
+          'removeSwipeFeed',
+          'removeSwipeFeed',
+          'removeSwipeFeed',
+        ]);
+      });
+
+      it('clears the reason when the Game is approved', async () => {
+        await call('DELETE', `${path}?reason=slow-or-broken`, cookie);
+        expect(await verdict(await call('POST', path, cookie))).toEqual([true, null]);
+      });
+
+      it('resets a verdict and its reason once, logging and purging the change', async () => {
+        await call('DELETE', `${path}?reason=ads-in-the-way`, cookie);
+        const reset = await call('POST', `${path}/reset`, cookie);
+        expect(reset.headers.get('cache-control')).toBe('private, no-store');
+        expect(await verdict(reset)).toEqual([null, null]);
+        expect(await verdict(await call('POST', `${path}/reset`, cookie))).toEqual([null, null]);
+        expect(await newActions()).toEqual(['removeSwipeFeed', 'resetSwipeFeed']);
+        expect(await newPurges()).toEqual([[slug], [slug]]);
+
+        await call('POST', path, cookie);
+        expect(await verdict(await call('POST', `${path}/reset`, cookie))).toEqual([null, null]);
+      });
+
+      it('answers VALIDATION_FAILED to an unknown reason and changes nothing', async () => {
+        for (const reason of ['boring', '', 'holdOrAim']) {
+          const response = await call('DELETE', `${path}?reason=${reason}`, cookie);
+          expect(response.status).toBe(400);
+          expect(await errorCode(response)).toBe('VALIDATION_FAILED');
+        }
+        expect(await verdict(await call('GET', `/v1/admin/games/${slug}`, cookie))).toEqual([
+          null,
+          null,
+        ]);
+        expect(await newActions()).toEqual([]);
+      });
+
+      it('refuses a reset from a Guest, a Player and another site, and for an unknown Game', async () => {
+        const reset = `${path}/reset`;
+        expect((await call('POST', reset)).status).toBe(401);
+        expect((await call('POST', reset, (await player()).cookie)).status).toBe(404);
+        const elsewhere = await call('POST', reset, cookie, undefined, {
+          origin: 'https://evil.example',
+        });
+        expect(await errorCode(elsewhere)).toBe('FORBIDDEN_ORIGIN');
+        const unknown = await call('POST', '/v1/admin/games/no-such-game/swipe-feed/reset', cookie);
+        expect(await errorCode(unknown)).toBe('GAME_NOT_FOUND');
+      });
     });
 
     it('queues the suggested Games nobody reviewed, drops a reviewed one and names the rules that matched', async () => {

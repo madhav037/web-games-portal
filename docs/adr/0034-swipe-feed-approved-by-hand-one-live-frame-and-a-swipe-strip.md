@@ -33,6 +33,13 @@ The sync suggests a Game when it plays on phones, its orientation is `portrait` 
 
 A second column, `feed_quality` (double precision, nullable), keeps GamePix's `quality_score` for ordering Games of the same rank. The Feed sync still never writes `swipe_feed_approved`, and a person still tries every Game before it is approved.
 
+**Changed 2026-12-26 (#445, spec #425):** a turned-down Game can say why, so we learn which part of the rule lets bad Games in.
+
+- A third column, `swipe_feed_turned_down_reason` (enum, nullable), holds one of eight reasons: `swipe-or-drag`, `hold-or-aim`, `does-not-fit-upright`, `slow-or-broken`, `ads-in-the-way`, `not-family-safe`, `not-fun`, `other`. Admins own it and the Feed sync never writes it. `DELETE …/swipe-feed` takes it as the optional `reason` query value.
+- `POST /v1/admin/games/:slug/swipe-feed/reset` clears the verdict and the reason, so the Game is not reviewed again. It writes one `admin_actions` row of the new kind `reset-swipe-feed`. Approving also clears the reason.
+- Turning down a Game that is already turned down changes only a different reason, with one more `remove-swipe-feed` row. Without a reason it changes nothing, so a recorded reason is not lost.
+- The reason lives on the Game and not in the Action log, which holds no text (ADR 0022). The admin Games list has a "Turned down" filter and shows the reason.
+
 ## 2. One live Game frame at a time, and only after a tap
 
 The Swipe feed creates a Game frame only for the card on screen, and only after the Player taps its picture or its Play button. The next card shows our Thumbnail copy (ADR 0025), loaded as an image. Nothing loads a Game early: no hidden frame, no frame kept running off screen, no `preconnect` or prefetch to a Feed host. When the card leaves the screen its frame is removed, which ends the Play. Going back to browse mode from the Menu button (§3) keeps the frame: the Player is still playing that Game.

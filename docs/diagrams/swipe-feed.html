@@ -154,8 +154,10 @@
             true and writes one action log row (<code>approve-swipe-feed</code>), then deletes the
             Redis copy of the swipe list so the change shows at once. A Game that does
             not play on phones or is landscape-only is refused with
-            <code>GAME_NOT_SWIPE_READY</code>. Turning a Game down sets the column to false; the
-            Feed sync never writes it.
+            <code>GAME_NOT_SWIPE_READY</code>. Turning a Game down sets the column to false
+            and can store a reason in <code>swipe_feed_turned_down_reason</code>; a reset
+            (<code>POST …/swipe-feed/reset</code>) clears both, and approving clears the reason. The
+            Feed sync never writes either.
           </li>
           <li>
             <b>The cache is refreshed.</b> The API queues the existing <code>cache-purge</code> job,

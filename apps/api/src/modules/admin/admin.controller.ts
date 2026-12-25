@@ -36,6 +36,7 @@ import {
   AdminGameResponse,
   GameTextBody,
   ListAdminGamesQuery,
+  TurnDownSwipeFeedQuery,
 } from '../catalog/admin-game.dto.js';
 import { CatalogService } from '../catalog/catalog.service.js';
 import {
@@ -494,7 +495,7 @@ export class AdminController {
     @Res({ passthrough: true }) response: ServerResponse,
   ): Promise<AdminGameDetailDto> {
     const { userId } = await this.access.admit(request, response, 'panel');
-    return this.games.setSwipeFeed(userId, slug, true);
+    return this.games.approveSwipeFeed(userId, slug);
   }
 
   @Delete('games/:slug/swipe-feed')
@@ -503,13 +504,34 @@ export class AdminController {
     description: 'The Game is turned down for the Swipe feed',
     type: AdminGameResponse,
   })
+  @ApiBadRequestResponse({
+    description: 'VALIDATION_FAILED for an unknown reason',
+    type: ErrorResponse,
+  })
   async turnDownSwipeFeed(
+    @Param('slug') slug: string,
+    @Query() { reason }: TurnDownSwipeFeedQuery,
+    @Req() request: IncomingMessage,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ): Promise<AdminGameDetailDto> {
+    const { userId } = await this.access.admit(request, response, 'panel');
+    return this.games.turnDownSwipeFeed(userId, slug, reason);
+  }
+
+  @Post('games/:slug/swipe-feed/reset')
+  @HttpCode(200)
+  @Header(...personal)
+  @ApiOkResponse({
+    description: 'The Game is not reviewed for the Swipe feed: no verdict and no reason',
+    type: AdminGameResponse,
+  })
+  async resetSwipeFeed(
     @Param('slug') slug: string,
     @Req() request: IncomingMessage,
     @Res({ passthrough: true }) response: ServerResponse,
   ): Promise<AdminGameDetailDto> {
     const { userId } = await this.access.admit(request, response, 'panel');
-    return this.games.setSwipeFeed(userId, slug, false);
+    return this.games.resetSwipeFeed(userId, slug);
   }
 
   @Get('analytics/daily')

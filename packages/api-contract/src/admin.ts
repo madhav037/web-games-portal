@@ -13,6 +13,7 @@ export type GameText = Schemas['GameText'];
 export type GameStatus = Schemas['GameStatus'];
 export type HiddenReason = Schemas['HiddenReason'];
 export type SwipeFeedCheck = Schemas['SwipeFeedCheck'];
+export type SwipeFeedTurnedDownReason = Schemas['SwipeFeedTurnedDownReason'];
 export type ListAdminGamesQuery = NonNullable<
   paths['/v1/admin/games']['get']['parameters']['query']
 >;
@@ -170,9 +171,21 @@ export function createAdminApiClient(options: ClientOptions) {
         await client.POST('/v1/admin/games/{slug}/swipe-feed', { params: { path: { slug } } }),
       ).data;
     },
-    async turnDownSwipeFeed(slug: string): Promise<AdminGameDetail> {
+    async turnDownSwipeFeed(
+      slug: string,
+      reason?: SwipeFeedTurnedDownReason,
+    ): Promise<AdminGameDetail> {
       return unwrap(
-        await client.DELETE('/v1/admin/games/{slug}/swipe-feed', { params: { path: { slug } } }),
+        await client.DELETE('/v1/admin/games/{slug}/swipe-feed', {
+          params: { path: { slug }, query: { reason } },
+        }),
+      ).data;
+    },
+    async resetSwipeFeed(slug: string): Promise<AdminGameDetail> {
+      return unwrap(
+        await client.POST('/v1/admin/games/{slug}/swipe-feed/reset', {
+          params: { path: { slug } },
+        }),
       ).data;
     },
   };

@@ -939,14 +939,24 @@ describe('feed-sync job', () => {
     await syncFeed('Playgama');
     await prisma.game.update({
       where: { slug: 'mahjong-lines' },
-      data: { swipeFeedSuggested: false, swipeFeedRank: null, swipeFeedApproved: false },
+      data: {
+        swipeFeedSuggested: false,
+        swipeFeedRank: null,
+        swipeFeedApproved: false,
+        swipeFeedTurnedDownReason: 'notFun',
+      },
     });
     const purges = (await cachePurgePayloads()).length;
 
     await syncFeed('Playgama');
 
     expect(await prisma.game.findUniqueOrThrow({ where: { slug: 'mahjong-lines' } })).toMatchObject(
-      { swipeFeedSuggested: true, swipeFeedRank: 1, swipeFeedApproved: false },
+      {
+        swipeFeedSuggested: true,
+        swipeFeedRank: 1,
+        swipeFeedApproved: false,
+        swipeFeedTurnedDownReason: 'notFun',
+      },
     );
     expect(
       await prisma.feedSyncRun.findFirstOrThrow({ orderBy: { startedAt: 'desc' } }),

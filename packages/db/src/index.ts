@@ -41,6 +41,7 @@ export type {
   GameOrientation,
   ReportReason,
   SiteStatsDaily,
+  SwipeFeedTurnedDownReason,
 } from './generated/client.js';
 
 export interface DatabaseTimeouts {
