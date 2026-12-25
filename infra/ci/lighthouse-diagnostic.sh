@@ -2,8 +2,8 @@
 set -euo pipefail
 
 if [ "$1" = patch ]; then
-  case "$VARIANT" in base-*) sed -i '/rel="expect"/d' apps/web/components/game/game-view.tsx ;; esac
-  git diff
+  case "$VARIANT" in base-*) git fetch -q --depth=1 origin main && git checkout FETCH_HEAD -- apps/web/components/game/game-stage.tsx ;; esac
+  git diff HEAD
   exit 0
 fi
 
