@@ -14,7 +14,7 @@ import { voiceMarker } from './voice-marker';
 
 const renewMs = 20_000;
 
-export type VoiceEnd = 'left' | 'full' | 'suspended';
+export type VoiceEnd = 'left' | 'full' | 'suspended' | 'moved';
 
 export function VoiceCall({
   code,
@@ -62,10 +62,11 @@ export function VoiceCall({
 
   useEffect(() => {
     const api = roomVoiceApi();
+    const callId = crypto.randomUUID();
     let ended = false;
     let voiceMesh: VoiceMesh | undefined;
     const takeSeat = () =>
-      api.joinVoice(code).then(
+      api.joinVoice(code, callId).then(
         (seat) => {
           if (ended) return;
           voiceMesh?.close();
@@ -91,14 +92,28 @@ export function VoiceCall({
           setFailed(true);
         },
       );
+    const renewSeat = async () => {
+      try {
+        await api.renewVoice(code, callId);
+      } catch (error) {
+        const refusal = error instanceof ApiError ? error.code : undefined;
+        if (refusal === 'VOICE_MOVED' && !ended) endNow.current('moved');
+        return refusal;
+      }
+    };
     const stopListening = link.listen((message) => {
       if ('signal' in message) return voiceMesh?.receive(message.signal);
       if ('connection' in message) {
         setReconnecting(true);
-        if (message.connection === 'back') void takeSeat();
+        if (message.connection === 'back') {
+          void renewSeat().then((refusal) => {
+            if (!ended && refusal !== 'VOICE_MOVED') void takeSeat();
+          });
+        }
         return;
       }
       const { event } = message;
+      if (event.type === 'voice-moved' && event.callId === callId) return endNow.current('moved');
       if (event.type === 'voice-left') voiceMesh?.drop(event.memberId);
       if (event.type === 'voice-joined' && voiceMesh?.has(event.memberId)) {
         voiceMesh.drop(event.memberId);
@@ -112,13 +127,13 @@ export function VoiceCall({
     });
     void takeSeat();
     const renew = setInterval(() => {
-      api.renewVoice(code).catch((error: unknown) => {
-        if (error instanceof ApiError && error.code === 'VOICE_SEAT_GONE') void takeSeat();
+      void renewSeat().then((refusal) => {
+        if (!ended && refusal === 'VOICE_SEAT_GONE') void takeSeat();
       });
     }, renewMs);
     const leave = () =>
       void roomVoiceApi({ keepalive: true })
-        .leaveVoice(code)
+        .leaveVoice(code, callId)
         .catch(() => undefined);
     window.addEventListener('pagehide', leave);
     return () => {

@@ -10,7 +10,7 @@
     <main>
       <h1>Voice in rooms: joining Voice, the signals, and the audio path</h1>
       <p class="meta">
-        UML sequence and state machine diagrams · updated 2026-12-19 (as built: #192–#195; layout: owner's pick B, #219) · source: spec #190, ADR 0031,
+        UML sequence and state machine diagrams · updated 2026-12-26 (as built: #192–#195; layout: owner's pick B, #219; one tab per Account: #444) · source: spec #190, ADR 0031,
         ADR 0032 (proposed), ADR 0029, ADR 0030, <code>docs/technical-design.md</code> §13 (T18)
       </p>
 
@@ -128,7 +128,7 @@
         <ol class="steps">
 <li><b>Ana opts in.</b> In the dark Voice bar under the Game (on a phone, between the Game and the Chat dock) she taps <b>Join voice</b>. Only now does the browser load the voice module with <code>import()</code> and ask for the microphone with <code>getUserMedia</code> (echo cancellation, noise suppression and gain control on). Nothing voice-related loads on <code>/</code>, the Game page or <code>/r/</code> before this tap (ADR 0031 §6). If she says no to the microphone, the Voice bar explains how to allow it and nothing else happens.</li>
 <li><b>Ana asks the API for a seat.</b> <code>POST /v1/rooms/:code/voice</code>. The API checks, in this order: <code>ROOM_VOICE=on</code> (else <code>VOICE_OFF</code>), her Chat access is normal (else <code>CHAT_SUSPENDED</code>), she is a Member of this open room, and she has taken fewer than 20 new seats this hour (else <code>RATE_LIMITED</code>; renewals and taking her seat again while seated do not count).</li>
-<li><b>The API stores the seat in Redis</b>, in the sorted set <code>room:&lt;roomId&gt;:voice</code> with a 45-second expiry. One Lua script drops expired seats, then refuses a fifth Member (<code>VOICE_FULL</code>); a Member already seated always gets the seat renewed, so a reconnect is never refused as full. Nothing about Voice goes to Postgres.</li>
+<li><b>The API stores the seat in Redis</b>, in the sorted set <code>room:&lt;roomId&gt;:voice</code> with a 45-second expiry. One Lua script drops expired seats, then refuses a fifth Member (<code>VOICE_FULL</code>); a Member already seated always gets the seat renewed, so a reconnect is never refused as full. The same script notes which call (a <code>callId</code> the browser makes per Join voice tap) holds Ana's one seat, in <code>rooms:voice-call:&lt;userId&gt;</code>. If she was already in Voice in another tab, the API publishes <code>voice-moved</code> with that older call's ID to her own sockets only, and that tab ends its Voice (#444). Nothing about Voice goes to Postgres.</li>
 <li><b>The API answers with the ICE servers and her peers.</b> <code>iceServers</code> and <code>iceTransportPolicy</code> come from env names only (<code>VOICE_STUN_URLS</code>, <code>VOICE_TURN_*</code>, <code>VOICE_ICE_POLICY</code>), with 10-minute TURN credentials whose username holds no Account ID. With <code>VOICE_TURN_PROVIDER=cloudflare</code> (ADR 0032) the API first asks Cloudflare Realtime for one such credential for this seat; if Cloudflare errors or takes over 3 seconds, the answer carries STUN only and the API logs <code>turn-credentials-failed</code>, so Voice still connects wherever a direct path exists. <code>peers</code> lists the Members in Voice she may connect to: Ben, because neither has blocked the other (ADR 0031 §3).</li>
 <li><b>The API publishes <code>voice-joined</code></b> on <code>rooms:v1</code> with Ana's <code>memberId</code> and her <code>peers</code>, plain versioned JSON like every room event.</li>
 <li><b>Every <code>realtime</code> instance updates the peer lists</b> on its sockets: Ana may signal Ben, Ben may signal Ana. <code>realtime</code> is given these lists and computes none; every Voice bar in the room shows Ana's tile.</li>
@@ -146,7 +146,7 @@
 
       <h2>2. One Member's Voice</h2>
       <figure class="diagram" data-animated>
-<svg viewBox="0 0 960 380" role="img" aria-label="State machine of one member's voice: from Voice off, tapping Join voice asks for the microphone; a refusal goes back to Voice off with help; allowing it asks the API for a seat; a full room, suspended chat access or the hourly limit goes back to Voice off; a seat leads to In Voice with the mic on; Mic off and Mic on toggle; Leave voice, leaving the room, a sanction or a lost seat go back to Voice off; losing the room socket leads to Reconnecting, and when it is back the browser takes its seat again and re-offers, returning to In Voice.">
+<svg viewBox="0 0 960 380" role="img" aria-label="State machine of one member's voice: from Voice off, tapping Join voice asks for the microphone; a refusal goes back to Voice off with help; allowing it asks the API for a seat; a full room, suspended chat access or the hourly limit goes back to Voice off; a seat leads to In Voice with the mic on; Mic off and Mic on toggle; Leave voice, leaving the room, a sanction, a lost seat or joining Voice in another tab go back to Voice off; losing the room socket leads to Reconnecting, and when it is back the browser takes its seat again and re-offers, returning to In Voice.">
 <defs><marker id="arrow-vs" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor" /></marker></defs>
 <circle cx="30" cy="175" r="8" fill="#1d1d1f" stroke="#1d1d1f" />
 <rect class="box" x="70" y="150" width="150" height="50" rx="14" fill="#fff" stroke="#1d1d1f" />
@@ -200,7 +200,7 @@
 </g>
 <g data-step="9">
 <path class="flow" d="M600 225 H145 V202" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-vs)" />
-<text class="label" x="380" y="217" text-anchor="middle">Leave voice · left room · sanction · seat lost</text>
+<text class="label" x="380" y="217" text-anchor="middle">Leave voice · left room · sanction · seat lost · other tab</text>
 </g>
 <g data-step="10">
 <path class="flow" d="M612 250 L502 306" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-vs)" />
@@ -226,9 +226,9 @@
 <li><b>Seat given:</b> the browser connects to each allowed peer and the Member is in Voice with the mic on, the speaking ring on their tile when they talk.</li>
 <li><b>Mic off</b> stops sending audio without leaving; others see the mic-off mark, and the Member still hears them. The Voice bar and, in fullscreen, the separate Mic off pill toggle the same state.</li>
 <li><b>Mic on</b> turns it back on.</li>
-<li><b>Back to Voice off</b> on Leave voice, on leaving or being removed from the room, on a sanction, when the room closes, or when the seat expires after 45 seconds without renewal. The microphone is always released.</li>
+<li><b>Back to Voice off</b> on Leave voice, on leaving or being removed from the room, on a sanction, when the room closes, when the seat expires after 45 seconds without renewal, or when the same Account joins Voice in another tab: this tab then says “Voice moved to another tab” (#444). The microphone is always released.</li>
 <li><b>The room socket is lost</b> (a network drop): the Voice bar shows “Reconnecting Voice… Your mic stays as you set it.” A connection that reaches <code>failed</code> meanwhile gets one ICE restart from the side that offered; if it is still <code>failed</code> 15 seconds later both sides close it, so the tile of a Member who vanished without leaving (a crash, a lost network, whose seat lapses with no event) shows “connecting” and then goes (#343).</li>
-<li><b>The socket is back:</b> the browser takes its seat again, closes its connections and offers to every peer; a peer that sees <code>voice-joined</code> from someone it was connected to drops that connection and answers the new offer. No reload needed.</li>
+<li><b>The socket is back:</b> the browser renews its seat; if the API answers <code>VOICE_MOVED</code>, Voice moved to another tab meanwhile and this one ends. Otherwise it takes its seat again, closes its connections and offers to every peer; a peer that sees <code>voice-joined</code> from someone it was connected to drops that connection and answers the new offer. No reload needed.</li>
         </ol>
       </figure>
     </main>

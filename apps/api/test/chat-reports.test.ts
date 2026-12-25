@@ -950,7 +950,8 @@ describe('Chat reports over HTTP', () => {
     it('answers CHAT_SUSPENDED on joining Voice while paused, with the end of the pause, and without one once removed', async () => {
       const { code, members } = await roomOf('Mia', 'Leo');
       const [mia, leo] = members as [Account, Account];
-      const joinVoice = () => call('POST', `/v1/rooms/${code}/voice`, leo.cookie);
+      const joinVoice = () =>
+        call('POST', `/v1/rooms/${code}/voice?callId=${randomUUID()}`, leo.cookie);
       await reportedMessage(mia, leo, code);
       await decide('POST', `/v1/admin/chat-reports/${leo.memberId}/strike`);
       const until = new Date(clock.now().getTime() + day).toISOString();
@@ -966,7 +967,8 @@ describe('Chat reports over HTTP', () => {
       const [mia, leo, ada] = members as [Account, Account, Account];
       const room = await prisma.room.findUniqueOrThrow({ where: { code } });
       for (const account of [mia, leo]) {
-        expect((await call('POST', `/v1/rooms/${code}/voice`, account.cookie)).status).toBe(200);
+        const seat = `/v1/rooms/${code}/voice?callId=${randomUUID()}`;
+        expect((await call('POST', seat, account.cookie)).status).toBe(200);
       }
       await reportedMessage(mia, leo, code);
 

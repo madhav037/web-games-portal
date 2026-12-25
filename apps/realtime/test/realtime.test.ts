@@ -449,6 +449,23 @@ describe('realtime over a real socket', () => {
       expect(miaGot[1]).toMatchObject({ from: leo });
     });
 
+    it("tells only that Member's own tabs that their Voice moved", async () => {
+      const { roomId, mia, miaTab, leoTab, avaTab } = await voiceRoom();
+      const miaSeen = received(miaTab);
+      const otherTabSeen = received(await connect(await grant(roomId, mia)));
+      const [leoSeen, avaSeen] = [received(leoTab), received(avaTab)];
+      const moved = { v: 1, type: 'voice-moved', roomId, memberId: mia, callId: randomUUID() };
+      const marker = { v: 1, type: 'room-closed', roomId };
+
+      await publish(moved);
+      await publish(marker);
+
+      await expect.poll(() => miaSeen).toEqual([moved, marker]);
+      await expect.poll(() => otherTabSeen).toEqual([moved, marker]);
+      await expect.poll(() => leoSeen).toEqual([marker]);
+      await expect.poll(() => avaSeen).toEqual([marker]);
+    });
+
     it('never logs a signal', async () => {
       const { mia, leoTab, miaGot } = await voiceRoom();
 

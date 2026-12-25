@@ -4,6 +4,7 @@ import { syncFeed } from '@wgp/worker/feed-sync';
 import { PLAYGAMA, playgamaAdapter } from '@wgp/worker/playgama-source';
 import playgamaSample from '@wgp/worker/playgama-sample' with { type: 'json' };
 import { Redis } from 'ioredis';
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type FakeResend, startFakeResend } from '../../../infra/ci/fake-resend.mjs';
 import { signInByEmail } from './sign-in.js';
@@ -278,7 +279,8 @@ describe('Friends safety over HTTP', () => {
         expect((await call('POST', `/v1/rooms/${code}/members`, account.cookie)).status).toBe(200);
       }
       for (const account of [mia, leo, ada]) {
-        expect((await call('POST', `/v1/rooms/${code}/voice`, account.cookie)).status).toBe(200);
+        const seat = `/v1/rooms/${code}/voice?callId=${randomUUID()}`;
+        expect((await call('POST', seat, account.cookie)).status).toBe(200);
       }
       const miasLink = await makeLink(mia);
 

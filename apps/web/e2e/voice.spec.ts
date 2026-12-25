@@ -108,6 +108,13 @@ const connectionsMade = (page: Page) =>
     () => (window as unknown as { voiceProbe: VoiceProbe }).voiceProbe.connections.length,
   );
 
+const connectionStates = (page: Page) =>
+  page.evaluate(() =>
+    (window as unknown as { voiceProbe: VoiceProbe }).voiceProbe.connections.map(
+      (connection) => connection.connectionState,
+    ),
+  );
+
 const tile = (page: Page, chatName: string) =>
   tiles(page)
     .getByRole('listitem')
@@ -438,6 +445,75 @@ test('after the room socket is cut and restored, two Members in Voice connect ag
   await expectHearing(friend);
   await expectHearing(page);
   await friend.context().close();
+});
+
+test('joining Voice from a second tab ends it in the first with a notice, and a tab that only looks changes nothing', async ({
+  page,
+  request,
+  browser,
+}, testInfo) => {
+  await page.addInitScript(watchVoice);
+  const code = await makeRoom(page, request);
+  await pickChatName(page, 'Mia');
+  const friend = await joinNamed(browser, testInfo, request, code, 'Leo');
+  await joinVoice(friend);
+  await joinVoice(page);
+  await expectConnected(page, ['Leo']);
+
+  const second = await page.context().newPage();
+  await blockGameHosts({ page: second });
+  await useFreshClientIp(second, testInfo, '203.0.113');
+  await second.addInitScript(watchVoice);
+  await second.goto(`/r/${code}`);
+  await expect(voiceBar(second)).toContainText('are in Voice');
+  await expectHearing(page);
+  await expectConnected(page, ['Leo']);
+  expect((await probe(page)).tracksLive).toEqual(['live']);
+
+  await joinVoice(second);
+  const notice = voiceBar(page).getByRole('status').filter({ hasText: 'Voice moved' });
+  await expect(notice).toContainText('Voice moved to another tab');
+  await expect(tiles(page)).toBeHidden();
+  await expect.poll(async () => (await probe(page)).tracksLive).toEqual(['ended']);
+  expect(await connectionStates(page)).toEqual(['closed']);
+
+  await expectConnected(second, ['Leo']);
+  await expectConnected(friend, ['Mia']);
+  await expect(tiles(friend).getByRole('listitem')).toHaveCount(2);
+  await expectHearing(second);
+  await expectHearing(friend);
+
+  await joinVoice(page);
+  await expect(notice).toBeHidden();
+  await expect(voiceBar(second).getByRole('status')).toContainText('Voice moved to another tab');
+  await expectConnected(page, ['Leo']);
+  await friend.context().close();
+});
+
+test('a tab that was offline while Voice moved to another tab does not take it back', async ({
+  page,
+  request,
+}, testInfo) => {
+  await page.addInitScript(watchVoice);
+  const realtime = await cuttableRealtime(page);
+  const code = await makeRoom(page, request);
+  await pickChatName(page, 'Mia');
+  await joinVoice(page);
+  const second = await page.context().newPage();
+  await blockGameHosts({ page: second });
+  await useFreshClientIp(second, testInfo, '203.0.113');
+  await second.goto(`/r/${code}`);
+
+  await realtime.cut();
+  await expect(voiceBar(page).getByText('Reconnecting Voice…')).toBeVisible();
+  await joinVoice(second);
+  realtime.restore();
+
+  await expect(voiceBar(page).getByRole('status')).toContainText('Voice moved to another tab', {
+    timeout: 25_000,
+  });
+  await expect.poll(async () => (await probe(page)).tracksLive).toEqual(['ended']);
+  await expect(tiles(second).getByRole('listitem', { name: 'You, mic on' })).toBeVisible();
 });
 
 for (const order of ['first', 'second'] as const) {

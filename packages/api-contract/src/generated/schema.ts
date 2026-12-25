@@ -1433,7 +1433,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
-        ErrorCode: "VALIDATION_FAILED" | "NOT_FOUND" | "GAME_NOT_FOUND" | "TAG_NOT_FOUND" | "CHALLENGE_NOT_FOUND" | "ROOM_NOT_FOUND" | "ROOM_FULL" | "ROOM_CLOSED" | "REMOVED_FROM_ROOM" | "NOT_ROOM_OWNER" | "NOT_ROOM_MEMBER" | "CHAT_NAME_REQUIRED" | "FRIEND_LINK_NOT_FOUND" | "FRIEND_LIMIT_REACHED" | "VOICE_OFF" | "VOICE_SEAT_GONE" | "VOICE_FULL" | "MESSAGE_BLOCKED" | "REPORT_TARGET_NOT_FOUND" | "BLOCK_LIMIT_REACHED" | "CHAT_SUSPENDED" | "NOT_SIGNED_IN" | "ACCOUNT_CHANGED" | "FORBIDDEN_ORIGIN" | "AGE_REQUIRED" | "LINK_EXPIRED" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE" | "EMAIL_NOT_SENT" | "SECOND_FACTOR_SETUP_REQUIRED" | "SECOND_FACTOR_REQUIRED" | "SECOND_FACTOR_INVALID" | "ADMIN_NOT_CONFIGURED" | "GAME_STATUS_LOCKED" | "GAME_CHANGED" | "GAME_NOT_SWIPE_READY";
+        ErrorCode: "VALIDATION_FAILED" | "NOT_FOUND" | "GAME_NOT_FOUND" | "TAG_NOT_FOUND" | "CHALLENGE_NOT_FOUND" | "ROOM_NOT_FOUND" | "ROOM_FULL" | "ROOM_CLOSED" | "REMOVED_FROM_ROOM" | "NOT_ROOM_OWNER" | "NOT_ROOM_MEMBER" | "CHAT_NAME_REQUIRED" | "FRIEND_LINK_NOT_FOUND" | "FRIEND_LIMIT_REACHED" | "VOICE_OFF" | "VOICE_SEAT_GONE" | "VOICE_MOVED" | "VOICE_FULL" | "MESSAGE_BLOCKED" | "REPORT_TARGET_NOT_FOUND" | "BLOCK_LIMIT_REACHED" | "CHAT_SUSPENDED" | "NOT_SIGNED_IN" | "ACCOUNT_CHANGED" | "FORBIDDEN_ORIGIN" | "AGE_REQUIRED" | "LINK_EXPIRED" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE" | "EMAIL_NOT_SENT" | "SECOND_FACTOR_SETUP_REQUIRED" | "SECOND_FACTOR_REQUIRED" | "SECOND_FACTOR_INVALID" | "ADMIN_NOT_CONFIGURED" | "GAME_STATUS_LOCKED" | "GAME_CHANGED" | "GAME_NOT_SWIPE_READY";
         ErrorDetail: {
             field: string;
             message: string;
@@ -7222,7 +7222,10 @@ export interface operations {
     };
     RoomsController_renewVoice: {
         parameters: {
-            query?: never;
+            query: {
+                /** @description Made by the browser for each tap on Join voice; tells two tabs of one Account apart */
+                callId: string;
+            };
             header?: never;
             path: {
                 code: string;
@@ -7237,6 +7240,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
             /** @description NOT_SIGNED_IN */
             401: {
@@ -7265,7 +7277,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description VOICE_SEAT_GONE: the seat expired or was never taken; take a new one */
+            /** @description VOICE_SEAT_GONE: the seat expired or was never taken; take a new one. VOICE_MOVED: a newer call of this Account holds the seat */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -7296,7 +7308,10 @@ export interface operations {
     };
     RoomsController_joinVoice: {
         parameters: {
-            query?: never;
+            query: {
+                /** @description Made by the browser for each tap on Join voice; tells two tabs of one Account apart */
+                callId: string;
+            };
             header?: never;
             path: {
                 code: string;
@@ -7305,13 +7320,22 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description A 45-second seat in Voice, the ICE servers and the seated Members to connect to; taking it again renews it */
+            /** @description A 45-second seat in Voice, the ICE servers and the seated Members to connect to; taking it again renews it, and taking it with another call ID ends the Account’s earlier call, in any room */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["VoiceSeatResponse"];
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description NOT_SIGNED_IN */
@@ -7381,7 +7405,10 @@ export interface operations {
     };
     RoomsController_leaveVoice: {
         parameters: {
-            query?: never;
+            query: {
+                /** @description Made by the browser for each tap on Join voice; tells two tabs of one Account apart */
+                callId: string;
+            };
             header?: never;
             path: {
                 code: string;
@@ -7390,12 +7417,21 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The signed-in Account is out of Voice; leaving again changes nothing */
+            /** @description This call is out of Voice; leaving again, or after a newer call took the seat, changes nothing */
             204: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
             /** @description NOT_SIGNED_IN */
             401: {

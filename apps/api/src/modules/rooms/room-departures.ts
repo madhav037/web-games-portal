@@ -21,8 +21,8 @@ export class RoomDepartures {
     return events.length > 0;
   }
 
-  async endVoice(roomId: string, userId: string): Promise<boolean> {
-    if (!(await this.seats.release(roomId, userId))) return false;
+  async endVoice(roomId: string, userId: string, callId?: string): Promise<boolean> {
+    if (!(await this.seats.release(roomId, userId, callId))) return false;
     await this.realtime.publish({ v: 1, type: 'voice-left', roomId, memberId: userId });
     return true;
   }

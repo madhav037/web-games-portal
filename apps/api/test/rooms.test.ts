@@ -902,11 +902,13 @@ describe('Friend rooms over HTTP', () => {
   });
 
   describe('Voice seats', () => {
-    const voice = (method: string, cookie: string | undefined, code: string) =>
-      call(method, `/v1/rooms/${code}/voice`, cookie);
+    const callId: string = randomUUID();
+    const voicePath = (code: string, id = callId) => `/v1/rooms/${code}/voice?callId=${id}`;
+    const voice = (method: string, cookie: string | undefined, code: string, id?: string) =>
+      call(method, voicePath(code, id), cookie);
 
-    async function takeSeat(cookie: string, code: string): Promise<VoiceSeat> {
-      const response = await voice('POST', cookie, code);
+    async function takeSeat(cookie: string, code: string, id?: string): Promise<VoiceSeat> {
+      const response = await voice('POST', cookie, code, id);
       expect(response.status).toBe(200);
       expect(response.headers.get('cache-control')).toBe('private, no-store');
       return ((await response.json()) as { data: VoiceSeat }).data;
@@ -1147,31 +1149,99 @@ describe('Friend rooms over HTTP', () => {
       expect(await redis.exists(await seatKey(alone))).toBe(0);
     });
 
-    it('ends the seats of a deleted Account in every room and publishes voice-left for each', async () => {
+    it('moves Voice to the newest tab: the first tab is told, and can neither free, renew nor keep the one seat', async () => {
+      const { owner, friend, code } = await roomWithFriend();
+      const room = await prisma.room.findUniqueOrThrow({ where: { code } });
+      const [ownerId, friendId] = [await memberId(owner, code), await memberId(friend, code)];
+      const [firstTab, secondTab] = [randomUUID(), randomUUID()];
+      await takeSeat(friend, code);
+      await takeSeat(owner, code, firstTab);
+
+      const events = await published(async () => {
+        await takeSeat(owner, code, firstTab);
+        await takeSeat(owner, code, secondTab);
+        expect((await voice('DELETE', owner, code, firstTab)).status).toBe(204);
+        const stale = await voice('PUT', owner, code, firstTab);
+        expect(stale.status).toBe(409);
+        expect(await stale.json()).toMatchObject({ error: { code: 'VOICE_MOVED' } });
+        expect((await voice('PUT', owner, code, secondTab)).status).toBe(204);
+        expect((await voice('DELETE', owner, code, secondTab)).status).toBe(204);
+      }, 4);
+
+      const joined = {
+        v: 1,
+        type: 'voice-joined',
+        roomId: room.id,
+        memberId: ownerId,
+        peers: [friendId],
+      };
+      expect(events).toEqual([
+        joined,
+        { v: 1, type: 'voice-moved', roomId: room.id, memberId: ownerId, callId: firstTab },
+        joined,
+        { v: 1, type: 'voice-left', roomId: room.id, memberId: ownerId },
+      ]);
+    });
+
+    it('holds one seat per Account while a second tab joins the same room', async () => {
+      const { owner, code } = await roomWithFriend();
+      const ownerId = await memberId(owner, code);
+      await takeSeat(owner, code, randomUUID());
+      await takeSeat(owner, code, randomUUID());
+
+      expect((await view(owner, code)).voice).toEqual([ownerId]);
+      expect(await redis.zcard(await seatKey(code))).toBe(1);
+    });
+
+    it('frees the seat in the first room when the Account joins Voice in another room', async () => {
+      const { owner, friend, code } = await roomWithFriend();
+      const hosted = await makeRoom(friend);
+      const [first, second] = await Promise.all(
+        [code, hosted].map((roomCode) =>
+          prisma.room.findUniqueOrThrow({ where: { code: roomCode } }),
+        ),
+      );
+      const friendId = await memberId(friend, code);
+      const [firstTab, secondTab] = [randomUUID(), randomUUID()];
+      await takeSeat(friend, code, firstTab);
+
+      const events = await published(() => takeSeat(friend, hosted, secondTab).then(() => {}), 3);
+
+      expect(events).toEqual([
+        { v: 1, type: 'voice-moved', roomId: first?.id, memberId: friendId, callId: firstTab },
+        { v: 1, type: 'voice-left', roomId: first?.id, memberId: friendId },
+        { v: 1, type: 'voice-joined', roomId: second?.id, memberId: friendId, peers: [] },
+      ]);
+      expect((await view(owner, code)).voice).toEqual([]);
+      expect((await view(friend, hosted)).voice).toEqual([friendId]);
+    });
+
+    it('refuses a Voice call without a call ID', async () => {
+      const { owner, code } = await roomWithFriend();
+      const response = await call('POST', `/v1/rooms/${code}/voice`, owner);
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ error: { code: 'VALIDATION_FAILED' } });
+    });
+
+    it('ends the seat of a deleted Account and publishes voice-left once, in the room it sat in', async () => {
       const { owner, friend, code } = await roomWithFriend();
       const other = await signInNamed('Ava');
       const hosted = await makeRoom(other);
       expect((await join(friend, hosted)).status).toBe(200);
       const friendId = await memberId(friend, code);
-      const [shared, second] = await Promise.all(
-        [code, hosted].map((roomCode) =>
-          prisma.room.findUniqueOrThrow({ where: { code: roomCode } }),
-        ),
-      );
+      const second = await prisma.room.findUnique({ where: { code: hosted } });
       await takeSeat(owner, code);
       await takeSeat(friend, code);
       await takeSeat(friend, hosted);
 
       const events = await published(async () => {
         expect((await call('DELETE', '/v1/me', friend)).status).toBe(204);
-      }, 4);
+      }, 3);
 
-      expect(events).toEqual(
-        expect.arrayContaining([
-          { v: 1, type: 'voice-left', roomId: shared?.id, memberId: friendId },
-          { v: 1, type: 'voice-left', roomId: second?.id, memberId: friendId },
-        ]),
-      );
+      expect(events.filter(({ type }) => type === 'voice-left')).toEqual([
+        { v: 1, type: 'voice-left', roomId: second?.id, memberId: friendId },
+      ]);
       expect(await view(owner, code)).toMatchObject({ voice: [await memberId(owner, code)] });
       expect(await redis.zscore(await seatKey(hosted), friendId)).toBeNull();
     });
@@ -1191,7 +1261,7 @@ describe('Friend rooms over HTTP', () => {
         await off.listen(0);
         const baseUrl = await off.getUrl();
         for (const method of ['POST', 'PUT', 'DELETE']) {
-          const response = await call(method, `/v1/rooms/${code}/voice`, owner, undefined, baseUrl);
+          const response = await call(method, voicePath(code), owner, undefined, baseUrl);
 
           expect(response.status).toBe(404);
           expect(await response.json()).toMatchObject({ error: { code: 'VOICE_OFF' } });
@@ -1227,13 +1297,7 @@ describe('Friend rooms over HTTP', () => {
           }),
         );
         await turn.listen(0);
-        const response = await call(
-          'POST',
-          `/v1/rooms/${code}/voice`,
-          owner,
-          undefined,
-          await turn.getUrl(),
-        );
+        const response = await call('POST', voicePath(code), owner, undefined, await turn.getUrl());
 
         expect(response.status).toBe(200);
         const seat = ((await response.json()) as { data: VoiceSeat }).data;
@@ -1282,13 +1346,7 @@ describe('Friend rooms over HTTP', () => {
         await turn.listen(0);
         const baseUrl = await turn.getUrl();
         const takeSeat = async (cookie: string) => {
-          const response = await call(
-            'POST',
-            `/v1/rooms/${code}/voice`,
-            cookie,
-            undefined,
-            baseUrl,
-          );
+          const response = await call('POST', voicePath(code), cookie, undefined, baseUrl);
           expect(response.status).toBe(200);
           return ((await response.json()) as { data: VoiceSeat }).data;
         };
@@ -1365,7 +1423,7 @@ describe('Friend rooms over HTTP', () => {
         ['GET', '/v1/me/room-invites', undefined],
         ['DELETE', `/v1/me/room-invites/${code}`, undefined],
         ['PUT', '/v1/me/chat-name', { chatName: 'Mia' }],
-        ['POST', `/v1/rooms/${code}/voice`, undefined],
+        ['POST', `/v1/rooms/${code}/voice?callId=${randomUUID()}`, undefined],
         ['GET', '/v1/me/blocks', undefined],
         ['PUT', `/v1/me/blocks/${randomUUID()}`, undefined],
         ['DELETE', `/v1/me/blocks/${randomUUID()}`, undefined],

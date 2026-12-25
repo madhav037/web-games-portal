@@ -19,7 +19,7 @@ import { RealtimeChannel } from './realtime-channel.js';
 import { activeMember, RoomDepartures } from './room-departures.js';
 import { RoomInvites } from './room-invites.js';
 import { VoicePeers } from './voice-peers.js';
-import { seatSeconds, VoiceSeats } from './voice-seats.js';
+import { seatSeconds, type VoiceCallRef, VoiceSeats } from './voice-seats.js';
 import type {
   ChatMessageDto,
   CreateChatReportBody,
@@ -407,16 +407,17 @@ export class RoomsService implements OnModuleDestroy {
     return member?.room.gameId ?? null;
   }
 
-  async joinVoice(userId: string, typedCode: string): Promise<VoiceSeatDto> {
+  async joinVoice(userId: string, typedCode: string, callId: string): Promise<VoiceSeatDto> {
     this.voiceOnly();
     await this.chatAccess.ensureChatAllowed(userId);
     const room = await this.openMemberRoom(userId, typedCode);
     if (!(await this.seats.seated(room.id)).includes(userId)) {
       await this.rateLimiter.hit(voiceJoinLimit, userId);
     }
-    const seated = await this.seats.take(room.id, userId);
-    if (!seated) throw new AppError('VOICE_FULL', 'Voice is full');
-    const peers = await this.voicePeers.allowed(userId, seated);
+    const taken = await this.seats.take(room.id, userId, callId);
+    if (!taken) throw new AppError('VOICE_FULL', 'Voice is full');
+    if (taken.replaced) await this.announceMove(userId, room.id, taken.replaced);
+    const peers = await this.voicePeers.allowed(userId, taken.seated);
     this.seatsGiven.inc();
     this.logAction(userId, room.id, 'voice-join');
     await this.realtime.publish({
@@ -429,23 +430,35 @@ export class RoomsService implements OnModuleDestroy {
     return { ...(await this.iceServers.iceConfig()), peers, seatSeconds };
   }
 
-  async renewVoice(userId: string, typedCode: string): Promise<void> {
+  async renewVoice(userId: string, typedCode: string, callId: string): Promise<void> {
     const room = await this.voiceRoom(userId, typedCode);
-    if (!(await this.seats.renew(room.id, userId))) {
+    const renewal = await this.seats.renew(room.id, userId, callId);
+    if (renewal === 'moved') throw new AppError('VOICE_MOVED', 'Voice moved to another tab');
+    if (renewal === 'gone') {
       throw new AppError('VOICE_SEAT_GONE', 'Your Voice seat has expired; join again');
     }
   }
 
-  async leaveVoice(userId: string, typedCode: string): Promise<void> {
+  async leaveVoice(userId: string, typedCode: string, callId: string): Promise<void> {
     this.voiceOnly();
     const room = await this.find(typedCode);
-    if (await this.departures.endVoice(room.id, userId)) {
+    if (await this.departures.endVoice(room.id, userId, callId)) {
       this.logAction(userId, room.id, 'voice-leave');
     }
   }
 
   async onModuleDestroy(): Promise<void> {
     await this.prisma.$disconnect();
+  }
+
+  private async announceMove(
+    memberId: string,
+    joinedRoomId: string,
+    { roomId, callId }: VoiceCallRef,
+  ): Promise<void> {
+    await this.realtime.publish({ v: 1, type: 'voice-moved', roomId, memberId, callId });
+    if (roomId === joinedRoomId) return;
+    await this.realtime.publish({ v: 1, type: 'voice-left', roomId, memberId });
   }
 
   private get voiceOn(): boolean {
