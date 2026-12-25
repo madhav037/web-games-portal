@@ -303,7 +303,7 @@ A separate games domain is not a subdomain of the approved site, so it would nee
 
 ### 5.4 The Playgama route
 
-Standalone mode needs no Google approval of our own, because Playgama sells the ads (section 2.6) **[E]**. It needs a `clid`, which we have already asked for, and a clear answer on terms. It works only for games built with Bridge.
+Standalone mode needs no Google approval of our own, because Playgama sells the ads (section 2.6) **[E]**. It needs a `clid`, which we do not have yet, and a clear answer on terms. It works only for games built with Bridge.
 
 ### 5.5 Children, consent and disclosure
 
