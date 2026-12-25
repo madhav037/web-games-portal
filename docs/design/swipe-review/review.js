@@ -102,9 +102,8 @@ const GAMES = [
     rank: 1,
     held: 'Portrait',
     art: 'lanterns',
-    words: ['tap'],
     checks: [phone, [true, 'Portrait'], says('tap'), noClash],
-    how: 'Tap two or more lanterns of the same colour to light them. Clear the board before your moves run out.',
+    how: '<mark>Tap</mark> two or more lanterns of the same colour to light them. Clear the board before your moves run out.',
   },
   {
     title: 'Box Stacker',
@@ -113,9 +112,8 @@ const GAMES = [
     rank: 1,
     held: 'Portrait',
     art: 'boxes',
-    words: ['tap'],
     checks: [phone, [true, 'Portrait'], says('tap'), noClash],
-    how: 'A box moves from side to side. Tap to drop it on the tower. Miss three times and the tower falls.',
+    how: 'A box moves from side to side. <mark>Tap</mark> to drop it on the tower. Miss three times and the tower falls.',
   },
   {
     title: 'Fish Pond Clicker',
@@ -124,9 +122,8 @@ const GAMES = [
     rank: 1,
     held: 'Portrait',
     art: 'fish',
-    words: ['tap'],
     checks: [phone, [true, 'Portrait'], [true, 'Tag: clicker'], says('tap'), noClash],
-    how: 'Tap the pond to feed the fish. Spend your coins on new fish that feed themselves.',
+    how: '<mark>Tap</mark> the pond to feed the fish. Spend your coins on new fish that feed themselves.',
   },
   {
     title: 'Number Garden',
@@ -135,9 +132,8 @@ const GAMES = [
     rank: 2,
     held: 'Portrait or landscape',
     art: 'numbers',
-    words: ['click'],
     checks: [phone, [true, 'Portrait or landscape'], says('click'), noClash],
-    how: 'Click two numbers that add up to ten and they bloom. Fill the whole garden to finish.',
+    how: '<mark>Click</mark> two numbers that add up to ten and they bloom. Fill the whole garden to finish.',
   },
   {
     title: 'Word Crumbs',
@@ -146,9 +142,8 @@ const GAMES = [
     rank: 2,
     held: 'Portrait or landscape',
     art: 'letters',
-    words: ['tap'],
     checks: [phone, [true, 'Portrait or landscape'], says('tap'), noClash],
-    how: 'Tap the letters in order to spell the word from the clue.',
+    how: '<mark>Tap</mark> the letters in order to spell the word from the clue.',
   },
   {
     title: 'Paper Rocket',
@@ -157,9 +152,8 @@ const GAMES = [
     rank: 3,
     held: 'Portrait',
     art: 'rocket',
-    words: ['tap', 'hold'],
     checks: [phone, [true, 'Portrait'], says('tap'), noClash, says('hold', false)],
-    how: 'Tap to launch, then hold to climb. Let go to glide through the rings.',
+    how: '<mark>Tap</mark> to launch, then <mark>hold</mark> to climb. Let go to glide through the rings.',
   },
   {
     title: 'Farm Day Quiz',
@@ -168,9 +162,8 @@ const GAMES = [
     rank: 3,
     held: 'Portrait',
     art: 'farm',
-    words: ['tap', 'draw'],
     checks: [phone, [true, 'Portrait'], says('tap'), noClash, says('draw', false)],
-    how: 'Tap the right answer. In bonus rounds, draw a line from each animal to its home.',
+    how: '<mark>Tap</mark> the right answer. In bonus rounds, <mark>draw</mark> a line from each animal to its home.',
   },
   {
     title: 'Tidy Shelf',
@@ -179,7 +172,6 @@ const GAMES = [
     rank: 4,
     held: 'Portrait',
     art: 'shelf',
-    words: [],
     checks: [phone, [true, 'Portrait'], [false, 'The Feed sends no controls']],
     how: '',
   },
@@ -264,8 +256,7 @@ const queue = () =>
     (index) => !state.done.includes(index) && !state.later.includes(index) && matches(index),
   );
 const game = () => GAMES[state.at];
-const esc = (text) => text.replace('&', '&amp;');
-const chosenFilters = () => [state.feed, state.category].filter(Boolean).map(esc);
+const chosenFilters = () => [state.feed, state.category].filter(Boolean);
 const colour = (one) => `--cat:${CATEGORIES[one.category]}`;
 const picture = (one) =>
   `<svg class="art" style="${colour(one)}" viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="640" height="360" fill="var(--cat)"/>${ART[one.art]()}</svg>`;
@@ -281,7 +272,7 @@ const progress = () => {
 };
 
 const select = (name, label, options) =>
-  `<label class="pick"><span class="sr-only">${label}</span><select data-filter="${name}"><option value="">All ${label}</option>${options.map((option) => `<option${state[name] === option ? ' selected' : ''}>${esc(option)}</option>`).join('')}</select>${icon('chevron', 18)}</label>`;
+  `<label class="pick"><span class="sr-only">${label}</span><select data-filter="${name}"><option value="">All ${label}</option>${options.map((option) => `<option${state[name] === option ? ' selected' : ''}>${option}</option>`).join('')}</select>${icon('chevron', 18)}</label>`;
 const selects = () =>
   `<div class="filters">${select('feed', 'Feeds', ['Playgama', 'GamePix'])}${select('category', 'Categories', Object.keys(CATEGORIES))}</div>`;
 const foldedFilters = () => {
@@ -307,7 +298,7 @@ const problemLine = () => {
 };
 
 const facts = (one) =>
-  `<p class="facts"><span class="cat" style="${colour(one)}">${esc(one.category)}</span><span>${one.feed}</span><span>${one.held}</span></p>`;
+  `<p class="facts"><span class="cat" style="${colour(one)}">${one.category}</span><span>${one.feed}</span><span>${one.held}</span></p>`;
 const rank = (one) => `<p class="rank"><b>Rank ${one.rank} of 5</b> ${RANKS[one.rank]}</p>`;
 const spoken = (ok) => `<span class="sr-only">${ok ? 'Passed: ' : 'Look out: '}</span>`;
 const pills = (one) =>
@@ -322,13 +313,8 @@ const foldedChecks = (one) => {
   return `<details class="fold checks ${failed ? 'no' : 'ok'}"${wide.matches ? ' open' : ''}><summary>${summary}${icon('chevron', 18)}</summary>${checklist(one)}</details>`;
 };
 const how = (one) => {
-  const marked = one.words.reduce(
-    (text, word) =>
-      text.replace(new RegExp(`\\b${word}\\b`, 'i'), (found) => `<mark>${found}</mark>`),
-    one.how,
-  );
   const missing = `${one.feed} sends no how-to-play text. Find out how it is controlled when you try it.`;
-  return `<div class="how"><h3>How to play</h3><p>${marked || missing}</p></div>`;
+  return `<div class="how"><h3>How to play</h3><p>${one.how || missing}</p></div>`;
 };
 const title = (one) => `<h2 tabindex="-1" data-title>${one.title}</h2>`;
 const tryWord = () => (state.live ? 'Keep trying' : state.tried ? 'Try again' : 'Try it');
@@ -376,7 +362,7 @@ const verdictViews = {
 
 const queueRow = (index) => {
   const one = GAMES[index];
-  return `<li><button type="button" data-act="jump:${index}"${index === state.at ? ' aria-current="true"' : ''}><span class="thumb">${picture(one)}</span><span class="who"><b>${one.title}</b><span>Rank ${one.rank}, ${esc(one.category)}</span></span></button></li>`;
+  return `<li><button type="button" data-act="jump:${index}"${index === state.at ? ' aria-current="true"' : ''}><span class="thumb">${picture(one)}</span><span class="who"><b>${one.title}</b><span>Rank ${one.rank}, ${one.category}</span></span></button></li>`;
 };
 const rail = () =>
   `${undoLine()}<h3>Best first</h3><ol class="no-scrollbar">${queue().map(queueRow).join('')}</ol>`;
