@@ -109,12 +109,16 @@ describe('feed-sync job', () => {
 
   afterEach(async () => {
     stderr.mockRestore();
+    await healthChecksFinished();
+  });
+
+  async function healthChecksFinished(): Promise<void> {
     await vi.waitFor(
       async () =>
         expect(await healthCheckQueue.getJobCountByTypes('waiting', 'active', 'delayed')).toBe(0),
       { timeout: 20_000, interval: 100 },
     );
-  });
+  }
 
   function feedSyncLogs(): unknown[] {
     return stderr.mock.calls
@@ -560,6 +564,7 @@ describe('feed-sync job', () => {
     const entries = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((id) => playgamaEntry(id));
     catalog = [...entries, playgamaEntry('x'), playgamaEntry('y')];
     await syncFeed('Playgama');
+    await healthChecksFinished();
     const set = (feedGameId: string, data: Prisma.GameUpdateManyMutationInput) =>
       prisma.game.updateMany({ where: { feedGameId }, data });
     await set('a', { status: 'hidden', hiddenReason: 'manual' });
@@ -596,6 +601,7 @@ describe('feed-sync job', () => {
     const all = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'].map((id) => playgamaEntry(id));
     catalog = all;
     await syncFeed('Playgama');
+    await healthChecksFinished();
     await prisma.game.updateMany({
       where: { feedGameId: { in: ['a', 'b'] } },
       data: { status: 'broken' },
@@ -635,6 +641,7 @@ describe('feed-sync job', () => {
   it('keeps a Game broken when the reported-Games check marks it broken while a sync is changing it', async () => {
     catalog = [playgamaEntry('a'), playgamaEntry('b')];
     await syncFeed('Playgama');
+    await healthChecksFinished();
     catalog = [playgamaEntry('a', { title: 'Renamed A' }), playgamaEntry('b')];
     const checkedDuringSync = prisma.$extends({
       query: {
@@ -666,6 +673,7 @@ describe('feed-sync job', () => {
   it("keeps an admin's hide over a new filter reason, a health check's broken and an admin's Same-screen mark made while the run is writing", async () => {
     catalog = ['a', 'b', 'c'].map((id) => playgamaEntry(id));
     await syncFeed('Playgama');
+    await healthChecksFinished();
     catalog = [
       playgamaEntry('a', { title: 'Skibidi Arena', description: 'New text a' }),
       playgamaEntry('b', { description: 'New text b' }),
@@ -1859,6 +1867,7 @@ describe('feed-sync job', () => {
 
     it('names exactly the Games that are no longer active in leftGameSlugs', async () => {
       await syncFeed('Playgama');
+      await healthChecksFinished();
       await vi.waitFor(() => expect(webCalls).toHaveLength(1), { timeout: 10_000, interval: 100 });
       await prisma.game.update({
         where: { slug: 'master-chess' },
