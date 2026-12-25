@@ -9,14 +9,44 @@ import {
 
 const catalogSize = 8_000;
 
+const slugs = (from: number, to: number) =>
+  Array.from(
+    { length: to - from + 1 },
+    (_, index) => `game-${String(from + index).padStart(5, '0')}`,
+  );
+
+async function startDatabase() {
+  const postgres = await new PostgreSqlContainer('postgres:18-alpine').start();
+  applyMigrations(postgres.getConnectionUri());
+  return { postgres, prisma: createPrismaClient(postgres.getConnectionUri()) };
+}
+
+async function seedGamesAnalyzedWhileHidden(prisma: PrismaClient, count: number) {
+  await prisma.$executeRaw`ALTER TABLE games SET (autovacuum_enabled = false)`;
+  await prisma.$executeRaw`ALTER TABLE game_categories SET (autovacuum_enabled = false)`;
+  await prisma.$executeRaw`ALTER TABLE game_tags SET (autovacuum_enabled = false)`;
+  const feed = await prisma.feed.create({ data: { name: 'test-feed' } });
+  const category = await prisma.category.create({ data: { slug: 'puzzle', name: 'Puzzle' } });
+  const tag = await prisma.tag.create({ data: { slug: 'golf', name: 'golf' } });
+  await prisma.$executeRaw`
+    INSERT INTO games (feed_id, feed_game_id, slug, title, embed_url, thumbnail_url, published_at, status, hidden_reason)
+    SELECT ${feed.id}::uuid, 'g' || i, 'game-' || lpad(i::text, 5, '0'), 'Game ' || i,
+      'https://example.com/' || i, 'https://example.com/' || i || '.png', now(), 'hidden', 'manual'
+    FROM generate_series(1, ${count}::int) i`;
+  await prisma.$executeRaw`ANALYZE games`;
+  await prisma.$executeRaw`UPDATE games SET status = 'active', hidden_reason = NULL`;
+  await prisma.$executeRaw`
+    INSERT INTO game_categories (game_id, category_id) SELECT id, ${category.id}::uuid FROM games`;
+  await prisma.$executeRaw`
+    INSERT INTO game_tags (game_id, tag_id) SELECT id, ${tag.id}::uuid FROM games`;
+}
+
 describe('listIndexableGamesLikePages on a full-size Catalog', () => {
   let postgres: StartedPostgreSqlContainer;
   let prisma: PrismaClient;
 
   beforeAll(async () => {
-    postgres = await new PostgreSqlContainer('postgres:18-alpine').start();
-    applyMigrations(postgres.getConnectionUri());
-    prisma = createPrismaClient(postgres.getConnectionUri());
+    ({ postgres, prisma } = await startDatabase());
     const feed = await prisma.feed.create({ data: { name: 'test-feed' } });
     await prisma.$executeRaw`
       INSERT INTO categories (slug, name, updated_at)
@@ -50,9 +80,7 @@ describe('listIndexableGamesLikePages on a full-size Catalog', () => {
     const pages = await listIndexableGamesLikePages(prisma, { limit: 25 });
 
     expect(performance.now() - startedAt).toBeLessThan(1_000);
-    expect(pages.map(({ slug }) => slug)).toEqual(
-      Array.from({ length: 25 }, (_, index) => `game-${String(index + 1).padStart(5, '0')}`),
-    );
+    expect(pages.map(({ slug }) => slug)).toEqual(slugs(1, 25));
   });
 });
 
@@ -61,26 +89,8 @@ describe('listIndexableGamesLikePages when Postgres last analyzed the Games whil
   let prisma: PrismaClient;
 
   beforeAll(async () => {
-    postgres = await new PostgreSqlContainer('postgres:18-alpine').start();
-    applyMigrations(postgres.getConnectionUri());
-    prisma = createPrismaClient(postgres.getConnectionUri());
-    await prisma.$executeRaw`ALTER TABLE games SET (autovacuum_enabled = false)`;
-    await prisma.$executeRaw`ALTER TABLE game_categories SET (autovacuum_enabled = false)`;
-    await prisma.$executeRaw`ALTER TABLE game_tags SET (autovacuum_enabled = false)`;
-    const feed = await prisma.feed.create({ data: { name: 'test-feed' } });
-    const category = await prisma.category.create({ data: { slug: 'puzzle', name: 'Puzzle' } });
-    const tag = await prisma.tag.create({ data: { slug: 'golf', name: 'golf' } });
-    await prisma.$executeRaw`
-      INSERT INTO games (feed_id, feed_game_id, slug, title, embed_url, thumbnail_url, published_at, status, hidden_reason)
-      SELECT ${feed.id}::uuid, 'g' || i, 'game-' || i, 'Game ' || i,
-        'https://example.com/' || i, 'https://example.com/' || i || '.png', now(), 'hidden', 'manual'
-      FROM generate_series(1, 1001) i`;
-    await prisma.$executeRaw`ANALYZE games`;
-    await prisma.$executeRaw`UPDATE games SET status = 'active', hidden_reason = NULL`;
-    await prisma.$executeRaw`
-      INSERT INTO game_categories (game_id, category_id) SELECT id, ${category.id}::uuid FROM games`;
-    await prisma.$executeRaw`
-      INSERT INTO game_tags (game_id, tag_id) SELECT id, ${tag.id}::uuid FROM games`;
+    ({ postgres, prisma } = await startDatabase());
+    await seedGamesAnalyzedWhileHidden(prisma, 1_001);
   });
 
   afterAll(async () => {
@@ -100,4 +110,49 @@ describe('listIndexableGamesLikePages when Postgres last analyzed the Games whil
     expect(performance.now() - startedAt).toBeLessThan(1_000);
     expect(pages).toHaveLength(changed.length);
   }, 60_000);
+});
+
+describe('listIndexableGamesLikePages for the sitemap of a full-size Catalog when Postgres last analyzed the Games while none was active', () => {
+  const pageSize = 501;
+  let postgres: StartedPostgreSqlContainer;
+  let prisma: PrismaClient;
+
+  beforeAll(async () => {
+    ({ postgres, prisma } = await startDatabase());
+    await seedGamesAnalyzedWhileHidden(prisma, catalogSize);
+    await prisma.$executeRaw`
+      UPDATE games SET status = 'hidden', hidden_reason = 'manual' WHERE slug = 'game-00002'`;
+    await prisma.$executeRaw`
+      DELETE FROM game_tags WHERE game_id = (SELECT id FROM games WHERE slug = 'game-00004')`;
+  });
+
+  afterAll(async () => {
+    await prisma?.$disconnect();
+    await postgres?.stop();
+  });
+
+  it.each([
+    {
+      page: 'first page, without the Hidden Game and the Game with no Close match',
+      afterSlug: undefined,
+      expected: ['game-00001', 'game-00003', ...slugs(5, pageSize + 2)],
+    },
+    {
+      page: 'page after a cursor',
+      afterSlug: 'game-04000',
+      expected: slugs(4_001, 4_000 + pageSize),
+    },
+    { page: 'last page', afterSlug: 'game-07990', expected: slugs(7_991, catalogSize) },
+  ])(
+    'answers the $page in under two seconds',
+    async ({ afterSlug, expected }) => {
+      const startedAt = performance.now();
+
+      const pages = await listIndexableGamesLikePages(prisma, { afterSlug, limit: pageSize });
+
+      expect(pages.map(({ slug }) => slug)).toEqual(expected);
+      expect(performance.now() - startedAt).toBeLessThan(2_000);
+    },
+    60_000,
+  );
 });
