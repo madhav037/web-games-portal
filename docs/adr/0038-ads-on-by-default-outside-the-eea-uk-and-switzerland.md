@@ -73,6 +73,7 @@ Google requires a certified CMP that works with the IAB framework for **personal
 - Switching ads on now earns from US visits without a yes. The first page view of a visitor whose time zone and country disagree shows no ads.
 - `web` must receive `CF-IPCountry`. Without Cloudflare in front (or with IP geolocation off), everyone is asked first. Whoever can reach `web` directly can fake the header, but only for their own browser.
 - One extra uncached request per full load of the home or Game page, only with ads on and only for Players with no ads answer.
+- With the switch off, the first load of `/` is 149,474 B (149,260 B before), 526 B under the gate; the Game page is 156,188 B (155,972 B before) [V, CI]. The flag script lives in its own module so that it stays out of the browser bundle.
 - Tests: `app/api/ads-region/route.test.ts`, `lib/consent.test.ts` and the region block of `e2e/ads.spec.ts`, which sends a fake country header to the real endpoint and uses the fake AdSense script.
 
 ## Owner: keep / change

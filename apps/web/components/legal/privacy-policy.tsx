@@ -448,7 +448,7 @@ const sections = (withAds: boolean): LegalSection[] => [
         <li>Resend, which sends login emails to the address you type.</li>
         <li>Sentry, for error reports with personal data removed.</li>
         <li>Google Analytics, only if you choose &ldquo;Allow analytics&rdquo;.</li>
-        {withAds && <li>Google AdSense, where ads show, as the Advertising section explains.</li>}
+        {withAds && <li>Google AdSense, on the pages where ads show.</li>}
         <li>
           Playgama, GamePix and GameDistribution, the game Feeds. Each game is served by its Feed
           inside a frame on our page. The Feed&apos;s own ads, cookies and privacy policy apply

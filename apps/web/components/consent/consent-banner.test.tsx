@@ -40,8 +40,7 @@ describe('the Consent banner', () => {
 
   it('shows the ads question only where ads wait for a yes, and analytics alone elsewhere', () => {
     const html = render(['analytics', 'ads']);
-    const classOf = (name: string) =>
-      new RegExp(`aria-label="${name}" class="([^"]+)"`).exec(html)?.[1];
+    const classOf = (name: string) => html.split(`aria-label="${name}" class="`)[1]?.split('"')[0];
     expect(classOf('Cookie choices')).toContain('html[data-consent-ask]:not([data-ads-default])');
     expect(classOf('Analytics cookies')).toContain('html[data-consent-ask][data-ads-default]');
     expect(render(['ads'])).not.toContain('Analytics cookies');
