@@ -28,7 +28,7 @@
         <svg
           viewBox="0 0 1080 760"
           role="img"
-          aria-label="Sequence diagram: the Swipe feed sends play events with source swipe to the API, which queues them in Redis; the worker stores them and the every-minute stats-rollup splits Swipe feed Plays into game_stats_daily; Voice seat changes add to two Redis day counters; every five minutes site-stats-rollup upserts today and yesterday into site_stats_daily from game_stats_daily, users and ratings, reads the Voice counters, and upserts rooms, messages and Voice into the same rows; an Admin opens the Analytics page, the API checks the admin guard, reads up to 90 rollup rows, reads the cached top Games or game_stats_daily, counts open reports from partial indexes and answers private, no-store; the GA4 card is only a link."
+          aria-label="Sequence diagram: the Swipe feed sends play events with source swipe to the API, which queues them in Redis; the worker stores them and the every-minute stats-rollup splits Swipe feed Plays into game_stats_daily; Voice seat changes add to two Redis day counters; every five minutes site-stats-rollup upserts today and yesterday into site_stats_daily from game_stats_daily and users, reads the Voice counters, and upserts rooms, messages and Voice into the same rows; an Admin opens the Analytics page, the API checks the admin guard, reads up to 90 rollup rows, reads the cached top Games or game_stats_daily, counts open reports from partial indexes and answers private, no-store; the GA4 card is only a link."
         >
           <defs>
             <marker id="arrow-aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -95,7 +95,7 @@
             <text class="label" x="548" y="345">loop [every 5 minutes · today + yesterday]</text>
             <path class="flow" d="M800 372 H978" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-aa)" />
             <text class="label" x="890" y="364" text-anchor="middle">UPSERT site_stats_daily</text>
-            <text class="label" x="890" y="388" text-anchor="middle">Plays · Accounts · Ratings</text>
+            <text class="label" x="890" y="388" text-anchor="middle">Plays · minutes · Accounts</text>
           </g>
           <g data-step="6">
             <path class="flow dashed" d="M800 420 H622" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-aa)" />
@@ -171,8 +171,9 @@
             into <code>site_stats_daily</code>, one row per day, writing only values that changed
             (<code>rollUpSiteStats</code>): Plays, minutes and Swipe feed Plays and minutes summed
             from <code>game_stats_daily</code>; new Accounts from <code>users</code>, soft-deleted
-            ones included; Likes and Dislikes from <code>ratings</code> created that day, by their
-            current value. Each day count uses a <code>created_at</code> index (ADR 0036 §2).
+            ones included, through a <code>created_at</code> index (ADR 0036 §2). Likes and Dislikes are
+            not recounted: the API adds each one to today's row when it is given, so removing a Rating
+            or deleting an Account never lowers a day.
           </li>
           <li>
             <b>In the same run it reads the Voice counters</b> for today and yesterday with one
@@ -182,7 +183,7 @@
             <b>It upserts the rooms and Voice numbers</b> into the same two rows
             (<code>rollUpRoomStats</code>): rooms created from <code>rooms</code>, messages sent from
             <code>chat_messages</code> (hidden ones included), Voice joins and Voice minutes (seconds
-            rounded down) from the counters. Older days are never rewritten, so their numbers
+            rounded down) from the counters. Older days are not rewritten (only late play events update their Plays, minutes, Swipe feed numbers and new Accounts), so their numbers
             survive the 30-day deletion of messages and rooms and the 3-day expiry of the counters.
           </li>
           <li>
@@ -225,7 +226,7 @@
         <svg
           viewBox="0 0 960 400"
           role="img"
-          aria-label="ER diagram: games has many play_events, each with a nullable source, and many game_stats_daily rows, which gain swipe_plays and swipe_minutes; site_stats_daily has one row per UTC day with nullable totals, built from game_stats_daily, users, ratings, rooms, chat_messages and the Redis voice counters."
+          aria-label="ER diagram: games has many play_events, each with a nullable source, and many game_stats_daily rows, which gain swipe_plays and swipe_minutes; site_stats_daily has one row per UTC day with nullable totals, built from game_stats_daily, users, the Ratings given that day, rooms, chat_messages and the Redis voice counters."
         >
           <rect class="object" x="20" y="20" width="180" height="94" fill="#fff" stroke="#1d1d1f" />
           <line class="lane" x1="20" y1="50" x2="200" y2="50" stroke="#d6d3cb" />
@@ -270,7 +271,7 @@
           <rect class="object" x="300" y="250" width="220" height="130" fill="#fff" stroke="#1d1d1f" stroke-dasharray="6 4" />
           <text class="name" x="410" y="272" text-anchor="middle">day counts from</text>
           <text class="sub" x="312" y="296">users (created_at idx)</text>
-          <text class="sub" x="312" y="318">ratings · rooms (idx)</text>
+          <text class="sub" x="312" y="318">Ratings given · rooms (idx)</text>
           <text class="sub" x="312" y="340">chat_messages (idx)</text>
           <text class="sub" x="312" y="362">Redis voice counters</text>
 

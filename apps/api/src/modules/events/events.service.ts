@@ -5,7 +5,8 @@ import { JOB_QUEUE } from '../../common/job-queue.js';
 import { RateLimiter } from '../../common/rate-limiter.js';
 import type { PlayEventBatchBody } from './play-event.dto.js';
 
-const eventsLimit = { name: 'events', max: 30, windowSeconds: 60 };
+const eventsPerViewLimit = { name: 'events-view', max: 30, windowSeconds: 60 };
+const eventsPerIpLimit = { name: 'events', max: 600, windowSeconds: 60 };
 
 @Injectable()
 export class EventsService implements OnModuleDestroy {
@@ -19,7 +20,10 @@ export class EventsService implements OnModuleDestroy {
   async accept({ events }: PlayEventBatchBody, clientIp: string): Promise<void> {
     const receivedAt = new Date().toISOString();
     try {
-      await this.rateLimiter.hit(eventsLimit, clientIp);
+      for (const viewId of new Set(events.map((event) => event.viewId.toLowerCase()))) {
+        await this.rateLimiter.hit(eventsPerViewLimit, viewId);
+      }
+      await this.rateLimiter.hit(eventsPerIpLimit, clientIp);
       await this.jobQueue.add('play-events', {
         version: 1,
         receivedAt,

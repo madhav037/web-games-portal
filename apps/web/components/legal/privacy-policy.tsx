@@ -250,8 +250,9 @@ const sections = (withAds: boolean): LegalSection[] => [
         When a game starts, and while it is on screen, your browser tells us which game it is and
         for how long it was visible, with a random number made for that page view that is forgotten
         when you leave it. We use these counts to find popular games. A play count carries no
-        Account, cookie, device id or IP address. Your IP address is used for one minute to limit
-        how many counts one address can send, and is not stored with the count.
+        Account, cookie, device id or IP address. Your IP address and that random number are used
+        for one minute to limit how many counts can be sent, and your IP address is not stored with
+        the count.
       </p>
     ),
   },

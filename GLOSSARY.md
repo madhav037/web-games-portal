@@ -297,7 +297,7 @@ The admin panel page (`/admin/analytics`, every Admin) that shows the site's own
 _Avoid_: Dashboard, stats page, reports (those are Players' Reports), metrics
 
 **Site rollup**:
-The one row per day of site-wide totals behind the Analytics page, recomputed every 5 minutes for today and yesterday and then left alone, so a day's numbers outlive the rooms and messages that are deleted after 30 days. A number that was not yet measured on a day is shown as "not measured", never as zero; only Plays, minutes played and new Accounts are filled in for the days before the page existed.
+The one row per day of site-wide totals behind the Analytics page, recomputed every 5 minutes for today and yesterday and then left alone unless late play events arrive, so a day's numbers outlive the rooms and messages that are deleted after 30 days. A number that was not yet measured on a day is shown as "not measured", never as zero. Likes and Dislikes count on the day they are given, and removing one later changes no day. Only Plays, minutes played and new Accounts are filled in for the days before the page existed.
 _Avoid_: Daily stats (that is the per-Game table behind Popular and Trending), snapshot, aggregate
 
 **Quality gate**:

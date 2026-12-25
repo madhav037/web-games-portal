@@ -22,6 +22,15 @@ async function recordPlayEvents(page: Page, status = 202): Promise<SentEvent[]> 
   return sent;
 }
 
+function countEventsPerRequest(page: Page): number[] {
+  const counts: number[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname !== '/v1/events') return;
+    counts.push((request.postDataJSON() as { events: SentEvent[] }).events.length);
+  });
+  return counts;
+}
+
 async function expectOnePlayStart(page: Page, sent: SentEvent[], gameSlug: string) {
   await expect(page.getByText(/^Loading /)).toBeHidden({ timeout: 10_000 });
   await expect.poll(() => sent.length).toBe(1);
@@ -127,24 +136,42 @@ test.describe('minutes played', () => {
     await page.clock.install();
   });
 
-  test('sends a play_time heartbeat every 60 seconds while the Game is visible', async ({
+  test('counts a play_time every 60 seconds while the Game is visible and sends five in one request', async ({
     page,
   }) => {
+    const eventsPerRequest = countEventsPerRequest(page);
     const sent = await recordPlayEvents(page);
     await page.goto('/game/master-chess');
     await expectOnePlayStart(page, sent, 'master-chess');
     const viewId = sent[0]?.viewId;
 
+    for (let minute = 1; minute <= 4; minute += 1) await page.clock.fastForward(60_000);
+    await page.waitForTimeout(500);
+    expect(playTimes(sent)).toEqual([]);
     await page.clock.fastForward(60_000);
-    await expect.poll(() => playTimes(sent).length).toBe(1);
-    await page.clock.fastForward(60_000);
-    await expect.poll(() => playTimes(sent).length).toBe(2);
+    await expect.poll(() => playTimes(sent).length).toBe(5);
 
-    expect(playTimes(sent)).toEqual([
-      expect.objectContaining({ gameSlug: 'master-chess', viewId }),
-      expect.objectContaining({ gameSlug: 'master-chess', viewId }),
-    ]);
-    expectVisibleTimes(sent, [60_000, 60_000]);
+    expect(eventsPerRequest).toEqual([1, 5]);
+    expect(new Set(playTimes(sent).map((event) => event.viewId))).toEqual(new Set([viewId]));
+    expectVisibleTimes(sent, [60_000, 60_000, 60_000, 60_000, 60_000]);
+  });
+
+  test('hiding the page sends the minutes still waiting together with the rest', async ({
+    page,
+  }) => {
+    const eventsPerRequest = countEventsPerRequest(page);
+    const sent = await recordPlayEvents(page);
+    await page.goto('/game/master-chess');
+    await expectOnePlayStart(page, sent, 'master-chess');
+
+    await page.clock.fastForward(60_000);
+    await page.clock.fastForward(60_000);
+    await page.clock.fastForward(20_000);
+    await setVisibility(page, 'hidden');
+    await expect.poll(() => playTimes(sent).length).toBe(3);
+
+    expect(eventsPerRequest).toEqual([1, 3]);
+    expectVisibleTimes(sent, [60_000, 60_000, 20_000]);
   });
 
   test('hiding the page sends the visible time and time while hidden is not counted', async ({

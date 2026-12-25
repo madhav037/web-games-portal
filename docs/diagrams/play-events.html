@@ -29,7 +29,7 @@
         <svg
           viewBox="0 0 1080 620"
           role="img"
-          aria-label="Sequence diagram: the browser beacons play events to web, which forwards them to the API; the API rate-limits in Redis and queues one play-events job, then answers 202; the worker takes the job and inserts the events into Postgres ignoring duplicates; every minute the stats-rollup job recomputes game_stats_daily from the raw events; every night the retention job deletes raw events older than 30 days in batches."
+          aria-label="Sequence diagram: the browser beacons play events to web, which forwards them to the API; the API rate-limits in Redis and queues one play-events job, then answers 202; the worker takes the job and inserts the events into Postgres ignoring duplicates; every minute the stats-rollup job recomputes game_stats_daily from the raw events for today and any past day that got late events; every night the retention job deletes raw events older than 30 days in batches."
         >
           <defs>
             <marker id="arrow-pe" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -102,7 +102,7 @@
             <rect class="lane" x="700" y="440" width="370" height="70" fill="none" stroke="#d6d3cb" />
             <text class="label" x="708" y="456">loop [every minute]</text>
             <path class="flow" d="M800 488 H978" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-pe)" />
-            <text class="label" x="890" y="480" text-anchor="middle">stats-rollup: recompute today</text>
+            <text class="label" x="890" y="480" text-anchor="middle">stats-rollup: today + late days</text>
           </g>
           <g data-step="9">
             <rect class="lane" x="700" y="526" width="370" height="76" fill="none" stroke="#d6d3cb" />
@@ -121,8 +121,9 @@
         <ol class="steps">
           <li>
             <b>The browser sends a batch.</b> Once the Game's frame has loaded it sends one
-            <code>play_start</code>, then a <code>play_time</code> every 60 seconds while the Game is
-            on screen, and the rest of the visible time when the tab is hidden or the page closes.
+            <code>play_start</code>, then measures a <code>play_time</code> every 60 seconds while the Game is
+            on screen and sends five in one request. What is left goes out when the tab is hidden, the
+            Game is left or the page closes.
             Each event holds only the Game's slug, a random view id kept in memory, a sequence
             number and the visible milliseconds; an event from the Swipe feed also carries
             <code>source: 'swipe'</code> (ADR 0036 §3), and the API refuses any other value with 400. It uses <code>sendBeacon</code> (or
@@ -135,9 +136,11 @@
             A cross-site write is refused with 403 <code>FORBIDDEN_ORIGIN</code>.
           </li>
           <li>
-            <b>The API checks the rate limit in Redis:</b> 30 requests per IP per minute. The IP is
-            only a short-lived Redis key; it is never stored in Postgres or logged. The 31st request
-            gets 429 <code>RATE_LIMITED</code>.
+            <b>The API checks two rate limits in Redis:</b> 30 requests per page view per minute, then
+            600 per IP per minute, because a school or a mobile carrier puts many devices behind one
+            IP. The view id and the IP are only Redis keys that last a minute; the IP is never stored
+            in Postgres, and neither is logged. Over either limit the answer is 429
+            <code>RATE_LIMITED</code>.
           </li>
           <li>
             <b>The API queues one versioned job</b>, <code>{ version: 1, receivedAt, events }</code>,
@@ -163,8 +166,10 @@
             <code>plays</code> is the count of <code>play_start</code>, <code>minutes</code> is the
             day's <code>play_time</code> milliseconds summed and rounded down. It sets absolute
             values with one <code>INSERT … ON CONFLICT DO UPDATE</code>, so running it twice changes
-            nothing. In the first 10 minutes after midnight UTC it also recomputes yesterday, so
-            late events land. There are no Redis counters to drift (ADR 0017). In the same pass,
+            nothing. In the first 10 minutes after midnight UTC it also recomputes yesterday.
+            Events stored after their day ended mark that day in Redis
+            (<code>stats:unsettled-days</code>), and the next run recounts it once, together with its
+            <code>site_stats_daily</code> row. There are no Redis counters to drift (ADR 0017). In the same pass,
             <code>swipe_plays</code> and <code>swipe_minutes</code> count only the events the Swipe
             feed sent with <code>source: 'swipe'</code>; the Game page sends no source.
           </li>

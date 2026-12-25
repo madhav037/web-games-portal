@@ -129,18 +129,49 @@ describe('Play events over HTTP', () => {
     }
   });
 
-  it('answers 429 RATE_LIMITED on the 31st request from one IP in a minute', async () => {
-    const ip = freshIp();
-    for (let request = 0; request < 30; request += 1) {
-      expect((await send({ events: [playStart()] }, { ip })).status).toBe(202);
+  it('answers 429 RATE_LIMITED on the 31st request of one page view in a minute, whatever its IP', async () => {
+    const event = playStart();
+    for (let seq = 0; seq < 30; seq += 1) {
+      expect((await send({ events: [{ ...event, seq }] })).status).toBe(202);
     }
 
+    const limited = await send({ events: [playStart(), { ...event, seq: 30 }] });
+
+    expect(limited.status).toBe(429);
+    expect(await limited.json()).toMatchObject({ error: { code: 'RATE_LIMITED' } });
+  });
+
+  it('accepts 600 requests a minute from devices behind one IP, and a page view over its own limit uses up none of them', async () => {
+    const ip = freshIp();
+    const statuses = async (count: number, event: () => ReturnType<typeof playStart>) => {
+      const answers: number[] = [];
+      while (answers.length < count) {
+        const size = Math.min(50, count - answers.length);
+        answers.push(
+          ...(await Promise.all(
+            Array.from({ length: size }, async () => {
+              const response = await send({ events: [event()] }, { ip });
+              await response.text();
+              return response.status;
+            }),
+          )),
+        );
+      }
+      return answers;
+    };
+    const runaway = playStart();
+
+    const runawayStatuses = await statuses(50, () => runaway);
+    expect(runawayStatuses.filter((status) => status === 202)).toHaveLength(30);
+    expect(runawayStatuses.filter((status) => status === 429)).toHaveLength(20);
+
+    expect(new Set(await statuses(570, () => playStart()))).toEqual(new Set([202]));
     const limited = await send({ events: [playStart()] }, { ip });
     expect(limited.status).toBe(429);
     expect(await limited.json()).toMatchObject({ error: { code: 'RATE_LIMITED' } });
 
     expect((await send({ events: [playStart()] })).status).toBe(202);
-  });
+  }, 50_000);
 
   it('logs the request id and the event count, never the IP or the view id', async () => {
     const written: string[] = [];
