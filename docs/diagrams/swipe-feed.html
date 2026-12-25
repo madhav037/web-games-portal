@@ -28,7 +28,7 @@
         <svg
           viewBox="0 0 1060 710"
           role="img"
-          aria-label="Sequence diagram: the worker's Feed sync marks a Game as suggested in Postgres; an Admin approves it through the API, which writes the approval and an action log row and queues a cache purge that refreshes web's cached reads; a Player opens /swipe, web reads the cached swipe-feed list from the API, which reads approved, active, phone, upright Games by 7-day minutes from Postgres; the page shows posters only; the Player taps the picture or Play and one Game frame loads from the Feed's own URL; play events go to the API; a swipe up on the Menu button, a swipe over the picture or an arrow key removes the frame and sends the last play time; an end card closes the list."
+          aria-label="Sequence diagram: the worker's Feed sync marks a Game as suggested in Postgres; an Admin approves it through the API, which writes the approval and an action log row and queues a cache purge that refreshes web's cached reads; a Player opens /swipe, web reads the cached swipe-feed list from the API, which reads approved, active, phone, upright Games from Postgres, the 10 with the most 7-day minutes and 10 of the others that change daily; the page shows posters only; the Player taps the picture or Play and one Game frame loads from the Feed's own URL; play events go to the API; a swipe up on the Menu button, a swipe over the picture or an arrow key removes the frame and sends the last play time; an end card closes the list."
         >
           <defs>
             <marker id="arrow-sf" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -100,7 +100,7 @@
             <text class="label" x="455" y="362" text-anchor="middle">GET /v1/swipe-feed</text>
             <path class="flow" d="M530 400 H828" stroke="#1d1d1f" fill="none" marker-end="url(#arrow-sf)" />
             <text class="label" x="680" y="392" text-anchor="middle">approved, active, phone, upright</text>
-            <text class="label" x="680" y="418" text-anchor="middle">by 7-day minutes · up to 20</text>
+            <text class="label" x="680" y="418" text-anchor="middle">10 by 7-day minutes + 10 by day</text>
             <path class="flow dashed" d="M378 445 H232" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#open-sf)" />
             <text class="label" x="305" y="437" text-anchor="middle">same HTML for all</text>
             <text class="label" x="305" y="461" text-anchor="middle">posters only</text>
@@ -172,7 +172,9 @@
             <b><code>web</code> reads the list through the cached public client</b> (ADR 0011). The
             API answers up to 20 Games that are approved, active, play on phones and are not
             landscape-only, ordered by minutes played over 7 days from
-            <code>game_stats_daily</code>, then newest. The ordered ids stay in Redis for 5 minutes,
+            <code>game_stats_daily</code>, then newest. With more than 20 such Games, the first 10
+            places go to that order and the other 10 to the rest in turn, the next 10 each UTC day,
+            the same for everyone. The ordered ids stay in Redis for 5 minutes under that day's key,
             and every read re-checks each Game, so one turned down or Hidden leaves at once. The server HTML is the same for everyone and
             holds posters only. In the browser, Games on the device's Recently played list move to
             the end.

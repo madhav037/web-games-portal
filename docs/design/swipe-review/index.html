@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en" class="_99Z10G_variable Dc2vUW_variable">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Swipe review: three design variants</title>
+<link rel="stylesheet" href="app.css">
+<style>
+body{margin:0}
+main{max-width:1400px;margin:0 auto;padding:32px 16px 64px}
+h1{font-size:var(--text-display-xl);line-height:1}
+h2{font-size:var(--text-display-lg);line-height:1;margin:48px 0 8px}
+h3{font-size:var(--text-display-sm);line-height:1.1;margin:0 0 8px}
+p{max-width:72ch}
+main a{color:inherit;font-weight:800;text-decoration:underline;text-underline-offset:3px}
+.soft{color:var(--color-soft)}
+.states{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:6px;margin:20px -16px 0;padding:10px 16px;background:var(--color-ground);border-bottom:var(--border-width-line) solid var(--color-ink)}
+.states a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:2px solid var(--color-ink);border-radius:999px;font-size:.875rem;text-decoration:none}
+.states a[aria-current]{background:var(--color-ink);color:var(--color-ground)}
+.phones{display:grid;grid-template-columns:repeat(3,390px);justify-content:space-between;gap:24px;overflow-x:auto;padding-bottom:12px}
+iframe{display:block;border:0;background:var(--color-ground)}
+.phone{width:390px;height:844px;outline:var(--border-width-line) solid var(--color-ink);outline-offset:-1px}
+.desk{display:grid;grid-template-columns:864px minmax(260px,1fr);gap:32px;align-items:start;margin-bottom:40px}
+.shell{width:864px;height:540px;overflow:hidden;outline:var(--border-width-line) solid var(--color-ink)}
+.shell iframe{width:1440px;height:900px;scale:.6;transform-origin:0 0}
+.desk ul,.notes ul{display:grid;gap:8px;margin:12px 0 0;padding-left:20px;list-style:disc;line-height:1.4}
+.scroll{overflow-x:auto}
+table{width:100%;min-width:900px;border-collapse:collapse;margin-top:12px;line-height:1.35}
+th,td{padding:12px 16px 12px 0;text-align:left;vertical-align:top;border-bottom:1px solid var(--color-skeleton)}
+thead th{border-bottom:var(--border-width-line) solid var(--color-ink);font-family:var(--font-display)}
+tbody th{font-weight:800;width:22%}
+.shots{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px}
+.shots img{display:block;height:300px;width:auto}
+.shots figure{margin:0}
+.shots figcaption{margin-top:4px;font-size:.8125rem;font-weight:800}
+@media (max-width:1240px){.desk{grid-template-columns:minmax(0,1fr)}.desk .scroll{max-width:100%}}
+</style>
+</head>
+<body>
+<main>
+<h1>Swipe review: three variants</h1>
+<p class="soft" style="margin-top:12px">Ticket #436, for the gate ticket #437. The screen is <b>/admin/swipe-review</b>: one candidate at a time, try it, give a verdict. Every frame below is live, so press the buttons: Try it, Approve, Turn down, Later and Undo all work. No variant is recommended here. To choose, comment on #437, for example “pick B” or “A with C’s reasons”.</p>
+<nav class="states" id="states" aria-label="State to show"></nav>
+
+<h2>On a phone, 390 px</h2>
+<div class="phones" id="phones"></div>
+
+<h2>On a computer, 1440 px</h2>
+<p class="soft" style="margin-bottom:16px">Shown at 60 %. Open one on its own to see it full size.</p>
+<div id="desks"></div>
+
+<h2>What you trade</h2>
+<div class="scroll"><table>
+<thead><tr><th></th><th>A · Dock</th><th>B · Player’s view</th><th>C · Worklist</th></tr></thead>
+<tbody>
+<tr><th>Game frame on a 390 × 844 phone</th><td>390 × 774. The dock takes 70 px.</td><td>390 × 844, exactly what a Player gets.</td><td>390 × 784. The bar on top takes 60 px.</td></tr>
+<tr><th>Game frame on a 1440 × 900 computer</th><td>448 × 780</td><td>448 × 900, exactly what a Player gets.</td><td>448 × 780</td></tr>
+<tr><th>Presses on a phone after trying: approve</th><td>1</td><td>2 (Menu button, Approve)</td><td>2 (Done trying, Approve)</td></tr>
+<tr><th>Presses on a phone after trying: turn down</th><td>2 (Turn down, reason)</td><td>3 (Menu button, Turn down, reason)</td><td>2 (Done trying, reason)</td></tr>
+<tr><th>Presses on a computer: turn down</th><td>2</td><td>2</td><td>1</td></tr>
+<tr><th>The Game while you decide</th><td>Keeps running, dimmed while the reasons are open</td><td>Keeps running behind the card</td><td>Phone: closed, and Try again loads it afresh. Computer: keeps running.</td></tr>
+<tr><th>Choosing what comes next</th><td>The queue decides</td><td>The queue decides</td><td>You can jump to any Game in the strip or list</td></tr>
+<tr><th>Easiest to get wrong</th><td>Approve sits right under the Game, so a stray tap is possible. Undo covers it.</td><td>The Menu button is small and quiet, so the verdict is hidden until you know it.</td><td>A reason saves in one press, with no second step. Undo covers it.</td></tr>
+</tbody></table></div>
+
+<h2>The same in all three</h2>
+<div class="notes"><ul>
+<li>Nothing loads before Try it. There is never more than one Game frame, and every verdict removes it.</li>
+<li>Approve appears only after Try it was pressed, because a person tries every Game (ADR 0034). Turn down and Later work before that. <b>Owner: keep / change.</b></li>
+<li>Undo stays until the next verdict or Later. It has no timer. <b>Owner: keep / change.</b></li>
+<li>The bar fills towards 100 and marks 40, the point where the feed is good enough to switch on. The numbers are samples.</li>
+<li>The word that matched is marked in the how-to-play text, and a warning is a dark pill with a cross, never colour alone.</li>
+<li>The end is an end: “That’s the whole queue”, with the approved list and the Games left for Later as equal choices.</li>
+</ul></div>
+
+<h2>Light and dark</h2>
+<p class="soft">The admin pages follow the system theme, so the frames above follow yours. Both themes, before trying:</p>
+<div class="shots" id="shots"></div>
+<p style="margin-top:24px"><a href="README.md">README.md</a> has the full notes, the research behind them and the list of screenshots.</p>
+</main>
+<script>
+const states = {
+  candidate: 'Before trying', 'weaker-word': 'With a warning', 'no-controls': 'No controls data', trying: 'Trying', verdict: 'Verdict', reasons: 'Turn down', undo: 'Undo', filters: 'Filters',
+  empty: 'Queue empty', 'empty-filter': 'No match', loading: 'Loading', error: 'Server error', 'error-save': 'Not saved', refused: 'Can’t approve',
+};
+const variants = [
+  ['a', 'A · Dock', 'The normal admin page, with the verdict in a dock under your thumb.', ['Phone: the dock stays while you play, so the verdict is always one press away. The reasons open in the site’s usual bottom sheet.', 'Computer: the facts and the verdict on the left, the Game on the right.', 'Closest to the admin pages you already have.']],
+  ['b', 'B · Player’s view', 'The Swipe feed itself, with a verdict card in place of the Player’s card.', ['Phone: the picture fills the screen. While you play, only the feed’s Menu button is left; press it and the verdict card comes back with the Game still running.', 'Computer: the full-height feed column, the facts on the left, the verdict on the right. Always on the dark stage, in both themes.', 'You see exactly what you are approving. The admin menu is replaced by a back arrow.']],
+  ['c', 'C · Worklist', 'The queue is on screen, and every reason is its own button.', ['Phone: read, try full screen, press Done trying, then choose between Approve and the 8 reasons on one page. The strip of pictures lets you jump ahead.', 'Computer: queue, Game and verdict side by side, with how often each reason was used.', 'The most on screen at once, and the fewest presses on a computer.']],
+];
+const asked = new URLSearchParams(location.search).get('state');
+const state = asked in states ? asked : 'candidate';
+const fill = (id, html) => { document.getElementById(id).innerHTML = html; };
+fill('states', Object.entries(states).map(([key, label]) => `<a href="?state=${key}"${key === state ? ' aria-current="true"' : ''}>${label}</a>`).join(''));
+fill('phones', variants.map(([v, name, line]) => `<article><h3>${name}</h3><p class="soft" style="min-height:3em;margin-bottom:12px">${line} <a href="review-${v}.html#${state}">Open it</a></p><iframe class="phone" title="${name}, phone" src="review-${v}.html#${state}"></iframe></article>`).join(''));
+fill('desks', variants.map(([v, name, line, notes]) => `<article class="desk"><div class="scroll"><div class="shell"><iframe title="${name}, computer" src="review-${v}.html#${state}"></iframe></div></div><div><h3>${name}</h3><p>${line}</p><ul>${notes.map((note) => `<li>${note}</li>`).join('')}</ul><p style="margin-top:12px"><a href="review-${v}.html#${state}">Open it</a></p></div></article>`).join(''));
+fill('shots', variants.flatMap(([v, name]) => ['', '-dark'].map((theme) => `<figure><a href="shots/${v}-candidate-desktop${theme}.webp"><img src="shots/${v}-candidate-phone${theme}.webp" width="139" height="300" alt="${name}, phone, ${theme ? 'dark' : 'light'}"></a><figcaption>${name.slice(0, 1)}, ${theme ? 'dark' : 'light'}</figcaption></figure>`)).join(''));
+document.querySelectorAll('.states a').forEach((link) => link.addEventListener('click', () => sessionStorage.setItem('y', String(scrollY))));
+const y = sessionStorage.getItem('y');
+if (y) { sessionStorage.removeItem('y'); scrollTo(0, Number(y)); }
+</script>
+</body>
+</html>
