@@ -147,13 +147,16 @@ async function syncDownload<Entry extends FeedEntry>(
   }
 
   const downloadedIds = new Set(download.flatMap((raw) => feedEntryId(raw) ?? []));
+  const missingIds = [...games.values()]
+    .filter((game) => !downloadedIds.has(game.feedGameId))
+    .map((game) => game.id);
+  await prisma.game.updateMany({
+    where: { id: { in: missingIds }, status: 'broken' },
+    data: { hiddenWhileBroken: true },
+  });
   const removed = await prisma.game.updateManyAndReturn({
     where: {
-      id: {
-        in: [...games.values()]
-          .filter((game) => !downloadedIds.has(game.feedGameId))
-          .map((game) => game.id),
-      },
+      id: { in: missingIds },
       OR: [{ status: { in: ['active', 'broken'] } }, { hiddenReason: { in: [...filterReasons] } }],
     },
     data: { status: 'hidden', hiddenReason: 'removedFromFeed' },
@@ -278,12 +281,14 @@ function staleThumbnailKeys(
 function syncedStatus(
   game: Game,
   hiddenReason: HiddenReason | null,
-): Partial<ReturnType<typeof statusFor>> {
+): Partial<Pick<Game, 'status' | 'hiddenReason' | 'hiddenWhileBroken'>> {
   if (game.hiddenReason === 'manual') {
     return {};
   }
-  const status = statusFor(hiddenReason);
-  return game.status === 'broken' && status.status === 'active' ? {} : status;
+  const wasBroken = game.status === 'broken' || game.hiddenWhileBroken;
+  if (hiddenReason) return { ...statusFor(hiddenReason), hiddenWhileBroken: wasBroken };
+  if (game.status === 'broken') return {};
+  return wasBroken ? { status: 'broken', hiddenReason: null } : statusFor(null);
 }
 
 function statusFor(hiddenReason: HiddenReason | null): {

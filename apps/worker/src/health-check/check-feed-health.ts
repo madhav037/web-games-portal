@@ -63,7 +63,7 @@ export async function checkFeedHealth(
   const startedAt = new Date();
   try {
     const games = await prisma.game.findMany({
-      where: { feedId: feed.id, status: { in: ['active', 'broken'] } },
+      where: { feedId: feed.id, status: { in: ['active', 'broken'] }, hiddenWhileBroken: false },
       select: { id: true, slug: true, embedUrl: true, status: true },
       orderBy: { slug: 'asc' },
     });
@@ -87,6 +87,7 @@ export async function checkFeedHealth(
               .map(({ game }) => game.id),
           },
           status: 'broken',
+          hiddenWhileBroken: false,
         },
         data: { status: 'active' },
         select: { id: true, slug: true },
