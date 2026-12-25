@@ -54,17 +54,42 @@ describe('listIndexableGamesLikePages on a full-size Catalog', () => {
       Array.from({ length: 25 }, (_, index) => `game-${String(index + 1).padStart(5, '0')}`),
     );
   });
+});
 
-  it('checks a batch of changed Games as fast when Postgres last analyzed the Games while none was active', async () => {
+describe('listIndexableGamesLikePages when Postgres last analyzed the Games while none was active', () => {
+  let postgres: StartedPostgreSqlContainer;
+  let prisma: PrismaClient;
+
+  beforeAll(async () => {
+    postgres = await new PostgreSqlContainer('postgres:18-alpine').start();
+    applyMigrations(postgres.getConnectionUri());
+    prisma = createPrismaClient(postgres.getConnectionUri());
     await prisma.$executeRaw`ALTER TABLE games SET (autovacuum_enabled = false)`;
-    await prisma.$executeRaw`UPDATE games SET status = 'hidden', hidden_reason = 'manual'`;
+    await prisma.$executeRaw`ALTER TABLE game_categories SET (autovacuum_enabled = false)`;
+    await prisma.$executeRaw`ALTER TABLE game_tags SET (autovacuum_enabled = false)`;
+    const feed = await prisma.feed.create({ data: { name: 'test-feed' } });
+    const category = await prisma.category.create({ data: { slug: 'puzzle', name: 'Puzzle' } });
+    const tag = await prisma.tag.create({ data: { slug: 'golf', name: 'golf' } });
+    await prisma.$executeRaw`
+      INSERT INTO games (feed_id, feed_game_id, slug, title, embed_url, thumbnail_url, published_at, status, hidden_reason)
+      SELECT ${feed.id}::uuid, 'g' || i, 'game-' || i, 'Game ' || i,
+        'https://example.com/' || i, 'https://example.com/' || i || '.png', now(), 'hidden', 'manual'
+      FROM generate_series(1, 1001) i`;
     await prisma.$executeRaw`ANALYZE games`;
     await prisma.$executeRaw`UPDATE games SET status = 'active', hidden_reason = NULL`;
-    const changed = await prisma.game.findMany({
-      select: { id: true },
-      orderBy: { slug: 'asc' },
-      take: 50,
-    });
+    await prisma.$executeRaw`
+      INSERT INTO game_categories (game_id, category_id) SELECT id, ${category.id}::uuid FROM games`;
+    await prisma.$executeRaw`
+      INSERT INTO game_tags (game_id, tag_id) SELECT id, ${tag.id}::uuid FROM games`;
+  });
+
+  afterAll(async () => {
+    await prisma?.$disconnect();
+    await postgres?.stop();
+  });
+
+  it('checks a batch of changed Games in under a second', async () => {
+    const changed = await prisma.game.findMany({ select: { id: true }, take: 200 });
     const startedAt = performance.now();
 
     const pages = await listIndexableGamesLikePages(prisma, {
