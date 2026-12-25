@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, type Response, test } from '@playwright/test';
 import { adsMarker } from '../components/ads/ads-marker';
 import { adBreakpoints, adSizes } from '../lib/ad-sizes';
 import { blockGameHosts, gameHosts } from './block-game-hosts';
@@ -662,11 +662,13 @@ for (const path of ['/', '/game/master-chess']) {
 
 test('the home page loads the ad loader code after its first load', async ({ page }) => {
   const scripts: Promise<string>[] = [];
-  page.on('response', (response) => {
+  const collect = (response: Response) => {
     if (response.request().resourceType() === 'script') scripts.push(response.text());
-  });
+  };
+  page.on('response', collect);
   const traffic = await openAdsPage(page, { stored: grantedAds });
   await expect.poll(() => traffic.scriptLoads.length).toBe(1);
+  page.off('response', collect);
 
   expect((await Promise.all(scripts)).some((script) => script.includes(adsMarker))).toBe(true);
 });
