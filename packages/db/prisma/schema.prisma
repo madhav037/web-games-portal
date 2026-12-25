@@ -28,6 +28,19 @@ enum HiddenReason {
   @@map("hidden_reason")
 }
 
+enum SwipeFeedTurnedDownReason {
+  swipeOrDrag       @map("swipe-or-drag")
+  holdOrAim         @map("hold-or-aim")
+  doesNotFitUpright @map("does-not-fit-upright")
+  slowOrBroken      @map("slow-or-broken")
+  adsInTheWay       @map("ads-in-the-way")
+  notFamilySafe     @map("not-family-safe")
+  notFun            @map("not-fun")
+  other
+
+  @@map("swipe_feed_turned_down_reason")
+}
+
 enum GameOrientation {
   landscape
   portrait
@@ -100,39 +113,40 @@ model Feed {
 }
 
 model Game {
-  id                          String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  feedId                      String           @map("feed_id") @db.Uuid
-  feed                        Feed             @relation(fields: [feedId], references: [id], onDelete: Restrict)
-  feedGameId                  String           @map("feed_game_id")
-  slug                        String           @unique
+  id                          String                     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  feedId                      String                     @map("feed_id") @db.Uuid
+  feed                        Feed                       @relation(fields: [feedId], references: [id], onDelete: Restrict)
+  feedGameId                  String                     @map("feed_game_id")
+  slug                        String                     @unique
   title                       String
   description                 String?
-  howToPlay                   String?          @map("how_to_play")
-  descriptionOverride         String?          @map("description_override")
-  howToPlayOverride           String?          @map("how_to_play_override")
+  howToPlay                   String?                    @map("how_to_play")
+  descriptionOverride         String?                    @map("description_override")
+  howToPlayOverride           String?                    @map("how_to_play_override")
   orientation                 GameOrientation?
-  playsOnPhone                Boolean          @default(false) @map("plays_on_phone")
-  playsOnPc                   Boolean          @default(false) @map("plays_on_pc")
-  hasInGamePurchases          Boolean          @default(false) @map("has_in_game_purchases")
-  featured                    Boolean          @default(false)
-  sameScreenTwoPlayer         Boolean          @default(false) @map("same_screen_two_player")
-  sameScreenTwoPlayerOverride Boolean?         @map("same_screen_two_player_override")
-  swipeFeedSuggested          Boolean          @default(false) @map("swipe_feed_suggested")
-  swipeFeedApproved           Boolean?         @map("swipe_feed_approved")
-  swipeFeedRank               Int?             @map("swipe_feed_rank") @db.SmallInt
-  feedQuality                 Float?           @map("feed_quality")
-  previewVideoUrl             String?          @map("preview_video_url")
-  embedUrl                    String           @map("embed_url")
-  thumbnailUrl                String           @map("thumbnail_url")
-  squareThumbnailUrl          String?          @map("square_thumbnail_url")
-  thumbnailKey                String?          @map("thumbnail_key")
-  squareThumbnailKey          String?          @map("square_thumbnail_key")
-  status                      GameStatus       @default(active)
-  hiddenReason                HiddenReason?    @map("hidden_reason")
-  hiddenWhileBroken           Boolean          @default(false) @map("hidden_while_broken")
-  publishedAt                 DateTime         @map("published_at") @db.Timestamptz
-  createdAt                   DateTime         @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt                   DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  playsOnPhone                Boolean                    @default(false) @map("plays_on_phone")
+  playsOnPc                   Boolean                    @default(false) @map("plays_on_pc")
+  hasInGamePurchases          Boolean                    @default(false) @map("has_in_game_purchases")
+  featured                    Boolean                    @default(false)
+  sameScreenTwoPlayer         Boolean                    @default(false) @map("same_screen_two_player")
+  sameScreenTwoPlayerOverride Boolean?                   @map("same_screen_two_player_override")
+  swipeFeedSuggested          Boolean                    @default(false) @map("swipe_feed_suggested")
+  swipeFeedApproved           Boolean?                   @map("swipe_feed_approved")
+  swipeFeedTurnedDownReason   SwipeFeedTurnedDownReason? @map("swipe_feed_turned_down_reason")
+  swipeFeedRank               Int?                       @map("swipe_feed_rank") @db.SmallInt
+  feedQuality                 Float?                     @map("feed_quality")
+  previewVideoUrl             String?                    @map("preview_video_url")
+  embedUrl                    String                     @map("embed_url")
+  thumbnailUrl                String                     @map("thumbnail_url")
+  squareThumbnailUrl          String?                    @map("square_thumbnail_url")
+  thumbnailKey                String?                    @map("thumbnail_key")
+  squareThumbnailKey          String?                    @map("square_thumbnail_key")
+  status                      GameStatus                 @default(active)
+  hiddenReason                HiddenReason?              @map("hidden_reason")
+  hiddenWhileBroken           Boolean                    @default(false) @map("hidden_while_broken")
+  publishedAt                 DateTime                   @map("published_at") @db.Timestamptz
+  createdAt                   DateTime                   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                   DateTime                   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
   categories                  GameCategory[]
   tags                        GameTag[]
   challenges                  Challenge[]
@@ -451,6 +465,7 @@ enum AdminActionKind {
   clearChatName       @map("clear-chat-name")
   approveSwipeFeed    @map("approve-swipe-feed")
   removeSwipeFeed     @map("remove-swipe-feed")
+  resetSwipeFeed      @map("reset-swipe-feed")
 
   @@map("admin_action")
 }

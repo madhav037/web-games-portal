@@ -447,6 +447,32 @@ test('an admin approves a Game for the swipe feed and turns it down', async ({ p
   await expect(swipeMarker).toHaveCount(0);
 });
 
+test('the Turned down filter lists a turned-down Game with its reason until it is reset', async ({
+  page,
+  request,
+}) => {
+  await turnOnTwoFactor(page, await openSetUp(page, request));
+  const turnedDown = page.getByRole('button', { name: 'Turned down' });
+  const row = page.getByRole('row', { name: new RegExp(swipeSlug) });
+  const verdictPath = `/v1/admin/games/${swipeSlug}/swipe-feed`;
+  const headers = { origin: new URL(page.url()).origin };
+
+  const declined = await page.request.delete(`${verdictPath}?reason=hold-or-aim`, { headers });
+  expect(declined.status()).toBe(200);
+  await page.reload();
+  await turnedDown.click();
+  await expect(turnedDown).toHaveAttribute('aria-pressed', 'true');
+  await expect(row).toContainText('Turned down: Needs holding or aiming');
+  await expect(page.getByRole('row', { name: /sudoku-online/ })).toHaveCount(0);
+
+  const reset = await page.request.post(`${verdictPath}/reset`, { headers });
+  expect(reset.status()).toBe(200);
+  await page.reload();
+  await turnedDown.click();
+  await expect(page.getByText(/^No Games match/)).toBeVisible();
+  await expect(row).toHaveCount(0);
+});
+
 test('the Swipe: suggested filter lists a suggested Game with its reasons', async ({
   page,
   request,

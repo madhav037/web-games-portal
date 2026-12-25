@@ -15,6 +15,7 @@ import {
 } from 'class-validator';
 import { PageMeta } from '../../common/api-schemas.js';
 import { BooleanQuery } from '../../common/boolean-query.js';
+import { type TurnedDownReasonKey, turnedDownReasonKeys } from './turned-down-reasons.js';
 
 const gameStatuses = ['active', 'hidden', 'broken'] as const satisfies GameStatus[];
 const hiddenReasons = Object.values(HiddenReason);
@@ -67,6 +68,14 @@ export class AdminGameDto {
     description: 'true: approved for the Swipe feed; false: turned down; null: not reviewed',
   })
   swipeFeedApproved!: boolean | null;
+
+  @ApiProperty({
+    enum: turnedDownReasonKeys,
+    enumName: 'SwipeFeedTurnedDownReason',
+    nullable: true,
+    description: 'Why an admin turned the Game down; null: not turned down, or no reason given',
+  })
+  swipeFeedTurnedDownReason!: TurnedDownReasonKey | null;
 
   @ApiProperty({ type: String, format: 'date-time' })
   updatedAt!: Date;
@@ -189,6 +198,17 @@ export class ListAdminGamesQuery {
   @IsOptional()
   @IsIn(swipeFeedReviews)
   swipeFeed?: (typeof swipeFeedReviews)[number];
+}
+
+export class TurnDownSwipeFeedQuery {
+  @ApiPropertyOptional({
+    enum: turnedDownReasonKeys,
+    enumName: 'SwipeFeedTurnedDownReason',
+    description: 'Without it a reason recorded earlier stays',
+  })
+  @IsOptional()
+  @IsIn(turnedDownReasonKeys)
+  reason?: TurnedDownReasonKey;
 }
 
 export const gameTextMaxLength = 2000;
