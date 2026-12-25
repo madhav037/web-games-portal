@@ -55,16 +55,24 @@ describe('listIndexableGamesLikePages on a full-size Catalog', () => {
     );
   });
 
-  it('answers as fast when Postgres last analyzed the Games while none was active', async () => {
+  it('checks a batch of changed Games as fast when Postgres last analyzed the Games while none was active', async () => {
     await prisma.$executeRaw`ALTER TABLE games SET (autovacuum_enabled = false)`;
     await prisma.$executeRaw`UPDATE games SET status = 'hidden', hidden_reason = 'manual'`;
     await prisma.$executeRaw`ANALYZE games`;
     await prisma.$executeRaw`UPDATE games SET status = 'active', hidden_reason = NULL`;
+    const changed = await prisma.game.findMany({
+      select: { id: true },
+      orderBy: { slug: 'asc' },
+      take: 50,
+    });
     const startedAt = performance.now();
 
-    const pages = await listIndexableGamesLikePages(prisma, { limit: 25 });
+    const pages = await listIndexableGamesLikePages(prisma, {
+      gameIds: changed.map(({ id }) => id),
+      limit: changed.length,
+    });
 
     expect(performance.now() - startedAt).toBeLessThan(1_000);
-    expect(pages).toHaveLength(25);
+    expect(pages).toHaveLength(changed.length);
   }, 60_000);
 });

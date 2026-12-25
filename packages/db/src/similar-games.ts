@@ -123,20 +123,19 @@ export async function listIndexableGamesLikePages(
       ${afterSlug === undefined ? Prisma.empty : Prisma.sql`and g.slug > ${afterSlug}`}
       and (
         select count(*) from (
-          select scored.other_id
+          select shared.other_id
           from (
-            select shared.other_id
-            from (
-              select b.game_id as other_id, 3 as w
-              from game_categories a join game_categories b on b.category_id = a.category_id
-              where a.game_id = g.id and b.game_id <> g.id
-              union all
-              select b.game_id, 1
-              from game_tags a join game_tags b on b.tag_id = a.tag_id
-              where a.game_id = g.id and b.game_id <> g.id) shared
-            group by shared.other_id
-            having sum(w) >= ${closeMatchMinScore}) scored
-          where (select other.status from games other where other.id = scored.other_id) = 'active'
+            select b.game_id as other_id, 3 as w
+            from game_categories a join game_categories b on b.category_id = a.category_id
+            where a.game_id = g.id and b.game_id <> g.id
+            union all
+            select b.game_id, 1
+            from game_tags a join game_tags b on b.tag_id = a.tag_id
+            where a.game_id = g.id and b.game_id <> g.id) shared
+          join games other on other.id = shared.other_id
+          where other.status = 'active'
+          group by shared.other_id
+          having sum(w) >= ${closeMatchMinScore}
           limit ${indexableMatchCount}) close_matches
       ) >= ${indexableMatchCount}
     order by g.slug
