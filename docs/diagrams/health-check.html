@@ -142,7 +142,8 @@
           <li>
             <b>It loads the Games to check:</b> every Game of that Feed with status
             <code>active</code> or <code>broken</code>. Each run covers one Feed only, so every rule
-            below, the safety stop included, counts that Feed's Games alone. Hidden Games are never probed or changed.
+            below, the safety stop included, counts that Feed's Games alone. Hidden Games, and returned
+            broken Games no admin has asked to check, are never probed or changed.
           </li>
           <li>
             <b>Probe 1 for every Game,</b> 4 at a time: <code>GET</code> the embed URL on
@@ -433,7 +434,9 @@
             <b><code>broken</code> → Hidden:</b> a sync reason replaces <code>broken</code>, so a
             Game that is both broken and filtered out stays Hidden when its page recovers. A broken
             Game with no sync reason stays <code>broken</code>; the sync never makes it
-            <code>active</code>.
+            <code>active</code>. When the reason goes, the Game returns as <code>broken</code> with
+            <code>hidden_while_broken</code> set, and the health check skips it until an admin
+            presses "Check it and show it" (#432).
           </li>
           <li>
             <b>Hidden → <code>active</code>:</b> the next Feed sync finds the reason gone (the

@@ -14,7 +14,7 @@ The link reuses the Challenge link and Invite link alphabet and the shared code 
 
 ## 2. Presence is a short-lived Redis key per Account, set by heartbeats to the API
 
-Presence is what a Friend sees about me now: **in a room** (with the Game), **playing** a Game, **online**, or nothing. It lives in one Redis key per Account, `presence:<userId>`, and the newest signal wins:
+Presence is what a Friend sees about me now: **in a room** (with the Game), **playing** a Game, **online**, or nothing. It lives in one Redis key per Account, `presence:<userId>`, and a live higher state is kept (in a room, then playing, then online), except that opening a different Game always replaces it (2026-12-25, #432; before that the newest signal won):
 
 - the room panel calls `PUT /v1/me/presence { roomCode }` every 25 seconds while I am a Member of that open room: `in-room`, 60-second life
 - the Friends screen calls `PUT /v1/me/presence {}` every 25 seconds while it is visible: `online`, 60-second life

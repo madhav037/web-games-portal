@@ -313,7 +313,7 @@
             <b>When the API answers again</b>, the mirror refreshes and taps work.
           </li>
           <li>
-            <b>Sign-out, "Log out everywhere" and Account deletion end sessions</b>: the API deletes the session rows and their Redis entries at once, so a cached session never outlives sign-out. Deletion also erases email, identities, Favorites, play history, Ratings, chat name, chat messages and room places (rooms it owns pass to the earliest-joined member or close, and <code>member-left</code> drops its sockets at once), and keeps the <code>users</code> row as a tombstone.
+            <b>Sign-out, "Log out everywhere" and Account deletion end sessions</b>: the API deletes the session rows and their Redis entries at once, so a cached session never outlives sign-out. "Log out everywhere" also deletes the Account's Presence. Deletion first checks that the signed-in Account is the one the page showed (409 <code>ACCOUNT_CHANGED</code> otherwise), and also erases email, identities, Favorites, play history, Ratings, chat name, chat messages and room places (rooms it owns pass to the earliest-joined member or close, and <code>member-left</code> drops its sockets at once), and keeps the <code>users</code> row as a tombstone.
           </li>
           <li>
             <b>The browser clears the device lists</b>, because family devices are shared. The device is a fresh Guest again.

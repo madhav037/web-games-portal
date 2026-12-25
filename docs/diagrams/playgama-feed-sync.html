@@ -303,8 +303,9 @@
             write clears its Thumbnail copy key (wide or square), so pages show the Feed's new art at
             once and step 13 copies it under a new key. A
             <code>manual</code> Game is never changed. A <code>broken</code> Game that a filter now
-            catches, or that left the Feed, becomes Hidden with that reason; otherwise it stays
-            broken until the health check brings it back.
+            catches, or that left the Feed, becomes Hidden with that reason, and returns as
+            <code>broken</code> for an admin to check (#432); otherwise it stays broken until the
+            health check brings it back.
           </li>
           <li>
             <b>The run is recorded</b> in <code>feed_sync_runs</code>, one row per Feed per run, with

@@ -189,7 +189,7 @@
             <b>The API queues one <code>cache-purge</code> job with the Game's slug</b> through BullMQ, the same job a Feed sync or health check queues.
           </li>
           <li>
-            <b>The admin page shows the Game as it is now.</b> Show on a filter-hidden or broken Game, hide on a filter-hidden Game, and feature on a Game that is not active, answer 409 <code>GAME_STATUS_LOCKED</code> instead, and a broken Game hidden then shown goes back to <code>broken</code> (<code>hidden_while_broken</code>), so the screen never fights the Feed sync or the health check.
+            <b>The admin page shows the Game as it is now.</b> Show on a filter-hidden or broken Game, hide on a filter-hidden Game, and feature on a Game that is not active, answer 409 <code>GAME_STATUS_LOCKED</code> instead, and a broken Game hidden then shown goes back to <code>broken</code> (<code>hidden_while_broken</code>) and queues its Feed's health check. Show on a broken Game that came back to its Feed ("Fixed? Check it") does the same, so the screen never fights the Feed sync or the health check.
           </li>
           <li>
             <b>The worker picks the job up</b>, with 3 retries and a dead-letter queue like every job.
