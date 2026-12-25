@@ -37,6 +37,18 @@ function isDependencyUnreachable(exception: unknown): boolean {
   return 'code' in exception && databaseUnreachableCodes.has(String(exception.code));
 }
 
+function withoutMessage(exception: unknown): Record<string, unknown> {
+  if (!(exception instanceof Error)) return { error: typeof exception };
+  return {
+    error: exception.name,
+    ...('code' in exception ? { code: String(exception.code) } : {}),
+    stack: (exception.stack ?? '')
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line.startsWith('at ')),
+  };
+}
+
 export function sendError(
   response: ServerResponse,
   error: AppError,
@@ -75,15 +87,15 @@ export class ErrorFilter implements ExceptionFilter {
         return sendError(response, new AppError('VALIDATION_FAILED', 'Invalid request'), status);
       }
     }
-    this.logger.error(exception);
+    const request = host.switchToHttp().getRequest<IncomingMessage>();
+    const asked = { method: request.method ?? 'unknown', route: routeTemplate(request) };
+    this.logger.error({ message: 'Unexpected error', ...withoutMessage(exception), ...asked });
     if (isDependencyUnreachable(exception)) {
       return sendError(response, new AppError('SERVICE_UNAVAILABLE', 'Service unavailable'));
     }
-    const request = host.switchToHttp().getRequest<IncomingMessage>();
     captureError(exception, {
       requestId: String(response.getHeader(requestIdHeader)),
-      method: request.method ?? 'unknown',
-      route: routeTemplate(request),
+      ...asked,
     });
     sendError(response, new AppError('INTERNAL_ERROR', 'Internal server error'));
   }

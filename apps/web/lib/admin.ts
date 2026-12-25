@@ -55,8 +55,12 @@ export function hiddenBecause(reason: Exclude<HiddenReason, 'manual'>): string {
   return hiddenExplanations[reason];
 }
 
-export function statusReason(status: GameStatus, reason: HiddenReason | null): string | null {
-  if (status === 'broken') return 'Health check';
+export function statusReason(
+  status: GameStatus,
+  reason: HiddenReason | null,
+  needsCheck = false,
+): string | null {
+  if (status === 'broken') return needsCheck ? 'Fixed? Check it' : 'Health check';
   return status === 'hidden' && reason ? hiddenReasons[reason] : null;
 }
 

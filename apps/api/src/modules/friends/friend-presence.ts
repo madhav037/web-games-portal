@@ -15,6 +15,24 @@ type Signal = Exclude<PresenceState, 'none'>;
 const lifeSeconds: Record<Signal, number> = { 'in-room': 60, online: 60, playing: 600 };
 const none: PresenceDto = { state: 'none' };
 
+const signalScript = `
+local held = redis.call('GET', KEYS[1])
+if held then
+  local read, live = pcall(cjson.decode, held)
+  if read and type(live) == 'table' then
+    local inRoom = live.state == 'in-room'
+    if ARGV[3] == 'online' and (inRoom or live.state == 'playing') then
+      return {0, held}
+    end
+    if ARGV[3] == 'playing' and inRoom and live.gameSlug == ARGV[4] then
+      return {0, held}
+    end
+  end
+end
+redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[2])
+return {1, held}
+`;
+
 function parsePresence(raw: string | null): PresenceDto {
   if (raw === null) return none;
   try {
@@ -53,9 +71,17 @@ export class FriendPresence implements OnModuleDestroy {
         ...(game ? { gameSlug: game.slug, gameTitle: game.title } : {}),
         until: new Date(this.clock.now().getTime() + seconds * 1000).toISOString(),
       };
-      const previous = parsePresence(
-        await this.redis.set(presenceKey(userId), JSON.stringify(presence), 'EX', seconds, 'GET'),
-      );
+      const [taken, held] = (await this.redis.eval(
+        signalScript,
+        1,
+        presenceKey(userId),
+        JSON.stringify(presence),
+        seconds,
+        state,
+        game?.slug ?? '',
+      )) as [number, string | null];
+      if (taken === 0) return;
+      const previous = parsePresence(held);
       if (previous.state === presence.state && previous.gameSlug === presence.gameSlug) return;
       await this.publish(userId, presence);
     } catch (error) {

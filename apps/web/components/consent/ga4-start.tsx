@@ -10,23 +10,25 @@ import { ga4MeasurementId, stopGa4 } from '../../lib/ga4';
 
 type Ga4Tag = typeof import('../../lib/ga4-tag');
 
+const loginLinkPath = '/sign-in/confirm';
+
 export function Ga4Start() {
   const path = usePathname();
-  const admin = isAdminPath(path);
+  const untracked = isAdminPath(path) || path === loginLinkPath;
   const [tag, setTag] = useState<Ga4Tag>();
 
   useEffect(() => {
     const id = ga4MeasurementId;
-    if (!id || admin) return;
-    let leftForAdmin = false;
+    if (!id || untracked) return;
+    let left = false;
     const granted = () => readConsent(deviceStorage()).analytics === 'granted';
     const followConsent = () => {
       if (granted()) {
         whenLoadedAndIdle(() => {
-          if (leftForAdmin || !granted()) return;
+          if (left || !granted()) return;
           import('../../lib/ga4-tag')
             .then((loaded) => {
-              if (leftForAdmin || !granted()) return;
+              if (left || !granted()) return;
               loaded.startGa4(id);
               setTag(loaded);
             })
@@ -45,15 +47,15 @@ export function Ga4Start() {
     window.addEventListener(consentChangeEvent, followConsent);
     window.addEventListener('storage', followOtherTab);
     return () => {
-      leftForAdmin = true;
+      left = true;
       window.removeEventListener(consentChangeEvent, followConsent);
       window.removeEventListener('storage', followOtherTab);
     };
-  }, [admin]);
+  }, [untracked]);
 
   useEffect(() => {
-    if (tag && !admin) return tag.sendGa4PageView(path);
-  }, [tag, admin, path]);
+    if (tag && !untracked) return tag.sendGa4PageView(path);
+  }, [tag, untracked, path]);
 
   return null;
 }

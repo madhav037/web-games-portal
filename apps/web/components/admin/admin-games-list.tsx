@@ -33,6 +33,7 @@ export function AdminGamesList() {
   const refused = useAdminRefusal();
   const [q, setQ] = useState('');
   const [status, setStatus] = useState<GameStatus>();
+  const [needsCheck, setNeedsCheck] = useState(false);
   const [featuredOnly, setFeaturedOnly] = useState(false);
   const [sameScreen, setSameScreen] = useState(false);
   const [swipeFeed, setSwipeFeed] = useState<ListAdminGamesQuery['swipeFeed']>();
@@ -48,6 +49,7 @@ export function AdminGamesList() {
         .listAdminGames({
           q: q.trim() || undefined,
           status,
+          needsCheck: needsCheck || undefined,
           featured: featuredOnly || undefined,
           sameScreen: sameScreen || undefined,
           swipeFeed,
@@ -61,7 +63,7 @@ export function AdminGamesList() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [q, status, featuredOnly, sameScreen, swipeFeed, attempt, refused]);
+  }, [q, status, needsCheck, featuredOnly, sameScreen, swipeFeed, attempt, refused]);
 
   const loadMore = async (current: Listing) => {
     if (!current.nextCursor) return;
@@ -69,6 +71,7 @@ export function AdminGamesList() {
     const query: ListAdminGamesQuery = {
       q: q.trim() || undefined,
       status,
+      needsCheck: needsCheck || undefined,
       featured: featuredOnly || undefined,
       sameScreen: sameScreen || undefined,
       swipeFeed,
@@ -114,6 +117,14 @@ export function AdminGamesList() {
             </Button>
           ))}
         </div>
+        <Button
+          variant={needsCheck ? 'ink' : 'outline'}
+          size="sm"
+          aria-pressed={needsCheck}
+          onClick={() => setNeedsCheck(!needsCheck)}
+        >
+          Fixed? Check it
+        </Button>
         <Button
           variant={featuredOnly ? 'ink' : 'outline'}
           size="sm"
@@ -189,7 +200,11 @@ export function AdminGamesList() {
                   </td>
                   <td className="p-2">
                     <span className="inline-flex flex-wrap items-center gap-2">
-                      <StatusPill status={game.status} hiddenReason={game.hiddenReason} />
+                      <StatusPill
+                        status={game.status}
+                        hiddenReason={game.hiddenReason}
+                        needsCheck={game.needsCheck}
+                      />
                       {game.sameScreenTwoPlayer ? (
                         <FlagPill label="2P" title="Same-screen 2-player" />
                       ) : null}

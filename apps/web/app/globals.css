@@ -251,6 +251,10 @@
   :focus-visible {
     @apply focus-ring;
   }
+
+  main:focus-visible {
+    outline: none;
+  }
 }
 
 body:has(> [data-swipe-feed]) > :not([data-swipe-feed]) {

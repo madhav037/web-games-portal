@@ -1,6 +1,7 @@
 'use client';
 
 import type { AdminGameDetail, GameText } from '@wgp/api-contract/admin';
+import { ApiError } from '@wgp/api-contract/api-error';
 import { useId, useState } from 'react';
 import { adminApi } from '../../lib/admin';
 import { Button } from '../ui/button';
@@ -21,21 +22,24 @@ export function GameTextCard({ game, save: saveGame }: { game: AdminGameDetail; 
   const [howToPlay, setHowToPlay] = useState(game.howToPlayOverride ?? '');
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState<'saved' | 'failed'>();
+  const [status, setStatus] = useState<'saved' | 'failed' | 'changed'>();
 
-  const save = async (text: GameText) => {
+  const save = async (text: Omit<GameText, 'updatedAt'>) => {
     const shown = { description, howToPlay };
     setBusy(true);
     setStatus(undefined);
     try {
-      const saved = await saveGame(() => adminApi().setGameText(game.slug, text));
+      const saved = await saveGame(() =>
+        adminApi().setGameText(game.slug, { ...text, updatedAt: game.updatedAt }),
+      );
       const unlessEdited = (before: string, answer: string | null) => (current: string) =>
         current === before ? (answer ?? '') : current;
       setDescription(unlessEdited(shown.description, saved.descriptionOverride));
       setHowToPlay(unlessEdited(shown.howToPlay, saved.howToPlayOverride));
       setStatus('saved');
     } catch (error) {
-      if (!refused(error)) setStatus('failed');
+      if (refused(error)) return;
+      setStatus(error instanceof ApiError && error.code === 'GAME_CHANGED' ? 'changed' : 'failed');
     } finally {
       setBusy(false);
     }
@@ -65,6 +69,12 @@ export function GameTextCard({ game, save: saveGame }: { game: AdminGameDetail; 
       />
       {status === 'failed' ? (
         <ErrorLine>Couldn’t save. Your text is still here; try again.</ErrorLine>
+      ) : null}
+      {status === 'changed' ? (
+        <ErrorLine>
+          This Game changed after you opened it, so nothing was saved. Your text is still here: save
+          again to use it, or reload the page to see what changed.
+        </ErrorLine>
       ) : null}
       <p role="status" className="text-sm font-bold">
         {status === 'saved' ? 'Saved. Players see it within minutes.' : ''}

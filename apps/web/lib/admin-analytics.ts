@@ -30,6 +30,13 @@ export function measuredNote<M extends string>(days: MetricDay<M>[], metric: M):
   return `Measured from ${dayLabel(from)} (${measured} of ${days.length} days)`;
 }
 
+export function totalNote<M extends string>(days: MetricDay<M>[], metric: M): string {
+  const { measured, from } = rangeTotal(days, metric);
+  if (measured === days.length) return '';
+  if (!from) return 'not measured';
+  return from === days[0]?.date ? `${measured} of ${days.length} days` : `from ${dayLabel(from)}`;
+}
+
 export function notMeasuredRuns<M extends string>(days: MetricDay<M>[], metric: M) {
   const runs: { start: number; length: number }[] = [];
   days.forEach((day, index) => {

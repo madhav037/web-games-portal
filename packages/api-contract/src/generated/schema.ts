@@ -1417,7 +1417,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
-        ErrorCode: "VALIDATION_FAILED" | "NOT_FOUND" | "GAME_NOT_FOUND" | "TAG_NOT_FOUND" | "CHALLENGE_NOT_FOUND" | "ROOM_NOT_FOUND" | "ROOM_FULL" | "ROOM_CLOSED" | "REMOVED_FROM_ROOM" | "NOT_ROOM_OWNER" | "NOT_ROOM_MEMBER" | "CHAT_NAME_REQUIRED" | "FRIEND_LINK_NOT_FOUND" | "FRIEND_LIMIT_REACHED" | "VOICE_OFF" | "VOICE_SEAT_GONE" | "VOICE_FULL" | "MESSAGE_BLOCKED" | "REPORT_TARGET_NOT_FOUND" | "BLOCK_LIMIT_REACHED" | "CHAT_SUSPENDED" | "NOT_SIGNED_IN" | "FORBIDDEN_ORIGIN" | "AGE_REQUIRED" | "LINK_EXPIRED" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE" | "EMAIL_NOT_SENT" | "SECOND_FACTOR_SETUP_REQUIRED" | "SECOND_FACTOR_REQUIRED" | "SECOND_FACTOR_INVALID" | "ADMIN_NOT_CONFIGURED" | "GAME_STATUS_LOCKED" | "GAME_NOT_SWIPE_READY";
+        ErrorCode: "VALIDATION_FAILED" | "NOT_FOUND" | "GAME_NOT_FOUND" | "TAG_NOT_FOUND" | "CHALLENGE_NOT_FOUND" | "ROOM_NOT_FOUND" | "ROOM_FULL" | "ROOM_CLOSED" | "REMOVED_FROM_ROOM" | "NOT_ROOM_OWNER" | "NOT_ROOM_MEMBER" | "CHAT_NAME_REQUIRED" | "FRIEND_LINK_NOT_FOUND" | "FRIEND_LIMIT_REACHED" | "VOICE_OFF" | "VOICE_SEAT_GONE" | "VOICE_FULL" | "MESSAGE_BLOCKED" | "REPORT_TARGET_NOT_FOUND" | "BLOCK_LIMIT_REACHED" | "CHAT_SUSPENDED" | "NOT_SIGNED_IN" | "ACCOUNT_CHANGED" | "FORBIDDEN_ORIGIN" | "AGE_REQUIRED" | "LINK_EXPIRED" | "RATE_LIMITED" | "INTERNAL_ERROR" | "SERVICE_UNAVAILABLE" | "EMAIL_NOT_SENT" | "SECOND_FACTOR_SETUP_REQUIRED" | "SECOND_FACTOR_REQUIRED" | "SECOND_FACTOR_INVALID" | "ADMIN_NOT_CONFIGURED" | "GAME_STATUS_LOCKED" | "GAME_CHANGED" | "GAME_NOT_SWIPE_READY";
         ErrorDetail: {
             field: string;
             message: string;
@@ -1839,6 +1839,8 @@ export interface components {
             ageConfirmed?: boolean;
         };
         Me: {
+            /** Format: uuid */
+            id: string;
             /** Format: email */
             email: string | null;
         };
@@ -1916,6 +1918,8 @@ export interface components {
             thumbnailSrcSet: string | null;
             status: components["schemas"]["GameStatus"];
             hiddenReason: components["schemas"]["HiddenReason"] | null;
+            /** @description A broken Game that left the Feed or was filtered out and is back: an admin checks it before it goes live */
+            needsCheck: boolean;
             featured: boolean;
             sameScreenTwoPlayer: boolean;
             /** @description The Feed sync suggests the Game for the Swipe feed */
@@ -1946,6 +1950,8 @@ export interface components {
             thumbnailSrcSet: string | null;
             status: components["schemas"]["GameStatus"];
             hiddenReason: components["schemas"]["HiddenReason"] | null;
+            /** @description A broken Game that left the Feed or was filtered out and is back: an admin checks it before it goes live */
+            needsCheck: boolean;
             featured: boolean;
             sameScreenTwoPlayer: boolean;
             /** @description The Feed sync suggests the Game for the Swipe feed */
@@ -2106,6 +2112,11 @@ export interface components {
             description: string | null;
             /** @description Our plain-text how-to-play; null or empty goes back to the Feed's */
             howToPlay: string | null;
+            /**
+             * Format: date-time
+             * @description `updatedAt` of the Game as the admin read it; GAME_CHANGED when it moved on since
+             */
+            updatedAt: string;
         };
         AdminAnalyticsDay: {
             /**
@@ -3765,7 +3776,10 @@ export interface operations {
     };
     AuthController_deleteMe: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The Account the page showed; any other signed-in Account is kept */
+                accountId?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3779,6 +3793,15 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description NOT_SIGNED_IN */
             401: {
                 headers: {
@@ -3790,6 +3813,15 @@ export interface operations {
             };
             /** @description FORBIDDEN_ORIGIN for a write from another site */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description ACCOUNT_CHANGED when accountId is not the signed-in Account; nothing is erased */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4598,6 +4630,8 @@ export interface operations {
                 /** @description Part of the title or slug */
                 q?: string;
                 status?: components["schemas"]["GameStatus"];
+                /** @description true: only returned broken Games waiting for an admin; false: only the rest */
+                needsCheck?: boolean;
                 /** @description Only Featured Games, or only the others */
                 featured?: boolean;
                 /** @description true: only Same-screen 2-player Games; false: only the rest */
@@ -4830,7 +4864,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The Game is active again, or broken again when it was broken before its Hide */
+            /** @description The Game is active again; one that was broken stays broken while its Feed gets a health check, which brings it back when its page loads */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -5764,6 +5798,15 @@ export interface operations {
             };
             /** @description NOT_FOUND for an Account that is not an admin */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description GAME_CHANGED when the Game was saved after `updatedAt`; the text is not saved */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

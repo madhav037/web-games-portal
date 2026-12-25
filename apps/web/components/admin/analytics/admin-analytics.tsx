@@ -9,6 +9,7 @@ import {
   dayLabel,
   formatCount,
   rangeTotal,
+  totalNote,
 } from '../../../lib/admin-analytics';
 import { Card } from '../../ui/card';
 import { EmptyState } from '../../ui/empty-state';
@@ -201,8 +202,8 @@ function RangeTotal({
   label: string;
   tone: Tone;
 }) {
-  const { sum, measured, from } = rangeTotal(days, metric);
-  const note = measured === days.length ? '' : from ? `from ${dayLabel(from)}` : 'not measured';
+  const { sum, measured } = rangeTotal(days, metric);
+  const note = totalNote(days, metric);
   return (
     <div
       className={`grid min-w-0 content-start gap-0.5 rounded-sm border-line border-ink bg-panel px-3 py-2.5 ${toneEdge[tone]}`}

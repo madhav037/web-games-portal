@@ -4,6 +4,7 @@ import { Counter, metricNames, Registry } from '@wgp/observability';
 import { Clock } from '../../common/clock.js';
 import { Env } from '../../common/env.js';
 import { AppError } from '../../common/errors.js';
+import { writeForLiveAccount } from '../../common/live-account.js';
 import { type RateLimit, RateLimiter } from '../../common/rate-limiter.js';
 import { insertWithFreshCode, normaliseShortCode } from '../../common/short-code.js';
 import { RealtimeChannel } from '../rooms/realtime-channel.js';
@@ -76,7 +77,9 @@ export class FriendsService implements OnModuleDestroy {
     await this.rateLimiter.hit(linkLimit, userId);
     const expiresAt = new Date(this.clock.now().getTime() + linkLifetimeMs);
     const { code } = await insertWithFreshCode((code) =>
-      this.prisma.friendLink.create({ data: { code, userId, expiresAt }, select: { code: true } }),
+      writeForLiveAccount(this.prisma, userId, (db) =>
+        db.friendLink.create({ data: { code, userId, expiresAt }, select: { code: true } }),
+      ),
     );
     this.record(userId, 'link-created');
     return { code, url: this.linkUrl(code), expiresAt };

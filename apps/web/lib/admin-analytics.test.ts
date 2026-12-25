@@ -5,6 +5,7 @@ import {
   measuredNote,
   notMeasuredRuns,
   rangeTotal,
+  totalNote,
 } from './admin-analytics';
 
 const days = [
@@ -40,6 +41,13 @@ describe('admin analytics helpers', () => {
     expect(measuredNote(days, 'plays')).toBe('Measured from 18 Dec (4 of 7 days)');
     expect(measuredNote(days.slice(0, 2), 'plays')).toBe('Not measured in this range');
     expect(measuredNote(days.slice(2, 4), 'plays')).toBe('');
+  });
+
+  it('notes on a total tile where the gap is: before the first measured day, or later', () => {
+    expect(totalNote(days, 'plays')).toBe('from 18 Dec');
+    expect(totalNote(days.slice(2, 5), 'plays')).toBe('2 of 3 days');
+    expect(totalNote(days.slice(0, 2), 'plays')).toBe('not measured');
+    expect(totalNote(days.slice(2, 4), 'plays')).toBe('');
   });
 
   it('finds the runs of days not measured', () => {

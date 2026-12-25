@@ -229,7 +229,9 @@ test('an account page left open never deletes an Account signed in later in anot
     .click();
 
   await expect(library).toContainText(later);
-  await expect(page.getByRole('alert')).toContainText('You logged in as someone else');
+  await expect(page.getByRole('main').getByRole('alert')).toContainText(
+    'You logged in as someone else',
+  );
   await expect(page.getByRole('heading', { name: 'Your account is deleted' })).toHaveCount(0);
   await page.goto('/account');
   await expect(page.getByRole('region', { name: 'Your Library' })).toContainText(later);

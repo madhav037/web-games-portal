@@ -330,7 +330,9 @@ test('text saved over a Game another tab changed is refused, stays in the box an
 
   await box(page).fill(ownDescription);
   await page.getByRole('button', { name: 'Save text' }).click();
-  await expect(page.getByRole('alert')).toContainText('This Game changed after you opened it');
+  await expect(page.getByRole('main').getByRole('alert')).toContainText(
+    'This Game changed after you opened it',
+  );
   await expect(box(page)).toHaveValue(ownDescription);
 
   await page.getByRole('button', { name: 'Save text' }).click();

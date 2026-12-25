@@ -25,6 +25,7 @@ describe('admin helpers', () => {
     expect(statusReason('hidden', 'brand')).toBe('Brand filter');
     expect(statusReason('hidden', 'notFamilySafe')).toBe('Family-safe filter');
     expect(statusReason('broken', null)).toBe('Health check');
+    expect(statusReason('broken', null, true)).toBe('Fixed? Check it');
   });
 
   it('labels and explains the Feed quality floor and duplicate Hidden reasons', () => {

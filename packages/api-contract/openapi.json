@@ -1549,10 +1549,31 @@
       },
       "delete": {
         "operationId": "AuthController_deleteMe",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "accountId",
+            "required": false,
+            "in": "query",
+            "description": "The Account the page showed; any other signed-in Account is kept",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "204": {
             "description": "The Account is erased down to an empty tombstone, every session has ended and this cookie is cleared"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401": {
             "description": "NOT_SIGNED_IN",
@@ -1566,6 +1587,16 @@
           },
           "403": {
             "description": "FORBIDDEN_ORIGIN for a write from another site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ACCOUNT_CHANGED when accountId is not the signed-in Account; nothing is erased",
             "content": {
               "application/json": {
                 "schema": {
@@ -2522,6 +2553,15 @@
             }
           },
           {
+            "name": "needsCheck",
+            "required": false,
+            "in": "query",
+            "description": "true: only returned broken Games waiting for an admin; false: only the rest",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "featured",
             "required": false,
             "in": "query",
@@ -2816,7 +2856,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The Game is active again, or broken again when it was broken before its Hide",
+            "description": "The Game is active again; one that was broken stays broken while its Feed gets a health check, which brings it back when its page loads",
             "content": {
               "application/json": {
                 "schema": {
@@ -3932,6 +3972,16 @@
           },
           "404": {
             "description": "NOT_FOUND for an Account that is not an admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "GAME_CHANGED when the Game was saved after `updatedAt`; the text is not saved",
             "content": {
               "application/json": {
                 "schema": {
@@ -6771,6 +6821,7 @@
           "BLOCK_LIMIT_REACHED",
           "CHAT_SUSPENDED",
           "NOT_SIGNED_IN",
+          "ACCOUNT_CHANGED",
           "FORBIDDEN_ORIGIN",
           "AGE_REQUIRED",
           "LINK_EXPIRED",
@@ -6783,6 +6834,7 @@
           "SECOND_FACTOR_INVALID",
           "ADMIN_NOT_CONFIGURED",
           "GAME_STATUS_LOCKED",
+          "GAME_CHANGED",
           "GAME_NOT_SWIPE_READY"
         ]
       },
@@ -8132,6 +8184,10 @@
       "Me": {
         "type": "object",
         "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
           "email": {
             "type": "string",
             "nullable": true,
@@ -8139,6 +8195,7 @@
           }
         },
         "required": [
+          "id",
           "email"
         ]
       },
@@ -8391,6 +8448,10 @@
               }
             ]
           },
+          "needsCheck": {
+            "type": "boolean",
+            "description": "A broken Game that left the Feed or was filtered out and is back: an admin checks it before it goes live"
+          },
           "featured": {
             "type": "boolean"
           },
@@ -8418,6 +8479,7 @@
           "thumbnailSrcSet",
           "status",
           "hiddenReason",
+          "needsCheck",
           "featured",
           "sameScreenTwoPlayer",
           "swipeFeedSuggested",
@@ -8511,6 +8573,10 @@
               }
             ]
           },
+          "needsCheck": {
+            "type": "boolean",
+            "description": "A broken Game that left the Feed or was filtered out and is back: an admin checks it before it goes live"
+          },
           "featured": {
             "type": "boolean"
           },
@@ -8573,6 +8639,7 @@
           "thumbnailSrcSet",
           "status",
           "hiddenReason",
+          "needsCheck",
           "featured",
           "sameScreenTwoPlayer",
           "swipeFeedSuggested",
@@ -9028,11 +9095,17 @@
             "nullable": true,
             "maxLength": 2000,
             "description": "Our plain-text how-to-play; null or empty goes back to the Feed's"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "`updatedAt` of the Game as the admin read it; GAME_CHANGED when it moved on since"
           }
         },
         "required": [
           "description",
-          "howToPlay"
+          "howToPlay",
+          "updatedAt"
         ]
       },
       "AdminAnalyticsDay": {

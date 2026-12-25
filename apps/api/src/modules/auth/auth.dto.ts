@@ -1,6 +1,14 @@
 import { ApiProperty, ApiPropertyOptional, ApiSchema } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsEmail, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsEmail,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  MaxLength,
+} from 'class-validator';
 
 const ageConfirmedDescription =
   "The device's answer to the age screen: true when 13 or older. Needed only to create an Account";
@@ -36,8 +44,21 @@ export class ConfirmEmailLinkBody {
 
 @ApiSchema({ name: 'Me' })
 export class MeDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
   @ApiProperty({ type: String, nullable: true, format: 'email' })
   email!: string | null;
+}
+
+export class DeleteMeQuery {
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'The Account the page showed; any other signed-in Account is kept',
+  })
+  @IsOptional()
+  @IsUUID()
+  accountId?: string;
 }
 
 @ApiSchema({ name: 'MeResponse' })

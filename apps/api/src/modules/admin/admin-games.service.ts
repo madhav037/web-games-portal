@@ -29,8 +29,12 @@ export class AdminGamesService {
     return this.change(userId, slug, 'hide', (db, game) => this.catalog.hideGame(db, game));
   }
 
-  show(userId: string, slug: string): Promise<AdminGameDetailDto> {
-    return this.change(userId, slug, 'show', (db, game) => this.catalog.showGame(db, game));
+  async show(userId: string, slug: string): Promise<AdminGameDetailDto> {
+    const game = await this.change(userId, slug, 'show', (db, game) =>
+      this.catalog.showGame(db, game),
+    );
+    if (game.status === 'broken') await this.cachePurge.checkHealth(game.feedName);
+    return game;
   }
 
   feature(userId: string, slug: string): Promise<AdminGameDetailDto> {
