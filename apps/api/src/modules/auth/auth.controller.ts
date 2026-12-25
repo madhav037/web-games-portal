@@ -168,8 +168,8 @@ export class AuthController {
   ): Promise<void> {
     const { userId } = await signedInAccount(this.sessions, request, response);
     await this.sessions.endAll(userId);
-    await this.presence.hide(userId);
     await this.users.endConnections(userId);
+    await this.presence.hide(userId).catch(() => undefined);
     clearCookie(response, sessionCookie);
   }
 
