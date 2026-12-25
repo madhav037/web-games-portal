@@ -12,8 +12,10 @@ const placements = {
 
 const choicesPlacements = { ...placements, inPage: 'mt-4' };
 
-const card =
-  'hidden rounded-lg border-line border-ink bg-panel p-3.5 text-sm font-bold [html[data-consent-ask]_&]:block';
+const card = 'hidden rounded-lg border-line border-ink bg-panel p-3.5 text-sm font-bold';
+const whenAsked = '[html[data-consent-ask]_&]:block';
+const whereAdsWaitForAYes = '[html[data-consent-ask]:not([data-ads-default])_&]:block';
+const whereAdsAreOnByDefault = '[html[data-consent-ask][data-ads-default]_&]:block';
 
 export function ConsentBanner({
   placement,
@@ -24,16 +26,25 @@ export function ConsentBanner({
 }) {
   if (purposes.length === 0) return null;
   const withAds = purposes.includes('ads');
-  const banner = withAds ? (
-    <section aria-label="Cookie choices" className={`${card} ${choicesPlacements[placement]}`}>
+  const withAnalytics = purposes.includes('analytics');
+  // shortcut: our own question stands in for the certified consent tool in the EEA, UK and Switzerland, replace it with the Google-certified CMP the owner picks before ads serve there (ADR 0038)
+  const choices = withAds && (
+    <section
+      aria-label="Cookie choices"
+      className={`${card} ${whereAdsWaitForAYes} ${choicesPlacements[placement]}`}
+    >
       <p>
-        {`We'd like to use ${purposes.includes('analytics') ? 'analytics cookies to improve the site, and ' : ''}ad cookies so Google can show the ads that keep every game free. `}
+        {`We'd like to use ${withAnalytics ? 'analytics cookies to improve the site, and ' : ''}ad cookies so Google can show the ads that keep every game free. `}
         <TextLink href={privacyPath}>Privacy</TextLink>
       </p>
       <ConsentQuestions purposes={purposes} />
     </section>
-  ) : (
-    <section aria-label="Analytics cookies" className={`${card} ${placements[placement]}`}>
+  );
+  const analytics = withAnalytics && (
+    <section
+      aria-label="Analytics cookies"
+      className={`${card} ${withAds ? whereAdsAreOnByDefault : whenAsked} ${placements[placement]}`}
+    >
       <p>
         We&apos;d like to use analytics cookies to see which pages people visit and where they come
         from, so we can improve the site. <TextLink href={privacyPath}>Privacy</TextLink>
@@ -43,6 +54,12 @@ export function ConsentBanner({
         <ConsentChoiceButton analytics="denied">No thanks</ConsentChoiceButton>
       </div>
     </section>
+  );
+  const banner = (
+    <>
+      {choices}
+      {analytics}
+    </>
   );
   if (placement === 'inPage') return banner;
   return (
