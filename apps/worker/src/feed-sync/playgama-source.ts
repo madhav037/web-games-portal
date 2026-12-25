@@ -11,7 +11,7 @@ import {
   ValidateNested,
   validateSync,
 } from 'class-validator';
-import { type GameOrientation, isSwipeFeedSuggestion } from '@wgp/db';
+import type { GameOrientation } from '@wgp/db';
 import { categorySlugs } from './categories.js';
 import {
   addUnseen,
@@ -19,6 +19,7 @@ import {
   type FeedAdapter,
   type FeedOwnedFields,
   IsHttpsUrl,
+  swipeFeedFields,
   withSearchParam,
 } from './feed-adapter.js';
 import { filterReason, isSameScreenTwoPlayer, tagSlugs } from './filters.js';
@@ -142,6 +143,8 @@ export function playgamaCatalogSource(url = PLAYGAMA_EXPORT_URL): CatalogSource 
   };
 }
 
+const tapGenres = ['idle', 'clicker'];
+
 const missingClidWarning =
   'PLAYGAMA_CLID is not set, so embed URLs carry no Playgama partner ID and plays are not credited to us';
 
@@ -167,6 +170,7 @@ function feedOwnedFields(entry: PlaygamaEntry, clid: string | undefined): FeedOw
     orientation: orientationOf(entry.screenOrientation),
     playsOnPhone: mobileReady.includes('For Android') || mobileReady.includes('For IOS'),
     tags: tagSlugs(entry.tags ?? []),
+    hasTapGenre: tapGenres.some((genre) => entry.genres?.includes(genre)),
   };
   return {
     title: entry.title,
@@ -180,7 +184,8 @@ function feedOwnedFields(entry: PlaygamaEntry, clid: string | undefined): FeedOw
     thumbnailUrl: entry.images.find((image) => !isSquareArt(image)) ?? entry.images[0],
     squareThumbnailUrl: entry.images.find(isSquareArt) ?? null,
     sameScreenTwoPlayer: isSameScreenTwoPlayer(entry),
-    swipeFeedSuggested: isSwipeFeedSuggestion(facts),
+    feedQuality: null,
+    ...swipeFeedFields(facts),
   };
 }
 

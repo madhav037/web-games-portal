@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { type GameOrientation, isSwipeFeedSuggestion } from '@wgp/db';
+import type { GameOrientation } from '@wgp/db';
 import { Expose, plainToInstance } from 'class-transformer';
 import { IsArray, IsNotEmpty, IsNumber, IsOptional, IsString, validateSync } from 'class-validator';
 import { gamePagePath } from '../common/game-page-path.js';
@@ -9,6 +9,7 @@ import {
   type FeedAdapter,
   type FeedOwnedFields,
   IsHttpsUrl,
+  swipeFeedFields,
   withSearchParam,
 } from './feed-adapter.js';
 import { gamedistributionCategorySlugs } from './gamedistribution-categories.js';
@@ -178,6 +179,7 @@ function feedOwnedFields(
     orientation: orientationOf(entry),
     playsOnPhone: entry.mobile === 'true',
     tags: tagSlugs(gamedistributionTags(entry)),
+    hasTapGenre: false,
   };
   const squareArt = artOfSize(entry, '512x512') ?? null;
   return {
@@ -196,7 +198,8 @@ function feedOwnedFields(
     thumbnailUrl: wideArt(entry) ?? entry.assets?.[0] ?? '',
     squareThumbnailUrl: squareArt,
     sameScreenTwoPlayer: false,
-    swipeFeedSuggested: isSwipeFeedSuggestion(facts),
+    feedQuality: null,
+    ...swipeFeedFields(facts),
   };
 }
 

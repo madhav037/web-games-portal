@@ -1934,7 +1934,7 @@ export interface components {
             meta: components["schemas"]["PageMeta"];
         };
         /** @enum {string} */
-        SwipeFeedRule: "phone" | "orientation" | "noClashingControls" | "tapTag" | "tapWords";
+        SwipeFeedRule: "phone" | "orientation" | "noClashingControls" | "noClashingTag" | "noWeakerControls" | "tapGenre" | "tapTag" | "tapWords";
         SwipeFeedCheck: {
             rule: components["schemas"]["SwipeFeedRule"];
             passed: boolean;
@@ -1962,6 +1962,8 @@ export interface components {
             updatedAt: string;
             /** @description The Swipe feed suggestion's rules, checked on read from the Feed's data */
             swipeFeedReasons: components["schemas"]["SwipeFeedCheck"][];
+            /** @description Review order set by the Feed sync, 1 is the strongest; null: not a candidate */
+            swipeFeedRank: number | null;
             /** @description The Feed's description */
             description: string | null;
             /** @description The Feed's how-to-play text */

@@ -854,6 +854,16 @@ describe('feed-sync job', () => {
       })
     ).map(({ feedGameId }) => feedGameId);
 
+  const swipeRanks = async () =>
+    Object.fromEntries(
+      (
+        await prisma.game.findMany({
+          where: { swipeFeedRank: { not: null } },
+          select: { feedGameId: true, swipeFeedRank: true },
+        })
+      ).map(({ feedGameId, swipeFeedRank }) => [feedGameId, swipeFeedRank]),
+    );
+
   it('suggests the phone, upright, tap-only Games for the swipe feed, never writes the approval and changes nothing on a second run', async () => {
     await syncFeed('Playgama');
     await prisma.game.update({
@@ -870,6 +880,14 @@ describe('feed-sync job', () => {
     await syncFeed('Playgama');
 
     expect(await swipeSuggested()).toEqual(['117445', '118123', '118432', '86262', '99734']);
+    expect(await swipeRanks()).toEqual({
+      '117445': 2,
+      '118123': 1,
+      '118432': 1,
+      '86262': 2,
+      '99734': 2,
+    });
+    expect(await prisma.game.count({ where: { feedQuality: { not: null } } })).toBe(0);
     expect(
       (
         await prisma.game.findMany({
@@ -900,6 +918,40 @@ describe('feed-sync job', () => {
     await syncFeed('Playgama');
 
     expect(await swipeSuggested()).toEqual(['118123', '99734']);
+    expect(await swipeRanks()).toEqual({ '118123': 1, '99734': 2 });
+  });
+
+  it('ranks a Game from its idle or clicker genre, not from tycoon, and turns away the Tag swipe', async () => {
+    const quiet = { howToPlayText: 'Grow your garden' };
+    catalog = [
+      playgamaEntry('a', { ...quiet, genres: ['idle'] }),
+      playgamaEntry('b', { ...quiet, genres: ['clicker'] }),
+      playgamaEntry('c', { ...quiet, genres: ['tycoon'] }),
+      playgamaEntry('d', { ...quiet, genres: ['idle'], tags: ['swipe-games'] }),
+    ];
+
+    await syncFeed('Playgama');
+
+    expect(await swipeRanks()).toEqual({ a: 2, b: 2 });
+  });
+
+  it('stores a changed rank without counting the Game as updated or purging its page', async () => {
+    await syncFeed('Playgama');
+    await prisma.game.update({
+      where: { slug: 'mahjong-lines' },
+      data: { swipeFeedSuggested: false, swipeFeedRank: null, swipeFeedApproved: false },
+    });
+    const purges = (await cachePurgePayloads()).length;
+
+    await syncFeed('Playgama');
+
+    expect(await prisma.game.findUniqueOrThrow({ where: { slug: 'mahjong-lines' } })).toMatchObject(
+      { swipeFeedSuggested: true, swipeFeedRank: 1, swipeFeedApproved: false },
+    );
+    expect(
+      await prisma.feedSyncRun.findFirstOrThrow({ orderBy: { startedAt: 'desc' } }),
+    ).toMatchObject({ status: 'ok', added: 0, updated: 0 });
+    expect(await cachePurgePayloads()).toHaveLength(purges);
   });
 
   it('hides a Game missing from the download as removed-from-feed and recomputes it when it returns', async () => {
@@ -2279,17 +2331,27 @@ describe('feed-sync job', () => {
       ]);
     });
 
-    it('suggests the portrait GamePix Games for the swipe feed from phone and orientation alone', async () => {
+    it('ranks portrait GamePix Games 4 and Games without a stated orientation 5, and stores the quality score', async () => {
+      gamepixItems = gamepixSample.map((item) =>
+        item.namespace === 'rocket-rally' ? { ...item, orientation: 'all' } : item,
+      );
+
       await syncFeed('GamePix');
 
-      expect(await swipeSuggested()).toEqual([
-        '40101',
-        '40104',
-        '40107',
-        '40108',
-        '40110',
-        '40111',
-      ]);
+      expect(await swipeRanks()).toEqual({
+        '40101': 4,
+        '40102': 5,
+        '40104': 4,
+        '40106': 5,
+        '40107': 4,
+        '40108': 4,
+        '40110': 4,
+        '40111': 4,
+      });
+      expect(await swipeSuggested()).toEqual(Object.keys(await swipeRanks()).sort());
+      expect(
+        await prisma.game.findUniqueOrThrow({ where: { slug: 'rocket-rally' } }),
+      ).toMatchObject({ orientation: null, feedQuality: 0.74 });
     });
 
     it('publishes first-run Games one millisecond apart, best quality_score first', async () => {
@@ -2851,6 +2913,18 @@ describe('feed-sync job', () => {
           warning: null,
         }),
       ]);
+    });
+
+    it('ranks the upright tap Game first and a phone Game of the default 800x600 size last', async () => {
+      gamedistributionEntries = withEntry(0xa1, (entry) => ({
+        ...entry,
+        Width: 800,
+        Height: 600,
+      }));
+
+      await syncFeed('GameDistribution');
+
+      expect(await swipeRanks()).toEqual({ [md5(0xa1)]: 5, [md5(0xa2)]: 1 });
     });
 
     it('points every embed URL at our exact Game page in gd_sdk_referrer_url', async () => {

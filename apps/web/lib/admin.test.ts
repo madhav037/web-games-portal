@@ -49,7 +49,11 @@ describe('admin helpers', () => {
     expect(label('orientation', false, 'landscape')).toBe('Landscape only');
     expect(label('orientation', false)).toBe('No orientation from the Feed');
     expect(label('noClashingControls', true)).toBe('No swipe, drag, joystick or keyboard words');
+    expect(label('noClashingControls', true, 'wasd')).toBe('Says “wasd”, but also tap or click');
     expect(label('noClashingControls', false, 'arrow keys')).toBe('How to play says “arrow keys”');
+    expect(label('noClashingTag', false, 'swipe')).toBe('Tag: swipe');
+    expect(label('noWeakerControls', false, 'hold')).toBe('How to play says “hold”');
+    expect(label('tapGenre', true)).toBe('Genre: idle or clicker');
     expect(label('tapTag', true, 'clicker')).toBe('Tag: clicker');
     expect(label('tapTag', false)).toBe('No tap Tag');
     expect(label('tapWords', true, 'tap')).toBe('How to play says “tap”');

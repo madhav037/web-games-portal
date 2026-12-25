@@ -8511,6 +8511,9 @@
           "phone",
           "orientation",
           "noClashingControls",
+          "noClashingTag",
+          "noWeakerControls",
+          "tapGenre",
           "tapTag",
           "tapWords"
         ]
@@ -8603,6 +8606,13 @@
               "$ref": "#/components/schemas/SwipeFeedCheck"
             }
           },
+          "swipeFeedRank": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "nullable": true,
+            "description": "Review order set by the Feed sync, 1 is the strongest; null: not a candidate"
+          },
           "description": {
             "type": "string",
             "nullable": true,
@@ -8646,6 +8656,7 @@
           "swipeFeedApproved",
           "updatedAt",
           "swipeFeedReasons",
+          "swipeFeedRank",
           "description",
           "howToPlay",
           "descriptionOverride",

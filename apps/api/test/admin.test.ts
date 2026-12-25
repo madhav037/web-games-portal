@@ -977,12 +977,14 @@ describe('Admin API over HTTP', () => {
             await call('GET', '/v1/admin/games?swipeFeed=suggested&limit=100', cookie)
           ).json()) as Envelope<AdminGame[]>
         ).data;
-      const reasonsOf = async (slug: string) =>
+      const detailOf = async (slug: string) =>
         (
           (await (await call('GET', `/v1/admin/games/${slug}`, cookie)).json()) as Envelope<{
             swipeFeedReasons: unknown;
+            swipeFeedRank: number | null;
           }>
-        ).data.swipeFeedReasons;
+        ).data;
+      const reasonsOf = async (slug: string) => (await detailOf(slug)).swipeFeedReasons;
 
       const suggested = await queue();
       expect(suggested.map((game) => game.slug).sort()).toEqual([
@@ -995,6 +997,9 @@ describe('Admin API over HTTP', () => {
       expect(suggested.every((game) => game.swipeFeedSuggested)).toBe(true);
       expect(suggested.every((game) => game.swipeFeedApproved === null)).toBe(true);
 
+      expect((await detailOf('mahjong-lines')).swipeFeedRank).toBe(1);
+      expect((await detailOf('tile-valley')).swipeFeedRank).toBe(2);
+      expect((await detailOf('word-finder')).swipeFeedRank).toBeNull();
       expect(await reasonsOf('mahjong-lines')).toEqual([
         { rule: 'phone', passed: true, match: null },
         { rule: 'orientation', passed: true, match: 'portrait' },
@@ -1010,9 +1015,29 @@ describe('Admin API over HTTP', () => {
         { rule: 'phone', passed: true, match: null },
         { rule: 'orientation', passed: false, match: 'landscape' },
         { rule: 'noClashingControls', passed: true, match: null },
+        { rule: 'noWeakerControls', passed: false, match: 'hold' },
         { rule: 'tapTag', passed: true, match: 'one-button' },
         { rule: 'tapWords', passed: true, match: 'tap' },
       ]);
+
+      const sudoku = { slug: 'sudoku-online' };
+      const { id: gameId } = await prisma.game.update({
+        where: sudoku,
+        data: { swipeFeedSuggested: true },
+      });
+      const { id: categoryId } = await prisma.category.upsert({
+        where: { slug: 'idle-clicker' },
+        create: { slug: 'idle-clicker', name: 'Idle & Clicker' },
+        update: {},
+      });
+      await prisma.gameCategory.create({ data: { gameId, categoryId } });
+      expect(await reasonsOf(sudoku.slug)).toContainEqual({
+        rule: 'tapGenre',
+        passed: true,
+        match: null,
+      });
+      await prisma.gameCategory.delete({ where: { gameId_categoryId: { gameId, categoryId } } });
+      await prisma.game.update({ where: sudoku, data: { swipeFeedSuggested: false } });
 
       expect((await call('POST', '/v1/admin/games/mahjong-lines/swipe-feed', cookie)).status).toBe(
         200,

@@ -9,6 +9,7 @@ export {
   type SwipeFeedCheck,
   swipeFeedChecks,
   type SwipeFeedFacts,
+  swipeFeedRank,
   type SwipeFeedRule,
   swipeFeedRules,
 } from './swipe-feed.js';

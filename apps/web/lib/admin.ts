@@ -79,7 +79,16 @@ export function swipeFeedCheckLabel({ rule, passed, match }: SwipeFeedCheck): st
     case 'orientation':
       return (match && orientationLabels[match]) ?? 'No orientation from the Feed';
     case 'noClashingControls':
-      return passed ? 'No swipe, drag, joystick or keyboard words' : says(match);
+      if (!passed) return says(match);
+      return match
+        ? `Says “${match}”, but also tap or click`
+        : 'No swipe, drag, joystick or keyboard words';
+    case 'noClashingTag':
+      return `Tag: ${match ?? ''}`;
+    case 'noWeakerControls':
+      return says(match);
+    case 'tapGenre':
+      return 'Genre: idle or clicker';
     case 'tapTag':
       return passed ? `Tag: ${match ?? ''}` : 'No tap Tag';
     case 'tapWords':

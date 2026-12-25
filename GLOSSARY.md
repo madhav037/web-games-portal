@@ -77,7 +77,7 @@ A Game an Admin approved as playable with taps only on a phone held upright, so 
 _Avoid_: Tap game, hyper-casual, swipe game
 
 **Swipe suggestion**:
-The Feed sync's guess, from orientation, phone support, Tags and how-to-play text, that a Game might be a Swipe-feed Game. It is a review queue for Admins (the admin Games list marks such a Game "Review" until someone approves or turns it down) and is never shown to Players. GamePix Games are judged by phone and orientation alone, because GamePix sends no Tags or how-to-play text.
+The Feed sync's guess, from orientation, phone support, Tags, genres and how-to-play text, that a Game might be a Swipe-feed Game. Each one has a **rank** from 1 (portrait, says tap, nothing clashes) to 5 (orientation not stated), so Admins review the strongest first. It is a review queue for Admins (the admin Games list marks such a Game "Review" until someone approves or turns it down) and is never shown to Players. GamePix Games are judged by phone and orientation alone, because GamePix sends no Tags or how-to-play text.
 _Avoid_: Candidate flag, auto-approval
 
 **Play mode**:

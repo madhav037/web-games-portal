@@ -12,14 +12,29 @@ export const swipeFeedClashWords = [
   'slides',
   'sliding',
   'joystick',
-  'arrow keys',
-  'arrow key',
-  'wasd',
-  'keyboard',
   'tilt',
   'tilting',
   'hold and move',
 ];
+
+export const swipeFeedKeyboardWords = ['arrow keys', 'arrow key', 'wasd', 'keyboard'];
+
+export const swipeFeedWeakerWords = [
+  'hold',
+  'aim',
+  'draw',
+  'pull',
+  'release',
+  'connect',
+  'rotate',
+  'pinch',
+  'zoom',
+  'scroll',
+  'steer',
+  'move the cursor',
+];
+
+export const swipeFeedClashTag = 'swipe';
 
 export const swipeFeedTapWords = ['tap', 'taps', 'tapping', 'click', 'clicks', 'clicking'];
 
@@ -31,6 +46,9 @@ export const swipeFeedRules = [
   'phone',
   'orientation',
   'noClashingControls',
+  'noClashingTag',
+  'noWeakerControls',
+  'tapGenre',
   'tapTag',
   'tapWords',
 ] as const;
@@ -49,9 +67,10 @@ export interface SwipeFeedFacts {
   orientation: GameOrientation | null;
   howToPlay: string | null;
   tags: readonly string[];
+  hasTapGenre: boolean;
 }
 
-const tapRules: readonly SwipeFeedRule[] = ['tapTag', 'tapWords'];
+const tapRules: readonly SwipeFeedRule[] = ['tapGenre', 'tapTag', 'tapWords'];
 
 export function swipeFeedChecks(facts: SwipeFeedFacts): SwipeFeedCheck[] {
   const checks: SwipeFeedCheck[] = [
@@ -66,13 +85,26 @@ export function swipeFeedChecks(facts: SwipeFeedFacts): SwipeFeedCheck[] {
     return checks;
   }
   const howToPlay = facts.howToPlay ?? '';
-  const clash = firstWordIn(howToPlay, swipeFeedClashWords);
-  checks.push({ rule: 'noClashingControls', passed: clash === null, match: clash });
   const tag = swipeFeedTapTags.find((tapTag) => facts.tags.includes(tapTag)) ?? null;
   const word = firstWordIn(howToPlay, swipeFeedTapWords);
+  const clash = firstWordIn(howToPlay, swipeFeedClashWords);
+  const keyboard = firstWordIn(howToPlay, swipeFeedKeyboardWords);
+  const keyboardIsOptional = facts.playsOnPhone && word !== null;
+  checks.push({
+    rule: 'noClashingControls',
+    passed: clash === null && (keyboard === null || keyboardIsOptional),
+    match: clash ?? keyboard,
+  });
+  if (facts.tags.includes(swipeFeedClashTag)) {
+    checks.push({ rule: 'noClashingTag', passed: false, match: swipeFeedClashTag });
+  }
+  const weaker = firstWordIn(howToPlay, swipeFeedWeakerWords);
+  if (weaker) checks.push({ rule: 'noWeakerControls', passed: false, match: weaker });
   if (tag) checks.push({ rule: 'tapTag', passed: true, match: tag });
   if (word) checks.push({ rule: 'tapWords', passed: true, match: word });
-  if (!tag && !word) {
+  if (!tag && !word && facts.hasTapGenre) {
+    checks.push({ rule: 'tapGenre', passed: true, match: null });
+  } else if (!tag && !word) {
     checks.push(
       { rule: 'tapTag', passed: false, match: null },
       { rule: 'tapWords', passed: false, match: null },
@@ -81,11 +113,26 @@ export function swipeFeedChecks(facts: SwipeFeedFacts): SwipeFeedCheck[] {
   return checks;
 }
 
-export function isSwipeFeedSuggestion(facts: SwipeFeedFacts): boolean {
+export function swipeFeedRank(facts: SwipeFeedFacts): number | null {
   const checks = swipeFeedChecks(facts);
+  const failed = (failedRule: SwipeFeedRule) =>
+    checks.some(({ rule, passed }) => rule === failedRule && !passed);
   const tapChecks = checks.filter(({ rule }) => tapRules.includes(rule));
-  return (
-    checks.every(({ rule, passed }) => passed || tapRules.includes(rule)) &&
-    (tapChecks.length === 0 || tapChecks.some(({ passed }) => passed))
-  );
+  if (
+    failed('phone') ||
+    facts.orientation === 'landscape' ||
+    failed('noClashingControls') ||
+    failed('noClashingTag') ||
+    (tapChecks.length > 0 && !tapChecks.some(({ passed }) => passed))
+  ) {
+    return null;
+  }
+  if (facts.orientation === null) return 5;
+  if (feedsWithoutControlText.has(facts.feedName)) return 4;
+  if (failed('noWeakerControls')) return 3;
+  return facts.orientation === 'both' ? 2 : 1;
+}
+
+export function isSwipeFeedSuggestion(facts: SwipeFeedFacts): boolean {
+  return swipeFeedRank(facts) !== null;
 }
