@@ -1,5 +1,6 @@
 'use client';
 
+import type { Me } from '@wgp/api-contract';
 import { ApiError } from '@wgp/api-contract/api-error';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -23,7 +24,7 @@ import { failureMessage } from './email-link-form';
 
 type State =
   | { name: 'loading' }
-  | { name: 'signed-in'; email: string | null }
+  | ({ name: 'signed-in' } & Me)
   | { name: 'guest' }
   | { name: 'deleted' }
   | { name: 'failed'; message: string };
@@ -53,9 +54,9 @@ export function AccountPanel({ friendRooms }: { friendRooms: boolean }) {
     const controller = new AbortController();
     browserApi(controller.signal)
       .then((api) => api.getMe())
-      .then(({ email }) => {
-        rememberSignedIn(deviceStorage(), email);
-        setState(unlessDeleted({ name: 'signed-in', email }));
+      .then((me) => {
+        rememberSignedIn(deviceStorage(), me.email);
+        setState(unlessDeleted({ name: 'signed-in', ...me }));
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
@@ -65,6 +66,15 @@ export function AccountPanel({ friendRooms }: { friendRooms: boolean }) {
     return () => controller.abort();
   }, [signedIn]);
 
+  const showLaterAccount = (me: Me) => {
+    setLeaving(false);
+    rememberSignedIn(deviceStorage(), me.email);
+    setConfirming(false);
+    setState({ name: 'signed-in', ...me });
+    setFailure(
+      'You logged in as someone else in another tab. Check the account above, then try again.',
+    );
+  };
   const showFailure = (error: unknown) => {
     setLeaving(false);
     if (forgetWhenSignedOut(error)) return setState({ name: 'guest' });
@@ -78,7 +88,12 @@ export function AccountPanel({ friendRooms }: { friendRooms: boolean }) {
       forgetSignedIn(deviceStorage());
       then();
     } catch (error) {
-      showFailure(error);
+      if (!(error instanceof ApiError && error.code === 'ACCOUNT_CHANGED')) {
+        return showFailure(error);
+      }
+      await browserApi()
+        .then((api) => api.getMe())
+        .then(showLaterAccount, showFailure);
     }
   };
   const keepAccount = () => {
@@ -87,34 +102,27 @@ export function AccountPanel({ friendRooms }: { friendRooms: boolean }) {
   };
   const goHome = () => router.replace('/');
   const signOut = () => leave(() => browserApi().then((api) => api.signOut()), goHome);
-  const leaveShownAccount = async (end: () => Promise<void>, then: () => void) => {
+  const signOutEverywhere = async () => {
     if (state.name !== 'signed-in') return;
     setFailure(undefined);
     setLeaving(true);
-    let current: string | null;
+    let current: Me;
     try {
-      current = (await (await browserApi()).getMe()).email;
+      current = await (await browserApi()).getMe();
     } catch (error) {
       return showFailure(error);
     }
-    if (current !== state.email) {
-      setLeaving(false);
-      rememberSignedIn(deviceStorage(), current);
-      setConfirming(false);
-      setState({ name: 'signed-in', email: current });
-      return setFailure(
-        'You logged in as someone else in another tab. Check the account above, then try again.',
-      );
-    }
-    await leave(end, then);
+    if (current.id !== state.id) return showLaterAccount(current);
+    await leave(() => browserApi().then((api) => api.signOutEverywhere()), goHome);
   };
-  const signOutEverywhere = () =>
-    leaveShownAccount(() => browserApi().then((api) => api.signOutEverywhere()), goHome);
-  const deleteAccount = () =>
-    leaveShownAccount(
-      () => browserApi().then((api) => api.deleteAccount()),
+  const deleteAccount = async () => {
+    if (state.name !== 'signed-in') return;
+    const { id } = state;
+    await leave(
+      () => browserApi().then((api) => api.deleteAccount(id)),
       () => setState({ name: 'deleted' }),
     );
+  };
 
   if (state.name === 'loading') {
     return (

@@ -20,11 +20,13 @@ const labels: Record<GameStatus, string> = { active: 'Active', hidden: 'Hidden',
 export function StatusPill({
   status,
   hiddenReason,
+  needsCheck,
 }: {
   status: GameStatus;
   hiddenReason: HiddenReason | null;
+  needsCheck?: boolean;
 }) {
-  const reason = statusReason(status, hiddenReason);
+  const reason = statusReason(status, hiddenReason, needsCheck);
   return (
     <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
       <span className={`${pillClassName} ${looks[status]}`}>

@@ -84,7 +84,10 @@ test('signs in through the emailed link, shows the avatar and signs out', async 
   expect(me).toBe(401);
 });
 
-test('a used link says it has run out and offers a new one', async ({ page, request }) => {
+test('a used link says so to a Player who is logged in, and offers a new one to anyone else', async ({
+  page,
+  request,
+}) => {
   const email = uniqueEmail('used');
   await page.goto('/');
   await page.evaluate(() => localStorage.setItem('age-answer', 'adult'));
@@ -97,6 +100,14 @@ test('a used link says it has run out and offers a new one', async ({ page, requ
   await page.getByRole('main').getByRole('button', { name: 'Log in' }).click();
   await expect(page).toHaveURL('/');
 
+  await page.goto(link.pathname + link.search);
+  await page.getByRole('main').getByRole('button', { name: 'Log in' }).click();
+  await expect(page.getByRole('heading', { name: 'You’re already logged in' })).toBeVisible();
+  await expect(page.getByRole('main').getByLabel('Email')).toHaveCount(0);
+  await page.getByRole('main').getByRole('link', { name: 'Go to the games' }).click();
+  await expect(page).toHaveURL('/');
+
+  await page.context().clearCookies();
   await page.goto(link.pathname + link.search);
   await page.getByRole('main').getByRole('button', { name: 'Log in' }).click();
   await expect(page.getByRole('heading', { name: 'This link has run out' })).toBeVisible();

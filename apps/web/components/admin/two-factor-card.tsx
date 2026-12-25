@@ -79,7 +79,8 @@ export function TwoFactorCard({
     <Card className="mx-auto max-w-140">
       <h1 className="text-display-md">Set up two-factor sign-in</h1>
       <p className="text-soft">
-        The admin panel asks for a code from an authenticator app as well as your sign-in.
+        The admin panel asks for a code from an authenticator app as well as your sign-in. Opened
+        this page in another tab too? Only the newest key works.
       </p>
       <ol className="grid list-decimal gap-5 pl-5 marker:font-display marker:font-bold">
         <li className="grid gap-2">

@@ -23,6 +23,7 @@ export const errorStatus = {
   BLOCK_LIMIT_REACHED: HttpStatus.CONFLICT,
   CHAT_SUSPENDED: HttpStatus.FORBIDDEN,
   NOT_SIGNED_IN: HttpStatus.UNAUTHORIZED,
+  ACCOUNT_CHANGED: HttpStatus.CONFLICT,
   FORBIDDEN_ORIGIN: HttpStatus.FORBIDDEN,
   AGE_REQUIRED: HttpStatus.FORBIDDEN,
   LINK_EXPIRED: HttpStatus.GONE,
@@ -35,6 +36,7 @@ export const errorStatus = {
   SECOND_FACTOR_INVALID: HttpStatus.BAD_REQUEST,
   ADMIN_NOT_CONFIGURED: HttpStatus.SERVICE_UNAVAILABLE,
   GAME_STATUS_LOCKED: HttpStatus.CONFLICT,
+  GAME_CHANGED: HttpStatus.CONFLICT,
   GAME_NOT_SWIPE_READY: HttpStatus.CONFLICT,
 } as const satisfies Record<string, HttpStatus>;
 

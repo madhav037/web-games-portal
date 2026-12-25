@@ -41,7 +41,7 @@ export function AdminGamePage({ slug }: { slug: string }) {
         return await ask(change);
       } catch (error) {
         if (error instanceof ApiError && error.status === 409) {
-          ask(() => adminApi().getAdminGame(slug)).catch(() => undefined);
+          await ask(() => adminApi().getAdminGame(slug)).catch(() => undefined);
         }
         throw error;
       }
@@ -130,7 +130,7 @@ function useGameChange(save: SaveGame, refusals: Partial<Record<string, string>>
 function StatusCard({ game, save }: { game: AdminGameDetail; save: SaveGame }) {
   const titleId = useId();
   const [confirming, setConfirming] = useState(false);
-  const { busy, failure, act } = useGameChange(save, {
+  const { busy, saved, failure, act } = useGameChange(save, {
     GAME_STATUS_LOCKED: 'This Game can’t be shown again from here.',
   });
 
@@ -140,8 +140,17 @@ function StatusCard({ game, save }: { game: AdminGameDetail; save: SaveGame }) {
   return (
     <Card>
       <h2 className="text-display-sm">Status</h2>
-      <StatusPill status={game.status} hiddenReason={game.hiddenReason} />
-      {game.status === 'broken' ? (
+      <StatusPill
+        status={game.status}
+        hiddenReason={game.hiddenReason}
+        needsCheck={game.needsCheck}
+      />
+      {game.needsCheck ? (
+        <p className="text-sm text-soft">
+          Its page was broken before the Feed sync hid it, and the sync would show it again now. It
+          stays off the site until you check it.
+        </p>
+      ) : game.status === 'broken' ? (
         <p className="text-sm text-soft">
           The health check decides when a broken Game comes back. Hiding it keeps it off the site
           whatever the check finds.
@@ -153,7 +162,22 @@ function StatusCard({ game, save }: { game: AdminGameDetail; save: SaveGame }) {
         </p>
       ) : null}
       {failure ? <ErrorLine>{failure}</ErrorLine> : null}
-      <div>
+      <p role="status" className="text-sm font-bold empty:hidden">
+        {saved && game.status === 'broken'
+          ? 'Checking its page now. If it loads, Players see the Game within minutes.'
+          : null}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {game.needsCheck ? (
+          <Button
+            variant="ink"
+            size="sm"
+            disabled={busy}
+            onClick={() => act(() => adminApi().showGame(game.slug))}
+          >
+            Check it and show it
+          </Button>
+        ) : null}
         {manual ? (
           <Button
             variant="ink"

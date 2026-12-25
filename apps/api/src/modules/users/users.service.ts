@@ -57,14 +57,15 @@ export class UsersService implements OnModuleDestroy {
   }
 
   async setShowPresence(id: string, showPresence: boolean): Promise<void> {
-    await this.prisma.user.update({ where: { id }, data: { showPresence } });
+    await this.updateLive(id, { showPresence });
   }
 
   async setChatName(id: string, chatName: string): Promise<void> {
-    const { count } = await this.prisma.user.updateMany({
-      where: { id, deletedAt: null },
-      data: { chatName },
-    });
+    await this.updateLive(id, { chatName });
+  }
+
+  private async updateLive(id: string, data: Prisma.UserUpdateManyMutationInput): Promise<void> {
+    const { count } = await this.prisma.user.updateMany({ where: { id, deletedAt: null }, data });
     if (count === 0) throw new AppError('NOT_SIGNED_IN', 'Not signed in');
   }
 

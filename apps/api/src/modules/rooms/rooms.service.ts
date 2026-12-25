@@ -4,6 +4,7 @@ import { Clock } from '../../common/clock.js';
 import { Counter, metricNames, Registry } from '@wgp/observability';
 import { Env } from '../../common/env.js';
 import { AppError } from '../../common/errors.js';
+import { writeForLiveAccount } from '../../common/live-account.js';
 import { Page } from '../../common/page.js';
 import { type RateLimit, RateLimiter } from '../../common/rate-limiter.js';
 import { insertWithFreshCode, normaliseShortCode } from '../../common/short-code.js';
@@ -205,17 +206,18 @@ export class RoomsService implements OnModuleDestroy {
       ]);
     }
     const { body } = checked;
-    const [stored] = await this.prisma.$transaction([
-      this.prisma.chatMessage.create({
+    const stored = await writeForLiveAccount(this.prisma, userId, async (db) => {
+      const created = await db.chatMessage.create({
         data: { roomId: room.id, userId, body },
         select: { id: true, createdAt: true },
-      }),
-      this.prisma.room.update({
+      });
+      await db.room.update({
         where: { id: room.id },
         data: { lastMessageAt: this.clock.now() },
         select: { id: true },
-      }),
-    ]);
+      });
+      return created;
+    });
     const message = { id: stored.id, memberId: userId, chatName, body, sentAt: stored.createdAt };
     this.logAction(userId, room.id, 'message');
     const hiddenFrom = await this.prisma.roomMember.findMany({
@@ -409,7 +411,9 @@ export class RoomsService implements OnModuleDestroy {
     this.voiceOnly();
     await this.chatAccess.ensureChatAllowed(userId);
     const room = await this.openMemberRoom(userId, typedCode);
-    await this.rateLimiter.hit(voiceJoinLimit, userId);
+    if (!(await this.seats.seated(room.id)).includes(userId)) {
+      await this.rateLimiter.hit(voiceJoinLimit, userId);
+    }
     const seated = await this.seats.take(room.id, userId);
     if (!seated) throw new AppError('VOICE_FULL', 'Voice is full');
     const peers = await this.voicePeers.allowed(userId, seated);

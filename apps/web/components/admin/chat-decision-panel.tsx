@@ -2,7 +2,7 @@
 
 import type { AdminAccountChatReports } from '@wgp/api-contract/admin';
 import { ApiError } from '@wgp/api-contract/api-error';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { adminApi, ordinal, strikeOutcome } from '../../lib/admin';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
@@ -79,14 +79,19 @@ export function ChatDecisionPanel({
   decision: Decision;
 }) {
   const [confirming, setConfirming] = useState<Confirming>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const { busy, done, failure, decide } = decision;
   const name = account.chatName ?? 'this Account';
   const open = account.reports.length;
   const reportedMessages = new Set(account.reports.flatMap(({ messageId }) => messageId ?? []))
     .size;
   const api = adminApi();
-  const act = (message: string, call: () => Promise<void>, outcome?: Outcome) => {
+  const closeConfirm = () => {
     setConfirming(null);
+    heading.current?.focus();
+  };
+  const act = (message: string, call: () => Promise<void>, outcome?: Outcome) => {
+    closeConfirm();
     void decide(message, call, undefined, outcome);
   };
   const struckSince = (fresh: AdminAccountChatReports) =>
@@ -99,7 +104,9 @@ export function ChatDecisionPanel({
         <span>{plural(account.strikes.length, 'strike', 'strikes')} in 180 days</span>
         <span>{plural(open, 'open report', 'open reports')}</span>
       </div>
-      <h2 className="text-display-sm">Decision</h2>
+      <h2 ref={heading} tabIndex={-1} className="text-display-sm">
+        Decision
+      </h2>
       <p className="text-sm text-soft">
         {account.chatAccess.state === 'removed'
           ? 'Chat access is removed. Restore clears it and keeps the strikes.'
@@ -198,7 +205,7 @@ export function ChatDecisionPanel({
             >
               Give the strike
             </Button>
-            <Button variant="outline" size="sm" onClick={() => setConfirming(null)}>
+            <Button variant="outline" size="sm" onClick={closeConfirm}>
               Cancel
             </Button>
           </div>
@@ -224,7 +231,7 @@ export function ChatDecisionPanel({
             >
               Remove chat access
             </Button>
-            <Button variant="outline" size="sm" onClick={() => setConfirming(null)}>
+            <Button variant="outline" size="sm" onClick={closeConfirm}>
               Cancel
             </Button>
           </div>

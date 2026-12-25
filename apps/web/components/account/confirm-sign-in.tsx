@@ -14,15 +14,24 @@ import { AgeQuestion, ageQuestion, NoAccountYet } from './age-question';
 import { EmailLinkForm, failureMessage } from './email-link-form';
 import { FannedArt, type FanGame } from './fanned-art';
 
-type Step = 'ready' | 'age' | 'refused' | 'expired' | 'resent';
+type Step = 'ready' | 'age' | 'refused' | 'already' | 'expired' | 'resent';
 
 const titles: Record<Step, string> = {
   ready: `Log in to ${siteName}`,
   age: ageQuestion,
   refused: 'Thanks for telling us',
+  already: 'You’re already logged in',
   expired: 'This link has run out',
   resent: 'Check your email',
 };
+
+const isSignedIn = () =>
+  browserApi()
+    .then((api) => api.getMe())
+    .then(
+      () => true,
+      () => false,
+    );
 
 const linkToken = () => new URLSearchParams(window.location.search).get('token') ?? '';
 
@@ -49,7 +58,10 @@ export function ConfirmSignIn({ art }: { art: FanGame[] }) {
       await finishSignIn(api);
       router.replace(await pathAfterSignIn());
     } catch (error) {
+      const already =
+        error instanceof ApiError && error.code === 'LINK_EXPIRED' && (await isSignedIn());
       setSigningIn(false);
+      if (already) return setStep('already');
       if (!(error instanceof ApiError)) return setFailure(failureMessage(error));
       if (error.code === 'LINK_EXPIRED' || error.code === 'VALIDATION_FAILED') {
         return setStep('expired');
@@ -97,6 +109,14 @@ export function ConfirmSignIn({ art }: { art: FanGame[] }) {
               </Button>
             }
           />
+        ) : null}
+        {step === 'already' ? (
+          <>
+            <p>This link has done its job. You don't need a new one.</p>
+            <Button variant="sun-flat" href="/">
+              Go to the games
+            </Button>
+          </>
         ) : null}
         {step === 'expired' ? (
           <>

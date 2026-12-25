@@ -23,6 +23,18 @@ export class CachePurgeQueue implements OnModuleDestroy {
     }
   }
 
+  async checkHealth(feedName: string): Promise<void> {
+    try {
+      await this.queue.add('health-check', { version: 1, feedName });
+    } catch (error) {
+      this.logger.error({
+        event: 'health-check-not-queued',
+        feed: feedName,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
   async onModuleDestroy(): Promise<void> {
     await this.queue.close();
   }

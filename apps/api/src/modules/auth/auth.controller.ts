@@ -1,7 +1,19 @@
-import { Body, Controller, Delete, Get, Header, HttpCode, Post, Req, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Header,
+  HttpCode,
+  Post,
+  Query,
+  Req,
+  Res,
+} from '@nestjs/common';
 import {
   ApiAcceptedResponse,
   ApiBadRequestResponse,
+  ApiConflictResponse,
   ApiDefaultResponse,
   ApiForbiddenResponse,
   ApiFoundResponse,
@@ -17,7 +29,15 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { ErrorResponse } from '../../common/api-schemas.js';
 import { clientIp } from '../../common/client-ip.js';
 import { Env } from '../../common/env.js';
-import { ConfirmEmailLinkBody, type MeDto, MeResponse, RequestEmailLinkBody } from './auth.dto.js';
+import { AppError } from '../../common/errors.js';
+import { FriendPresence } from '../friends/friend-presence.js';
+import {
+  ConfirmEmailLinkBody,
+  DeleteMeQuery,
+  type MeDto,
+  MeResponse,
+  RequestEmailLinkBody,
+} from './auth.dto.js';
 import { EmailLinkService } from './email-link.service.js';
 import {
   type GoogleSignInResult,
@@ -49,6 +69,7 @@ export class AuthController {
     private readonly sessions: SessionsService,
     private readonly google: GoogleSignInService,
     private readonly users: UsersService,
+    private readonly presence: FriendPresence,
     private readonly env: Env,
   ) {}
 
@@ -148,6 +169,7 @@ export class AuthController {
     const { userId } = await signedInAccount(this.sessions, request, response);
     await this.sessions.endAll(userId);
     await this.users.endConnections(userId);
+    await this.presence.hide(userId).catch(() => undefined);
     clearCookie(response, sessionCookie);
   }
 
@@ -159,8 +181,8 @@ export class AuthController {
     @Req() request: IncomingMessage,
     @Res({ passthrough: true }) response: ServerResponse,
   ): Promise<MeDto> {
-    const { email } = await signedInAccount(this.sessions, request, response);
-    return { email };
+    const { userId, email } = await signedInAccount(this.sessions, request, response);
+    return { id: userId, email };
   }
 
   @Delete('me')
@@ -170,12 +192,21 @@ export class AuthController {
     description:
       'The Account is erased down to an empty tombstone, every session has ended and this cookie is cleared',
   })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
   @ApiUnauthorizedResponse({ description: 'NOT_SIGNED_IN', type: ErrorResponse })
+  @ApiConflictResponse({
+    description: 'ACCOUNT_CHANGED when accountId is not the signed-in Account; nothing is erased',
+    type: ErrorResponse,
+  })
   async deleteMe(
+    @Query() { accountId }: DeleteMeQuery,
     @Req() request: IncomingMessage,
     @Res({ passthrough: true }) response: ServerResponse,
   ): Promise<void> {
     const { userId } = await signedInAccount(this.sessions, request, response);
+    if (accountId !== undefined && accountId !== userId) {
+      throw new AppError('ACCOUNT_CHANGED', 'Another Account is signed in now');
+    }
     await this.users.erase(userId);
     await this.sessions.endAll(userId);
     clearCookie(response, sessionCookie);

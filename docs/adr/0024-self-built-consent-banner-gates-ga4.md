@@ -32,7 +32,7 @@ The full list of 21 provisional decisions is in spec #143, under "Provisional de
 2. Everyone is asked (opt-in in every country).
 3. The Consent choice lives in `localStorage` with a version and a date, for 12 months.
 4. Global Privacy Control counts as "No thanks".
-5. Basic consent mode; page views of the path only; no admin pages; signals and ad personalisation off.
+5. Basic consent mode; page views of the path only; no admin pages, and not `/sign-in/confirm`, whose address holds the login token (#432); signals and ad personalisation off.
 6. `NEXT_PUBLIC_GA4_MEASUREMENT_ID`; empty means nothing loads.
 7. No npm package for GA4.
 

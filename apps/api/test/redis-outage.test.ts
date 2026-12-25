@@ -60,7 +60,9 @@ describe('the API while Redis is down', () => {
     const response = await call('GET', '/v1/me', cookie);
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ data: { email: 'outage@example.com' } });
+    expect(await response.json()).toEqual({
+      data: { id: expect.any(String), email: 'outage@example.com' },
+    });
   });
 
   it('answers 503 SERVICE_UNAVAILABLE to a write that needs its rate limit', async () => {

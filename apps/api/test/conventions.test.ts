@@ -189,7 +189,7 @@ describe('API request conventions', () => {
       expect(lines.every((line) => line.requestId === 'log-line')).toBe(true);
     });
 
-    it('logs an unexpected exception in full with its request ID', async () => {
+    it('logs an unexpected exception with its name, stack and request ID, without its message', async () => {
       const lines = await captureLogs(async () => {
         await fetch(`${api.baseUrl}/v1/probe/boom`, { headers: { 'x-request-id': 'boom-1' } });
       });
@@ -198,13 +198,12 @@ describe('API request conventions', () => {
         expect.objectContaining({
           level: 'error',
           requestId: 'boom-1',
-          error: expect.objectContaining({
-            message: 'probe exploded in ProbeController internals',
-            stack: expect.stringContaining('ProbeController.boom'),
-          }),
+          error: 'Error',
+          stack: expect.arrayContaining([expect.stringContaining('ProbeController.boom')]),
         }),
         expect.objectContaining({ context: 'Request', requestId: 'boom-1', status: 500 }),
       ]);
+      expect(JSON.stringify(lines)).not.toContain('probe exploded');
     });
 
     it('keeps the query string, headers and client address out of log lines', async () => {

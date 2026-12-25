@@ -87,7 +87,7 @@ _Avoid_: Fullscreen, Swipe strip (retired), handle, drag bar
 ### Keeping the Catalog healthy
 
 **Broken**:
-The status of a Game whose page failed to load twice in the same Health check. A Broken Game is not shown to players, like a Hidden one, but it comes back by itself when a later Health check finds its page working again. A Hidden reason from the Feed sync replaces Broken; a Game hidden by a person stays hidden.
+The status of a Game whose page failed to load twice in the same Health check. A Broken Game is not shown to players, like a Hidden one, but it comes back by itself when a later Health check finds its page working again. A Hidden reason from the Feed sync replaces Broken; when that reason goes, the Game is Broken again and waits under "Fixed? Check it" until an admin has it checked. A Game hidden by a person stays hidden.
 _Avoid_: Dead, down, offline, hidden (Hidden always has a reason and never comes back through the Health check)
 
 **Health check**:

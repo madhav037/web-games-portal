@@ -386,16 +386,16 @@ describe('API client', () => {
     expect(everywhere.requests[0]?.url).toBe('http://api.test/v1/auth/sign-out-everywhere');
 
     const deleted = respondWith(204, '');
-    await deleted.client.deleteAccount();
+    await deleted.client.deleteAccount('account-1');
     expect(deleted.requests[0]?.method).toBe('DELETE');
-    expect(deleted.requests[0]?.url).toBe('http://api.test/v1/me');
+    expect(deleted.requests[0]?.url).toBe('http://api.test/v1/me?accountId=account-1');
 
     const guest = respondWith(
       401,
       JSON.stringify({ error: { code: 'NOT_SIGNED_IN', message: 'x', requestId: 'req-7' } }),
       { 'content-type': 'application/json' },
     );
-    expect(await guest.client.deleteAccount().catch((e: unknown) => e)).toMatchObject({
+    expect(await guest.client.deleteAccount('account-1').catch((e: unknown) => e)).toMatchObject({
       status: 401,
       code: 'NOT_SIGNED_IN',
     });
@@ -491,10 +491,15 @@ describe('API client', () => {
     expect(requests[1]?.method).toBe('POST');
     expect(requests[1]?.url).toBe('http://api.test/v1/admin/games/golf-orbit/hide');
 
-    await admin.setGameText('golf-orbit', { description: 'Our words', howToPlay: null });
+    const text = {
+      description: 'Our words',
+      howToPlay: null,
+      updatedAt: '2026-12-25T10:00:00.000Z',
+    };
+    await admin.setGameText('golf-orbit', text);
     expect(requests[2]?.method).toBe('PUT');
     expect(requests[2]?.url).toBe('http://api.test/v1/admin/games/golf-orbit/text');
-    expect(await requests[2]?.json()).toEqual({ description: 'Our words', howToPlay: null });
+    expect(await requests[2]?.json()).toEqual(text);
   });
 
   it('reads the reports queue and resolves a Game through the admin client', async () => {

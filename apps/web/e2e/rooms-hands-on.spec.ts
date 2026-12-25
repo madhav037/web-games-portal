@@ -148,6 +148,28 @@ test('a member who loses the connection is told at once, on either tab', async (
   await expect(line).toHaveCount(0);
 });
 
+test('a room that could not open opens by itself once the connection is back', async ({
+  page,
+  request,
+  context,
+}) => {
+  await makeRoom(page, request);
+  await pickChatName(page, 'Mia');
+  await expect(panel(page)).toBeVisible();
+  await page.route('**/v1/rooms/*/me', (route) => route.abort());
+  await page.reload();
+  await openChatOnPhones(page);
+  const failed = page.getByRole('region', { name: "Couldn't open the room" });
+  await expect(failed).toBeVisible();
+
+  await context.setOffline(true);
+  await page.unroute('**/v1/rooms/*/me');
+  await context.setOffline(false);
+
+  await expect(panel(page)).toBeVisible();
+  await expect(failed).toHaveCount(0);
+});
+
 test('a member whose connection comes back sees who left meanwhile, also on the Friends tab', async ({
   page,
   request,

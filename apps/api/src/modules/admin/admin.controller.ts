@@ -222,7 +222,8 @@ export class AdminController {
   @HttpCode(200)
   @Header(...personal)
   @ApiOkResponse({
-    description: 'The Game is active again, or broken again when it was broken before its Hide',
+    description:
+      'The Game is active again; one that was broken stays broken while its Feed gets a health check, which brings it back when its page loads',
     type: AdminGameResponse,
   })
   @ApiConflictResponse({
@@ -427,6 +428,10 @@ export class AdminController {
   })
   @ApiBadRequestResponse({
     description: 'VALIDATION_FAILED for text over 2,000 characters',
+    type: ErrorResponse,
+  })
+  @ApiConflictResponse({
+    description: 'GAME_CHANGED when the Game was saved after `updatedAt`; the text is not saved',
     type: ErrorResponse,
   })
   async setText(

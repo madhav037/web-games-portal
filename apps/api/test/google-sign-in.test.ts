@@ -120,7 +120,7 @@ describe('Google sign-in over HTTP', () => {
     expect(response.headers.getSetCookie()).toContainEqual(
       expect.stringMatching(/^__Host-oauth-state=; Max-Age=0; /),
     );
-    expect(await (await me(session)).json()).toEqual({ data: { email } });
+    expect(await (await me(session)).json()).toEqual({ data: { id: expect.any(String), email } });
     expect(await identitiesOf(email)).toEqual([{ provider: 'google', userId: expect.any(String) }]);
   });
 
@@ -132,7 +132,7 @@ describe('Google sign-in over HTTP', () => {
 
     expect(response.headers.get('location')).toBe(`${webOrigin}/sign-in/google`);
     expect(await (await me(pairOf(response, sessionCookie) ?? '')).json()).toEqual({
-      data: { email },
+      data: { id: expect.any(String), email },
     });
     const [byEmail, byGoogle] = await identitiesOf(email);
     expect([byEmail?.provider, byGoogle?.provider]).toEqual(['email', 'google']);

@@ -125,6 +125,21 @@ test('the admin path shows no banner and asks no Google host, even with analytic
   expect(traffic.googleRequests).toEqual([]);
 });
 
+test('the login link page asks no Google host, so its token never reaches Google', async ({
+  page,
+  context,
+}) => {
+  await allowAnalytics(context);
+  const traffic = await fakeGa4(page);
+  await page.goto('/sign-in/confirm?token=not-a-real-token');
+  await settle(page);
+  expect(traffic.googleRequests).toEqual([]);
+
+  await clientNavigate(page, '/library');
+  await expectPageView(page, traffic, 1, '/library');
+  expect(traffic.googleRequests.join(' ')).not.toContain('not-a-real-token');
+});
+
 test('built with a GA4 ID, the Analytics page links to Google Analytics in a new tab and asks no Google host', async ({
   page,
   context,

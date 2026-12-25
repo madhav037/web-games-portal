@@ -291,6 +291,21 @@ describe('health-check job', () => {
     expect(await prisma.healthCheckRun.count()).toBe(1);
   });
 
+  it('leaves a returned broken Game alone until an admin asks for its check, then brings it back', async () => {
+    await addGames('Playgama', [{ slug: 'returned', status: 'broken' }, { slug: 'fine' }]);
+    const setHeld = (hiddenWhileBroken: boolean) =>
+      prisma.game.updateMany({ where: { slug: 'returned' }, data: { hiddenWhileBroken } });
+    await setHeld(true);
+
+    await runHealthCheck();
+    expect(probes.map(({ path }) => path)).toEqual(['/export/game/fine?clid=test-clid']);
+    expect(await statuses()).toEqual({ fine: 'active', returned: 'broken' });
+
+    await setHeld(false);
+    await runHealthCheck();
+    expect(await statuses()).toEqual({ fine: 'active', returned: 'active' });
+  });
+
   it('queues one cache-purge with the changed slugs, none when nothing changed, and gives the same statuses when run twice', async () => {
     await addGames('Playgama', [{ slug: 'dead-1' }, { slug: 'dead-2' }, ...healthy(8)]);
     answers.set('/export/game/dead-1', [404]);

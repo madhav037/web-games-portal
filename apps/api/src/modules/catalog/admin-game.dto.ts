@@ -3,6 +3,7 @@ import { Transform, Type } from 'class-transformer';
 import { type GameStatus, HiddenReason, type SwipeFeedRule, swipeFeedRules } from '@wgp/db';
 import {
   IsBoolean,
+  IsDate,
   IsIn,
   IsInt,
   IsOptional,
@@ -44,6 +45,12 @@ export class AdminGameDto {
 
   @ApiProperty({ enum: hiddenReasons, enumName: 'HiddenReason', nullable: true })
   hiddenReason!: HiddenReason | null;
+
+  @ApiProperty({
+    description:
+      'A broken Game that left the Feed or was filtered out and is back: an admin checks it before it goes live',
+  })
+  needsCheck!: boolean;
 
   @ApiProperty()
   featured!: boolean;
@@ -141,6 +148,15 @@ export class ListAdminGamesQuery {
   @IsIn(gameStatuses)
   status?: GameStatus;
 
+  @ApiPropertyOptional({
+    type: Boolean,
+    description: 'true: only returned broken Games waiting for an admin; false: only the rest',
+  })
+  @IsOptional()
+  @BooleanQuery()
+  @IsBoolean()
+  needsCheck?: boolean;
+
   @ApiPropertyOptional({ type: Boolean, description: 'Only Featured Games, or only the others' })
   @IsOptional()
   @BooleanQuery()
@@ -198,6 +214,16 @@ export class GameTextBody {
   @IsString()
   @MaxLength(gameTextMaxLength)
   howToPlay!: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    description:
+      '`updatedAt` of the Game as the admin read it; GAME_CHANGED when it moved on since',
+  })
+  @Type(() => Date)
+  @IsDate()
+  updatedAt!: Date;
 }
 
 @ApiSchema({ name: 'AdminGameList' })

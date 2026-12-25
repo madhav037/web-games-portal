@@ -182,7 +182,8 @@
           <li>
             <b>Each in-site navigation sends one more page view</b> when the pathname changes. It
             waits for the new page's title (up to 2 seconds). A change of query only, or a move
-            into the admin path, sends nothing.
+            into the admin path, sends nothing. The login link page (<code>/sign-in/confirm</code>) is
+            treated the same, because its address holds the login token (#432).
           </li>
           <li>
             <b>Later, the Player opens Cookie settings in the footer and picks "No thanks".</b>

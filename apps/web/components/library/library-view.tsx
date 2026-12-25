@@ -41,6 +41,7 @@ type Favorites = { name: 'loading' } | { name: 'ready'; games: Game[] } | { name
 function FavoritesSection() {
   const signedIn = useSignedIn();
   const [favorites, setFavorites] = useState<Favorites>({ name: 'loading' });
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!signedIn) return;
@@ -51,7 +52,7 @@ function FavoritesSection() {
         if (!controller.signal.aborted && signedInOnDevice()) setFavorites({ name: 'failed' });
       });
     return () => controller.abort();
-  }, [signedIn]);
+  }, [signedIn, attempt]);
 
   return (
     <section aria-label="Favorites">
@@ -67,9 +68,21 @@ function FavoritesSection() {
         <EmptyState title="No Favorites yet">Tap the heart on any Game to keep it here.</EmptyState>
       ) : null}
       {favorites.name === 'failed' ? (
-        <p role="status" className="rounded-md bg-panel p-3.5 text-sm font-bold">
-          Couldn&apos;t load your Favorites right now, try again.
-        </p>
+        <div className="flex flex-wrap items-center gap-3 rounded-md bg-panel p-3.5">
+          <p role="status" className="text-sm font-bold">
+            Couldn&apos;t load your Favorites right now.
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setFavorites({ name: 'loading' });
+              setAttempt(attempt + 1);
+            }}
+          >
+            Try again
+          </Button>
+        </div>
       ) : null}
     </section>
   );

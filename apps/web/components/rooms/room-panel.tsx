@@ -217,6 +217,17 @@ export function RoomPanel({ code, gameSlug }: { code: string; gameSlug: string }
   const inRoom = view.name === 'room';
 
   useEffect(() => {
+    if (notice !== unreachable) return;
+    const controller = new AbortController();
+    const retry = () => void enter(controller.signal);
+    window.addEventListener('online', retry);
+    return () => {
+      controller.abort();
+      window.removeEventListener('online', retry);
+    };
+  }, [notice, enter]);
+
+  useEffect(() => {
     if (!note) return;
     const timer = setTimeout(
       () => setView((shown) => (shown.name === 'room' ? { ...shown, note: undefined } : shown)),

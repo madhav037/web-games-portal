@@ -39,6 +39,8 @@ interface AdminGame {
   featured: boolean;
   swipeFeedSuggested?: boolean;
   swipeFeedApproved?: boolean | null;
+  needsCheck?: boolean;
+  updatedAt: string;
 }
 interface GameText {
   description: string | null;
@@ -136,6 +138,20 @@ describe('Admin API over HTTP', () => {
       ids.map((id) => redis.hget(`bull:cache-purge:${id}`, 'data')),
     );
     return payloads.map((data) => (JSON.parse(data ?? '{}') as { gameSlugs: string[] }).gameSlugs);
+  }
+
+  async function queuedHealthChecks(): Promise<unknown[]> {
+    const ids = (await redis.lrange('bull:health-check:wait', 0, -1)).reverse();
+    const payloads = await Promise.all(
+      ids.map((id) => redis.hget(`bull:health-check:${id}`, 'data')),
+    );
+    return payloads.map((data): unknown => JSON.parse(data ?? '{}'));
+  }
+
+  async function adminGame(cookie: string, slug: string): Promise<AdminGame> {
+    const response = await call('GET', `/v1/admin/games/${slug}`, cookie);
+    expect(response.status).toBe(200);
+    return ((await response.json()) as Envelope<AdminGame>).data;
   }
 
   const actionsFor = (slug: string) =>
@@ -550,6 +566,48 @@ describe('Admin API over HTTP', () => {
       await prisma.game.update({ where: { slug }, data: { status: 'active', hiddenReason: null } });
     });
 
+    it('lists a returned broken Game as needing a check, and showing it queues the health check', async () => {
+      const { cookie } = await enrolledAdmin();
+      const slug = 'solitaire-the-collection';
+      const setGame = (hiddenWhileBroken: boolean, status: 'active' | 'broken') =>
+        prisma.game.update({
+          where: { slug },
+          data: { status, hiddenReason: null, hiddenWhileBroken },
+        });
+      const waiting = async () =>
+        (
+          (await (await call('GET', '/v1/admin/games?needsCheck=true', cookie)).json()) as Envelope<
+            AdminGame[]
+          >
+        ).data.map((game) => game.slug);
+      await setGame(false, 'broken');
+      expect(await waiting()).toEqual([]);
+      expect(await adminGame(cookie, slug)).toMatchObject({ needsCheck: false });
+
+      await setGame(true, 'broken');
+      expect(await waiting()).toEqual([slug]);
+      expect(await adminGame(cookie, slug)).toMatchObject({ status: 'broken', needsCheck: true });
+      expect((await call('GET', `/v1/games/${slug}`)).status).toBe(404);
+      const checksBefore = (await queuedHealthChecks()).length;
+
+      const shown = await call('POST', `/v1/admin/games/${slug}/show`, cookie);
+
+      expect(shown.status).toBe(200);
+      expect(((await shown.json()) as Envelope<AdminGame>).data).toMatchObject({
+        status: 'broken',
+        needsCheck: false,
+      });
+      expect((await queuedHealthChecks()).slice(checksBefore)).toEqual([
+        { version: 1, feedName: 'Playgama' },
+      ]);
+      expect((await actionsFor(slug)).at(-1)?.action).toBe('show');
+      expect(await waiting()).toEqual([]);
+      const again = await call('POST', `/v1/admin/games/${slug}/show`, cookie);
+      expect(again.status).toBe(409);
+      expect(await errorCode(again)).toBe('GAME_STATUS_LOCKED');
+      await setGame(false, 'active');
+    });
+
     it('answers GAME_STATUS_LOCKED to hiding a Game a Feed sync filter hides', async () => {
       const { cookie } = await enrolledAdmin();
       const slug = 'sudoku-online';
@@ -684,7 +742,11 @@ describe('Admin API over HTTP', () => {
       expect(feedText.description).toBeTruthy();
       const purgesOf = async () =>
         (await purgedSlugs()).filter((slugs) => slugs.includes(slug)).length;
-      const putText = (body: unknown) => call('PUT', `/v1/admin/games/${slug}/text`, cookie, body);
+      const putText = async (text: GameText) =>
+        call('PUT', `/v1/admin/games/${slug}/text`, cookie, {
+          ...text,
+          updatedAt: (await adminGame(cookie, slug)).updatedAt,
+        });
 
       const saved = await putText({ description: '  Our words\nline two  ', howToPlay: null });
       expect(saved.status).toBe(200);
@@ -729,13 +791,43 @@ describe('Admin API over HTTP', () => {
       expect(await purgesOf()).toBe(2);
     });
 
+    it('answers GAME_CHANGED to text written over a Game another admin saved since, and keeps theirs', async () => {
+      const [mine, theirs] = [await enrolledAdmin(), await enrolledAdmin()];
+      const slug = 'sudoku-online';
+      const { updatedAt } = await adminGame(mine.cookie, slug);
+      const putText = (cookie: string, description: string | null, seen: string) =>
+        call('PUT', `/v1/admin/games/${slug}/text`, cookie, {
+          description,
+          howToPlay: null,
+          updatedAt: seen,
+        });
+      expect((await putText(theirs.cookie, 'Their words', updatedAt)).status).toBe(200);
+
+      const late = await putText(mine.cookie, 'My words', updatedAt);
+
+      expect(late.status).toBe(409);
+      expect(await errorCode(late)).toBe('GAME_CHANGED');
+      const now = await adminGame(mine.cookie, slug);
+      expect(now).toMatchObject({ descriptionOverride: 'Their words' });
+      expect((await actionsFor(slug)).filter(({ action }) => action === 'editText')).toHaveLength(
+        1,
+      );
+
+      expect((await putText(mine.cookie, 'My words', now.updatedAt)).status).toBe(200);
+      await prisma.game.update({ where: { slug }, data: { descriptionOverride: null } });
+      await prisma.adminAction.deleteMany({ where: { game: { slug } } });
+    });
+
     it('answers VALIDATION_FAILED to text over 2,000 characters and keeps the old text', async () => {
       const { cookie } = await enrolledAdmin();
       const slug = 'sudoku-online';
+      const { updatedAt } = await adminGame(cookie, slug);
       for (const body of [
-        { description: 'x'.repeat(2001), howToPlay: null },
-        { description: null, howToPlay: 'x'.repeat(2001) },
-        { description: 5, howToPlay: null },
+        { description: 'x'.repeat(2001), howToPlay: null, updatedAt },
+        { description: null, howToPlay: 'x'.repeat(2001), updatedAt },
+        { description: 5, howToPlay: null, updatedAt },
+        { description: 'No date', howToPlay: null },
+        { description: 'Bad date', howToPlay: null, updatedAt: 'yesterday' },
       ]) {
         const response = await call('PUT', `/v1/admin/games/${slug}/text`, cookie, body);
         expect(response.status).toBe(400);
@@ -744,6 +836,7 @@ describe('Admin API over HTTP', () => {
       const fits = await call('PUT', `/v1/admin/games/${slug}/text`, cookie, {
         description: ` ${'x'.repeat(2000)} `,
         howToPlay: null,
+        updatedAt,
       });
       expect(fits.status).toBe(200);
       expect(
@@ -1540,6 +1633,18 @@ describe('Admin API over HTTP', () => {
   });
 
   describe('the admin commands', () => {
+    it('closes every Redis connection it opened, so the command ends', async () => {
+      const connections = async () =>
+        String(await redis.client('LIST'))
+          .trim()
+          .split('\n').length;
+      const before = await connections();
+
+      await command('grant', 'nobody-here@example.com');
+
+      await expect.poll(connections).toBe(before);
+    });
+
     it('grants, resets and revokes the admin role without logging the email', async () => {
       const { cookie, email } = await player();
       const granted = await command('grant', email.toUpperCase());
@@ -1714,18 +1819,13 @@ describe('Admin API over HTTP', () => {
             (await fromIp('POST', `/v1/admin/games/golf-orbit/${action}`, laptop)).status,
           ).toBe(200);
         }
-        const text = { description: `Ours, by ${email}`, howToPlay: null };
-        expect((await fromIp('PUT', '/v1/admin/games/golf-orbit/text', laptop, text)).status).toBe(
-          200,
-        );
-        expect(
-          (
-            await fromIp('PUT', '/v1/admin/games/golf-orbit/text', laptop, {
-              description: null,
-              howToPlay: null,
-            })
-          ).status,
-        ).toBe(200);
+        for (const description of [`Ours, by ${email}`, null]) {
+          const { updatedAt } = await adminGame(laptop, 'golf-orbit');
+          const text = { description, howToPlay: null, updatedAt };
+          expect(
+            (await fromIp('PUT', '/v1/admin/games/golf-orbit/text', laptop, text)).status,
+          ).toBe(200);
+        }
         expect(await runCommand('reset-2fa', email)).toBe(0);
         expect(await runCommand('revoke', email)).toBe(0);
       });

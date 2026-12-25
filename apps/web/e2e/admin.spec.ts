@@ -20,6 +20,7 @@ const suggestedSlug = 'master-chess';
 const lateAnswerSlug = 'tower-of-tiles';
 const conflictSlug = 'penalty-heroes';
 const slowTextSlug = 'turbo-lanes';
+const returnedSlug = 'solitaire-the-collection';
 
 async function openSetUp(page: Page, request: APIRequestContext): Promise<string> {
   const email = uniqueEmail('admin');
@@ -309,6 +310,62 @@ test('words typed while a text save is on its way stay in the box', async ({ pag
   await page.getByRole('button', { name: 'Clear our text…' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Clear our text' }).click();
   await expect(description).toHaveValue('');
+});
+
+test('text saved over a Game another tab changed is refused, stays in the box and saves on the next try', async ({
+  page,
+  request,
+}) => {
+  await turnOnTwoFactor(page, await openSetUp(page, request));
+  await page.goto(`/admin/games/${slowTextSlug}`);
+  const box = (tab: Page) =>
+    tab.getByRole('textbox', { name: 'Description Ours (Players see this)' });
+  await expect(box(page)).toBeVisible();
+  const otherTab = await page.context().newPage();
+  await otherTab.goto(`/admin/games/${slowTextSlug}`);
+  await box(otherTab).fill('Their words');
+  await otherTab.getByRole('button', { name: 'Save text' }).click();
+  await expect(otherTab.getByText('Saved. Players see it within minutes.')).toBeVisible();
+  await otherTab.close();
+
+  await box(page).fill(ownDescription);
+  await page.getByRole('button', { name: 'Save text' }).click();
+  await expect(page.getByRole('main').getByRole('alert')).toContainText(
+    'This Game changed after you opened it',
+  );
+  await expect(box(page)).toHaveValue(ownDescription);
+
+  await page.getByRole('button', { name: 'Save text' }).click();
+  await expect(page.getByText('Saved. Players see it within minutes.')).toBeVisible();
+  await page.getByRole('button', { name: 'Clear our text…' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Clear our text' }).click();
+  await expect(box(page)).toHaveValue('');
+});
+
+test('a broken Game that came back waits under Fixed? Check it until an admin checks it', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  runSql(`UPDATE games SET status = 'broken', hidden_reason = NULL, hidden_while_broken = true
+    WHERE slug = '${returnedSlug}'`);
+  await turnOnTwoFactor(page, await openSetUp(page, request));
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: 'Fixed? Check it', exact: true })
+    .click();
+  const row = page.getByRole('row').filter({ hasText: returnedSlug });
+  await expect(row).toBeVisible();
+  await expect(page.getByRole('row').filter({ hasText: sameScreenSlug })).toHaveCount(0);
+
+  await row.getByRole('link').click();
+  await page.getByRole('button', { name: 'Check it and show it' }).click();
+  await expect(page.getByText('The health check decides when')).toBeVisible();
+
+  await expect(async () => {
+    await page.reload();
+    await expect(page.getByText('Active', { exact: true })).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 60_000 });
 });
 
 test('a Feature refused because another tab hid the Game shows the Game as it now is', async ({
@@ -1041,6 +1098,7 @@ test('a strike on reports another admin already dismissed says no strike was giv
   await page.getByRole('button', { name: 'Give a strike' }).click();
   await page.getByRole('button', { name: 'Give the strike' }).click();
 
+  await expect(page.getByRole('heading', { name: 'Decision' })).toBeFocused();
   await expect(
     page.getByText('No strike given: these reports were already decided.'),
   ).toBeVisible();

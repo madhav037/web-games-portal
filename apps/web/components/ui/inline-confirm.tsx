@@ -23,7 +23,18 @@ export function InlineConfirm({
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    const opener = document.activeElement;
     box.current?.scrollIntoView({ block: 'nearest' });
+    return () => {
+      if (document.activeElement !== document.body) return;
+      if (opener instanceof HTMLElement && opener !== document.body && opener.isConnected) {
+        opener.focus();
+        return;
+      }
+      const main = document.querySelector('main');
+      main?.setAttribute('tabindex', '-1');
+      main?.focus({ preventScroll: true });
+    };
   }, []);
 
   useEffect(() => {

@@ -1,6 +1,7 @@
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
 import {
   gamesLikeLimit,
+  type GameStatus,
   indexableMatchCount,
   isCategorySlug,
   listIndexableGamesLikePages,
@@ -61,12 +62,20 @@ const adminGameFields = {
   thumbnailKey: true,
   status: true,
   hiddenReason: true,
+  hiddenWhileBroken: true,
   featured: true,
   sameScreenTwoPlayer: true,
   swipeFeedSuggested: true,
   swipeFeedApproved: true,
   updatedAt: true,
 } as const;
+
+const returnedBroken = { status: 'broken', hiddenWhileBroken: true } as const;
+
+function withNeedsCheck<Row extends { status: GameStatus; hiddenWhileBroken: boolean }>(row: Row) {
+  const { hiddenWhileBroken, ...game } = row;
+  return { ...game, needsCheck: row.status === 'broken' && hiddenWhileBroken };
+}
 
 const swipeFeedFilters = {
   suggested: { swipeFeedSuggested: true, swipeFeedApproved: null },
@@ -499,6 +508,7 @@ export class CatalogService implements OnModuleDestroy {
     limit,
     q,
     status,
+    needsCheck,
     featured,
     sameScreen,
     swipeFeed,
@@ -507,6 +517,7 @@ export class CatalogService implements OnModuleDestroy {
     const rows = await this.prisma.game.findMany({
       where: {
         ...(status && { status }),
+        ...(needsCheck === false && { NOT: returnedBroken }),
         ...(featured !== undefined && { featured }),
         ...(sameScreen !== undefined && { sameScreenTwoPlayer: sameScreen }),
         ...(swipeFeed && swipeFeedFilters[swipeFeed]),
@@ -516,14 +527,19 @@ export class CatalogService implements OnModuleDestroy {
             { slug: { contains: likeLiteral(q), mode: 'insensitive' } },
           ],
         }),
-        ...(after && {
-          AND: {
-            OR: [
-              { publishedAt: { lt: after.publishedAt } },
-              { publishedAt: after.publishedAt, id: { lt: after.id } },
-            ],
-          },
-        }),
+        AND: [
+          ...(needsCheck === true ? [returnedBroken] : []),
+          ...(after
+            ? [
+                {
+                  OR: [
+                    { publishedAt: { lt: after.publishedAt } },
+                    { publishedAt: after.publishedAt, id: { lt: after.id } },
+                  ],
+                },
+              ]
+            : []),
+        ],
       },
       orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
       take: limit + 1,
@@ -540,25 +556,29 @@ export class CatalogService implements OnModuleDestroy {
           thumbnailKey,
           status,
           hiddenReason,
+          hiddenWhileBroken,
           featured,
           sameScreenTwoPlayer,
           swipeFeedSuggested,
           swipeFeedApproved,
           updatedAt,
         }) =>
-          this.gameImages.wide({
-            slug,
-            title,
-            thumbnailUrl,
-            thumbnailKey,
-            status,
-            hiddenReason,
-            featured,
-            sameScreenTwoPlayer,
-            swipeFeedSuggested,
-            swipeFeedApproved,
-            updatedAt,
-          }),
+          this.gameImages.wide(
+            withNeedsCheck({
+              slug,
+              title,
+              thumbnailUrl,
+              thumbnailKey,
+              status,
+              hiddenReason,
+              hiddenWhileBroken,
+              featured,
+              sameScreenTwoPlayer,
+              swipeFeedSuggested,
+              swipeFeedApproved,
+              updatedAt,
+            }),
+          ),
       ),
       rows.length > limit && last ? encodeGameCursor(last) : null,
     );
@@ -569,7 +589,7 @@ export class CatalogService implements OnModuleDestroy {
       where: { id: { in: ids } },
       select: { id: true, ...adminGameFields },
     });
-    return new Map(rows.map(({ id, ...game }) => [id, this.gameImages.wide(game)]));
+    return new Map(rows.map(({ id, ...game }) => [id, this.gameImages.wide(withNeedsCheck(game))]));
   }
 
   async anyGame(slug: string): Promise<Omit<AdminGameDetailDto, 'publicUrl'>> {
@@ -590,7 +610,7 @@ export class CatalogService implements OnModuleDestroy {
     if (!game) throw new AppError('GAME_NOT_FOUND', 'Game not found');
     const { feed, playsOnPhone, orientation, tags, ...details } = game;
     return {
-      ...this.gameImages.wide(details),
+      ...this.gameImages.wide(withNeedsCheck(details)),
       feedName: feed.name,
       swipeFeedReasons: swipeFeedChecks({
         feedName: feed.name,
@@ -627,7 +647,10 @@ export class CatalogService implements OnModuleDestroy {
   async showGame(db: Prisma.TransactionClient, slug: string): Promise<GameChange> {
     const gameId = await this.gameIdOf(db, slug);
     const broken = await db.game.updateMany({
-      where: { id: gameId, status: 'hidden', hiddenReason: 'manual', hiddenWhileBroken: true },
+      where: {
+        id: gameId,
+        OR: [{ status: 'hidden', hiddenReason: 'manual', hiddenWhileBroken: true }, returnedBroken],
+      },
       data: { status: 'broken', hiddenReason: null, hiddenWhileBroken: false },
     });
     if (broken.count > 0) return { gameId, changed: true };
@@ -675,7 +698,7 @@ export class CatalogService implements OnModuleDestroy {
   async setGameText(
     db: Prisma.TransactionClient,
     slug: string,
-    { description, howToPlay }: GameTextBody,
+    { description, howToPlay, updatedAt }: GameTextBody,
   ): Promise<GameChange> {
     const game = await db.game.findUnique({
       where: { slug },
@@ -685,10 +708,16 @@ export class CatalogService implements OnModuleDestroy {
     const changed =
       game.descriptionOverride !== description || game.howToPlayOverride !== howToPlay;
     if (changed) {
-      await db.game.update({
-        where: { id: game.id },
+      const { count } = await db.game.updateMany({
+        where: {
+          id: game.id,
+          updatedAt: { gte: updatedAt, lt: new Date(updatedAt.getTime() + 1) },
+        },
         data: { descriptionOverride: description, howToPlayOverride: howToPlay },
       });
+      if (count === 0) {
+        throw new AppError('GAME_CHANGED', 'The Game changed after this text was opened');
+      }
     }
     return { gameId: game.id, changed };
   }
