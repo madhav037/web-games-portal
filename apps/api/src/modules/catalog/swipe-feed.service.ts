@@ -1,15 +1,23 @@
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { type Prisma, PrismaClient } from '@wgp/db';
 import { Redis } from 'ioredis';
+import { Clock } from '../../common/clock.js';
 import { Page } from '../../common/page.js';
+import { sha256 } from '../auth/secret-token.js';
 import { RatingTotals } from '../ratings/rating-totals.js';
-import { categoriesBySize, gameFields, mostSpecificFirst } from './catalog.service.js';
+import {
+  categoriesBySize,
+  gameFields,
+  mostSpecificFirst,
+  utcDayNumber,
+} from './catalog.service.js';
 import { GameImages } from './game-images.js';
 import type { SwipeGameDto } from './game.dto.js';
 import { popular, rankingCacheSeconds } from './rankings.js';
 
-const swipeFeedLimit = 20;
-const cacheKey = 'swipe-feed';
+const mostPlayedPlaces = 10;
+const rotatingPlaces = 10;
+const swipeFeedLimit = mostPlayedPlaces + rotatingPlaces;
 
 const inSwipeFeed = {
   status: 'active',
@@ -19,6 +27,21 @@ const inSwipeFeed = {
 } as const satisfies Prisma.GameWhereInput;
 
 const utcDate = (now: Date) => now.toISOString().slice(0, 10);
+const cacheKey = (now: Date) => `swipe-feed:${utcDate(now)}`;
+
+function dailyList(ranked: string[], now: Date): string[] {
+  if (ranked.length <= swipeFeedLimit) return ranked;
+  const rest = ranked
+    .slice(mostPlayedPlaces)
+    .map((id) => ({ id, hash: sha256(id) }))
+    .sort((a, b) => (a.hash < b.hash ? -1 : 1))
+    .map(({ id }) => id);
+  const start = (utcDayNumber(now) * rotatingPlaces) % rest.length;
+  return [
+    ...ranked.slice(0, mostPlayedPlaces),
+    ...[...rest, ...rest].slice(start, start + rotatingPlaces),
+  ];
+}
 
 @Injectable()
 export class SwipeFeedService implements OnModuleDestroy {
@@ -27,24 +50,28 @@ export class SwipeFeedService implements OnModuleDestroy {
     private readonly redis: Redis,
     private readonly gameImages: GameImages,
     private readonly ratingTotals: RatingTotals,
+    private readonly clock: Clock,
   ) {}
 
-  async list(now = new Date()): Promise<Page<SwipeGameDto>> {
-    const hit = await this.redis.get(cacheKey).catch(() => null);
-    const ids = hit === null ? await this.order(now) : (JSON.parse(hit) as string[]);
+  async list(): Promise<Page<SwipeGameDto>> {
+    const now = this.clock.now();
+    const key = cacheKey(now);
+    const hit = await this.redis.get(key).catch(() => null);
+    const ids =
+      hit === null ? dailyList(await this.ranked(now), now) : (JSON.parse(hit) as string[]);
     if (hit === null) {
       await this.redis
-        .set(cacheKey, JSON.stringify(ids), 'EX', rankingCacheSeconds)
+        .set(key, JSON.stringify(ids), 'EX', rankingCacheSeconds)
         .catch(() => undefined);
     }
     return new Page(await this.stillInFeed(ids), null);
   }
 
   async forget(): Promise<void> {
-    await this.redis.del(cacheKey).catch(() => undefined);
+    await this.redis.del(cacheKey(this.clock.now())).catch(() => undefined);
   }
 
-  private async order(now: Date): Promise<string[]> {
+  private async ranked(now: Date): Promise<string[]> {
     const today = utcDate(now);
     const rows = await this.prisma.$queryRaw<{ id: string }[]>`
       select g.id from games g
@@ -53,8 +80,7 @@ export class SwipeFeedService implements OnModuleDestroy {
       where g.status = 'active' and g.swipe_feed_approved is true and g.plays_on_phone
         and g.orientation is distinct from 'landscape'
       group by g.id
-      order by coalesce(sum(s.minutes), 0) desc, g.published_at desc, g.id desc
-      limit ${swipeFeedLimit}`;
+      order by coalesce(sum(s.minutes), 0) desc, g.published_at desc, g.id desc`;
     return rows.map(({ id }) => id);
   }
 

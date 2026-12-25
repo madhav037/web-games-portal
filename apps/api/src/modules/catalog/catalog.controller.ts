@@ -100,7 +100,7 @@ export class CatalogController {
   @Header('Cache-Control', catalogCacheControl)
   @ApiOkResponse({
     description:
-      'The Swipe feed: up to 20 approved, active Games that play on phones and are not landscape-only, by minutes played over the last 7 days, then newest',
+      'The Swipe feed: up to 20 approved, active Games that play on phones and are not landscape-only, by minutes played over the last 7 days, then newest; with more than 20, the 10 most played and 10 of the others that change every UTC day',
     type: SwipeGameList,
   })
   @ApiNotFoundResponse({ description: 'NOT_FOUND while SWIPE_FEED is off', type: ErrorResponse })
