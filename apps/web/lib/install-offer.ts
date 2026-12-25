@@ -4,7 +4,7 @@ export const visitsKey = 'visits';
 const visitCountedKey = JSON.stringify('visit-counted');
 const installOfferedKey = 'install-offered';
 
-export const installScript = `addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.installPrompt=e});try{if(!sessionStorage.getItem(${visitCountedKey})){sessionStorage.setItem(${visitCountedKey},"1");localStorage.setItem(${JSON.stringify(visitsKey)},String((Number(localStorage.getItem(${JSON.stringify(visitsKey)}))||0)+1))}}catch(e){}`;
+export const installScript = `addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.installPrompt=e});addEventListener("DOMContentLoaded",function(){try{if(!sessionStorage.getItem(${visitCountedKey})){sessionStorage.setItem(${visitCountedKey},"1");localStorage.setItem(${JSON.stringify(visitsKey)},String((Number(localStorage.getItem(${JSON.stringify(visitsKey)}))||0)+1))}}catch(e){}});`;
 
 export type InstallOfferKind = 'prompt' | 'hint';
 

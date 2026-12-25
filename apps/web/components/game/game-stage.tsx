@@ -111,18 +111,18 @@ export function GameStage({
           landscape ? stageShapes.landscape : stageShapes.tall
         } ${loading ? '' : 'motion-safe:animate-stage-bounce'} data-fullscreen:aspect-auto data-fullscreen:h-dvh data-fullscreen:w-screen data-fullscreen:rounded-none data-[fullscreen=page]:fixed data-[fullscreen=page]:inset-0 data-[fullscreen=page]:z-50 data-[fullscreen=page]:m-0 data-[fullscreen=viewport]:fixed data-[fullscreen=viewport]:inset-0 data-[fullscreen=viewport]:z-50 data-[fullscreen=viewport]:m-0`}
       >
-        <iframe
-          ref={frame}
-          src={src}
-          onLoad={(event) => {
-            if (event.currentTarget.getAttribute('src')) setLoadedAt(Date.now());
-          }}
-          title={`Play ${game.title}`}
-          sandbox={gameFrameSandbox}
-          allow={gameFrameAllow}
-          data-focused={focused || undefined}
-          className="absolute inset-0 size-full border-0 bg-stage scheme-light focus:focus-ring data-focused:focus-ring"
-        />
+        {src ? (
+          <iframe
+            ref={frame}
+            src={src}
+            onLoad={() => setLoadedAt(Date.now())}
+            title={`Play ${game.title}`}
+            sandbox={gameFrameSandbox}
+            allow={gameFrameAllow}
+            data-focused={focused || undefined}
+            className="absolute inset-0 size-full border-0 bg-stage scheme-light focus:focus-ring data-focused:focus-ring"
+          />
+        ) : null}
 
         {loading ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-(--cat) px-4 text-center text-on-brand halftone">

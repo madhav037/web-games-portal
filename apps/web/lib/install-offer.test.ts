@@ -115,17 +115,33 @@ function loadPage(session: Storage, device: Storage) {
   return page;
 }
 
+function parsePage(session: Storage, device: Storage) {
+  const page = loadPage(session, device);
+  page.listeners.get('DOMContentLoaded')?.(new Event('DOMContentLoaded'));
+  return page;
+}
+
 describe('the install script on every page', () => {
   it('counts one visit per browser session', () => {
     const device = memoryStorage();
     const firstSession = memoryStorage();
 
-    loadPage(firstSession, device);
-    loadPage(firstSession, device);
+    parsePage(firstSession, device);
+    parsePage(firstSession, device);
     expect(device.getItem(visitsKey)).toBe('1');
 
-    loadPage(memoryStorage(), device);
+    parsePage(memoryStorage(), device);
     expect(device.getItem(visitsKey)).toBe('2');
+  });
+
+  it('leaves storage alone until the HTML is parsed, so the first paint does not wait for it', () => {
+    const device = memoryStorage();
+    const session = memoryStorage();
+
+    loadPage(session, device);
+
+    expect(session.length).toBe(0);
+    expect(device.length).toBe(0);
   });
 
   it('holds back the browser’s own install prompt and keeps it for later', () => {
@@ -146,7 +162,7 @@ describe('the install script on every page', () => {
       },
     };
 
-    expect(() => loadPage(blocked, blocked)).not.toThrow();
-    expect(loadPage(blocked, blocked).listeners.has('beforeinstallprompt')).toBe(true);
+    expect(() => parsePage(blocked, blocked)).not.toThrow();
+    expect(parsePage(blocked, blocked).listeners.has('beforeinstallprompt')).toBe(true);
   });
 });

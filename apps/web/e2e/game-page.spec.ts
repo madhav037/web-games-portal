@@ -31,6 +31,18 @@ test('the Game page gives the game the screen: a back button and the title, no t
   await expect(page.getByRole('banner')).toBeHidden();
 });
 
+test('the server HTML has the loading text but no game frame, which would delay its paint', async ({
+  page,
+  request,
+}) => {
+  const html = await (await request.get('/game/master-chess')).text();
+  expect(html).toContain('role="status" class="font-display');
+  expect(html).not.toContain('<iframe');
+
+  await page.goto('/game/master-chess');
+  await expect(page.getByTitle('Play Master Chess')).toBeAttached();
+});
+
 test('the back button returns to the home page', async ({ page }) => {
   await page.goto('/game/master-chess');
 
