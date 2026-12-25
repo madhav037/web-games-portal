@@ -38,6 +38,15 @@ describe('the Consent banner', () => {
     expect(groups(html)).toEqual([{ label: 'Ads', buttons: ['Allow', 'No thanks'] }]);
   });
 
+  it('shows the ads question only where ads wait for a yes, and analytics alone elsewhere', () => {
+    const html = render(['analytics', 'ads']);
+    const classOf = (name: string) =>
+      new RegExp(`aria-label="${name}" class="([^"]+)"`).exec(html)?.[1];
+    expect(classOf('Cookie choices')).toContain('html[data-consent-ask]:not([data-ads-default])');
+    expect(classOf('Analytics cookies')).toContain('html[data-consent-ask][data-ads-default]');
+    expect(render(['ads'])).not.toContain('Analytics cookies');
+  });
+
   it('with analytics and ads, asks both questions separately and offers no Allow all', () => {
     const html = render(['analytics', 'ads']);
     expect(html).toContain(

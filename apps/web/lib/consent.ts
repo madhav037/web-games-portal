@@ -15,7 +15,7 @@ export type Consent = {
 
 export const consentKey = 'consent';
 export const consentChangeEvent = 'consentchange';
-const adsSwitchedOn = Boolean(adsenseClient);
+export const adsSwitchedOn = Boolean(adsenseClient);
 
 export const askedPurposes = (switchedOn: Record<Purpose, boolean>): Purpose[] =>
   (['analytics', 'ads'] as const).filter((purpose) => switchedOn[purpose]);
@@ -25,10 +25,11 @@ export const purposesAsked = askedPurposes({
   ads: adsSwitchedOn,
 });
 export const askForConsent = purposesAsked.length > 0;
-const consentVersion = (withAds: boolean) => (withAds ? 2 : 1);
-const askAttribute = 'data-consent-ask';
+export const consentVersion = (withAds: boolean) => (withAds ? 2 : 1);
+export const askAttribute = 'data-consent-ask';
 const askedAttribute = 'data-consent-asked';
-const adsAllowedAttribute = 'data-ads-allowed';
+export const adsAllowedAttribute = 'data-ads-allowed';
+export const adsDefaultAttribute = 'data-ads-default';
 
 const isChoice = (value: unknown): value is AnalyticsChoice =>
   value === 'granted' || value === 'denied';
@@ -39,7 +40,15 @@ const expiresAt = (chosenAt: string) => {
   return expiry;
 };
 
-const sendsPrivacySignal = () =>
+export const adsOnByDefault = () =>
+  typeof document !== 'undefined' && document.documentElement.hasAttribute(adsDefaultAttribute);
+
+export const dropAdsDefault = () => document.documentElement.removeAttribute(adsDefaultAttribute);
+
+export const adsAllowed = (ads: Consent['ads'], adsDefault = adsOnByDefault()): boolean =>
+  ads === 'granted' || (adsDefault && ads !== 'denied');
+
+export const sendsPrivacySignal = () =>
   typeof navigator !== 'undefined' &&
   'globalPrivacyControl' in navigator &&
   navigator.globalPrivacyControl === true;
@@ -48,6 +57,7 @@ function readStoredChoice(
   storage: Storage | undefined,
   now: Date,
   withAds: boolean,
+  adsDefault: boolean,
 ): Consent | undefined {
   try {
     const record: unknown = JSON.parse(storage?.getItem(consentKey) ?? 'null');
@@ -59,12 +69,17 @@ function readStoredChoice(
       'analytics' in record &&
       isChoice(record.analytics) &&
       'at' in record &&
-      typeof record.at === 'string' &&
-      expiresAt(record.at) > now
+      typeof record.at === 'string'
     ) {
-      if (!withAds) return { analytics: record.analytics, chosenAt: record.at };
-      if ('ads' in record && isChoice(record.ads)) {
-        return { analytics: record.analytics, ads: record.ads, chosenAt: record.at };
+      const expiry = expiresAt(record.at);
+      const fresh = expiry > now;
+      if (!withAds) return fresh ? { analytics: record.analytics, chosenAt: record.at } : undefined;
+      const ads = 'ads' in record ? record.ads : 'unset';
+      if (fresh && (ads === 'unset' || isChoice(ads))) {
+        return { analytics: record.analytics, ads, chosenAt: record.at };
+      }
+      if (adsDefault && ads === 'denied' && expiry <= now) {
+        return { analytics: 'unset', ads, chosenAt: record.at };
       }
     }
   } catch {
@@ -75,11 +90,19 @@ function readStoredChoice(
 
 export function readConsent(
   storage: Storage | undefined,
-  { now = new Date(), privacySignal = sendsPrivacySignal(), withAds = adsSwitchedOn } = {},
+  {
+    now = new Date(),
+    privacySignal = sendsPrivacySignal(),
+    withAds = adsSwitchedOn,
+    adsDefault = adsOnByDefault(),
+  } = {},
 ): Consent {
-  const stored = readStoredChoice(storage, now, withAds);
-  if (stored) return stored;
+  const stored = readStoredChoice(storage, now, withAds, adsDefault);
   const unanswered = privacySignal ? 'denied' : 'unset';
+  if (stored) {
+    if (stored.analytics === 'unset') stored.analytics = unanswered;
+    return withAds && privacySignal ? { ...stored, ads: 'denied' } : stored;
+  }
   return withAds ? { analytics: unanswered, ads: unanswered } : { analytics: unanswered };
 }
 
@@ -93,16 +116,20 @@ export function writeConsent(
   now = new Date(),
   {
     withAds = adsSwitchedOn,
+    adsDefault = adsOnByDefault(),
+    privacySignal = sendsPrivacySignal(),
     root = typeof document === 'undefined' ? undefined : document.documentElement,
   }: {
     withAds?: boolean;
+    adsDefault?: boolean;
+    privacySignal?: boolean;
     root?: Pick<Element, 'toggleAttribute'>;
   } = {},
 ): void {
   const changed = typeof choice === 'string' ? { analytics: choice } : choice;
-  const before = readStoredChoice(storage, now, withAds);
+  const before = readStoredChoice(storage, now, withAds, adsDefault);
   const analytics = changed.analytics ?? answered(before?.analytics);
-  const ads = changed.ads ?? answered(before?.ads);
+  const ads = changed.ads ?? (before?.ads === 'unset' ? undefined : before?.ads);
   try {
     storage?.setItem(
       consentKey,
@@ -115,14 +142,11 @@ export function writeConsent(
   } catch (error) {
     console.warn('This browser would not remember the Consent choice', error);
   }
-  if (withAds) root?.toggleAttribute(adsAllowedAttribute, ads === 'granted');
+  if (withAds) {
+    root?.toggleAttribute(adsAllowedAttribute, !privacySignal && adsAllowed(ads, adsDefault));
+  }
   target.dispatchEvent(new Event(consentChangeEvent));
 }
-
-export const consentFlagScript = (withAds: boolean) =>
-  `try{var c=JSON.parse(localStorage.getItem(${JSON.stringify(consentKey)})||"null"),d=new Date(c&&c.at);d.setUTCFullYear(d.getUTCFullYear()+1);if(!c||c.v!==${consentVersion(withAds)}||(c.analytics!=="granted"&&c.analytics!=="denied")${withAds ? '||(c.ads!=="granted"&&c.ads!=="denied")' : ''}||typeof c.at!=="string"||!(d>new Date()))throw 0${withAds ? `;if(c.ads==="granted")document.documentElement.setAttribute(${JSON.stringify(adsAllowedAttribute)},"")` : ''}}catch(e){if(navigator.globalPrivacyControl!==true)document.documentElement.setAttribute(${JSON.stringify(askAttribute)},"")}`;
-
-export const consentAskScript = consentFlagScript(adsSwitchedOn);
 
 export function stopAsking(): void {
   const root = document.documentElement;

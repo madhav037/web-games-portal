@@ -6,6 +6,7 @@
       const { width, height } = slot.getBoundingClientRect();
       if (width === 0 || height === 0) continue;
       slot.dataset.adsbygoogleStatus = 'done';
+      slot.dataset.fakeNonPersonalized = String(window.adsbygoogle.requestNonPersonalizedAds === 1);
       slot.dataset.adStatus = unfilled ? 'unfilled' : 'filled';
       if (unfilled) continue;
       const box = document.createElement('div');
