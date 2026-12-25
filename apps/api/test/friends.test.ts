@@ -587,7 +587,7 @@ describe('Friends over HTTP', () => {
     expect((await presenceOf(mia, leoId))?.state).toBe('online');
   });
 
-  it('sets online and in-room with the Game for 60 s and playing for 10 minutes, and the newest signal wins', async () => {
+  it('sets online and in-room with the Game for 60 s and playing for 10 minutes, and a lower signal never replaces a live higher one', async () => {
     const { one: mia, other: leo, otherId: leoId } = await pairOfFriends('Mia', 'Leo');
     expect(await presenceOf(mia, leoId)).toEqual({ state: 'none' });
 
@@ -623,8 +623,50 @@ describe('Friends over HTTP', () => {
     expect(secondsLeft(playing?.until)).toBeGreaterThan(590);
     expect(await redis.ttl(`presence:${leoId}`)).toBeGreaterThan(590);
 
+    await redis.expire(`presence:${leoId}`, 100);
+    expectSet(await setPresence(leo));
+    expect(await presenceOf(mia, leoId)).toEqual(playing);
+    expect(await redis.ttl(`presence:${leoId}`)).toBeLessThanOrEqual(100);
+
+    await redis.del(`presence:${leoId}`);
     expectSet(await setPresence(leo));
     expect((await presenceOf(mia, leoId))?.state).toBe('online');
+  });
+
+  it('keeps a Friend in a room while another tab says online, and publishes the change once', async () => {
+    const { one: mia, other: leo, otherId: leoId } = await pairOfFriends('Mia', 'Leo');
+    const code = await makeRoom(leo, 'golf-orbit');
+
+    const events = await published(async () => {
+      for (let beat = 0; beat < 3; beat += 1) {
+        expectSet(await setPresence(leo, { roomCode: code }));
+        expectSet(await setPresence(leo));
+      }
+      expect((await showPresence(leo, false)).status).toBe(204);
+    }, 2);
+
+    expect(events.map(({ presence }) => (presence as Presence).state)).toEqual(['in-room', 'none']);
+    expect(await presenceOf(mia, leoId)).toEqual({ state: 'none' });
+  });
+
+  it('clears Presence for Friends when the Account signs out everywhere', async () => {
+    const { one: mia, other: leo, otherId: leoId } = await pairOfFriends('Mia', 'Leo');
+    expect((await played(leo, 'golf-orbit')).status).toBe(204);
+    expect((await presenceOf(mia, leoId))?.state).toBe('playing');
+
+    const events = await published(async () => {
+      expect((await call('POST', '/v1/auth/sign-out-everywhere', leo)).status).toBe(204);
+    }, 2);
+
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        type: 'presence-changed',
+        friendId: leoId,
+        presence: { state: 'none' },
+      }),
+    );
+    expect(await presenceOf(mia, leoId)).toEqual({ state: 'none' });
+    expect(await redis.exists(`presence:${leoId}`)).toBe(0);
   });
 
   it('sets nothing for a room the Account is not a Member of, a closed or unknown room, or a Hidden Game', async () => {
@@ -714,13 +756,12 @@ describe('Friends over HTTP', () => {
       expect((await played(leo, 'golf-orbit')).status).toBe(204);
       expect((await played(leo, 'master-chess')).status).toBe(204);
       expect((await showPresence(leo, false)).status).toBe(204);
-    }, 5);
+    }, 4);
 
     expect(events.map(({ to, ...event }) => ({ to: [...to].sort(), ...event }))).toEqual(
       [
         { state: 'online' },
         { state: 'in-room', gameSlug: 'golf-orbit' },
-        { state: 'playing', gameSlug: 'golf-orbit' },
         { state: 'playing', gameSlug: 'master-chess' },
         { state: 'none' },
       ].map((presence) => ({

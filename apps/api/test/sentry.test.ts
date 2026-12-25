@@ -11,7 +11,7 @@ import {
 import { Type } from 'class-transformer';
 import { IsInt, Max } from 'class-validator';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { type FakeSentry, startFakeSentry } from '@wgp/observability/testing';
+import { captureLogs, type FakeSentry, startFakeSentry } from '@wgp/observability/testing';
 import { type StartedApi, startApi } from './start-api.js';
 
 class LimitQuery {
@@ -111,5 +111,26 @@ describe('Sentry error reporting', () => {
     ]) {
       expect(sent).not.toContain(secret);
     }
+  });
+
+  it('logs an unexpected error by name and route, without its message or the address asked for', async () => {
+    const lines = await captureLogs(async () => {
+      const response = await fetch(`${api.baseUrl}/v1/probe/boom/tiles?token=link-secret`, {
+        headers: { 'x-probe-player': 'player@example.com' },
+      });
+      expect(response.status).toBe(500);
+    });
+
+    const logged = lines.filter((line) => line.context === 'ErrorFilter');
+    expect(logged).toHaveLength(1);
+    expect(logged[0]).toMatchObject({
+      level: 'error',
+      requestId: expect.any(String),
+      error: 'Error',
+      method: 'GET',
+      route: '/v1/probe/boom/:kind',
+      stack: expect.arrayContaining([expect.stringMatching(/^at /)]),
+    });
+    expect(JSON.stringify(lines)).not.toMatch(/example\.com|link-secret|probe exploded|tiles/);
   });
 });

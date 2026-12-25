@@ -137,7 +137,7 @@ describe('Email-link sign-in over HTTP', () => {
     const answer = await me(sessionOf(response));
     expect(answer.status).toBe(200);
     expect(answer.headers.get('cache-control')).toBe('private, no-store');
-    expect(await answer.json()).toEqual({ data: { email } });
+    expect(await answer.json()).toEqual({ data: { id: expect.any(String), email } });
   });
 
   it('stores only hashes of the session and the link token', async () => {

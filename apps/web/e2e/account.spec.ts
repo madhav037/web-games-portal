@@ -127,9 +127,8 @@ test('a second tap on a slow delete still ends on the deleted confirmation', asy
   let answering = 0;
   let deletedOnServer = () => {};
   const deleted = new Promise<void>((resolve) => (deletedOnServer = resolve));
-  const isDelete = (url: string, method: string) => method === 'DELETE' && url.endsWith('/v1/me');
-  await page.route('**/v1/me', async (route) => {
-    if (!isDelete(route.request().url(), route.request().method())) return route.fallback();
+  await page.route('**/v1/me?accountId=*', async (route) => {
+    if (route.request().method() !== 'DELETE') return route.fallback();
     answering += 1;
     const response = await route.fetch();
     deletedOnServer();
@@ -230,6 +229,7 @@ test('an account page left open never deletes an Account signed in later in anot
     .click();
 
   await expect(library).toContainText(later);
+  await expect(page.getByRole('alert')).toContainText('You logged in as someone else');
   await expect(page.getByRole('heading', { name: 'Your account is deleted' })).toHaveCount(0);
   await page.goto('/account');
   await expect(page.getByRole('region', { name: 'Your Library' })).toContainText(later);

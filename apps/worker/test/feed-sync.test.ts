@@ -592,6 +592,46 @@ describe('feed-sync job', () => {
     ]);
   });
 
+  it('keeps a broken Game off the site for an admin to check when its filter clears or it returns to the Feed', async () => {
+    const all = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'].map((id) => playgamaEntry(id));
+    catalog = all;
+    await syncFeed('Playgama');
+    await prisma.game.updateMany({
+      where: { feedGameId: { in: ['a', 'b'] } },
+      data: { status: 'broken' },
+    });
+    const held = async () =>
+      (
+        await prisma.game.findMany({
+          where: { feedGameId: { in: ['a', 'b', 'c', 'd'] } },
+          orderBy: { feedGameId: 'asc' },
+        })
+      ).map((game) => [game.feedGameId, game.status, game.hiddenReason, game.hiddenWhileBroken]);
+
+    catalog = [
+      playgamaEntry('a', { title: 'Skibidi Arena' }),
+      playgamaEntry('c', { title: 'Skibidi Castle' }),
+      ...all.slice(4),
+    ];
+    await syncFeed('Playgama');
+    expect(await held()).toEqual([
+      ['a', 'hidden', 'brand', true],
+      ['b', 'hidden', 'removedFromFeed', true],
+      ['c', 'hidden', 'brand', false],
+      ['d', 'hidden', 'removedFromFeed', false],
+    ]);
+
+    catalog = all;
+    await syncFeed('Playgama');
+    await syncFeed('Playgama');
+    expect(await held()).toEqual([
+      ['a', 'broken', null, true],
+      ['b', 'broken', null, true],
+      ['c', 'active', null, false],
+      ['d', 'active', null, false],
+    ]);
+  });
+
   it('keeps a Game broken when the reported-Games check marks it broken while a sync is changing it', async () => {
     catalog = [playgamaEntry('a'), playgamaEntry('b')];
     await syncFeed('Playgama');

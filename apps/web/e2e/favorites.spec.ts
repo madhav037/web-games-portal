@@ -85,6 +85,24 @@ test('signed in, a heart press made before the saved Favorites arrive is kept', 
   await expect(heart(page)).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('Favorites that fail to load offer Try again, which loads them', async ({ page, request }) => {
+  await page.goto('/');
+  await signInFromHeader(page, request, uniqueEmail('retry-favorites'));
+  await page.goto('/game/golf-orbit');
+  await heart(page).click();
+  await expect(heart(page)).toHaveAttribute('aria-pressed', 'true');
+  await page.route('**/v1/library', (route) => route.abort());
+
+  await page.goto('/library?tab=favorites');
+  const section = page.getByRole('region', { name: 'Favorites' });
+  await expect(section.getByRole('status')).toContainText("Couldn't load your Favorites");
+  await page.unroute('**/v1/library');
+  await section.getByRole('button', { name: 'Try again' }).click();
+
+  await expect(favorites(page)).toHaveText(['Golf Orbit']);
+  await expect(section.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+});
+
 test('a failed save leaves the heart as it was and says so', async ({ page, request }) => {
   await page.goto('/');
   await signInFromHeader(page, request, uniqueEmail('offline'));

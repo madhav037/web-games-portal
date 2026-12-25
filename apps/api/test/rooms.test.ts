@@ -1093,13 +1093,22 @@ describe('Friend rooms over HTTP', () => {
       for (let attempt = 1; attempt <= 20; attempt += 1) {
         await takeSeat(friend, code);
         expect((await voice('PUT', friend, code)).status).toBe(204);
+        expect((await voice('DELETE', friend, code)).status).toBe(204);
       }
 
       const twentyFirst = await voice('POST', friend, code);
 
       expect(twentyFirst.status).toBe(429);
       expect(await twentyFirst.json()).toMatchObject({ error: { code: 'RATE_LIMITED' } });
-      expect((await voice('PUT', friend, code)).status).toBe(204);
+      expect((await view(friend, code)).voice).toEqual([]);
+    });
+
+    it('lets a seated Member take their seat again after every reconnect without using up the limit', async () => {
+      const { friend, code } = await roomWithFriend();
+      for (let reconnect = 1; reconnect <= 25; reconnect += 1) await takeSeat(friend, code);
+
+      expect((await voice('DELETE', friend, code)).status).toBe(204);
+      await takeSeat(friend, code);
     });
 
     it('ends the seat and publishes voice-left when a seated Member leaves, is removed or closes the room as the last one out', async () => {

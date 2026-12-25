@@ -167,6 +167,25 @@ describe('Signing out everywhere and deleting the Account over HTTP', () => {
     }
   });
 
+  it('answers ACCOUNT_CHANGED and deletes nothing when the page showed another Account', async () => {
+    const [shown, later] = [freshEmail(), freshEmail()];
+    const shownCookie = await signIn(shown);
+    const laterCookie = await signIn(later);
+    const accountId = ((await (await me(shownCookie)).json()) as { data: { id: string } }).data.id;
+    expect(accountId).toBe((await userOf(shown)).id);
+
+    const refused = await call('DELETE', `/v1/me?accountId=${accountId}`, laterCookie);
+
+    expect(refused.status).toBe(409);
+    expect(((await refused.json()) as { error: { code: string } }).error.code).toBe(
+      'ACCOUNT_CHANGED',
+    );
+    expect((await me(laterCookie)).status).toBe(200);
+    expect((await userOf(later)).deletedAt).toBeNull();
+    expect((await call('DELETE', '/v1/me?accountId=someone', laterCookie)).status).toBe(400);
+    expect((await call('DELETE', `/v1/me?accountId=${accountId}`, shownCookie)).status).toBe(204);
+  });
+
   it('records the creator of a Challenge link made while signed in, and none for a Guest', async () => {
     const email = freshEmail();
     const cookie = await signIn(email);
@@ -345,6 +364,44 @@ describe('Signing out everywhere and deleting the Account over HTTP', () => {
 
     expect(blocking.status).toBe(401);
     expect(await prisma.userBlock.count({ where: { userId: id } })).toBe(0);
+  });
+
+  it('keeps no friend link made while the deletion runs', async () => {
+    const [cookie, id] = await signInNamed('Linker');
+
+    const linking = await writeWhileDeleting(cookie, () =>
+      call('POST', '/v1/friend-links', cookie),
+    );
+
+    expect(linking.status).toBe(401);
+    expect(await prisma.friendLink.count({ where: { userId: id } })).toBe(0);
+  });
+
+  it('does not turn activity on for an Account while its deletion runs', async () => {
+    const [cookie, id] = await signInNamed('Sharer');
+
+    const showing = await writeWhileDeleting(cookie, () =>
+      call('PUT', '/v1/me/show-presence', cookie, { show: true }),
+    );
+
+    expect(showing.status).toBe(401);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id } })).showPresence).toBe(false);
+  });
+
+  it('keeps no chat message sent while the deletion runs', async () => {
+    const [owner] = await signInNamed('Owner');
+    const [cookie, id] = await signInNamed('Chatter');
+    const made = await call('POST', '/v1/rooms', owner, { gameSlug: 'golf-orbit' });
+    const { code } = ((await made.json()) as { data: { code: string } }).data;
+    expect((await call('POST', `/v1/rooms/${code}/members`, cookie)).status).toBe(200);
+
+    const sending = await writeWhileDeleting(cookie, async () => {
+      await prisma.roomMember.updateMany({ where: { userId: id }, data: { leftAt: null } });
+      return call('POST', `/v1/rooms/${code}/messages`, cookie, { body: 'still here' });
+    });
+
+    expect(sending.status).toBe(401);
+    expect(await prisma.chatMessage.count({ where: { userId: id } })).toBe(0);
   });
 
   it('lets a deleted Account’s email sign up again as a new Account', async () => {

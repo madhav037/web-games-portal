@@ -225,6 +225,7 @@ test('A removes B with the Remove button on B’s row, and B no longer lists A a
   await confirm.getByRole('button', { name: 'Remove' }).click();
 
   await expect(page.getByRole('heading', { name: 'No friends here yet' })).toBeVisible();
+  await expect(page.getByRole('main')).toBeFocused();
   await friend.reload();
   await expect(friend.getByRole('heading', { name: 'No friends here yet' })).toBeVisible();
 });
@@ -496,10 +497,17 @@ test('two Accounts: B starts with activity off, and once B turns it on A sees B 
   expect(calls.filter((call) => /presence|realtime-ticket/.test(call))).toEqual([]);
   expect(sockets).toEqual([]);
 
+  const online = friend.waitForResponse(
+    (response) =>
+      response.request().method() === 'PUT' &&
+      new URL(response.url()).pathname === '/v1/me/presence',
+  );
   await friend.goto('/friends');
   await expect(activity).toHaveAttribute('aria-checked', 'true');
-  await expect(row.getByText('Online')).toBeVisible({ timeout: 15_000 });
-  await expect(friendGroup(page, 'Online')).toContainText(leo);
+  expect((await online).status()).toBe(204);
+  await page.reload();
+  await expect(row.getByText(/^Playing Master Chess/i)).toBeVisible();
+  await expect(friendGroup(page, 'Playing now')).toContainText(leo);
   await activity.click();
   await expect(activity).toHaveAttribute('aria-checked', 'false');
   await expect(friend.getByText(/Friends don.t see when you.re on/)).toBeVisible();
