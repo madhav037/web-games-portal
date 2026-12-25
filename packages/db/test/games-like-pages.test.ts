@@ -54,4 +54,17 @@ describe('listIndexableGamesLikePages on a full-size Catalog', () => {
       Array.from({ length: 25 }, (_, index) => `game-${String(index + 1).padStart(5, '0')}`),
     );
   });
+
+  it('answers as fast when Postgres last analyzed the Games while none was active', async () => {
+    await prisma.$executeRaw`ALTER TABLE games SET (autovacuum_enabled = false)`;
+    await prisma.$executeRaw`UPDATE games SET status = 'hidden', hidden_reason = 'manual'`;
+    await prisma.$executeRaw`ANALYZE games`;
+    await prisma.$executeRaw`UPDATE games SET status = 'active', hidden_reason = NULL`;
+    const startedAt = performance.now();
+
+    const pages = await listIndexableGamesLikePages(prisma, { limit: 25 });
+
+    expect(performance.now() - startedAt).toBeLessThan(1_000);
+    expect(pages).toHaveLength(25);
+  }, 60_000);
 });

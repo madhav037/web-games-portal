@@ -125,10 +125,32 @@ describe('[DEBUG-435] plans per statistics state', () => {
         );
         return `${Math.round(performance.now() - startedAt)} ms, ${outcome}`;
       };
+      const candidate = (explain: boolean) => prisma.$queryRaw<Record<string, string>[]>`
+        ${explain ? Prisma.sql`EXPLAIN` : Prisma.empty}
+        select g.id, g.slug from games g
+        where g.status = 'active' and g.id = any(${gameIds}::uuid[])
+          and (
+            select count(*) from (
+              select 1 from (
+                select shared.other_id from (
+                  select b.game_id as other_id, 3 as w
+                  from game_categories a join game_categories b on b.category_id = a.category_id
+                  where a.game_id = g.id and b.game_id <> g.id
+                  union all
+                  select b.game_id, 1
+                  from game_tags a join game_tags b on b.tag_id = a.tag_id
+                  where a.game_id = g.id and b.game_id <> g.id) shared
+                group by shared.other_id
+                having sum(w) >= 4) scored
+              where (select other.status from games other where other.id = scored.other_id) = 'active'
+              limit 8) close_matches
+          ) >= 8
+        order by g.slug limit 500`;
       const where = { games: { some: { game: { slug: { in: gameSlugs } } } } };
       const lines = [
         `state: ${state}`,
         `close matches: ${await timed(() => listIndexableGamesLikePages(prisma, { gameIds, limit: 500 }))}`,
+        `candidate: ${await timed(() => candidate(false))}`,
         `categories: ${await timed(() => prisma.category.findMany({ where }))}`,
         `tags: ${await timed(() =>
           prisma.tag.findMany({
@@ -136,6 +158,10 @@ describe('[DEBUG-435] plans per statistics state', () => {
             select: { _count: { select: { games: { where: { game: { status: 'active' } } } } } },
           }),
         )}`,
+        ...(await candidate(true)).map(
+          (row) =>
+            `candidate plan: ${row['QUERY PLAN']?.replace(/'\{[^}]*\}'/g, '<ids>').slice(0, 160)}`,
+        ),
         ...plan.map((row) => row['QUERY PLAN'].replace(/'\{[^}]*\}'/g, '<ids>').slice(0, 200)),
       ];
       process.stdout.write(lines.map((line) => `[DEBUG-435] ${line}\n`).join(''));
