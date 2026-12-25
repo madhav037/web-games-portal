@@ -1237,7 +1237,7 @@ describe('Friend rooms over HTTP', () => {
 
       const events = await published(async () => {
         expect((await call('DELETE', '/v1/me', friend)).status).toBe(204);
-      }, 4);
+      }, 3);
 
       expect(events.filter(({ type }) => type === 'voice-left')).toEqual([
         { v: 1, type: 'voice-left', roomId: second?.id, memberId: friendId },
