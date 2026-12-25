@@ -5568,15 +5568,35 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "callId",
+            "required": true,
+            "in": "query",
+            "description": "Made by the browser for each tap on Join voice; tells two tabs of one Account apart",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "A 45-second seat in Voice, the ICE servers and the seated Members to connect to; taking it again renews it",
+            "description": "A 45-second seat in Voice, the ICE servers and the seated Members to connect to; taking it again renews it, and taking it with another call ID ends the Account’s earlier call, in any room",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/VoiceSeatResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -5666,11 +5686,31 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "callId",
+            "required": true,
+            "in": "query",
+            "description": "Made by the browser for each tap on Join voice; tells two tabs of one Account apart",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "responses": {
           "204": {
             "description": "The seat lasts another 45 seconds"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401": {
             "description": "NOT_SIGNED_IN",
@@ -5703,7 +5743,7 @@
             }
           },
           "409": {
-            "description": "VOICE_SEAT_GONE: the seat expired or was never taken; take a new one",
+            "description": "VOICE_SEAT_GONE: the seat expired or was never taken; take a new one. VOICE_MOVED: a newer call of this Account holds the seat",
             "content": {
               "application/json": {
                 "schema": {
@@ -5747,11 +5787,31 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "callId",
+            "required": true,
+            "in": "query",
+            "description": "Made by the browser for each tap on Join voice; tells two tabs of one Account apart",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "responses": {
           "204": {
-            "description": "The signed-in Account is out of Voice; leaving again changes nothing"
+            "description": "This call is out of Voice; leaving again, or after a newer call took the seat, changes nothing"
+          },
+          "400": {
+            "description": "VALIDATION_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401": {
             "description": "NOT_SIGNED_IN",
@@ -6815,6 +6875,7 @@
           "FRIEND_LIMIT_REACHED",
           "VOICE_OFF",
           "VOICE_SEAT_GONE",
+          "VOICE_MOVED",
           "VOICE_FULL",
           "MESSAGE_BLOCKED",
           "REPORT_TARGET_NOT_FOUND",

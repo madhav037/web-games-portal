@@ -53,6 +53,7 @@ import {
   RoomStatusResponse,
   SendChatMessageBody,
   SetChatNameBody,
+  VoiceCallQuery,
   type VoiceSeatDto,
   VoiceSeatResponse,
 } from './room.dto.js';
@@ -326,9 +327,10 @@ export class RoomsController {
   @Header('Cache-Control', 'private, no-store')
   @ApiOkResponse({
     description:
-      'A 45-second seat in Voice, the ICE servers and the seated Members to connect to; taking it again renews it',
+      'A 45-second seat in Voice, the ICE servers and the seated Members to connect to; taking it again renews it, and taking it with another call ID ends the Account’s earlier call, in any room',
     type: VoiceSeatResponse,
   })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
   @ApiUnauthorizedResponse(notSignedIn)
   @ApiForbiddenResponse(notMemberOrSuspended)
   @ApiNotFoundResponse(voiceOff)
@@ -340,49 +342,56 @@ export class RoomsController {
   @ApiGoneResponse({ description: 'ROOM_CLOSED', type: ErrorResponse })
   async joinVoice(
     @Param('code') code: string,
+    @Query() { callId }: VoiceCallQuery,
     @Req() request: IncomingMessage,
     @Res({ passthrough: true }) response: ServerResponse,
   ): Promise<VoiceSeatDto> {
     const { userId } = await signedInAccount(this.sessions, request, response);
-    return this.rooms.joinVoice(userId, code);
+    return this.rooms.joinVoice(userId, code, callId);
   }
 
   @Put('rooms/:code/voice')
   @HttpCode(204)
   @Header('Cache-Control', 'private, no-store')
   @ApiNoContentResponse({ description: 'The seat lasts another 45 seconds' })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
   @ApiUnauthorizedResponse(notSignedIn)
   @ApiForbiddenResponse(notMember)
   @ApiNotFoundResponse(voiceOff)
   @ApiConflictResponse({
-    description: 'VOICE_SEAT_GONE: the seat expired or was never taken; take a new one',
+    description:
+      'VOICE_SEAT_GONE: the seat expired or was never taken; take a new one. VOICE_MOVED: a newer call of this Account holds the seat',
     type: ErrorResponse,
   })
   @ApiGoneResponse({ description: 'ROOM_CLOSED', type: ErrorResponse })
   async renewVoice(
     @Param('code') code: string,
+    @Query() { callId }: VoiceCallQuery,
     @Req() request: IncomingMessage,
     @Res({ passthrough: true }) response: ServerResponse,
   ): Promise<void> {
     const { userId } = await signedInAccount(this.sessions, request, response);
-    await this.rooms.renewVoice(userId, code);
+    await this.rooms.renewVoice(userId, code, callId);
   }
 
   @Delete('rooms/:code/voice')
   @HttpCode(204)
   @Header('Cache-Control', 'private, no-store')
   @ApiNoContentResponse({
-    description: 'The signed-in Account is out of Voice; leaving again changes nothing',
+    description:
+      'This call is out of Voice; leaving again, or after a newer call took the seat, changes nothing',
   })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
   @ApiUnauthorizedResponse(notSignedIn)
   @ApiNotFoundResponse(voiceOff)
   async leaveVoice(
     @Param('code') code: string,
+    @Query() { callId }: VoiceCallQuery,
     @Req() request: IncomingMessage,
     @Res({ passthrough: true }) response: ServerResponse,
   ): Promise<void> {
     const { userId } = await signedInAccount(this.sessions, request, response);
-    await this.rooms.leaveVoice(userId, code);
+    await this.rooms.leaveVoice(userId, code, callId);
   }
 
   @Post('rooms/:code/reports')

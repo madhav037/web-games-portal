@@ -249,7 +249,7 @@ Whether an Account may create, join, chat and talk in Voice in Friend rooms, mak
 _Avoid_: Chat ban, mute, suspension (in UI copy say "chat is paused")
 
 **Voice**:
-Talking out loud with other Members of a Friend room, beside the text chat. Each Member turns it on for themselves by tapping Join voice; the microphone is never on by default. Up to 4 Members can be in Voice at once. Audio goes between the Members' browsers, through a TURN relay when they cannot reach each other directly, and is never recorded or stored.
+Talking out loud with other Members of a Friend room, beside the text chat. Each Member turns it on for themselves by tapping Join voice; the microphone is never on by default. Up to 4 Members can be in Voice at once. An Account is in Voice in one tab at a time: joining from another tab, in the same room or a different one, ends it in the first. Audio goes between the Members' browsers, through a TURN relay when they cannot reach each other directly, and is never recorded or stored.
 _Avoid_: Call, voice channel, voice chat room, VC
 
 **Voice join**:

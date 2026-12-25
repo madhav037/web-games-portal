@@ -264,8 +264,11 @@ describe('Blocking a member over HTTP', () => {
     expect(await hiddenFrom(ada)).toEqual([[]]);
   });
 
+  const callId = randomUUID();
+  const voicePath = (code: string) => `/v1/rooms/${code}/voice?callId=${callId}`;
+
   async function joinVoice(account: Account, code: string): Promise<string[]> {
-    const response = await call('POST', `/v1/rooms/${code}/voice`, account.cookie);
+    const response = await call('POST', voicePath(code), account.cookie);
     expect(response.status).toBe(200);
     return ((await response.json()) as Envelope<{ peers: string[] }>).data.peers.sort();
   }
@@ -301,7 +304,7 @@ describe('Blocking a member over HTTP', () => {
       200,
     );
     for (const account of [mia, leo, ada]) await joinVoice(account, code);
-    await joinVoice(mia, elsewhere.code);
+    for (const account of elsewhere.members) await joinVoice(account, elsewhere.code);
     const changes = (events: Record<string, unknown>[]) =>
       events
         .filter(({ type }) => type === 'voice-peers-changed')
@@ -343,13 +346,13 @@ describe('Blocking a member over HTTP', () => {
       },
     ]);
 
-    expect((await call('DELETE', `/v1/rooms/${code}/voice`, leo.cookie)).status).toBe(204);
+    expect((await call('DELETE', voicePath(code), leo.cookie)).status).toBe(204);
     const quiet = await published(async () => {
       await unblock(mia, leo.memberId);
       await block(mia, leo.memberId);
       await block(mia, leo.memberId);
       await unblock(ada, leo.memberId);
-      expect((await call('DELETE', `/v1/rooms/${code}/voice`, ada.cookie)).status).toBe(204);
+      expect((await call('DELETE', voicePath(code), ada.cookie)).status).toBe(204);
     });
     expect(quiet).toEqual([{ v: 1, type: 'voice-left', roomId: room.id, memberId: ada.memberId }]);
   });

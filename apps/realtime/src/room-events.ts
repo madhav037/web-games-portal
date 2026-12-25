@@ -99,6 +99,8 @@ export type PeerChange =
   | { kind: 'joined' | 'changed'; memberId: string; peers: string[] }
   | { kind: 'left'; memberId: string };
 
+const privateTypes = new Set(['voice-peers-changed', 'voice-moved']);
+
 const peerListKinds = { 'voice-joined': 'joined', 'voice-peers-changed': 'changed' } as const;
 
 export function voicePeerChange(event: RoomEvent): PeerChange | null {
@@ -114,7 +116,7 @@ export function voicePeerChange(event: RoomEvent): PeerChange | null {
 
 export function privateTo(event: RoomEvent): string | null {
   const { memberId } = event as RoomEvent & { memberId?: unknown };
-  return event.type === 'voice-peers-changed' && typeof memberId === 'string' ? memberId : null;
+  return privateTypes.has(event.type) && typeof memberId === 'string' ? memberId : null;
 }
 
 export function hiddenFrom(event: RoomEvent): { relayed: RoomEvent; skipped: string[] } {

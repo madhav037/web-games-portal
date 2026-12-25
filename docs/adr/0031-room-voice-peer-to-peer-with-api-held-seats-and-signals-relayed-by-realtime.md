@@ -8,6 +8,8 @@ Business plan §5.3 (B16) and technical design T18 decide voice in friend rooms:
 
 A Member taps **Join voice** and the browser asks the API for a seat: `POST /v1/rooms/:code/voice`. The API checks what it checks for every room action (signed in, a Member of this open room, Chat access normal, `ROOM_VOICE=on`), then the cap of 4, and stores the seat in a Redis sorted set `room:<roomId>:voice` (member → expiry). The browser renews the seat every 20 seconds with `PUT /v1/rooms/:code/voice`; a seat not renewed for 45 seconds is gone, so a closed tab or a lost phone frees its seat without anyone telling the API. `DELETE /v1/rooms/:code/voice` leaves at once.
 
+**One Voice per Account, in the newest tab** (the owner's decision of 2026-12-26, #444). The browser makes a random `callId` for each tap on Join voice and sends it as a query parameter on `POST`, `PUT` and `DELETE …/voice`. The API keeps the call that holds the Account's seat in `rooms:voice-call:<userId>` (45 seconds, like the seat), read and replaced inside the same Lua script that takes the seat. When a different call takes a seat, the API publishes `voice-moved` `{ v: 1, roomId, memberId, callId }` with the **replaced** call's ID, and `realtime` delivers it to that Member's own sockets only. The tab whose call it names closes its connections and its microphone and shows "Voice moved to another tab"; a tab that only shows the room has no call and changes nothing. If the replaced call was in another room, its seat there is released and `voice-left` is published there. A replaced call can do no harm later: its `DELETE` changes nothing and its `PUT` answers `VOICE_MOVED`. After a lost socket the browser renews before it takes its seat again, so a tab that missed the event ends instead of taking Voice back.
+
 Nothing about Voice is written to Postgres: no table, no history of who talked when. The only trace is the log line `{ event: 'room-action', userId, roomId, action: 'voice-join' | 'voice-leave' }` with the `requestId`, and a count in the API's metrics.
 
 ## 2. Signals go socket to socket through `realtime`, only between peers the API allowed
@@ -47,8 +49,8 @@ The Join voice button is part of the room panel, which already loads only on `/r
 ## Consequences
 
 - `realtime` gains one inbound event and a per-socket peer list it is given, never one it computes. Moving it to Go means also relaying `voice-signal`, which is still a forward with a membership check.
-- `rooms:v1` gains `voice-joined`, `voice-left` and `voice-peers-changed`, plain versioned JSON like the rest.
-- New error codes: `VOICE_FULL` (409) and `VOICE_OFF` (404, while `ROOM_VOICE=off`).
+- `rooms:v1` gains `voice-joined`, `voice-left`, `voice-peers-changed` and `voice-moved` (#444), plain versioned JSON like the rest.
+- New error codes: `VOICE_FULL` (409), `VOICE_MOVED` (409, #444) and `VOICE_OFF` (404, while `ROOM_VOICE=off`).
 - A mesh of 4 means each browser sends 3 audio streams and receives 3, about 150 kbps each way at most, which phones on mobile data handle. Rooms larger than 4 in Voice need an SFU (T18's upgrade path), decided then.
 - Technical design §9.1, §12, §13.1, §13.2, §13.3, §16, §17 and §23, business plan §5.3 and `docs/diagrams/room-voice.html` were brought up to date with the build by #197, and the Voice steps (11–17) were added to the owner's switch-on checklist in ADR 0029.
 - Switching Voice on needs, in order: this spec in `main`, rooms switched on (ADR 0029, ADR 0030), ADR 0032 accepted and its TURN service set up by the owner with its env values, then `ROOM_VOICE=on` in the API.

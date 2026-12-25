@@ -284,6 +284,16 @@ export class IceServerDto {
   credential?: string;
 }
 
+export class VoiceCallQuery {
+  @ApiProperty({
+    format: 'uuid',
+    description:
+      'Made by the browser for each tap on Join voice; tells two tabs of one Account apart',
+  })
+  @IsUUID('all')
+  callId!: string;
+}
+
 @ApiSchema({ name: 'VoiceSeat' })
 export class VoiceSeatDto {
   @ApiProperty({ type: [IceServerDto] })

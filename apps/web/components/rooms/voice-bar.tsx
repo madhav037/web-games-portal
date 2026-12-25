@@ -12,7 +12,7 @@ import type { VoiceEnd } from './voice/voice-call';
 
 type VoiceModule = typeof import('./voice');
 type Call = { VoiceCall: VoiceModule['VoiceCall']; stream: MediaStream };
-type Step = 'idle' | 'asking' | 'blocked' | 'missing' | 'full';
+type Step = 'idle' | 'asking' | 'blocked' | 'missing' | 'full' | 'moved';
 
 export const voiceCapacity = 4;
 
@@ -105,7 +105,7 @@ function VoiceBarContent({
   const end = useCallback((how: VoiceEnd) => {
     setCall(undefined);
     setMicOff(false);
-    setStep(how === 'full' ? 'full' : 'idle');
+    setStep(how === 'full' || how === 'moved' ? how : 'idle');
     if (how === 'suspended') suspended.current();
   }, []);
 
@@ -163,6 +163,14 @@ function VoiceBarContent({
           <p>
             {join(seated)} are in Voice; {voiceCapacity} is the most at once. Join voice comes back
             when someone leaves. The chat works as usual.
+          </p>
+        </MicCard>
+      ) : null}
+      {step === 'moved' ? (
+        <MicCard title="Voice moved to another tab" tone="asking">
+          <p>
+            You joined Voice in another tab, so it ended here and this tab&apos;s microphone is off.
+            To talk here again, tap Join voice.
           </p>
         </MicCard>
       ) : null}
