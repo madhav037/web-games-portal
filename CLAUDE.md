@@ -106,7 +106,7 @@ The apps and packages are added by the first scaffold spec. Until then only root
 - **Git hooks (husky):**
   - pre-commit: lint-staged (ESLint `--fix` + Prettier)
   - commit-msg: commitlint
-  - pre-push: typecheck + tests for the changed packages
+  - pre-push: typecheck for the changed packages (tests run in CI on every PR; the owner chose this on 2026-12-25 to spare the laptop)
   - post-merge: `pnpm install` when the lockfile changed
 - **Claude hooks (`.claude/hooks/`):**
   - `guard`: blocks pushes to main, force-push, `--no-verify`, `migrate reset`, `.env` access, edits to merged migrations, and recursive deletes outside the repo
