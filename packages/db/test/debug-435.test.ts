@@ -19,7 +19,7 @@ describe('[DEBUG-435] plans per statistics state', () => {
     postgres = await new PostgreSqlContainer('postgres:18-alpine').start();
     applyMigrations(postgres.getConnectionUri());
     prisma = createPrismaClient(
-      `${postgres.getConnectionUri()}?options=${encodeURIComponent('-c statement_timeout=12000')}`,
+      `${postgres.getConnectionUri()}?options=${encodeURIComponent('-c statement_timeout=5000')}`,
     );
     for (const table of ['games', 'game_categories', 'game_tags', 'categories', 'tags']) {
       await prisma.$executeRawUnsafe(`ALTER TABLE ${table} SET (autovacuum_enabled = false)`);
@@ -32,7 +32,6 @@ describe('[DEBUG-435] plans per statistics state', () => {
     await postgres?.stop();
   });
 
-  const analyze = () => prisma.$executeRaw`ANALYZE games, game_categories, game_tags`;
   const truncate = () =>
     prisma.$executeRaw`TRUNCATE game_categories, game_tags, categories, tags, games CASCADE`;
   const labels = (count: number) =>
@@ -50,93 +49,55 @@ describe('[DEBUG-435] plans per statistics state', () => {
       prisma.$executeRaw`INSERT INTO game_categories (game_id, category_id) SELECT g.id, c.id FROM games g JOIN categories c ON c.slug = 'c' || (1 + g.feed_game_id::int % ${labelCount}::int)`,
       prisma.$executeRaw`INSERT INTO game_tags (game_id, tag_id) SELECT g.id, t.id FROM games g JOIN tags t ON t.slug = 't' || (1 + g.feed_game_id::int % ${labelCount}::int)`,
     ]);
-  const earlier = async (count: number, labelCount: number) => {
-    await labels(25);
-    await games(1, count);
-    if (labelCount > 0) await links(labelCount);
-    await analyze();
-    await truncate();
-  };
-  const load = async () => {
+  const analyzeGames = () => prisma.$executeRaw`ANALYZE games`;
+  const analyzeLinks = () => prisma.$executeRaw`ANALYZE game_categories, game_tags`;
+  const linkStates = ['never', 'rowless pages', 'stale distinct', 'stale shared'] as const;
+  const gameStates = ['never', 'rowless pages', 'stale hidden', 'after 3', 'after 500'] as const;
+  type LinkState = (typeof linkStates)[number];
+  type GameState = (typeof gameStates)[number];
+
+  const seedState = async (linkState: LinkState, gameState: GameState) => {
+    if (linkState.startsWith('stale') || gameState === 'stale hidden') {
+      await labels(25);
+      await games(1, 13);
+      await links(linkState === 'stale distinct' ? 13 : 1);
+      await prisma.$executeRaw`UPDATE games SET status = 'hidden', hidden_reason = 'manual'`;
+      if (linkState.startsWith('stale')) await analyzeLinks();
+      if (gameState === 'stale hidden') await analyzeGames();
+      await truncate();
+    }
     await labels(1);
-    await games(1, size);
+    if (gameState === 'rowless pages') {
+      await games(1, size);
+      await prisma.$executeRaw`DELETE FROM games`;
+      await analyzeGames();
+    }
+    const first = gameState === 'after 3' ? 3 : gameState === 'after 500' ? 500 : size;
+    await games(1, first);
+    if (first < size) {
+      await analyzeGames();
+      await games(first + 1, size);
+    }
+    if (linkState === 'rowless pages') {
+      await links(1);
+      await prisma.$executeRaw`DELETE FROM game_categories`;
+      await prisma.$executeRaw`DELETE FROM game_tags`;
+      await analyzeLinks();
+    }
     await links(1);
   };
 
-  it.each<[string, () => Promise<unknown>]>([
-    ['never analyzed', load],
-    [
-      'analyzed after the load',
-      async () => {
-        await load();
-        await analyze();
-      },
-    ],
-    [
-      'analyzed while empty',
-      async () => {
-        await analyze();
-        await load();
-      },
-    ],
-    [
-      'analyzed after 3 Games, before the links',
-      async () => {
-        await labels(1);
-        await games(1, 3);
-        await analyze();
-        await games(4, size);
-        await links(1);
-      },
-    ],
-    [
-      'analyzed after 500 Games, before the links',
-      async () => {
-        await labels(1);
-        await games(1, 500);
-        await analyze();
-        await games(501, size);
-        await links(1);
-      },
-    ],
-    [
-      'analyzed after all Games, before the links',
-      async () => {
-        await labels(1);
-        await games(1, size);
-        await analyze();
-        await links(1);
-      },
-    ],
-    [
-      'only the links analyzed after the load',
-      async () => {
-        await load();
-        await prisma.$executeRaw`ANALYZE game_categories, game_tags`;
-      },
-    ],
-    [
-      'analyzed on 11 Games sharing labels, truncated, loaded',
-      async () => {
-        await earlier(11, 1);
-        await load();
-      },
-    ],
-    [
-      'analyzed on 13 Games with distinct labels, truncated, loaded',
-      async () => {
-        await earlier(13, 13);
-        await load();
-      },
-    ],
-    [
-      'analyzed on 33000 Games without links, truncated, loaded',
-      async () => {
-        await earlier(33_000, 0);
-        await load();
-      },
-    ],
-  ])(
+  it.each(
+    linkStates.flatMap((linkState) =>
+      gameStates.map(
+        (gameState) =>
+          [
+            `links ${linkState}, games ${gameState}`,
+            () => seedState(linkState, gameState),
+          ] as const,
+      ),
+    ),
+  )(
     '%s',
     async (state, seed) => {
       await prisma.$executeRaw`DELETE FROM pg_statistic WHERE starelid IN ('games'::regclass, 'game_categories'::regclass, 'game_tags'::regclass)`;
