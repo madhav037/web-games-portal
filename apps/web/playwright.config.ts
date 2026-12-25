@@ -84,12 +84,12 @@ export default defineConfig({
     {
       name: 'ads-desktop',
       testMatch: ads,
-      use: { ...devices['Desktop Chrome'], serviceWorkers: 'block' },
+      use: { ...devices['Desktop Chrome'], serviceWorkers: 'block', timezoneId: 'Europe/Paris' },
     },
     {
       name: 'ads-phone',
       testMatch: ads,
-      use: { ...devices['Pixel 7'], serviceWorkers: 'block' },
+      use: { ...devices['Pixel 7'], serviceWorkers: 'block', timezoneId: 'Europe/Paris' },
     },
     { name: 'outage-warm', testMatch: 'outage/warm.spec.ts' },
     { name: 'outage-check', testMatch: 'outage/check.spec.ts' },

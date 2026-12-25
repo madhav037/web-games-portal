@@ -983,6 +983,9 @@ test.describe('a visitor whose time zone is in the US', () => {
     await settle(page);
     expect(traffic).toEqual(noAdTraffic);
     expect(await layoutShift(page)).toBeLessThan(0.01);
+    await expect(page.locator('html')).toHaveAttribute('data-ads-default');
+    await openSettings(page);
+    await expect(settings(page)).toContainText('Right now: Ads off');
 
     await page.reload();
     await expect(banner(page)).toBeVisible();

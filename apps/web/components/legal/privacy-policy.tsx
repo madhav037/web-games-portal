@@ -34,7 +34,7 @@ const advertising: LegalSection = {
         browser&apos;s time zone only decides whether to keep room for an ad.
       </p>
       <p>
-        <b>Every ad we ask for is non-personalised</b>, because children visit the site too. Google
+        <b>Every ad we ask for is non-personalised</b>, because this is a family-safe site. Google
         picks it from the page and your rough location, not from what you did before.
       </p>
       <p>

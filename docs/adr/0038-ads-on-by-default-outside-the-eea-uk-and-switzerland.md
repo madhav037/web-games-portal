@@ -13,7 +13,7 @@ Public HTML is the same for everyone (ADR 0011, ADR 0027), so the server cannot 
 
 The endpoint is a route handler in `web` that reads Cloudflare's `CF-IPCountry` header and answers `{ "region": "ask" | "default" }` with `Cache-Control: private, no-store`. It never returns, logs or stores the country. "Ask first" is the 27 EU countries, the EU territories with their own country code (AX, GF, GP, MF, MQ, RE, YT), Iceland, Liechtenstein, Norway, the UK and Switzerland, plus `XX` (unknown), `T1` (Tor), a missing header and anything that is not a country code [V, Cloudflare docs].
 
-When the guess is wrong, nothing shifts and nothing loads:
+When the guess is wrong, nothing shifts and nothing loads. What is already drawn stays for that page, including which consent card shows: the loader only adds `data-ads-guess-wrong`, which turns the default off without touching the layout.
 
 | Guess | Answer | This page | Next page |
 |---|---|---|---|
@@ -84,7 +84,8 @@ Google requires a certified CMP that works with the IAB framework for **personal
 4. All ads are non-personalised, even after "Allow", and the child tag is not set.
 5. The opt-out link shows to everyone, not only in the US, and an opt-out never expires outside the ask-first region.
 6. Clicking the opt-out link before answering analytics also stores "No thanks" for analytics.
-7. Gibraltar, Jersey, Guernsey and the Isle of Man count as "default": the owner's rule names only the EEA, the UK and Switzerland, though their privacy laws are close to the UK's. Adding them is one line.
+7. The footer label, the disabled "Allow" under Global Privacy Control and the status wording were built without a design.
+8. Gibraltar, Jersey, Guernsey and the Isle of Man count as "default": the owner's rule names only the EEA, the UK and Switzerland, though their privacy laws are close to the UK's. Adding them is one line.
 
 ## What the owner must do before ads run
 
@@ -92,14 +93,14 @@ In AdSense:
 
 1. Get the site approved, then set the publisher id and ad unit ids before the web build.
 2. Privacy & messaging, US state regulations: turn on restricted data processing for all applicable states, and review the ad partners.
-3. Blocking controls: block the sensitive categories that do not suit a family-safe site (for example dating, gambling, alcohol, weight loss), and review ads in the ad review center.
-4. Leave Auto ads off: our spaces are placed by hand (ADR 0037).
+3. Blocking controls: block the sensitive categories that do not suit a family-safe site (for example dating, gambling, alcohol, weight loss), and review ads in the ad review center [E, check the names in the account].
+4. Leave Auto ads off: our spaces are placed by hand (ADR 0037) [E].
 
 For the CMP and the law:
 
 5. Pick a certified CMP for the EEA, the UK and Switzerland, or leave ads there on our own banner knowing only non-personalised or limited ads may serve.
 6. Turn on IP geolocation in Cloudflare when the site moves behind it.
-7. Have a lawyer review the Advertising and California texts, and whether the site is "directed to children" under COPPA.
+7. Have a lawyer review the Advertising, California and Children texts together, and whether the site is "directed to children" under COPPA.
 
 ## Sources
 

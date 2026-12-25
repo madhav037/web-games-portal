@@ -30,6 +30,7 @@ export const askAttribute = 'data-consent-ask';
 const askedAttribute = 'data-consent-asked';
 export const adsAllowedAttribute = 'data-ads-allowed';
 export const adsDefaultAttribute = 'data-ads-default';
+const adsGuessWrongAttribute = 'data-ads-guess-wrong';
 
 const isChoice = (value: unknown): value is AnalyticsChoice =>
   value === 'granted' || value === 'denied';
@@ -41,9 +42,11 @@ const expiresAt = (chosenAt: string) => {
 };
 
 export const adsOnByDefault = () =>
-  typeof document !== 'undefined' && document.documentElement.hasAttribute(adsDefaultAttribute);
+  typeof document !== 'undefined' &&
+  document.documentElement.matches(`[${adsDefaultAttribute}]:not([${adsGuessWrongAttribute}])`);
 
-export const dropAdsDefault = () => document.documentElement.removeAttribute(adsDefaultAttribute);
+export const dropAdsDefault = () =>
+  document.documentElement.setAttribute(adsGuessWrongAttribute, '');
 
 export const adsAllowed = (ads: Consent['ads'], adsDefault = adsOnByDefault()): boolean =>
   ads === 'granted' || (adsDefault && ads !== 'denied');
