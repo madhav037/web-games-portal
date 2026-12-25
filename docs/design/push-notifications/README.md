@@ -60,7 +60,7 @@ From `docs/research/engagement-psychology.md` §4 and §5, and the owner's answe
 - Room invites show on. The other two messages show off.
 - "At most 5 a day in total, and none from 9 pm to 8 am" is next to the switches.
 - There is no guilt wording, countdown, badge count or second ask.
-- The notification shows the Chat name and the Game title only.
+- The words of a Room invite name only the Chat name and the Game title. B and C also add the Game's art (decision 9 below).
 - Admins see the exact text and the number of people, confirm, cannot send twice in a week, and see sent, failed and opened.
 
 Compared with Poki and CrazyGames: the research saw no notification offer on Poki signed out, and a red "1" on CrazyGames' bell for signed-out visitors. These designs have no bell and no badge.
@@ -84,3 +84,4 @@ The variant pick is on #441. These smaller choices are the same in every variant
 6. The Admin screen warns that Players in their quiet hours miss the note, because the spec drops it instead of delaying it. — owner: keep / change
 7. The Admin menu item is called "Weekly note". — owner: keep / change
 8. Times are written "9 pm to 8 am", because the site is US-first. — owner: keep / change
+9. B and C put the Game's art in the notification. #440 says it shows the Chat name and the Game title only, so B and C go past it. Either can be built without the picture. — owner: keep / change
