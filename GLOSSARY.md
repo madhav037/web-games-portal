@@ -157,19 +157,27 @@ _Avoid_: Bad game, low-engagement game, flop
 ### Consent and measurement
 
 **Consent banner**:
-The small panel that asks a Player, once, whether the site may use analytics cookies and, when ads are switched on, ad cookies, with equal "Allow" and "No thanks" choices for each question and no "Allow all". It asks only about what is set up (analytics when a GA4 ID is set, ads when the AdSense publisher id is set), shows only when one of them is set and the Player has no valid Consent choice yet, stays until every question asked has an answer, and never blocks play.
+The small panel that asks a Player, once, whether the site may use analytics cookies and, when ads are switched on, ad cookies, with equal "Allow" and "No thanks" choices for each question and no "Allow all". It asks only about what is set up (analytics when a GA4 ID is set, ads when the AdSense publisher id is set), asks about ads only where ads wait for a yes (the **Ads region**), shows only when it has a question the Player has not answered, stays until every question asked has an answer, and never blocks play.
 _Avoid_: Cookie popup, cookie wall, CMP
 
 **Consent choice**:
-A Player's answer to the Consent banner, kept on their device (never on our servers or in a cookie) with a version and a date for 12 months. No answer, and a browser's Global Privacy Control signal, both count as "No thanks". With ads switched off it covers analytics only (version 1); with ads switched on it holds an analytics answer and an ads answer (version 2), so a version 1 answer no longer counts and every Player is asked again (ADR 0037).
+A Player's answer to the Consent banner, kept on their device (never on our servers or in a cookie) with a version and a date for 12 months. No answer, and a browser's Global Privacy Control signal, both count as "No thanks", except that no answer about ads leaves them on where they show by default; there an opt-out from ads also does not lapse (ADR 0038). With ads switched off it covers analytics only (version 1); with ads switched on it holds an analytics answer and, once given, an ads answer (version 2), so a version 1 answer no longer counts and every Player is asked again (ADR 0037).
 _Avoid_: Cookie consent (as a noun for the stored answer), opt-in flag
 
 **Cookie settings**:
 The footer link that reopens the Consent choice so a Player can change it, shown when analytics or ads are switched on. Turning analytics off stops GA4 at once and removes its cookies; turning ads off hides every Ad space at once and stops new ad requests (Google's own cookies stay on Google's domains).
 _Avoid_: Privacy settings, preferences
 
+**Ads region**:
+Which ads rule applies to a visit: "ask" in the EEA, the UK, Switzerland and wherever the country is unknown (ads wait for a yes), "default" everywhere else (ads show until the Player opts out). Told by our server from the CDN's country header; the country itself is never kept.
+_Avoid_: Location, geo, country
+
+**Opt-out link**:
+The footer link "Do Not Sell or Share My Personal Information", shown when ads are switched on. One click turns ads off and opens Cookie settings, which confirms it.
+_Avoid_: Unsubscribe, CCPA button
+
 **Ad space**:
-A fixed-size, clearly labelled place on one of our own pages where a Google AdSense display ad can show: only on the Game page (below the Game, and beside it under Play next on desktop) and between whole sections of the home page (two spaces), never between Play and the Game or inside a Game. It is drawn as a labelled card with an "Ad" badge and the line "Ads help keep every game free", around a square box of a standard ad size, and its size is reserved so the page never jumps. It shows only when ads are switched on, the space has an ad unit id, and the Player has allowed ads in the Consent choice; when no ad fills it, the box stays with a quiet "Ad". Built and switched off (ADR 0037). Ads inside a Game come from the Feed's own SDK and are not Ad spaces.
+A fixed-size, clearly labelled place on one of our own pages where a Google AdSense display ad can show: only on the Game page (below the Game, and beside it under Play next on desktop) and between whole sections of the home page (two spaces), never between Play and the Game or inside a Game. It is drawn as a labelled card with an "Ad" badge and the line "Ads help keep every game free", around a square box of a standard ad size, and its size is reserved so the page never jumps. It shows only when ads are switched on, the space has an ad unit id, and the Player may see ads (they allowed them, or are where ads show by default and have not opted out); when no ad fills it, the box stays with a quiet "Ad". Built and switched off (ADR 0037). Ads inside a Game come from the Feed's own SDK and are not Ad spaces.
 _Avoid_: Ad slot (except as the `AdSlot` component name), banner, ad unit (AdSense's own term for the id behind a space)
 
 ### Friends
