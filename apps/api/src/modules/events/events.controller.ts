@@ -27,7 +27,7 @@ export class EventsController {
   @ApiBadRequestResponse({ description: 'VALIDATION_FAILED', type: ErrorResponse })
   @ApiForbiddenResponse({ description: 'FORBIDDEN_ORIGIN from another site', type: ErrorResponse })
   @ApiTooManyRequestsResponse({
-    description: 'RATE_LIMITED above 30 per IP per minute',
+    description: 'RATE_LIMITED above 30 per page view or 600 per IP per minute',
     type: ErrorResponse,
   })
   @ApiServiceUnavailableResponse({
