@@ -21,11 +21,7 @@ h3 {
   letter-spacing: 0;
 }
 code {
-  font:
-    700 max(0.8125rem, 0.9em)/1.4 ui-monospace,
-    'Cascadia Mono',
-    Consolas,
-    monospace;
+  font: 800 max(0.8125rem, 0.9em) / 1.4 var(--font-sans);
   background: var(--color-skeleton);
   padding: 1px 6px;
   border-radius: var(--radius-sm);
@@ -1250,7 +1246,7 @@ summary {
   align-items: center;
   gap: 5px;
 }
-.tree .mark {
+.tree .seen {
   background: var(--color-skeleton);
 }
 .tree .badf {

@@ -52,6 +52,14 @@ From `docs/research/engagement-psychology.md`, read for a developer instead of a
 - **Peak and end (§3.9).** A rejection comes with a reason, a note and a way to upload a fix.
 - **No dark patterns (§4).** No pay and no ads is said before sign-up. Boxes start unticked. There are no invented counts of studios or Players, and no promised review time.
 
+## Compared with Poki and CrazyGames
+
+From `docs/research/developer-portal-and-sdk.md` §3. Their signed-in developer pages were not opened, so this compares rules and features, not screens.
+
+- **Easier here:** no SDK to add (Poki requires one, CrazyGames requires one for a full launch), no exclusive deal, and one review by a person instead of a series of tests.
+- **The same:** CrazyGames also has 250 MB and 1,500 files as its limits, and both review games before a full release. Like Poki, a game runs from its own files, and each outside address needs an exception.
+- **Missing here:** both pay developers, and version one does not. Every variant says so before sign-up. Poki also shows loading, error and comment data; ours has plays, playtime and Ratings.
+
 ## Decisions the docs did not settle (owner: keep / change)
 
 1. The variant for each screen. Not picked.
@@ -62,6 +70,9 @@ From `docs/research/engagement-psychology.md`, read for a developer instead of a
 6. The admin panel gets a "Builds" item in its menu, with the number waiting.
 7. Statistics offer 14, 30 and 90 days, and totals leave out days with fewer than 10 plays.
 8. The public page's footer links to "Developers" and "Report a copied game" (the copyright form in the spec).
+9. The public page is drawn without the Category chip row on desktop and the floating tab bar on phones, which the live site would add to it today. It leaves the page to one action. The same in all three variants.
+10. The Studio's own pages have a plain top bar with a "Developers" tag, "Your games" and "Statistics", instead of the Players' header.
+11. A greyed-out button is a dashed outline here, because the filled one looks the same as an active button in dark mode. The live site fades disabled buttons instead.
 
 ## How the folder was made
 
