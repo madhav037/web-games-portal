@@ -132,7 +132,7 @@ describe('Google sign-in over HTTP', () => {
 
     expect(response.headers.get('location')).toBe(`${webOrigin}/sign-in/google`);
     expect(await (await me(pairOf(response, sessionCookie) ?? '')).json()).toEqual({
-      data: { email },
+      data: { id: expect.any(String), email },
     });
     const [byEmail, byGoogle] = await identitiesOf(email);
     expect([byEmail?.provider, byGoogle?.provider]).toEqual(['email', 'google']);
