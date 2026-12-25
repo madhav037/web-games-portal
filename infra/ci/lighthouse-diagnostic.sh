@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [ "$1" = patch ]; then
-  case "$VARIANT" in base-*) git fetch -q --depth=1 origin main && git checkout FETCH_HEAD -- apps/web/components/game/game-stage.tsx ;; esac
+  case "$VARIANT" in base-*) git fetch -q --depth=1 origin main && git checkout FETCH_HEAD -- apps/web/components apps/web/lib ;; esac
   git diff HEAD
   exit 0
 fi
