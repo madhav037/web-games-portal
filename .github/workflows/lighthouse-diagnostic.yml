@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [base, optional]
+        variant: [base-1, base-2, fix-1, fix-2, fix-3, fix-4]
     services:
       postgres:
         image: postgres:18-alpine
