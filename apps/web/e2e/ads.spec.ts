@@ -6,6 +6,7 @@ import { blockGameHosts, gameHosts } from './block-game-hosts';
 import { type AdsenseTraffic, fakeAdsenseScript } from './fake-adsense';
 import { settle } from './fake-ga4';
 import { makeRoom } from './room-steps';
+import { comparable } from './same-html';
 import { apiBaseUrl } from './site';
 import { playThenLeaveFullscreen } from './what-next';
 
@@ -679,6 +680,7 @@ const adsAllowed = (page: Page) =>
   page.evaluate(() => document.documentElement.hasAttribute('data-ads-allowed'));
 const stored = (page: Page) =>
   page.evaluate(() => JSON.parse(localStorage.getItem('consent') ?? 'null') as unknown);
+const optOutLink = 'Do Not Sell or Share My Personal Information';
 const openSettings = async (page: Page) => {
   await legal(page).getByRole('button', { name: 'Cookie settings' }).click();
   await expect(settings(page)).toBeVisible();
@@ -851,13 +853,14 @@ test.describe('the ads question', () => {
     expect(await adsAllowed(page)).toBe(true);
   });
 
-  test('the footer offers Cookie settings after Contact', async ({ page }) => {
+  test('the footer offers Cookie settings and the opt-out link after Contact', async ({ page }) => {
     await page.goto('/');
     await expect(legal(page).getByRole('listitem')).toHaveText([
       'Privacy',
       'Terms',
       'Contact',
       'Cookie settings',
+      optOutLink,
     ]);
   });
 
@@ -887,17 +890,188 @@ test.describe('the ads question', () => {
     page,
   }) => {
     await page.goto('/privacy');
-    await expect(page.getByText('Last updated December 23, 2026')).toBeVisible();
+    await expect(page.getByText('Last updated December 25, 2026')).toBeVisible();
     const advertising = page.locator('section', {
       has: page.getByRole('heading', { name: 'Advertising', exact: true }),
     });
-    await expect(advertising).toContainText(
-      'Google AdSense shows ads on the Game page and the home page only after you choose “Allow” for ads',
-    );
+    await expect(advertising).toContainText('ads show only after you choose “Allow” for ads');
+    await expect(advertising).toContainText('ads show unless you opt out');
+    await expect(advertising).toContainText('non-personalised');
     await expect(
       advertising.getByRole('link', { name: /how Google uses cookies/ }),
     ).toHaveAttribute('href', 'https://policies.google.com/technologies/ads');
     const { violations } = await new AxeBuilder({ page }).include('main').analyze();
     expect(violations).toEqual([]);
+  });
+});
+
+const visitFrom = (page: Page, country: string) =>
+  page.route('**/api/ads-region', (route) =>
+    route.continue({ headers: { ...route.request().headers(), 'cf-ipcountry': country } }),
+  );
+const slotMarks = (page: Page, name: string) =>
+  adSpaces(page)
+    .locator('ins')
+    .evaluateAll((slots, attribute) => slots.map((slot) => slot.getAttribute(attribute)), name);
+const noAdTraffic = { scriptLoads: [], blockedAdRequests: [] };
+
+test('the region answer comes from the CDN country header, is never cached and never names the country', async ({
+  request,
+}) => {
+  for (const [country, region] of [
+    ['US', 'default'],
+    ['DE', 'ask'],
+    ['GB', 'ask'],
+    ['CH', 'ask'],
+    ['XX', 'ask'],
+  ] as const) {
+    const answer = await request.get('/api/ads-region', { headers: { 'cf-ipcountry': country } });
+    expect(answer.headers()['cache-control']).toBe('private, no-store');
+    expect(await answer.json(), country).toEqual({ region });
+  }
+  expect(await (await request.get('/api/ads-region')).json()).toEqual({ region: 'ask' });
+});
+
+test('the page HTML is the same for a visitor from the US and one from Germany', async ({
+  request,
+}) => {
+  const from = async (country: string) =>
+    comparable(await (await request.get('/', { headers: { 'cf-ipcountry': country } })).text());
+  expect(await from('US')).toEqual(await from('DE'));
+});
+
+test.describe('a visitor whose time zone is in the US', () => {
+  test.use({ timezoneId: 'America/New_York' });
+
+  for (const path of ['/', gamePage]) {
+    test(`on a first visit from the US, ${path} shows non-personalised ads with no question and no layout shift`, async ({
+      page,
+    }) => {
+      await visitFrom(page, 'US');
+      const traffic = await openAdsPage(page, { path });
+      await expect(adSpaces(page).first()).toBeVisible();
+      for (const ins of await adSpaces(page).locator('ins').all())
+        await expect(ins).toHaveAttribute('data-ad-status', 'filled');
+      expect(new Set(await slotMarks(page, 'data-fake-non-personalized'))).toEqual(
+        new Set(['true']),
+      );
+      await expect(banner(page)).toBeHidden();
+      expect(traffic.scriptLoads).toHaveLength(1);
+      expect(await layoutShift(page)).toBeLessThan(0.01);
+    });
+  }
+
+  test('no ad script loads before the region is confirmed', async ({ page }) => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/api/ads-region', async (route) => {
+      await held;
+      await route.fulfill({ json: { region: 'default' } });
+    });
+    const traffic = await openAdsPage(page);
+    await settle(page);
+    expect(traffic).toEqual(noAdTraffic);
+    release();
+    await expectHomeSpaces(page, 'filled');
+  });
+
+  test('a first visit from Germany loads no ad script, shifts nothing, and is asked on the next page', async ({
+    page,
+  }) => {
+    await visitFrom(page, 'DE');
+    const traffic = await openAdsPage(page);
+    await settle(page);
+    expect(traffic).toEqual(noAdTraffic);
+    expect(await layoutShift(page)).toBeLessThan(0.01);
+
+    await page.reload();
+    await expect(banner(page)).toBeVisible();
+    await expect(adSpaces(page)).toHaveCount(0);
+    await settle(page);
+    expect(traffic).toEqual(noAdTraffic);
+  });
+
+  test('when the region call fails, no ad script loads', async ({ page }) => {
+    await page.route('**/api/ads-region', (route) => route.abort());
+    const traffic = await openAdsPage(page);
+    await settle(page);
+    expect(traffic).toEqual(noAdTraffic);
+  });
+
+  for (const [name, options] of [
+    ['Global Privacy Control', { privacySignal: true }],
+    ['Global Privacy Control after an earlier Allow', { privacySignal: true, stored: grantedAds }],
+    ['an opt-out', { stored: deniedAds }],
+    ['an opt-out from two years ago', { stored: { ...deniedAds, at: daysAgo(730) } }],
+  ] as const) {
+    test(`from the US with ${name}, no ad space shows and nothing is asked of Google`, async ({
+      page,
+    }) => {
+      await visitFrom(page, 'US');
+      const traffic = await openAdsPage(page, options);
+      await settle(page);
+      await expect(adSpaces(page)).toHaveCount(0);
+      expect(traffic).toEqual(noAdTraffic);
+    });
+  }
+
+  test('the opt-out link removes the ad spaces at once, confirms it and lasts', async ({
+    page,
+  }) => {
+    await visitFrom(page, 'US');
+    const traffic = await openAdsPage(page);
+    await expectHomeSpaces(page, 'filled');
+
+    await legal(page).getByRole('button', { name: optOutLink }).click();
+    await expect(adSpaces(page)).toHaveCount(0);
+    await expect(settings(page)).toContainText('Right now: Ads off');
+    await expect(settings(page)).toContainText('Opt-out request honored.');
+    const { violations } = await new AxeBuilder({ page }).include('dialog[open]').analyze();
+    expect(violations).toEqual([]);
+
+    await page.reload();
+    await settle(page);
+    await expect(adSpaces(page)).toHaveCount(0);
+    expect(traffic.scriptLoads).toHaveLength(1);
+  });
+
+  test('Cookie settings says ads show by default and takes a no', async ({ page }) => {
+    await visitFrom(page, 'US');
+    await openAdsPage(page);
+    await expectHomeSpaces(page, 'filled');
+    await openSettings(page);
+    await expect(settings(page)).toContainText('Right now: Ads on');
+    await expect(settings(page)).toContainText('Ads show here unless you say no.');
+    await answer(settings(page), 'Ads', 'No thanks').click();
+    await expect(adSpaces(page)).toHaveCount(0);
+  });
+});
+
+test.describe('a visitor whose time zone is in Europe', () => {
+  test.use({ timezoneId: 'Europe/Paris' });
+
+  test('from the US, is asked on the first page and sees ads by default from the next one', async ({
+    page,
+  }) => {
+    await visitFrom(page, 'US');
+    const traffic = await openAdsPage(page);
+    await expect(banner(page)).toBeVisible();
+    await settle(page);
+    await expect(adSpaces(page)).toHaveCount(0);
+    expect(traffic).toEqual(noAdTraffic);
+
+    await page.reload();
+    await expectHomeSpaces(page, 'filled');
+    await expect(banner(page)).toBeHidden();
+  });
+
+  test('from Germany, sees no ad until "Allow"', async ({ page }) => {
+    await visitFrom(page, 'DE');
+    const traffic = await openAdsPage(page);
+    await settle(page);
+    await expect(adSpaces(page)).toHaveCount(0);
+    expect(traffic).toEqual(noAdTraffic);
+    await answer(banner(page), 'Ads', 'Allow').click();
+    await expectHomeSpaces(page, 'filled');
   });
 });
