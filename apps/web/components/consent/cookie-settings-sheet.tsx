@@ -2,11 +2,14 @@
 
 import { useState } from 'react';
 import {
+  adsAllowed,
+  adsOnByDefault,
   type AnalyticsChoice,
   type Consent,
   type Purpose,
   purposesAsked,
   readConsent,
+  sendsPrivacySignal,
   stopAsking,
   writeConsent,
 } from '../../lib/consent';
@@ -55,22 +58,41 @@ function RightNow({ consent: { analytics, chosenAt } }: { consent: Consent }) {
   );
 }
 
-export function ChoicesRightNow({ consent, purposes }: { consent: Consent; purposes: Purpose[] }) {
-  const answer = (purpose: Purpose) =>
-    answerLabels[consent[purpose] === 'granted' ? 'granted' : 'denied'];
-  const reason = consent.chosenAt
-    ? `You chose ${purposes.map((purpose) => `“${answer(purpose)}” for ${purposeNames[purpose].toLowerCase()}`).join(' and ')} on ${chosenDate.format(new Date(consent.chosenAt))}.`
-    : purposes.every((purpose) => consent[purpose] === 'denied')
-      ? privacySignalReason
-      : "You haven't chosen yet.";
+const optOutHonored = 'Opt-out request honored.';
+
+export function ChoicesRightNow({
+  consent,
+  purposes,
+  adsDefault = adsOnByDefault(),
+  privacySignal = sendsPrivacySignal(),
+}: {
+  consent: Consent;
+  purposes: Purpose[];
+  adsDefault?: boolean;
+  privacySignal?: boolean;
+}) {
+  const isOn = (purpose: Purpose) =>
+    purpose === 'ads' ? adsAllowed(consent.ads, adsDefault) : consent[purpose] === 'granted';
+  const chosen = purposes.flatMap((purpose) => {
+    const choice = consent[purpose];
+    return !choice || choice === 'unset' || (privacySignal && purpose === 'ads')
+      ? []
+      : [`“${answerLabels[choice]}” for ${purposeNames[purpose].toLowerCase()}`];
+  });
+  const reasons = [
+    consent.chosenAt && chosen.length > 0
+      ? `You chose ${chosen.join(' and ')} on ${chosenDate.format(new Date(consent.chosenAt))}.`
+      : !privacySignal && "You haven't chosen yet.",
+    privacySignal && privacySignalReason,
+    adsDefault && consent.ads === 'unset' && 'Ads show here unless you say no.',
+    (privacySignal || adsDefault) && consent.ads === 'denied' && optOutHonored,
+  ];
   return (
     <RightNowLine
       state={purposes
-        .map(
-          (purpose) => `${purposeNames[purpose]} ${consent[purpose] === 'granted' ? 'on' : 'off'}`,
-        )
+        .map((purpose) => `${purposeNames[purpose]} ${isOn(purpose) ? 'on' : 'off'}`)
         .join(' · ')}
-      reason={reason}
+      reason={reasons.filter(Boolean).join(' ')}
     />
   );
 }
@@ -124,10 +146,16 @@ function ChoicesSettings({ purposes }: { purposes: Purpose[] }) {
         {purposes.includes('analytics')
           ? 'We ask about two kinds of cookie: analytics, to see which pages people visit so we can improve the site, and ads, so Google can show the ads that keep every game free.'
           : 'We ask about one kind of cookie: ads. Ad cookies let Google show and measure the ads on the home page and Game pages.'}{' '}
-        Saying no to ads removes the ad spaces at once. Every game plays the same either way.
+        Saying no to ads removes the ad spaces at once, and opts you out of the sale or sharing of
+        your personal information. Every game plays the same either way.
       </p>
       <ChoicesRightNow consent={consent} purposes={purposes} />
-      <ConsentGrid purposes={purposes} pressed={consent} onChoose={choose} />
+      <ConsentGrid
+        purposes={purposes}
+        pressed={consent}
+        adsLockedOff={sendsPrivacySignal()}
+        onChoose={choose}
+      />
     </>
   );
 }

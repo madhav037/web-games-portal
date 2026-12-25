@@ -14,15 +14,34 @@ const advertising: LegalSection = {
   body: (
     <>
       <p>
-        Google AdSense shows ads on the Game page and the home page only after you choose
-        &ldquo;Allow&rdquo; for ads in the banner or in Cookie settings. Until then no ad space
-        shows and our pages load nothing from Google for ads. Ads never appear on the admin, Account
-        or friend-room pages.
+        Google AdSense shows ads on the Game page and the home page. Ads never appear on the admin,
+        Account or friend-room pages.
+      </p>
+      <p>
+        <b>In the European Economic Area, the UK and Switzerland</b>, and wherever we can&apos;t
+        tell the country, ads show only after you choose &ldquo;Allow&rdquo; for ads. Until then our
+        pages load nothing from Google for ads.
+      </p>
+      <p>
+        <b>Everywhere else, the US included</b>, ads show unless you opt out. To opt out, choose
+        &ldquo;Do Not Sell or Share My Personal Information&rdquo; at the bottom of every page, or
+        &ldquo;No thanks&rdquo; for ads in Cookie settings. That opt-out stays until you change it
+        or clear this site&apos;s data in your browser.
+      </p>
+      <p>
+        To know which rule applies, a page with ads asks our server, which reads the country of your
+        connection, answers with the rule only, and stores nothing. Before that answer, your
+        browser&apos;s time zone only decides whether to keep room for an ad.
+      </p>
+      <p>
+        <b>Every ad we ask for is non-personalised</b>, because this is a family-safe site. Google
+        picks it from the page and your rough location, not from what you did before.
       </p>
       <p>
         Google receives the address of the page, your type of device and browser, your IP address
-        and its own cookies or device identifiers, and uses them to choose, show and measure ads and
-        to stop fraud. We never send Google your Account, your email address or anything you type.
+        and its own cookies or device identifiers, and uses them to show and measure ads, to limit
+        how often you see the same one and to stop fraud. We never send Google your Account, your
+        email address or anything you type.
       </p>
       <p>
         Google&apos;s advertising cookies are set on Google&apos;s own domains, not ours, and are
@@ -37,11 +56,12 @@ const advertising: LegalSection = {
         .
       </p>
       <p>
-        You can withdraw at any time in Cookie settings, at the bottom of every page. Saying no
-        hides every ad space at once and no new ad is requested. The ad script already loaded stays
-        until the page next loads in full, and our site can&apos;t delete Google&apos;s cookies; you
-        can clear them in your browser settings. Your answer lasts 12 months. If your browser sends
-        Global Privacy Control, we treat it as &ldquo;No thanks&rdquo; for ads too.
+        You can say no at any time in Cookie settings, at the bottom of every page. Saying no hides
+        every ad space at once and no new ad is requested. The ad script already loaded stays until
+        the page next loads in full, and our site can&apos;t delete Google&apos;s cookies; you can
+        clear them in your browser settings. An &ldquo;Allow&rdquo; lasts 12 months. If your browser
+        sends Global Privacy Control, no ads show, in every country, even if you allowed them
+        before.
       </p>
     </>
   ),
@@ -71,7 +91,11 @@ const sections = (withAds: boolean): LegalSection[] => [
       <ul>
         <li>Every game is free, and you never need an Account to play.</li>
         <li>If you play as a Guest, we keep nothing about you on our servers.</li>
-        <li>We don&apos;t sell or share your personal information.</li>
+        <li>
+          {withAds
+            ? 'We never sell your personal information for money. Google shows ads on two kinds of page, and you can opt out.'
+            : "We don't sell or share your personal information."}
+        </li>
       </ul>
     ),
   },
@@ -112,6 +136,12 @@ const sections = (withAds: boolean): LegalSection[] => [
               ? ': whether you allowed analytics and ads or said no thanks to each, and when.'
               : ': whether you allowed analytics or said no thanks, and when.'}
           </li>
+          {withAds && (
+            <li>
+              <b>Your ads rule</b>: whether ads wait for your yes where you are or show by default,
+              never the country itself.
+            </li>
+          )}
           <li>
             For the length of a visit only: that this visit was counted, and which games already
             showed you what to play next.
@@ -180,7 +210,7 @@ const sections = (withAds: boolean): LegalSection[] => [
         <p>
           If you choose &ldquo;Allow analytics&rdquo;, Google Analytics sets two more cookies,{' '}
           <b>_ga</b> and <b>_ga_&lt;id&gt;</b>
-          {`, which tell one visit from another. They last about 2 years, Google's default, unless we shorten that. If you choose “No thanks”, or don't answer, they are never set. ${withAds ? 'If you choose “Allow” for ads, Google sets its own advertising cookies, as the Advertising section explains.' : 'We set no advertising cookies.'}`}
+          {`, which tell one visit from another. They last about 2 years, Google's default, unless we shorten that. If you choose “No thanks”, or don't answer, they are never set. ${withAds ? 'Where ads show, Google sets its own cookies, as the Advertising section explains.' : 'We set no advertising cookies.'}`}
         </p>
       </>
     ),
@@ -220,8 +250,9 @@ const sections = (withAds: boolean): LegalSection[] => [
         When a game starts, and while it is on screen, your browser tells us which game it is and
         for how long it was visible, with a random number made for that page view that is forgotten
         when you leave it. We use these counts to find popular games. A play count carries no
-        Account, cookie, device id or IP address. Your IP address is used for one minute to limit
-        how many counts one address can send, and is not stored with the count.
+        Account, cookie, device id or IP address. Your IP address and that random number are used
+        for one minute to limit how many counts can be sent, and your IP address is not stored with
+        the count.
       </p>
     ),
   },
@@ -418,7 +449,7 @@ const sections = (withAds: boolean): LegalSection[] => [
         <li>Resend, which sends login emails to the address you type.</li>
         <li>Sentry, for error reports with personal data removed.</li>
         <li>Google Analytics, only if you choose &ldquo;Allow analytics&rdquo;.</li>
-        {withAds && <li>Google AdSense, only if you choose &ldquo;Allow&rdquo; for ads.</li>}
+        {withAds && <li>Google AdSense, on the pages where ads show.</li>}
         <li>
           Playgama, GamePix and GameDistribution, the game Feeds. Each game is served by its Feed
           inside a frame on our page. The Feed&apos;s own ads, cookies and privacy policy apply
@@ -489,8 +520,11 @@ const sections = (withAds: boolean): LegalSection[] => [
       <>
         <p>
           <b>California (CCPA and CPRA):</b> you can ask to know what we hold about you, to correct
-          it and to delete it. We don&apos;t sell or share personal information, and we won&apos;t
-          treat you differently for asking.
+          it and to delete it.{' '}
+          {withAds
+            ? 'Showing ads through Google may count as “sharing” personal information under this law and similar laws in other US states, so you can opt out at any time with “Do Not Sell or Share My Personal Information” at the bottom of every page. It works at once, you need no Account, and Cookie settings shows that we honored it. We honor Global Privacy Control as the same request. We'
+            : "We don't sell or share personal information, and we"}{' '}
+          won&apos;t treat you differently for asking.
         </p>
         <p>
           <b>EU and UK (GDPR):</b> you can ask for access to your data, to correct it or delete it,
@@ -503,9 +537,9 @@ const sections = (withAds: boolean): LegalSection[] => [
         </p>
         {withAds && (
           <p>
-            <b>Ads:</b> you can withdraw your consent at any time in Cookie settings. The ad spaces
-            go at once and no new ad is requested. We honour Global Privacy Control as a &ldquo;No
-            thanks&rdquo; for ads too.
+            <b>Ads:</b> you can withdraw your consent or opt out at any time in Cookie settings. The
+            ad spaces go at once and no new ad is requested. We honour Global Privacy Control as a
+            &ldquo;No thanks&rdquo; for ads too.
           </p>
         )}
         <p>

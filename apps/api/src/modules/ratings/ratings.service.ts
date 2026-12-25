@@ -20,13 +20,16 @@ export class RatingsService implements OnModuleDestroy {
   async rate(userId: string, slug: string, value: RatingValue): Promise<void> {
     await this.rateLimiter.hit(ratingWrites, userId);
     const gameId = await this.catalog.activeGameId(slug);
-    await writeForLiveAccount(this.prisma, userId, (db) =>
-      db.rating.upsert({
-        where: { userId_gameId: { userId, gameId } },
-        create: { userId, gameId, value },
-        update: { value },
-      }),
-    );
+    await writeForLiveAccount(this.prisma, userId, async (db) => {
+      const given = await db.$queryRaw<{ value: number }[]>`
+        insert into ratings (user_id, game_id, value)
+        values (${userId}::uuid, ${gameId}::uuid, ${value})
+        on conflict (user_id, game_id) do update
+          set value = excluded.value, updated_at = now()
+          where ratings.value <> excluded.value
+        returning value`;
+      await this.countGiven(db, given);
+    });
     await this.totals.forget([gameId]);
   }
 
@@ -52,8 +55,9 @@ export class RatingsService implements OnModuleDestroy {
     const added = await db.rating.createManyAndReturn({
       data: rows,
       skipDuplicates: true,
-      select: { gameId: true },
+      select: { gameId: true, value: true },
     });
+    await this.countGiven(db, added);
     return added.map(({ gameId }) => gameId);
   }
 
@@ -71,6 +75,21 @@ export class RatingsService implements OnModuleDestroy {
       const value = bySlug.get(slug);
       return value === 1 || value === -1 ? [{ slug, value }] : [];
     });
+  }
+
+  private async countGiven(
+    db: Prisma.TransactionClient,
+    given: { value: number }[],
+  ): Promise<void> {
+    if (given.length === 0) return;
+    const likes = given.filter(({ value }) => value === 1).length;
+    await db.$executeRaw`
+      insert into site_stats_daily (date, likes, dislikes)
+      values ((now() at time zone 'UTC')::date, ${likes}, ${given.length - likes})
+      on conflict (date) do update
+        set likes = coalesce(site_stats_daily.likes, 0) + excluded.likes,
+          dislikes = coalesce(site_stats_daily.dislikes, 0) + excluded.dislikes,
+          updated_at = now()`;
   }
 
   async onModuleDestroy(): Promise<void> {

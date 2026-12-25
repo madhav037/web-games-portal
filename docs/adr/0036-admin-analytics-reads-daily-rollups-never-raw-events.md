@@ -10,6 +10,13 @@ Status: accepted and built, provisional (spec #250, spec 28, "Admin analytics", 
 - §6: the charts are CSS bars drawn from the tokens by one shared `DayBars` component, not SVG, following the #251 design pick (A · Report); there is still no chart package. Every card has a "Show table" table.
 - The page shows the Reports waiting and GA4 cards above the totals, and the Top and Few-minutes Games at the end. When merging #255 its own rooms card was replaced by #254's shared `DayMetricsCard`, so the four rooms and Voice charts stack in one column.
 
+**Changed on 2026-12-25 (#423, the owner's answers on #261):**
+
+- §2, Likes and Dislikes: each one is counted on the day it is given, and a past day never goes down. The API adds it to today's `site_stats_daily` row in the same transaction that saves the Rating, and `site-stats-rollup` no longer reads `ratings`; it only writes 0 on a day without any. Removing a Rating or deleting an Account changes no day. Changing a Like to a Dislike counts one Dislike on the day of the change and keeps the earlier Like; giving a Rating again after removing it counts again; saving the same value again counts nothing. Guest Ratings count on the day sign-in saves them. The Game page's "N% liked" still counts current Ratings only.
+- Keeping the highest count seen, as rooms and messages do (#269), was rejected for Ratings: three removed and three new ones would show as no change, and one given and removed between two runs would never show. Redis day counters, as for Voice, were rejected because Ratings are already written to Postgres, where the count cannot be lost or drift. The cost is that Rating writes take turns on one row for the length of a short transaction.
+- §2, frozen days: a day older than yesterday is recounted once when late play events arrive for it (ADR 0017, change of 2026-12-25). That touches its Plays, minutes, Swipe feed numbers and new Accounts only, and deleted Accounts still count as new Accounts.
+- The index on `ratings (created_at)` is no longer used; dropping it is left to a later migration.
+
 **Open for the owner (keep / change):** the 18 provisional decisions on #250; the design pick A · Report (variants B and C in `docs/design/admin-analytics/`); each worker's listed calls in the done comments on #251 to #257 (among them: CSS bars instead of SVG, `days` required on the API, `source: null` refused, `minutesPerPlay` rounded to 2 decimals, the Games lists as tables on a phone, the Reports waiting and GA4 cards placed above the totals, `TextLink` now `rel="noopener noreferrer"`); the orchestrator's calls on #250 (the shared `DayMetricsCard` for rooms and Voice, the Swipe feed card kept separate). The owner also supplies the GA4 measurement ID and runs `pnpm site-stats-backfill` once at the first deploy.
 
 The admin panel (ADR 0022) shows no numbers. The owner asked for an Analytics page with Plays and minutes per day for 7, 30 or 90 days, top Games, Games with Plays but few minutes, new Accounts per day, rooms created, messages sent and Voice use, Swipe feed Plays, Ratings and the reports waiting for review. Most of it can be counted from tables we already have, but three facts shape the design:
@@ -41,7 +48,7 @@ Days older than yesterday are never rewritten. That is what lets the counts outl
 | `plays`, `minutes` | sum of `game_stats_daily` |
 | `swipe_plays`, `swipe_minutes` | sum of `game_stats_daily.swipe_plays` / `swipe_minutes` (§3) |
 | `new_accounts` | `users` created; deletion is soft, so a deleted Account still counts on its creation day |
-| `likes`, `dislikes` | `ratings` created, by value; changing a Rating is not counted again |
+| `likes`, `dislikes` | counted by the API when given (changed 2026-12-25, see above) |
 | `rooms_created` | `rooms` created |
 | `messages_sent` | `chat_messages` created, hidden ones included |
 | `voice_joins`, `voice_minutes` | the Redis day counters (§5), seconds rounded down to minutes |

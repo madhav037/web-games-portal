@@ -1,6 +1,6 @@
 # A self-built Consent banner gates GA4 now; a Google-certified consent tool comes with Google ads
 
-Status: provisional (spec #143, planned 2026-12-10 without a grilling). The owner has not answered any of the provisional decisions below, so every one of them stays provisional until the owner keeps or changes it.
+Status: provisional (spec #143, planned 2026-12-10 without a grilling). The owner has not answered any of the provisional decisions below, so every one of them stays provisional until the owner keeps or changes it. **The ads part is superseded by ADR 0038** (2026-12-25): outside the EEA, the UK and Switzerland ads show by default with an opt-out. Everything about analytics here still holds.
 
 GA4 is our decided marketing view (technical design T15), and it sets analytics cookies and sends data to Google, so it may only run after a Player agrees (technical design §15). Technical design §23 left the consent tool open for month 2, noting that Google ads in the EEA and UK need a Google-certified consent tool. We have no ads yet, and every certified consent-management platform (CMP) is a new vendor, usually with an account and a fee, and a script that loads on every page before anything else.
 
