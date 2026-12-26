@@ -30,6 +30,17 @@ test('a fresh home page shows the Consent banner and asks no Google host before 
   expect(traffic.googleRequests).toEqual([]);
 });
 
+test('the server HTML has the Consent banner before the header, so it is in the first paint', async ({
+  request,
+}) => {
+  for (const path of ['/', '/category/puzzle']) {
+    const html = await (await request.get(path)).text();
+    const bannerStart = html.indexOf('<section aria-label="Analytics cookies"');
+    expect(bannerStart, path).toBeGreaterThan(-1);
+    expect(bannerStart, path).toBeLessThan(html.indexOf('<header'));
+  }
+});
+
 test('a fresh Game page shows the Consent banner in the page under the title', async ({ page }) => {
   await page.goto('/game/master-chess');
   await expect(banner(page)).toHaveCount(1);

@@ -81,3 +81,7 @@ Spec #143 was built in tickets #144–#148 on the integration branch `143-consen
 25. If the Player withdraws and then allows again on the same page, the page-view state stays "started", so no second page view is sent for that page. This matches choice 20. — owner: keep / change
 26. Technical design §15 says that a future Content Security Policy must also allow the inline flag scripts (signed-in, recent Games and the Consent banner) by hash or nonce, besides the Google hosts. — owner: keep / change
 27. The GA4 row that the ticket placed in §13 is in §14 (Monitoring and alerts) of the technical design, and was updated there. — owner: keep / change
+
+**First paint (#477)**
+
+28. The floating banner comes first in `<body>`, before the header, so its text is in the first paint. It looks the same, but the keyboard and screen readers now reach it first instead of after the footer. — owner: keep / change

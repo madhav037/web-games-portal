@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-import { ConsentBanner } from '../components/consent/consent-banner';
+import { ConsentBanner, ConsentBannerSpacer } from '../components/consent/consent-banner';
 import { Ga4Start } from '../components/consent/ga4-start';
 import { CategoryChipRow } from '../components/layout/category-chip-row';
 import { ConsentFlag, RecentGamesFlag, SignedInFlag } from '../components/layout/html-flags';
@@ -30,13 +30,14 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <ServiceWorkerScript />
         <InstallScript />
         <PublicChrome>
+          <ConsentBanner placement="floating" />
           <SiteHeader />
           <CategoryChipRow />
         </PublicChrome>
         {children}
         <SiteFooter />
         <PublicChrome>
-          <ConsentBanner placement="floating" />
+          <ConsentBannerSpacer />
           <TabBar />
         </PublicChrome>
         <Ga4Start />
