@@ -114,8 +114,10 @@ export async function listIndexableGamesLikePages(
   db: PrismaClient,
   { afterSlug, limit, gameIds }: { afterSlug?: string; limit: number; gameIds?: string[] },
 ): Promise<GamesLikePage[]> {
-  // shortcut: checks each Game's close matches on every call, stopping at the page limit; move to a table the worker fills after each Feed sync if the load test needs it
+  // shortcut: skips each Game's largest Category, but a Game without one still visits every Game sharing its Tags; move to a table the worker fills after each Feed sync if many large-Tag Games lack a Category
   return db.$queryRaw<GamesLikePage[]>`
+    with category_sizes as materialized (
+      select category_id, count(*) as size from game_categories group by category_id)
     select g.id, g.slug, g.updated_at as "updatedAt"
     from (
       select id, slug, updated_at
@@ -125,22 +127,34 @@ export async function listIndexableGamesLikePages(
         ${afterSlug === undefined ? Prisma.empty : Prisma.sql`and slug > ${afterSlug}`}
       order by slug
       offset 0) g
+    left join lateral (
+      select own.category_id
+      from game_categories own join category_sizes on category_sizes.category_id = own.category_id
+      where own.game_id = g.id
+      order by category_sizes.size desc, own.category_id
+      limit 1) largest on true
     where (
         select count(*) from (
           select scored.other_id
           from (
-            select shared.other_id
+            select shared.other_id, sum(w) as score
             from (
               select b.game_id as other_id, 3 as w
-              from game_categories a join game_categories b on b.category_id = a.category_id
-              where a.game_id = g.id and b.game_id <> g.id
+              from game_categories a cross join lateral (
+                select game_id from game_categories where category_id = a.category_id offset 0) b
+              where a.game_id = g.id and b.game_id <> g.id and a.category_id <> largest.category_id
               union all
               select b.game_id, 1
-              from game_tags a join game_tags b on b.tag_id = a.tag_id
+              from game_tags a cross join lateral (
+                select game_id from game_tags where tag_id = a.tag_id offset 0) b
               where a.game_id = g.id and b.game_id <> g.id) shared
             group by shared.other_id
-            having sum(w) >= ${closeMatchMinScore}) scored
-          where (select other.status from games other where other.id = scored.other_id) = 'active'
+            having sum(w) + 3 * (largest.category_id is not null)::int >= ${closeMatchMinScore}) scored
+          where scored.score + 3 * (
+              select count(*) from game_categories c
+              where c.game_id = scored.other_id and c.category_id = largest.category_id
+            ) >= ${closeMatchMinScore}
+            and (select other.status from games other where other.id = scored.other_id) = 'active'
           limit ${indexableMatchCount}) close_matches
       ) >= ${indexableMatchCount}
     order by g.slug
