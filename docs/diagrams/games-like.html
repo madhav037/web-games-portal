@@ -249,7 +249,7 @@
           </g>
           <g data-step="7">
             <path class="flow dashed" d="M325 420 H583" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-gl2)" />
-            <text class="label" x="454" y="413" text-anchor="middle">slugs, 500 a page</text>
+            <text class="label" x="454" y="413" text-anchor="middle">slugs, 200 a page</text>
             <path class="flow dashed" d="M585 445 H843" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-gl2)" />
             <text class="label" x="714" y="438" text-anchor="middle">sitemap.xml, no lastmod</text>
           </g>
@@ -291,7 +291,10 @@
           </li>
           <li>
             <b><code>web</code> reads <code>GET /v1/games-like</code></b> (cursor by slug, 200 per
-            request), and the catalog service asks the shared function for every indexable page.
+            request), and the catalog service asks the shared function for every indexable page. The
+            function looks for matches through a Game's Tags and its Categories other than the
+            largest, because sharing one Category scores only 3; this keeps the page fast when few
+            Games have 8 matches.
           </li>
           <li>
             <b>The sitemap lists only pages with 8 or more Close matches</b>, without
