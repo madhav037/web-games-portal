@@ -878,7 +878,7 @@ footer { padding-block: 2.5rem 3rem; color: var(--muted); font-size: 0.85rem; }
     <div class="eyebrow">Environments</div>
     <h2>Deployment <span class="chip sketch">Sketch</span></h2>
     <p class="small muted">Rough direction only. Details are decided before launch.</p>
-    <p class="small muted"><b>Proposed (2026-12-26):</b> ADR 0028 proposes one DigitalOcean Droplet in New York running the containers, managed PostgreSQL 18 beside it, and Cloudflare in front through a Tunnel, for the beta and launch alike; this section changes once the owner keeps it. It also corrects §7.1 and §11: on Cloudflare, <code>s-maxage</code> switches off serving stale pages while they refresh, so edge caching will use Cloudflare's own cache header instead <span class="chip ok">Verified 2026-12-26, Cloudflare docs</span>. The owner's steps are in <code>docs/runbooks/production.md</code>.</p>
+    <p class="small muted"><b>Proposed (2026-12-26):</b> ADR 0028 proposes one DigitalOcean Droplet in New York running the containers, managed PostgreSQL 18 beside it, and Cloudflare in front through a Tunnel, for the beta and launch alike; this section changes once the owner keeps it. It also corrects §7.1 and §11: on Cloudflare, <code>s-maxage</code> switches off serving stale pages while they refresh, so edge caching will use Cloudflare's own cache header instead <span class="chip v">Verified 2026-12-26, Cloudflare docs</span>. The owner's steps are in <code>docs/runbooks/production.md</code>.</p>
   </div>
   <div class="stack">
     <div class="steps">

@@ -33,7 +33,7 @@ What was built after the first draft, and what it asks of the host:
 | Monitoring (ADR 0019) | The Alloy container and three Sentry projects |
 | Web Push (#426, approved, not built) | A VAPID key pair that must never change once players subscribe |
 
-**The Hetzner question.** T9's example no longer fits. Hetzner's US 4 GB shared plan (CPX21) went from $13.99 to $37.49 a month for new orders from 15 June 2026 [E HZ], and Hetzner's own cloud page listed the plan as unavailable when it was read on 2026-12-26. Hetzner also has no managed PostgreSQL [E HZ-PG], so the database would be bought elsewhere and reached over the public internet. **T9's "~$10–20" [E TD19] server does not hold.**
+**The Hetzner question.** T9's example no longer fits. Hetzner's US 4 GB shared plan (CPX21) went from $13.99 to $37.49 a month for new orders from 15 June 2026 [E HZ]. Hetzner also has no managed PostgreSQL [E HZ-PG], so the database would be bought elsewhere and reached over the public internet. **T9's "~$10–20" [E TD19] server does not hold.**
 
 **How prices were checked.** Every price was read again on 2026-12-26 on the vendor's own page. Those are `[V 2026-12-26 <key>]`, with the key explained in "Sources". Hetzner, Vultr and Cloudflare Load Balancing could not be read there and stay `[E]`, as do sums, ranges and anything we scaled ourselves. The runbook asks the owner to compare each price with what the sign-up page shows.
 
@@ -88,12 +88,13 @@ Reading the code for this ADR showed that today's images and compose file cannot
 2. **Blocker: no production compose file, deploy workflow or Tunnel config exists.** `compose.yaml` is for local use: it starts `fake-playgama` and points `PLAYGAMA_EXPORT_URL` at it, uses fixed database passwords, publishes ports, and gives Redis no volume, no AOF and no `noeviction`.
 3. **Blocker: database pools have no limit** (see "Connections" above), unless the 2 GiB plan is chosen.
 4. **Blocker: database TLS.** `sslmode=require` makes the `pg` library verify the server's certificate, and DigitalOcean signs with its own CA. The CA file must be mounted in `api`, `worker`, the migration container and `alloy`, and named with `sslrootcert`. Three different programs read that address (`pg`, Prisma's migration engine and Alloy's exporter), so each one is tested at the first Deploy.
-5. **Settings that `compose.yaml` never passes on:** `SWIPE_FEED` to `web`; `ROOM_VOICE` and every `VOICE_*` to `api`; `GAMEPIX_SID` and `GAMEDISTRIBUTION_FEED` to `worker`; `SENTRY_TRACES_SAMPLE_RATE` to `api` and `worker`. The production file must pass them, or those switches do nothing.
-6. **Build arguments missing from `web.Dockerfile`:** `NEXT_PUBLIC_GA4_MEASUREMENT_ID`, `NEXT_PUBLIC_ADSENSE_CLIENT` and `NEXT_PUBLIC_ADSENSE_SLOTS`. Until they are added, GA4 and ads cannot be switched on in an image.
-7. **`realtime` is not watched.** Alloy scrapes only `api` and `worker` and keeps logs only from `api`, `worker` and `web`; the `AppDown` alert covers `api` and `worker`; `realtime` has no Sentry. ADR 0029's checklist already asks for the scrape.
-8. **Alerts to correct or add:** `EventsQueueBacklog` watches a queue called `events`, but the queue is called `play-events`, so it can never fire. `PostgresStorageHigh` assumes a 10 GiB plan and a database named `wgp`. Nothing watches Redis memory or the server's disk.
-9. **Alloy's log discovery** looks for the compose project name `web-games-portal`, so the production file must keep that name.
-10. **API client IP** from `CF-Connecting-IP`, then the direct `/v1/*` route (T16 item 3), then edge caching and the edge purge (T16 item 4). These can follow the first Deploy.
+5. **Blocker unless Playgama has said yes in writing: Playgama has no off switch.** With `PLAYGAMA_EXPORT_URL` empty, the worker uses Playgama's live address, and it imports the catalogue every night from its first start. Add a switch like the other Feeds have, or do not start `worker` before the permission arrives.
+6. **Settings that `compose.yaml` never passes on:** `SWIPE_FEED` to `web`; `ROOM_VOICE` and every `VOICE_*` to `api`; `GAMEPIX_SID` and `GAMEDISTRIBUTION_FEED` to `worker`; `SENTRY_TRACES_SAMPLE_RATE` to `api` and `worker`. The production file must pass them, or those switches do nothing.
+7. **Build arguments missing from `web.Dockerfile`:** `NEXT_PUBLIC_GA4_MEASUREMENT_ID`, `NEXT_PUBLIC_ADSENSE_CLIENT` and `NEXT_PUBLIC_ADSENSE_SLOTS`. Until they are added, GA4 and ads cannot be switched on in an image.
+8. **`realtime` is not watched.** Alloy scrapes only `api` and `worker` and keeps logs only from `api`, `worker` and `web`; the `AppDown` alert covers `api` and `worker`; `realtime` has no Sentry. ADR 0029's checklist already asks for the scrape.
+9. **Alerts to correct or add:** `EventsQueueBacklog` watches a queue called `events`, but the queue is called `play-events`, so it can never fire. `PostgresStorageHigh` assumes a 10 GiB plan and a database named `wgp`. Nothing watches Redis memory or the server's disk.
+10. **Alloy's log discovery** looks for the compose project name `web-games-portal`, so the production file must keep that name.
+11. **API client IP** from `CF-Connecting-IP`, then the direct `/v1/*` route (T16 item 3), then edge caching and the edge purge (T16 item 4). These can follow the first Deploy.
 
 ## Considered options
 
@@ -104,7 +105,7 @@ Scoring: **met**, **partly** or **not** against each column from spec 20 ("Compa
 | Option | US-East | Managed PG 18 + PITR, same region | Runs our images unchanged (T8) | Redis for BullMQ | Volume for data cache (ADR 0011) | Flat vs usage price | Spending cap / alert | Egress allowance | Private network to DB | Backups / snapshots | Time to move away | Owner effort |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **DigitalOcean NYC** (recommended) | met (NYC1/NYC3) | met: PG 15–18, 7-day PITR | met: Docker on a VM | met: on the VM; managed Valkey later | met: Droplet disk | met: bundled plans stop at the monthly price | met: price cap on the Droplet + email alert | met: 4,000 GiB pooled | met: VPC + trusted sources | met: DB backups included; VM is stateless | ~1 day | low: one console, one bill |
-| Hetzner Cloud Ashburn | partly: 4 GB plan shown as unavailable | not: no managed Postgres [E HZ-PG] | met | met: on the VM | met | partly: flat, but large 2026 rises [E HZ] | not checked | partly: smaller US allowance [E HZ] | not: DB elsewhere, public internet | partly: VM snapshots only | ~1 day | medium: two vendors |
+| Hetzner Cloud Ashburn | met | not: no managed Postgres [E HZ-PG] | met | met: on the VM | met | partly: flat, but large 2026 rises [E HZ] | not checked | partly: smaller US allowance [E HZ] | not: DB elsewhere, public internet | partly: VM snapshots only | ~1 day | medium: two vendors |
 | Vultr (New Jersey) | met | partly: PG 18 not confirmed on its page [E VU] | met | met: on the VM | met | met: hourly with a monthly cap [E VU] | not checked | not checked | not checked | not checked | ~1 day | low–medium |
 | Akamai/Linode (Newark) | met | partly: managed PG starts at $81.60 [V 2026-12-26 LN]; PG 18 not confirmed | met | met: on the VM | met | met: flat, 4 GB at $24 [V 2026-12-26 LN] | not checked | met: 4 TB | not checked | not checked | ~1 day | low–medium |
 | AWS Lightsail us-east-1 (runner-up) | met | met: RDS PG 18, a separate product | met | met: on the VM | met | partly: flat VM, usage-billed RDS | partly: budget alert, no cap | met: 4 TB | partly: needs VPC peering | met: RDS PITR + snapshots | ~1 day | medium: IAM, two billing models |
@@ -114,20 +115,24 @@ Scoring: **met**, **partly** or **not** against each column from spec 20 ("Compa
 
 ### Database
 
-The columns that only describe an app host (images, Redis, data-cache volume) do not apply to a database and are left out.
+The app-host columns (images, Redis, data-cache volume) are one column here, because they do not apply to a database.
 
-| Option | US-East | Managed PG 18 + PITR, same region | Flat vs usage price | Spending cap / alert | Egress allowance | Private network to DB | Backups / snapshots | Time to move away | Owner effort |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **DigitalOcean Managed PG** (recommended) | met (NYC) | met: PG 18, 7-day PITR | met: $15.15 [V 2026-12-26 DO-PG] | met: fixed plan + email alert | met: database traffic does not count | met: VPC to the Droplet | met: daily + PITR included; no cheap standby for new clusters soon | ~hours | low |
-| Neon | met (AWS us-east) | met: PG 18 | not: $0.106 per CU-hour [V 2026-12-26 NEON] | partly: compute limits | partly: 500 GB, then billed | not: public internet + TLS | met: restore window | ~hours | low |
-| Supabase | met (us-east-1) | not: its upgrade guide stops at PG 17 | partly: $25 Pro [V 2026-12-26 SUPA] with $10 of compute credit [V 2026-12-26 SUPA] | met: spend cap on Pro | partly: quota | not: public internet + TLS | partly: daily on Pro, PITR extra | ~hours | low; extra platform we don't use |
-| Crunchy Bridge | met (AWS us-east) | partly: PITR on the small plans not checked | met: from $9 [V 2026-12-26 CB] | not checked | not checked | not: public internet + TLS | not checked | ~hours | low |
-| AWS RDS (runner-up) | met (us-east-1) | met: PG 18, PITR up to 35 days | not: hourly + storage | partly: budget alert | partly: usage-billed | partly: from Lightsail via peering | met: automated backups, affordable standby | ~hours | medium |
-| Self-managed PG 18 on the VM | met | not: no managed PITR | met: no extra cost | does not apply | does not apply | met: same host | not: backups are ours to build | ~hours | high; T4 says managed |
+| Option | US-East | Managed PG 18 + PITR, same region | Images, Redis, volume | Flat vs usage price | Spending cap / alert | Egress allowance | Private network to DB | Backups / snapshots | Time to move away | Owner effort |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| **DigitalOcean Managed PG** (recommended) | met (NYC) | met: PG 18, 7-day PITR | does not apply | met: $15.15 [V 2026-12-26 DO-PG] | met: fixed plan + email alert | met: database traffic does not count | met: VPC to the Droplet | met: daily + PITR included; no cheap standby for new clusters soon | ~hours | low |
+| Neon | met (AWS us-east) | met: PG 18 | does not apply | not: $0.106 per CU-hour [V 2026-12-26 NEON] | partly: compute limits | partly: 500 GB, then billed | not: public internet + TLS | met: restore window | ~hours | low |
+| Supabase | met (us-east-1) | partly: PG 18 not confirmed (its upgrade guide goes to 17); PITR is an add-on | does not apply | partly: $25 Pro [V 2026-12-26 SUPA] with $10 of compute credit [V 2026-12-26 SUPA] | met: spend cap on Pro | partly: quota | not: public internet + TLS | partly: daily on Pro, PITR extra | ~hours | low; extra platform we don't use |
+| Crunchy Bridge | met (AWS us-east) | partly: PITR on the small plans not checked | does not apply | met: from $9 [V 2026-12-26 CB] | not checked | not checked | not: public internet + TLS | not checked | ~hours | low |
+| AWS RDS (runner-up) | met (us-east-1) | met: PG 18, PITR up to 35 days | does not apply | not: hourly + storage | partly: budget alert | partly: usage-billed | partly: from Lightsail via peering | met: automated backups, affordable standby | ~hours | medium |
+| Self-managed PG 18 on the VM | met | not: no managed PITR | does not apply | met: no extra cost | does not apply | does not apply | met: same host | not: backups are ours to build | ~hours | high; T4 says managed |
 
 ### Free-tier beta path (technical design §18 option B)
 
-Oracle Always Free VM, Neon free and Upstash free cost nothing, but the path loses on three points. It needs three accounts joined over the public internet. The free VM is Arm-only and may be suspended when the account sits idle for 30 days, while our images are built for amd64. And it forces a second move of 1–2 days at launch [E].
+| Option | US-East | Managed PG 18 + PITR, same region | Runs our images unchanged (T8) | Redis for BullMQ | Volume for data cache (ADR 0011) | Flat vs usage price | Spending cap / alert | Egress allowance | Private network to DB | Backups / snapshots | Time to move away | Owner effort |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Oracle Always Free VM + Neon free + Upstash free | partly: free capacity not guaranteed [E TD18] | partly: Neon has PG 18; short restore window | partly: Arm images needed | partly: Upstash free has request limits [E TD18] | met: block volume | met: free | met: stops at the limits [E TD18] | not checked | not: three vendors over the internet | partly | 1–2 days, forced at launch | high: three accounts |
+
+This path costs nothing, but it loses on three points. It needs three accounts joined over the public internet. The free VM is Arm-only and may be suspended when the account sits idle for 30 days, while our images are built for amd64. And it forces a second move of 1–2 days at launch [E].
 
 ### Evidence for every "met" of the recommended option
 
@@ -279,5 +284,5 @@ At 1M MAU the runner-up is cheaper, because of the database standby. That is a r
 
 - **HZ:** Hetzner's price-adjustment page did not open; the figures come from a search excerpt of it and agree with a third-party write-up (webhosting.today). **HZ-PG:** no managed database among Hetzner's products; a third party's reading.
 - **VU:** Vultr's pages refused the request; third-party listings from the first draft.
-- **TD19:** technical design §19, itself `[E]`. The Cloudflare Load Balancing price was not found, so §19's figure is kept.
+- **TD18, TD19:** technical design §18 and §19, themselves `[E]`. The Cloudflare Load Balancing price was not found, so §19's figure is kept.
 - **BP8:** business plan §8, itself `[E]`.
