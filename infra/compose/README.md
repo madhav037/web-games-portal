@@ -2,6 +2,8 @@
 
 `compose.yaml` runs Postgres 18 and Redis by default. The `full` profile adds web, api, worker and realtime as containers built from `infra/docker/<app>.Dockerfile`, the same images CI builds. All config is passed as environment variables in `compose.yaml`; there are no `.env` files.
 
+This is the local stack. The proposed production setup, with every setting and the Deploy and Rollback steps, is in [`docs/runbooks/production.md`](../../docs/runbooks/production.md).
+
 | Command              | What runs                                                                     |
 | -------------------- | ----------------------------------------------------------------------------- |
 | `pnpm dev:infra`     | Postgres (port 5432) and Redis (port 6379) only                               |

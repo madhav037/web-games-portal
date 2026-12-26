@@ -552,6 +552,8 @@ Running costs stay very low because most traffic is served from Cloudflare's cac
 | Revenue / month [E] | $18–90 | $54–270 |
 | Running costs / month [E] | $20–40 | $20–40 |
 
+**Note (2026-12-26, proposed in ADR 0028, not yet kept):** running costs under the proposed host are ~$40 a month [E] for the launch setup, the top of this line; the low end no longer applies. The figure above changes only when the owner keeps the ADR.
+
 **Pass mark:** 10k MAU and D1 ≥ 20%.
 **If behind:**
 - If **D1 < 15%**, the product isn't keeping people. Fix it (speed, game quality, discovery) **before** spending more on ads.
@@ -586,6 +588,8 @@ Running costs stay very low because most traffic is served from Cloudflare's cac
 | Revenue / month [E] | $96–480 | $240–1,200 |
 | Running costs / month [E] | $30–60 | $40–80 |
 
+**Note (2026-12-26, proposed in ADR 0028, not yet kept):** running costs under the proposed host are ~$40–105 a month [E]; the lowest revenue ($96 [E]) may fall just under the highest cost. The figure above changes only when the owner keeps the ADR.
+
 **Pass mark:** month-on-month MAU growth ≥ 3× and search traffic clearly rising in Search Console.
 **If behind:** check which pages Google indexes and ranks. Cut thin pages and improve the best 100 game pages before adding more.
 
@@ -616,6 +620,8 @@ Running costs stay very low because most traffic is served from Cloudflare's cac
 | Revenue / month [E] | $360–1,800 | $900–4,500 |
 | Running costs / month [E] | $50–150 | $80–200 |
 
+**Note (2026-12-26, proposed in ADR 0028, not yet kept):** running costs under the proposed host are ~$95–190 a month [E]; break-even still holds, because the lowest revenue ($360 [E]) beats the highest cost. The figure above changes only when the owner keeps the ADR.
+
 **Pass mark:** **first month with revenue ≥ running costs.**
 **If behind:** review revenue per 1,000 sessions by country and by game. Feature the best-earning games, and push US-focused content and videos.
 
@@ -644,6 +650,8 @@ Running costs stay very low because most traffic is served from Cloudflare's cac
 | Mentioned in AI answers (of 20) | 5 | 10 |
 | Revenue / month [E] | $1.1k–5.4k | $3.6k–18k |
 | Running costs / month [E] | $100–300 | $200–500 |
+
+**Note (2026-12-26, proposed in ADR 0028, not yet kept):** running costs under the proposed host are ~$150–400 a month [E]; revenue still covers costs with a wide margin. The figure above changes only when the owner keeps the ADR.
 
 **Pass mark:** revenue ≥ costs (required) and MAU ≥ 300k.
 **If behind:** keep the 1M goal. Re-plan months 7–9 around the channel with the best growth per hour of effort.
@@ -698,6 +706,8 @@ Running costs stay very low because most traffic is served from Cloudflare's cac
 | 2 | 10k–100k | SEO + AEO, videos, AdSense approval, friend rooms | Same setup, more caching, alerts on; real-time service added | $40–250 | $18–1,500 |
 | 3 | 100k–1M | Developer portal, exclusives, Meta ads scale | Second server, load balancer, bigger database | $100–1,000 | $240–18k |
 | 4 | 1M+ | Team, funding, own games, brand deals | Multiple regions, split services, move hot paths to Go if needed | $1,000+ | $3.6k+ |
+
+**Note (2026-12-26, proposed in ADR 0028, not yet kept):** under the proposed host, stages 0 and 1 share one setup at ~$40 a month [E] from the beta, so stage 0 is no longer ₹0 and stage 1 sits at the top of its line. The figures above change only when the owner keeps the ADR.
 
 Income = MAU × sessions per user (3–6 a month) × $0.6–3 per 1,000 sessions (section 6.5). Costs exclude Meta ad spend.
 
