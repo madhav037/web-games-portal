@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Production hosting · Web Games Portal</title>
+    <link rel="stylesheet" href="assets/diagram.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Production hosting (spec 20, proposed)</h1>
+      <p class="meta">
+        UML deployment, sequence and activity diagrams · updated 2026-12-26 · source:
+        <code>docs/adr/0028-production-hosting.md</code>, <code>docs/runbooks/production.md</code>
+      </p>
+
+      <p>
+        This is the setup ADR 0028 proposes. The owner has not kept it yet and nothing is bought.
+        The first figure shows what runs where, the second what happens when a Player opens a page,
+        and the third how a new Release reaches the Origin and how it is taken back.
+      </p>
+
+      <h2>1. What runs where</h2>
+      <figure class="diagram">
+        <svg viewBox="0 0 1110 625" role="img" aria-label="Deployment diagram: the Player&#x27;s browser talks to Cloudflare. Requests that are not cached go through the Tunnel to the cloudflared container on one DigitalOcean Droplet, which sends the socket path to realtime, the health paths to api and everything else to web; web forwards /v1 to api. api, worker and realtime share redis. The Droplet reaches managed PostgreSQL 18 over a private network, and only outbound calls leave it for the Feeds, GHCR, Google, Resend, Sentry and Grafana Cloud.">
+          <defs>
+            <marker id="arrow-dep" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="currentColor" />
+            </marker>
+          </defs>
+          <path class="lane" d="M20 52 l12 -12 h180 v110 l-12 12 M200 52 l12 -12" fill="none" stroke="#d6d3cb" />
+          <rect class="lane" x="20" y="52" width="180" height="110" fill="none" stroke="#d6d3cb" />
+          <text class="label" x="30" y="68">«device»</text>
+          <text class="name" x="30" y="83">Player&#x27;s phone or PC</text>
+          <rect class="box" x="40" y="102" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+          <text class="name" x="110" y="121" text-anchor="middle">Browser</text>
+          <text class="sub" x="110" y="137" text-anchor="middle">HTTPS only</text>
+          <path class="lane" d="M250 52 l12 -12 h260 v378 l-12 12 M510 52 l12 -12" fill="none" stroke="#d6d3cb" />
+          <rect class="lane" x="250" y="52" width="260" height="378" fill="none" stroke="#d6d3cb" />
+          <text class="label" x="260" y="68">«service» · decided (T7)</text>
+          <text class="name" x="260" y="83">Cloudflare</text>
+          <rect class="box" x="275" y="102" width="210" height="44" fill="#fff" stroke="#1d1d1f" />
+          <text class="name" x="380" y="121" text-anchor="middle">Edge cache + WAF</text>
+          <text class="sub" x="380" y="137" text-anchor="middle">DNS, TLS, bot rules</text>
+          <rect class="box" x="275" y="200" width="210" height="44" fill="#fff" stroke="#1d1d1f" />
+          <text class="name" x="380" y="219" text-anchor="middle">Tunnel · proposed</text>
+          <text class="sub" x="380" y="235" text-anchor="middle">routes by path</text>
+          <rect class="box" x="275" y="285" width="210" height="44" fill="#fff" stroke="#1d1d1f" />
+          <text class="name" x="380" y="304" text-anchor="middle">R2</text>
+          <text class="sub" x="380" y="320" text-anchor="middle">thumbnail copies</text>
+          <rect class="box" x="275" y="360" width="210" height="44" fill="#fff" stroke="#1d1d1f" />
+          <text class="name" x="380" y="379" text-anchor="middle">Realtime TURN</text>
+          <text class="sub" x="380" y="395" text-anchor="middle">relays room Voice</text>
+          <path class="lane" d="M560 52 l12 -12 h330 v418 l-12 12 M890 52 l12 -12" fill="none" stroke="#d6d3cb" />
+          <rect class="lane" x="560" y="52" width="330" height="418" fill="none" stroke="#d6d3cb" />
+          <text class="label" x="570" y="68">«server» · proposed (ADR 0028)</text>
+          <text class="name" x="570" y="83">Origin: DigitalOcean Droplet, New York</text>
+          <text class="label" x="570" y="460">2 vCPU, 4 GiB · no open ports · Docker</text>
+          <rect class="box" x="580" y="102" width="115" height="44" fill="#fff" stroke="#1d1d1f" />
+          <text class="name" x="637" y="121" text-anchor="middle">cloudflared</text>
+          <text class="sub" x="637" y="137" text-anchor="middle">the way in</text>
+          <rect class="box" x="745" y="102" width="125" height="44" fill="#fff" stroke="#1d1d1f" />
+          <text class="name" x="807" y="121" text-anchor="middle">web</text>
+          <text class="sub" x="807" y="137" text-anchor="middle">data-cache volume</text>
+          <rect class="box" x="745" y="177" width="125" height="44" fill="#fff" stroke="#1d1d1f" />
+          <text class="name" x="807" y="196" text-anchor="middle">api</text>
+          <text class="sub" x="807" y="212" text-anchor="middle">Prisma, sessions</text>
+          <rect class="box" x="745" y="252" width="125" height="44" fill="#fff" stroke="#1d1d1f" />
+          <text class="name" x="807" y="271" text-anchor="middle">realtime</text>
+          <text class="sub" x="807" y="287" text-anchor="middle">rooms, friends</text>
+          <rect class="box" x="580" y="327" width="115" height="44" fill="#fff" stroke="#1d1d1f" />
+          <text class="name" x="637" y="346" text-anchor="middle">worker</text>
+          <text class="sub" x="637" y="362" text-anchor="middle">jobs + cron</text>
+          <rect class="object" x="745" y="327" width="125" height="44" fill="#fff" stroke="#1d1d1f" />
+          <text class="name" x="807" y="346" text-anchor="middle">redis</text>
+          <text class="sub" x="807" y="362" text-anchor="middle">AOF, noeviction</text>
+          <rect class="box" x="580" y="395" width="115" height="44" fill="#fff" stroke="#1d1d1f" />
+          <text class="name" x="637" y="414" text-anchor="middle">alloy</text>
+          <text class="sub" x="637" y="430" text-anchor="middle">metrics + logs</text>
+          <rect class="box" x="745" y="395" width="125" height="44" fill="#fff" stroke="#1d1d1f" />
+          <text class="name" x="807" y="414" text-anchor="middle">migrate</text>
+          <text class="sub" x="807" y="430" text-anchor="middle">runs once</text>
+          <path class="lane" d="M935 157 l12 -12 h150 v110 l-12 12 M1085 157 l12 -12" fill="none" stroke="#d6d3cb" />
+          <rect class="lane" x="935" y="157" width="150" height="110" fill="none" stroke="#d6d3cb" />
+          <text class="label" x="945" y="173">«service» · proposed</text>
+          <text class="name" x="945" y="188">Managed database</text>
+          <rect class="object" x="945" y="205" width="130" height="44" fill="#fff" stroke="#1d1d1f" />
+          <text class="name" x="1010" y="224" text-anchor="middle">PostgreSQL 18</text>
+          <text class="sub" x="1010" y="240" text-anchor="middle">PITR 7 days</text>
+          <path class="flow" d="M180 124 H275" fill="none" stroke="#1d1d1f" marker-end="url(#arrow-dep)" />
+          <path class="flow" d="M380 146 V200" fill="none" stroke="#1d1d1f" marker-end="url(#arrow-dep)" />
+          <text class="label" x="388" y="177">when not cached</text>
+          <path class="flow" d="M485 222 H532 V124 H580" fill="none" stroke="#1d1d1f" marker-end="url(#arrow-dep)" />
+          <path class="flow" d="M695 124 H745" fill="none" stroke="#1d1d1f" marker-end="url(#arrow-dep)" />
+          <text class="label" x="720" y="118" text-anchor="middle">the rest</text>
+          <path class="flow" d="M650 146 V199 H745" fill="none" stroke="#1d1d1f" marker-end="url(#arrow-dep)" />
+          <text class="label" x="697" y="193" text-anchor="middle">/health, /ready</text>
+          <path class="flow" d="M615 146 V274 H745" fill="none" stroke="#1d1d1f" marker-end="url(#arrow-dep)" />
+          <text class="label" x="690" y="268" text-anchor="middle">/socket.io/</text>
+          <path class="flow" d="M807 146 V177" fill="none" stroke="#1d1d1f" marker-end="url(#arrow-dep)" />
+          <text class="label" x="814" y="166">/v1</text>
+          <path class="flow" d="M695 349 H745" fill="none" stroke="#1d1d1f" marker-start="url(#arrow-dep)" marker-end="url(#arrow-dep)" />
+          <text class="label" x="720" y="343" text-anchor="middle">queues</text>
+          <path class="flow" d="M870 206 H880 V349 M870 274 H880" fill="none" stroke="#1d1d1f" />
+          <path class="flow" d="M880 349 H870" fill="none" stroke="#1d1d1f" marker-end="url(#arrow-dep)" />
+          <path class="flow" d="M902 212 H935" fill="none" stroke="#1d1d1f" marker-start="url(#arrow-dep)" marker-end="url(#arrow-dep)" />
+          <text class="label" x="1010" y="288" text-anchor="middle">private network, TLS</text>
+          <text class="label" x="1010" y="303" text-anchor="middle">only the Droplet connects</text>
+          <path class="flow" d="M720 470 V505 M130 505 H945" fill="none" stroke="#1d1d1f" />
+          <text class="label" x="728" y="492">outbound only</text>
+          <rect class="box" x="20" y="560" width="170" height="44" fill="#fff" stroke="#1d1d1f" />
+          <text class="name" x="105" y="579" text-anchor="middle">Feeds</text>
+          <text class="sub" x="105" y="595" text-anchor="middle">games, catalogs</text>
+          <path class="flow" d="M130 505 V560" fill="none" stroke="#1d1d1f" marker-end="url(#arrow-dep)" />
+          <text class="label" x="137" y="535">nightly import</text>
+          <rect class="box" x="280" y="560" width="130" height="44" fill="#fff" stroke="#1d1d1f" />
+          <text class="name" x="345" y="579" text-anchor="middle">GHCR</text>
+          <text class="sub" x="345" y="595" text-anchor="middle">Release images</text>
+          <path class="flow" d="M345 505 V560" fill="none" stroke="#1d1d1f" marker-end="url(#arrow-dep)" />
+          <text class="label" x="352" y="535">pull</text>
+          <rect class="box" x="430" y="560" width="130" height="44" fill="#fff" stroke="#1d1d1f" />
+          <text class="name" x="495" y="579" text-anchor="middle">Google</text>
+          <text class="sub" x="495" y="595" text-anchor="middle">sign-in</text>
+          <path class="flow" d="M495 505 V560" fill="none" stroke="#1d1d1f" marker-end="url(#arrow-dep)" />
+          <text class="label" x="502" y="535">OAuth</text>
+          <rect class="box" x="580" y="560" width="130" height="44" fill="#fff" stroke="#1d1d1f" />
+          <text class="name" x="645" y="579" text-anchor="middle">Resend</text>
+          <text class="sub" x="645" y="595" text-anchor="middle">sign-in emails</text>
+          <path class="flow" d="M645 505 V560" fill="none" stroke="#1d1d1f" marker-end="url(#arrow-dep)" />
+          <text class="label" x="652" y="535">send</text>
+          <rect class="box" x="730" y="560" width="130" height="44" fill="#fff" stroke="#1d1d1f" />
+          <text class="name" x="795" y="579" text-anchor="middle">Sentry</text>
+          <text class="sub" x="795" y="595" text-anchor="middle">US region</text>
+          <path class="flow" d="M795 505 V560" fill="none" stroke="#1d1d1f" marker-end="url(#arrow-dep)" />
+          <text class="label" x="802" y="535">errors</text>
+          <rect class="box" x="880" y="560" width="130" height="44" fill="#fff" stroke="#1d1d1f" />
+          <text class="name" x="945" y="579" text-anchor="middle">Grafana Cloud</text>
+          <text class="sub" x="945" y="595" text-anchor="middle">US region</text>
+          <path class="flow" d="M945 505 V560" fill="none" stroke="#1d1d1f" marker-end="url(#arrow-dep)" />
+          <text class="label" x="952" y="535">metrics, logs</text>
+          <path class="flow" d="M60 162 V560" fill="none" stroke="#1d1d1f" marker-end="url(#arrow-dep)" />
+          <text class="label" x="67" y="360">game files,</text>
+          <text class="label" x="67" y="374">straight from</text>
+          <text class="label" x="67" y="388">the Feeds&#x27; CDNs</text>
+        </svg>
+        <figcaption>UML deployment diagram: a box with a raised edge is a machine or a rented service, a flat box is what runs on it, and an arrow points from the caller to the one that answers.</figcaption>
+      </figure>
+
+      <p><b>How to read it</b></p>
+      <ul>
+        <li>
+          <b>One way in.</b> The Droplet opens no ports for the site. <code>cloudflared</code> calls out to
+          Cloudflare and keeps that line open, and every request comes back down it. Only SSH from
+          the owner's own address is allowed in.
+        </li>
+        <li>
+          <b>Three routes.</b> <code>/health</code> and <code>/ready</code> go to <code>api</code>,
+          <code>/socket.io/</code> goes to <code>realtime</code>, and everything else goes to
+          <code>web</code>, which forwards <code>/v1</code> to <code>api</code>.
+        </li>
+        <li>
+          <b>What must not be lost</b> is in the managed database, with 7 days of point-in-time restore.
+          Redis keeps the job queue on a volume, and the data cache fills itself again.
+        </li>
+        <li>
+          <b>Games never pass through us.</b> The browser loads them from the Feeds' own servers.
+          Thumbnail copies come from R2 through Cloudflare.
+        </li>
+        <li>
+          <b>Not drawn:</b> Google Analytics and AdSense, which the browser loads only after a Player
+          allows them, and Sentry reports sent by the browser itself.
+        </li>
+      </ul>
+
+      <h2>2. A Player opens a page</h2>
+      <figure class="diagram" data-animated>
+        <svg viewBox="0 0 1100 710" role="img" aria-label="Sequence diagram in three parts: a cached page answered by Cloudflare alone; a page that is not cached, rendered by web with data from the api and kept at the edge; and a signed-in /v1/me call that passes through Cloudflare and web to the api and is never cached.">
+          <defs>
+            <marker id="arrow-req" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="currentColor" />
+            </marker>
+          </defs>
+          <rect class="box" x="20" y="20" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+          <text class="name" x="90" y="47" text-anchor="middle">Browser</text>
+          <path class="lane" d="M90 64 V700" fill="none" stroke="#d6d3cb" stroke-dasharray="6 4" />
+          <rect class="box" x="250" y="20" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+          <text class="name" x="320" y="39" text-anchor="middle">Cloudflare</text>
+          <text class="sub" x="320" y="55" text-anchor="middle">edge, US + world</text>
+          <path class="lane" d="M320 64 V700" fill="none" stroke="#d6d3cb" stroke-dasharray="6 4" />
+          <rect class="box" x="480" y="20" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+          <text class="name" x="550" y="39" text-anchor="middle">web</text>
+          <text class="sub" x="550" y="55" text-anchor="middle">on the Origin</text>
+          <path class="lane" d="M550 64 V700" fill="none" stroke="#d6d3cb" stroke-dasharray="6 4" />
+          <rect class="box" x="710" y="20" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+          <text class="name" x="780" y="39" text-anchor="middle">api</text>
+          <text class="sub" x="780" y="55" text-anchor="middle">on the Origin</text>
+          <path class="lane" d="M780 64 V700" fill="none" stroke="#d6d3cb" stroke-dasharray="6 4" />
+          <rect class="box" x="930" y="20" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+          <text class="name" x="1000" y="47" text-anchor="middle">Redis + Postgres</text>
+          <path class="lane" d="M1000 64 V700" fill="none" stroke="#d6d3cb" stroke-dasharray="6 4" />
+          <path class="lane" d="M10 82 H1090" fill="none" stroke="#d6d3cb" />
+          <text class="label" x="100" y="98">A · the page is cached (most visits)</text>
+          <g data-step="1">
+            <path class="flow" d="M96 125 H314" fill="none" stroke="#1d1d1f" marker-end="url(#arrow-req)" />
+            <text class="label" x="205" y="118" text-anchor="middle">GET /game/one</text>
+          </g>
+          <g data-step="2">
+            <path class="flow dashed" d="M314 155 H96" fill="none" stroke="#1d1d1f" stroke-dasharray="6 4" marker-end="url(#arrow-req)" />
+            <text class="label" x="205" y="148" text-anchor="middle">200 from the edge</text>
+          </g>
+          <path class="lane" d="M10 180 H1090" fill="none" stroke="#d6d3cb" />
+          <text class="label" x="100" y="196">B · not cached yet</text>
+          <g data-step="3">
+            <path class="flow" d="M96 223 H314" fill="none" stroke="#1d1d1f" marker-end="url(#arrow-req)" />
+            <text class="label" x="205" y="216" text-anchor="middle">GET /game/two</text>
+          </g>
+          <g data-step="4">
+            <path class="flow" d="M326 253 H544" fill="none" stroke="#1d1d1f" marker-end="url(#arrow-req)" />
+            <text class="label" x="435" y="246" text-anchor="middle">through the Tunnel</text>
+          </g>
+          <g data-step="5">
+            <path class="flow" d="M556 283 H774" fill="none" stroke="#1d1d1f" marker-end="url(#arrow-req)" />
+            <text class="label" x="665" y="276" text-anchor="middle">the Game’s data</text>
+          </g>
+          <g data-step="6">
+            <path class="flow" d="M786 313 H994" fill="none" stroke="#1d1d1f" marker-end="url(#arrow-req)" />
+            <text class="label" x="890" y="306" text-anchor="middle">cache, then rows</text>
+          </g>
+          <g data-step="7">
+            <path class="flow dashed" d="M774 343 H556" fill="none" stroke="#1d1d1f" stroke-dasharray="6 4" marker-end="url(#arrow-req)" />
+            <text class="label" x="665" y="336" text-anchor="middle">JSON</text>
+          </g>
+          <g data-step="8">
+            <path class="flow dashed" d="M544 373 H326" fill="none" stroke="#1d1d1f" stroke-dasharray="6 4" marker-end="url(#arrow-req)" />
+            <text class="label" x="435" y="366" text-anchor="middle">HTML + cache header</text>
+          </g>
+          <g data-step="9">
+            <path class="flow dashed" d="M314 403 H96" fill="none" stroke="#1d1d1f" stroke-dasharray="6 4" marker-end="url(#arrow-req)" />
+            <text class="label" x="205" y="396" text-anchor="middle">200, copy kept</text>
+          </g>
+          <path class="lane" d="M10 430 H1090" fill="none" stroke="#d6d3cb" />
+          <text class="label" x="100" y="446">C · who am I? never cached</text>
+          <g data-step="10">
+            <path class="flow" d="M96 473 H314" fill="none" stroke="#1d1d1f" marker-end="url(#arrow-req)" />
+            <text class="label" x="205" y="466" text-anchor="middle">GET /v1/me + cookie</text>
+          </g>
+          <g data-step="11">
+            <path class="flow" d="M326 503 H544" fill="none" stroke="#1d1d1f" marker-end="url(#arrow-req)" />
+            <text class="label" x="435" y="496" text-anchor="middle">bypass, client IP</text>
+          </g>
+          <g data-step="12">
+            <path class="flow" d="M556 533 H774" fill="none" stroke="#1d1d1f" marker-end="url(#arrow-req)" />
+            <text class="label" x="665" y="526" text-anchor="middle">/v1/me, client IP</text>
+          </g>
+          <g data-step="13">
+            <path class="flow" d="M786 563 H994" fill="none" stroke="#1d1d1f" marker-end="url(#arrow-req)" />
+            <text class="label" x="890" y="556" text-anchor="middle">session</text>
+          </g>
+          <g data-step="14">
+            <path class="flow dashed" d="M774 593 H556" fill="none" stroke="#1d1d1f" stroke-dasharray="6 4" marker-end="url(#arrow-req)" />
+            <text class="label" x="665" y="586" text-anchor="middle">no-store</text>
+          </g>
+          <g data-step="15">
+            <path class="flow dashed" d="M544 623 H96" fill="none" stroke="#1d1d1f" stroke-dasharray="6 4" marker-end="url(#arrow-req)" />
+            <text class="label" x="435" y="616" text-anchor="middle">passed on, not kept</text>
+          </g>
+        </svg>
+        <figcaption>UML sequence diagram: time runs down, a solid arrow is a request, a dashed arrow is an answer. Part B's edge copy is proposed (ADR 0028) and arrives with the build spec; until then every page view takes part B's path and Cloudflare keeps no copy.</figcaption>
+        <ol class="steps">
+          <li><b>A.</b> A Player opens a Game page that someone else opened a few minutes ago.</li>
+          <li>Cloudflare answers from the edge cache. The Origin does nothing, which is why one small server is enough.</li>
+          <li><b>B.</b> Another Player opens a page that Cloudflare does not hold.</li>
+          <li>Cloudflare sends the request through the Tunnel. <code>cloudflared</code> on the Origin hands it to <code>web</code>.</li>
+          <li><code>web</code> renders the page. If its own data cache (ADR 0011) has no fresh answer, it asks the <code>api</code>.</li>
+          <li>The <code>api</code> looks in Redis, then in PostgreSQL.</li>
+          <li>The data goes back to <code>web</code>.</li>
+          <li><code>web</code> sends the HTML with a cache header meant only for Cloudflare. The HTML holds nothing personal, so everyone may share it.</li>
+          <li>Cloudflare answers the Player and keeps the copy. The next visit is part A.</li>
+          <li><b>C.</b> After the page has loaded, the browser asks who is signed in, and sends the session cookie.</li>
+          <li>The path starts with <code>/v1</code>, so Cloudflare never caches it. It adds the Player's real address in <code>CF-Connecting-IP</code>.</li>
+          <li><code>web</code> forwards the call to the <code>api</code> with that address, which the rate limits need. A direct route waits until the <code>api</code> reads Cloudflare's header itself (ADR 0028, T16 item 3).</li>
+          <li>The <code>api</code> checks the session.</li>
+          <li>It answers with <code>no-store</code> (ADR 0016).</li>
+          <li><code>web</code> and Cloudflare pass the answer on and keep nothing.</li>
+        </ol>
+      </figure>
+
+      <h2>3. A Deploy and a Rollback</h2>
+      <figure class="diagram" data-animated>
+        <svg viewBox="0 0 1100 385" role="img" aria-label="Activity diagram: GitHub Actions builds and pushes a Release, the Origin pulls it, migrations run once, the services restart one at a time, and a health check decides between done and a Rollback that pulls the previous Release, restarts the services and checks again.">
+          <defs>
+            <marker id="arrow-rel" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" fill="currentColor" />
+            </marker>
+          </defs>
+          <rect class="lane" x="10" y="20" width="1080" height="225" fill="none" stroke="#d6d3cb" />
+          <text class="label" x="20" y="37">Deploy · proposed (ADR 0028)</text>
+          <rect class="lane" x="10" y="265" width="1080" height="105" fill="none" stroke="#d6d3cb" />
+          <text class="label" x="20" y="282">Rollback · proposed (ADR 0028)</text>
+          <g data-step="1">
+            <circle class="solid" cx="28" cy="92" r="6" fill="#1d1d1f" stroke="#1d1d1f" />
+            <path class="flow" d="M34 92 H60" fill="none" stroke="#1d1d1f" marker-end="url(#arrow-rel)" />
+            <rect class="box" x="60" y="70" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="120" y="89" text-anchor="middle">Build</text>
+            <text class="sub" x="120" y="105" text-anchor="middle">GitHub Actions</text>
+          </g>
+          <g data-step="2">
+            <path class="flow" d="M180 92 H210" fill="none" stroke="#1d1d1f" marker-end="url(#arrow-rel)" />
+            <rect class="box" x="210" y="70" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="270" y="89" text-anchor="middle">Push</text>
+            <text class="sub" x="270" y="105" text-anchor="middle">GHCR, tag &lt;sha&gt;</text>
+          </g>
+          <g data-step="3">
+            <path class="flow" d="M330 92 H360" fill="none" stroke="#1d1d1f" marker-end="url(#arrow-rel)" />
+            <rect class="box" x="360" y="70" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="420" y="89" text-anchor="middle">Pull</text>
+            <text class="sub" x="420" y="105" text-anchor="middle">on the Origin</text>
+          </g>
+          <g data-step="4">
+            <path class="flow" d="M480 92 H510" fill="none" stroke="#1d1d1f" marker-end="url(#arrow-rel)" />
+            <rect class="box" x="510" y="70" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="570" y="89" text-anchor="middle">Migrate</text>
+            <text class="sub" x="570" y="105" text-anchor="middle">one-off</text>
+            <path class="flow dashed" d="M570 114 V170" fill="none" stroke="#1d1d1f" stroke-dasharray="6 4" marker-end="url(#arrow-rel)" />
+            <text class="label" x="577" y="146">fails</text>
+            <rect class="box" x="500" y="170" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="570" y="189" text-anchor="middle">Stop</text>
+            <text class="sub" x="570" y="205" text-anchor="middle">old Release stays</text>
+          </g>
+          <g data-step="5">
+            <path class="flow" d="M630 92 H660" fill="none" stroke="#1d1d1f" marker-end="url(#arrow-rel)" />
+            <rect class="box" x="660" y="70" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="720" y="89" text-anchor="middle">Restart</text>
+            <text class="sub" x="720" y="105" text-anchor="middle">one at a time</text>
+          </g>
+          <g data-step="6">
+            <path class="flow" d="M780 92 H810" fill="none" stroke="#1d1d1f" marker-end="url(#arrow-rel)" />
+            <rect class="box" x="810" y="70" width="120" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="870" y="89" text-anchor="middle">Health check</text>
+            <text class="sub" x="870" y="105" text-anchor="middle">/ready, home</text>
+          </g>
+          <g data-step="7">
+            <path class="flow" d="M930 92 H956" fill="none" stroke="#1d1d1f" marker-end="url(#arrow-rel)" />
+            <path class="box" d="M976 72 L996 92 L976 112 L956 92 z" fill="#fff" stroke="#1d1d1f" />
+            <path class="flow" d="M996 92 H1050" fill="none" stroke="#1d1d1f" marker-end="url(#arrow-rel)" />
+            <text class="label" x="1022" y="85" text-anchor="middle">healthy</text>
+            <circle class="solid" cx="1062" cy="92" r="6" fill="#1d1d1f" stroke="#1d1d1f" />
+            <circle class="flow" cx="1062" cy="92" r="11" fill="none" stroke="#1d1d1f" />
+            <text class="label" x="1062" y="124" text-anchor="middle">done</text>
+          </g>
+          <g data-step="8">
+            <path class="flow" d="M976 112 V300" fill="none" stroke="#1d1d1f" marker-end="url(#arrow-rel)" />
+            <text class="label" x="983" y="200">not healthy</text>
+            <rect class="box" x="906" y="300" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="976" y="319" text-anchor="middle">Pull</text>
+            <text class="sub" x="976" y="335" text-anchor="middle">previous &lt;sha&gt;</text>
+          </g>
+          <g data-step="9">
+            <path class="flow" d="M906 322 H800" fill="none" stroke="#1d1d1f" marker-end="url(#arrow-rel)" />
+            <rect class="box" x="660" y="300" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="730" y="319" text-anchor="middle">Restart</text>
+            <text class="sub" x="730" y="335" text-anchor="middle">one at a time</text>
+          </g>
+          <g data-step="10">
+            <path class="flow" d="M660 322 H560" fill="none" stroke="#1d1d1f" marker-end="url(#arrow-rel)" />
+            <rect class="box" x="420" y="300" width="140" height="44" fill="#fff" stroke="#1d1d1f" />
+            <text class="name" x="490" y="319" text-anchor="middle">Health check</text>
+            <text class="sub" x="490" y="335" text-anchor="middle">same as before</text>
+            <path class="flow" d="M420 322 H322" fill="none" stroke="#1d1d1f" marker-end="url(#arrow-rel)" />
+            <circle class="solid" cx="310" cy="322" r="6" fill="#1d1d1f" stroke="#1d1d1f" />
+            <circle class="flow" cx="310" cy="322" r="11" fill="none" stroke="#1d1d1f" />
+            <text class="label" x="290" y="319" text-anchor="end">last good Release</text>
+            <text class="label" x="290" y="333" text-anchor="end">live again</text>
+          </g>
+        </svg>
+        <figcaption>UML activity diagram: the filled dot starts, the ringed dot ends, the diamond is a decision. Steps 1 to 7 are the runbook's section 6.2 and steps 8 to 10 its section 6.3.</figcaption>
+        <ol class="steps">
+          <li><b>Build.</b> A merge to <code>main</code> starts it. GitHub Actions builds the <code>web</code>, <code>api</code>, <code>worker</code>, <code>realtime</code> and migration images from that one commit.</li>
+          <li><b>Push.</b> The images go to GitHub Container Registry, tagged with the commit's SHA. That set is the Release, and Sentry shows the same name.</li>
+          <li><b>Pull.</b> The workflow reaches the server through the Tunnel, and the server downloads the Release.</li>
+          <li><b>Migrate.</b> A one-off container applies new migrations. If it fails, the Deploy stops and the old Release keeps running.</li>
+          <li><b>Restart.</b> <code>api</code>, <code>worker</code>, <code>realtime</code> and <code>web</code>, one at a time, each waiting for the one before to be healthy.</li>
+          <li><b>Health check.</b> The workflow asks <code>/health</code>, <code>/ready</code> and the homepage through Cloudflare, as a Player would.</li>
+          <li><b>Finish or go back.</b> All three answer: the Deploy is done. One does not: the Rollback starts by itself.</li>
+          <li><b>Rollback, pull.</b> The server takes the previous Release. Its images already exist, so nothing is built. The owner can start here by hand with any older SHA.</li>
+          <li><b>Rollback, restart.</b> The same services in the same order. Migrations are not undone; each one must work with the Release before it.</li>
+          <li><b>Rollback, check.</b> The same health check. The last good Release is live again, and the failed workflow emails the owner.</li>
+        </ol>
+      </figure>
+    </main>
+    <script src="assets/player.js"></script>
+  </body>
+</html>
