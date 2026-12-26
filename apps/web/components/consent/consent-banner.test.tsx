@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { ConsentBanner } from './consent-banner';
+import { ConsentBanner, ConsentBannerSpacer } from './consent-banner';
 
 const render = (purposes: ('analytics' | 'ads')[]) =>
   renderToStaticMarkup(<ConsentBanner placement="inPage" purposes={purposes} />);
@@ -20,6 +20,7 @@ const groups = (html: string) =>
 describe('the Consent banner', () => {
   it('renders nothing when nothing is switched on', () => {
     expect(render([])).toBe('');
+    expect(renderToStaticMarkup(<ConsentBannerSpacer purposes={[]} />)).toBe('');
   });
 
   it('with analytics only, is the analytics banner it has always been', () => {

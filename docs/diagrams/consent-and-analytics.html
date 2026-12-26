@@ -150,8 +150,9 @@
             <b>With no Global Privacy Control signal, the script sets
             <code>data-consent-ask</code> on <code>&lt;html&gt;</code></b> and CSS shows the
             banner: a floating card above the tab bar on public pages, in the page flow under the
-            title row on a Game page, never on admin pages. A footer spacer shows with it, so
-            nothing shifts. With the signal on, the script does nothing and the choice reads as
+            title row on a Game page, never on admin pages. The floating card comes before the
+            header in the HTML, so it is in the first paint (#477). A footer spacer shows with it,
+            so nothing shifts. With the signal on, the script does nothing and the choice reads as
             "No thanks".
           </li>
           <li>

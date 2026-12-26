@@ -55,20 +55,20 @@ export function ConsentBanner({
       </div>
     </section>
   );
-  const banner = (
+  return (
     <>
       {choices}
       {analytics}
     </>
   );
-  if (placement === 'inPage') return banner;
+}
+
+export function ConsentBannerSpacer({ purposes = purposesAsked }: { purposes?: Purpose[] }) {
+  if (purposes.length === 0) return null;
   return (
-    <>
-      <div
-        aria-hidden="true"
-        className={`hidden ${withAds ? 'h-50 md:h-52' : 'h-38 md:h-44'} [html[data-consent-ask]_&]:block`}
-      />
-      {banner}
-    </>
+    <div
+      aria-hidden="true"
+      className={`hidden ${purposes.includes('ads') ? 'h-50 md:h-52' : 'h-38 md:h-44'} ${whenAsked}`}
+    />
   );
 }
