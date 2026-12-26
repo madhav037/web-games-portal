@@ -3,6 +3,7 @@ set -euo pipefail
 
 : "${DATABASE_URL:?set DATABASE_URL to an empty Postgres 18 database}"
 : "${REDIS_URL:?set REDIS_URL to a Redis server}"
+export PLAYGAMA_FEED=on
 export GAMEPIX_SID=ci-dummy-sid
 export GAMEPIX_FEED_URL=http://127.0.0.1:3006/v2/json
 export GAMEPIX_GAME_ORIGIN=http://127.0.0.1:3006

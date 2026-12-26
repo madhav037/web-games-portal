@@ -83,6 +83,7 @@ describe('thumbnails job', () => {
     return loadEnv({
       DATABASE_URL: postgres.getConnectionUri(),
       REDIS_URL: redis.getConnectionUrl(),
+      PLAYGAMA_FEED: 'on',
       PLAYGAMA_GAME_ORIGIN: imagesOrigin(),
       ...(storage
         ? {

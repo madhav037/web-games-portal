@@ -19,8 +19,8 @@ Every step is a checkbox. Work from top to bottom the first time:
 
 - [ ] Answer the numbered decisions in ADR 0028 (keep / change).
 - [ ] Choose the product name and domain (B13). A working-name domain is enough for the beta.
-- [ ] Ask for the build spec and wait until its blockers are merged (ADR 0028, "What the build spec must fix first"): a migration image, the production compose file with its deploy workflow, database pool limits, the database certificate, and an off switch for the Playgama Feed.
-- [ ] Get Playgama's permission in writing. Until it arrives, or until the off switch exists, **do not start `worker`**: with nothing set, it downloads Playgama's live catalogue every night.
+- [ ] Ask for the build spec and wait until its blockers are merged (ADR 0028, "What the build spec must fix first"): a migration image, the production compose file with its deploy workflow, database pool limits, and the database certificate.
+- [ ] Get Playgama's permission in writing. Until it arrives, leave `PLAYGAMA_FEED` unset or `off`: `worker` then runs without importing anything from Playgama. With `on`, it downloads Playgama's live catalogue every night.
 - [ ] Choose a password manager for the values below. Never put a secret in git, a chat, a ticket or a screenshot.
 - [ ] Turn on two-factor sign-in at every provider as you create the account.
 
@@ -156,7 +156,8 @@ Built by reading the env schemas of the four apps, `infra/compose/compose.yaml` 
 | --- | --- | --- | --- | --- | --- |
 | `DATABASE_URL` | required | **yes** | Server | owner, from DigitalOcean | same as `api` |
 | `REDIS_URL` | required | no | Compose | build spec | `redis://redis:6379` |
-| `PLAYGAMA_EXPORT_URL` | optional | no | – | – | leave empty, which means **Playgama's live address**, not "off"; never the fake one |
+| `PLAYGAMA_FEED` | for Playgama | no | Server | owner | `off` until Playgama says yes in writing, then `on`; empty keeps this Feed off |
+| `PLAYGAMA_EXPORT_URL` | optional | no | – | – | leave unset, which means Playgama's live address while `PLAYGAMA_FEED` is `on`; never the fake one |
 | `PLAYGAMA_CLID` | optional | no | Server | owner, from Playgama | our partner id |
 | `GAMEPIX_SID` | for GamePix | no | Server | owner, from GamePix | our partner id; empty keeps this Feed off |
 | `GAMEDISTRIBUTION_FEED` | optional | no | Server | owner | `off` until its contract is accepted |
@@ -402,7 +403,7 @@ Commands run on the server as `deploy`, in the folder that holds the production 
 - [ ] Run the deploy workflow for the newest commit on `main`. It builds the five images of the Release and pushes them.
 - [ ] On the server: pull the images and start `redis`. Check that it saves to disk and never evicts: `docker compose exec redis redis-cli config get appendonly` says `yes`, and `config get maxmemory-policy` says `noeviction`.
 - [ ] Run the migrations: `docker compose run --rm migrate`. This is the first real test of the database address and its certificate.
-- [ ] Start `api`, `worker`, `realtime` and `web` (leave `worker` out if Playgama has not said yes, see section 1), then `alloy`, then `cloudflared`. Wait until `docker compose ps` shows the apps healthy.
+- [ ] Start `api`, `worker`, `realtime` and `web` (with `PLAYGAMA_FEED` off if Playgama has not said yes, see section 1), then `alloy`, then `cloudflared`. Wait until `docker compose ps` shows the apps healthy.
 - [ ] Open `https://<domain>/ready`. It must answer 200, which means the database and Redis answer and every migration is applied.
 - [ ] Fill the Catalog, once every Feed that is on has said yes: `docker compose exec worker node dist/queue-feed-job.js feed-sync`.
 - [ ] Open the site on a phone on mobile data, and play a Game.

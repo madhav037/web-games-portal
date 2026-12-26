@@ -42,6 +42,11 @@ export class Env extends SentryEnv {
   REDIS_URL!: string;
 
   @Expose()
+  @ValidateIf((env: Env) => Boolean(env.PLAYGAMA_FEED))
+  @IsIn(['on', 'off'])
+  PLAYGAMA_FEED?: string;
+
+  @Expose()
   @IsOptional()
   @IsUrl(httpUrl)
   PLAYGAMA_EXPORT_URL?: string;

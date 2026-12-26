@@ -27,16 +27,17 @@ export function configuredFeeds(
   env: Env,
   downloads: Partial<Record<string, CatalogSource>> = {},
 ): ConfiguredFeed[] {
-  const feeds: ConfiguredFeed[] = [
-    {
+  const feeds: ConfiguredFeed[] = [];
+  if (playgamaOn(env)) {
+    feeds.push({
       name: PLAYGAMA,
       cron: '0 3 * * *',
       adapter: playgamaAdapter(
         downloads[PLAYGAMA] ?? playgamaCatalogSource(env.PLAYGAMA_EXPORT_URL),
         env.PLAYGAMA_CLID,
       ),
-    },
-  ];
+    });
+  }
   if (env.GAMEPIX_SID) {
     feeds.push({
       name: GAMEPIX,
@@ -63,10 +64,15 @@ export function configuredFeeds(
   return feeds;
 }
 
+const playgamaOn = (env: Env) => env.PLAYGAMA_FEED === 'on';
+
 const gamedistributionOn = (env: Env) => env.GAMEDISTRIBUTION_FEED === 'on';
 
 export function feedsOff(env: Env): { name: string; reason: string }[] {
   return [
+    ...(playgamaOn(env)
+      ? []
+      : [{ name: PLAYGAMA, reason: 'The Playgama Feed is off because PLAYGAMA_FEED is not on' }]),
     ...(env.GAMEPIX_SID
       ? []
       : [{ name: GAMEPIX, reason: 'The GamePix Feed is off because GAMEPIX_SID is not set' }]),

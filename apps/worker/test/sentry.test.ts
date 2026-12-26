@@ -30,6 +30,7 @@ describe('worker error reporting and job log lines', () => {
     const env = loadEnv({
       DATABASE_URL: postgres.getConnectionUri(),
       REDIS_URL: redis.getConnectionUrl(),
+      PLAYGAMA_FEED: 'on',
       SENTRY_DSN: sentry.dsn,
       SENTRY_ENVIRONMENT: 'test',
       SENTRY_RELEASE: 'release-sha-1',

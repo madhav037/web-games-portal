@@ -26,19 +26,20 @@ Run from the repo root after `pnpm install`. Migrations and `feed-sync` run from
    pnpm dev:full
    ```
 
-2. Point your shell at the containers' Postgres and Redis.
+2. Point your shell at the containers' Postgres and Redis, and switch the Playgama Feed on for the commands you run by hand (the worker container already has it on).
 
    PowerShell:
 
    ```powershell
    $env:DATABASE_URL = 'postgresql://wgp:wgp@localhost:5432/wgp'
    $env:REDIS_URL = 'redis://localhost:6379'
+   $env:PLAYGAMA_FEED = 'on'
    ```
 
    bash:
 
    ```sh
-   export DATABASE_URL=postgresql://wgp:wgp@localhost:5432/wgp REDIS_URL=redis://localhost:6379
+   export DATABASE_URL=postgresql://wgp:wgp@localhost:5432/wgp REDIS_URL=redis://localhost:6379 PLAYGAMA_FEED=on
    ```
 
 3. Apply the migrations, then queue a `feed-sync`. The worker container picks the job up from Redis and fills the Catalog with the 10 sample Games within a few seconds:
@@ -107,7 +108,7 @@ Thumbnail copies (technical design §7.7, ADR 0025, diagram `docs/diagrams/playg
 
 5. **Set the API's setting:** `THUMBNAIL_PUBLIC_URL` = `https://cdn.<our domain>` (no trailing slash). Until it is set the API keeps answering the Feeds' URLs even when copies exist, so it is safe to set it after the first copy run.
 6. **Restart the worker and the api** with the new settings. On this Compose stack, export the settings in your shell before `pnpm dev:full`; `compose.yaml` passes them through and they are empty by default. The worker no longer logs `Thumbnail copies are off because THUMBNAIL_STORAGE_* is not set`.
-7. **Fill the bucket now** instead of waiting for the nightly Feed sync. From the repo root, with `DATABASE_URL` and `REDIS_URL` pointing at the stack (as in "Play a Game on the full stack") and the same four `THUMBNAIL_STORAGE_*` settings in the shell (the command checks them too; with `GAMEPIX_SID` set it also queues GamePix):
+7. **Fill the bucket now** instead of waiting for the nightly Feed sync. From the repo root, with `DATABASE_URL` and `REDIS_URL` pointing at the stack (as in "Play a Game on the full stack") and the same four `THUMBNAIL_STORAGE_*` settings in the shell (the command checks them too; it queues Playgama with `PLAYGAMA_FEED=on` and GamePix with `GAMEPIX_SID` set):
 
    ```sh
    pnpm thumbnails
@@ -131,7 +132,7 @@ The web container keeps the api's catalog answers in Next's data cache (ADR 0011
 
 The api and the worker serve Prometheus metrics at `/metrics` on port 9464 (`METRICS_PORT`) inside the compose network only: the port is not published to the host and is separate from the api's public port 3001, so web's `/v1` forwarding never reaches it. The worker's health check is a `GET /metrics` on that port. To look at the numbers, run `docker compose exec worker node -e "fetch('http://localhost:9464/metrics').then((r) => r.text()).then(console.log)"` (or `api` instead of `worker`).
 
-The worker downloads the Playgama catalog from the `fake-playgama` container, which serves the 10 sample Games from `apps/worker/test/fixtures/playgama-sample.json` with `infra/ci/fake-playgama.mjs`. It never pulls the live export unless you opt in by setting `PLAYGAMA_EXPORT_URL` before `pnpm dev:full`; use of that endpoint is gated on Playgama's written permission (technical-design §7.7).
+This stack switches the Playgama Feed on (`PLAYGAMA_FEED`, default `on` here only; everywhere else unset means off). The worker downloads the Playgama catalog from the `fake-playgama` container, which serves the 10 sample Games from `apps/worker/test/fixtures/playgama-sample.json` with `infra/ci/fake-playgama.mjs`. It never pulls the live export unless you opt in by setting `PLAYGAMA_EXPORT_URL` before `pnpm dev:full`; use of that endpoint is gated on Playgama's written permission (technical-design §7.7).
 
 ## Friend rooms and live chat
 

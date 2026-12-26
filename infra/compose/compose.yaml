@@ -78,6 +78,7 @@ services:
     environment:
       DATABASE_URL: postgresql://wgp:wgp@postgres:5432/wgp
       REDIS_URL: redis://redis:6379
+      PLAYGAMA_FEED: ${PLAYGAMA_FEED:-on}
       PLAYGAMA_CLID: ${PLAYGAMA_CLID:-}
       PLAYGAMA_EXPORT_URL: ${PLAYGAMA_EXPORT_URL:-http://fake-playgama:3002/}
       WEB_INTERNAL_URL: http://web:3000
