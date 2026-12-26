@@ -3,8 +3,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   applyMigrations,
   createPrismaClient,
+  indexableMatchCount,
   listIndexableGamesLikePages,
   type PrismaClient,
+  rankSimilarGames,
 } from '../src/index.js';
 
 const catalogSize = 8_000;
@@ -155,4 +157,104 @@ describe('listIndexableGamesLikePages for the sitemap of a full-size Catalog whe
     },
     60_000,
   );
+});
+
+describe('listIndexableGamesLikePages for the sitemap of a full-size Catalog where few Games have 8 Close matches', () => {
+  const golfGames = slugs(1, catalogSize).filter((_, index) => index % 880 === 0);
+  let postgres: StartedPostgreSqlContainer;
+  let prisma: PrismaClient;
+
+  beforeAll(async () => {
+    ({ postgres, prisma } = await startDatabase());
+    await seedGamesAnalyzedWhileHidden(prisma, catalogSize);
+    await prisma.$executeRaw`
+      DELETE FROM game_tags WHERE game_id IN (SELECT id FROM games WHERE slug <> ALL(${golfGames}))`;
+    await prisma.$executeRaw`
+      INSERT INTO tags (slug, name)
+      SELECT 'group-' || i, 'Group ' || i FROM generate_series(0, ${catalogSize}::int / 8) i`;
+    await prisma.$executeRaw`
+      INSERT INTO game_tags (game_id, tag_id)
+      SELECT g.id, t.id FROM games g
+      JOIN tags t ON t.slug = 'group-' || (substr(g.slug, 6)::int - 1) / 8
+      WHERE g.slug <> ALL(${golfGames})`;
+  });
+
+  afterAll(async () => {
+    await prisma?.$disconnect();
+    await postgres?.stop();
+  });
+
+  it.each([
+    { statistics: 'stale', afterSlug: undefined, expected: golfGames },
+    { statistics: 'stale', afterSlug: golfGames[0], expected: golfGames.slice(1) },
+    { statistics: 'fresh', afterSlug: undefined, expected: golfGames },
+  ])(
+    'checks every Game after $afterSlug in under two seconds with $statistics statistics',
+    async ({ statistics, afterSlug, expected }) => {
+      if (statistics === 'fresh') await prisma.$executeRaw`ANALYZE`;
+      const startedAt = performance.now();
+
+      const pages = await listIndexableGamesLikePages(prisma, { afterSlug, limit: 201 });
+
+      expect(pages.map(({ slug }) => slug)).toEqual(expected);
+      expect(performance.now() - startedAt).toBeLessThan(2_000);
+    },
+    60_000,
+  );
+});
+
+describe('listIndexableGamesLikePages on Games with none to 2 Categories and none to 6 Tags', () => {
+  let postgres: StartedPostgreSqlContainer;
+  let prisma: PrismaClient;
+
+  beforeAll(async () => {
+    ({ postgres, prisma } = await startDatabase());
+    const feed = await prisma.feed.create({ data: { name: 'test-feed' } });
+    await prisma.$executeRaw`
+      INSERT INTO categories (slug, name, updated_at)
+      SELECT 'category-' || i, 'Category ' || i, now() FROM generate_series(1, 12) i`;
+    await prisma.$executeRaw`
+      INSERT INTO tags (slug, name) SELECT 'tag-' || i, 'Tag ' || i FROM generate_series(1, 20) i`;
+    await prisma.$executeRaw`
+      INSERT INTO games (feed_id, feed_game_id, slug, title, embed_url, thumbnail_url, published_at)
+      SELECT ${feed.id}::uuid, 'g' || i, 'game-' || lpad(i::text, 5, '0'), 'Game ' || i,
+        'https://example.com/' || i, 'https://example.com/' || i || '.png', now()
+      FROM generate_series(1, 300) i`;
+    await prisma.$executeRaw`
+      INSERT INTO game_categories (game_id, category_id)
+      SELECT g.id, c.id FROM games g
+      JOIN LATERAL (
+        SELECT id FROM categories ORDER BY hashtext(g.slug || slug) LIMIT substr(g.slug, 6)::int % 3) c ON true`;
+    await prisma.$executeRaw`
+      INSERT INTO game_tags (game_id, tag_id)
+      SELECT g.id, t.id FROM games g
+      JOIN LATERAL (
+        SELECT id FROM tags ORDER BY hashtext(g.slug || slug) LIMIT substr(g.slug, 6)::int % 7) t ON true`;
+  });
+
+  afterAll(async () => {
+    await prisma?.$disconnect();
+    await postgres?.stop();
+  });
+
+  it('lists exactly the Games that rankSimilarGames gives 8 or more Close matches', async () => {
+    const games = await prisma.game.findMany({
+      select: { id: true, slug: true },
+      orderBy: { slug: 'asc' },
+    });
+    const expected = [];
+    for (const { id, slug } of games) {
+      const { matchCount } = await rankSimilarGames(prisma, id, {
+        limit: 1,
+        playWindow: { days: 7, minimumPlays: 10 },
+      });
+      if (matchCount >= indexableMatchCount) expected.push(slug);
+    }
+
+    const pages = await listIndexableGamesLikePages(prisma, { limit: games.length });
+
+    expect(pages.map(({ slug }) => slug)).toEqual(expected);
+    expect(expected.length).toBeGreaterThan(0);
+    expect(expected.length).toBeLessThan(games.length);
+  }, 60_000);
 });
