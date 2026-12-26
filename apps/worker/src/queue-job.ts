@@ -37,6 +37,9 @@ export async function queueJob(
     jobName === 'health-check'
       ? Object.keys(checkedFeeds(env))
       : configuredFeeds(env).map(({ name }) => name);
+  if (feedNames.length === 0) {
+    logger.log(`No Feed is on, so no ${jobName} job is queued`);
+  }
   for (const name of feedNames) {
     const jobId = await jobQueue.add(jobName, { version: 1, feedName: name });
     logger.log(`Queued ${jobName} job ${jobId} for the ${name} Feed`);

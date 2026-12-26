@@ -60,6 +60,7 @@ describe('feed-sync job', () => {
   let healthCheckQueue: Queue;
   let catalog: unknown[];
   let downloadError: Error | undefined;
+  let playgamaDownloads = 0;
   let deadGamePages: Set<string>;
   let stderr: MockInstance<typeof process.stderr.write>;
   const gamePages = createServer((request, response) =>
@@ -173,12 +174,14 @@ describe('feed-sync job', () => {
         DATABASE_URL: postgres.getConnectionUri(),
         REDIS_URL: redis.getConnectionUrl(),
         INDEXNOW_ENDPOINT: 'http://127.0.0.1:9/indexnow',
+        PLAYGAMA_FEED: 'on',
         PLAYGAMA_GAME_ORIGIN: `http://127.0.0.1:${(gamePages.address() as AddressInfo).port}`,
         GAMEPIX_GAME_ORIGIN: `http://127.0.0.1:${(gamePages.address() as AddressInfo).port}`,
         ...extraEnv,
       }),
       {
         Playgama: async () => {
+          playgamaDownloads += 1;
           if (downloadError) {
             throw downloadError;
           }
@@ -2809,6 +2812,55 @@ describe('feed-sync job', () => {
     });
   });
 
+  describe('Playgama Feed switched off', () => {
+    afterAll(async () => {
+      await startWorker();
+    });
+
+    it.each(['', 'off'])(
+      'with PLAYGAMA_FEED=%j drops its schedule, queues, downloads and writes nothing, and says so once',
+      async (playgamaFeed) => {
+        await startWorker();
+        expect(await feedSyncQueue.getJobSchedulers()).toHaveLength(1);
+        const downloadsBefore = playgamaDownloads;
+        const offReason = 'The Playgama Feed is off because PLAYGAMA_FEED is not on';
+
+        const stdout = vi.spyOn(process.stdout, 'write');
+        try {
+          await startWorker({ PLAYGAMA_FEED: playgamaFeed });
+          const offLines = stdout.mock.calls
+            .map(([chunk]) => String(chunk))
+            .filter((line) => line.includes(offReason));
+          expect(offLines).toHaveLength(1);
+        } finally {
+          stdout.mockRestore();
+        }
+        expect(await feedSyncQueue.getJobSchedulers()).toEqual([]);
+
+        const messages: string[] = [];
+        await queueJob(
+          'feed-sync',
+          loadEnv({
+            DATABASE_URL: postgres.getConnectionUri(),
+            REDIS_URL: redis.getConnectionUrl(),
+            PLAYGAMA_FEED: playgamaFeed,
+          }),
+          jobQueue,
+          { log: (message) => messages.push(message) },
+        );
+        expect(messages).toEqual(['No Feed is on, so no feed-sync job is queued']);
+
+        expect(await deadLetterOf('feed-sync', { version: 1, feedName: 'Playgama' })).toMatchObject(
+          { lastError: 'No source for Feed "Playgama"' },
+        );
+        expect(playgamaDownloads).toBe(downloadsBefore);
+        expect(await prisma.feed.count()).toBe(0);
+        expect(await prisma.game.count()).toBe(0);
+      },
+      20_000,
+    );
+  });
+
   describe('GameDistribution Feed', () => {
     const siteUrl = 'https://www.example.com';
     let listServer: Server;
@@ -3307,6 +3359,7 @@ describe('feed-sync job', () => {
           loadEnv({
             DATABASE_URL: postgres.getConnectionUri(),
             REDIS_URL: redis.getConnectionUrl(),
+            PLAYGAMA_FEED: 'on',
             ...env,
           }),
           jobQueue,

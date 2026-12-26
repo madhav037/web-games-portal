@@ -87,6 +87,13 @@ describe('worker env schema', () => {
     );
   });
 
+  it('leaves the Playgama Feed off when unset or empty and keeps on and off when set', () => {
+    expect(loadEnv(required).PLAYGAMA_FEED).toBeUndefined();
+    for (const value of ['', 'off', 'on']) {
+      expect(loadEnv({ ...required, PLAYGAMA_FEED: value }).PLAYGAMA_FEED).toBe(value);
+    }
+  });
+
   it('boots without WEB_INTERNAL_URL and REVALIDATE_SECRET, or with them empty', () => {
     expect(loadEnv(required)).toMatchObject({
       WEB_INTERNAL_URL: undefined,
@@ -227,6 +234,8 @@ describe('worker env schema', () => {
   );
 
   it.each([
+    ['PLAYGAMA_FEED', 'yes'],
+    ['PLAYGAMA_FEED', 'ON'],
     ['GAMEDISTRIBUTION_FEED', 'yes'],
     ['GAMEDISTRIBUTION_FEED', 'ON'],
     ['GAMEDISTRIBUTION_FEED_URL', 'ftp://catalog.api.gamedistribution.com/api/v2.0/rss/All/'],

@@ -31,7 +31,7 @@
         <svg
           viewBox="0 0 1490 690"
           role="img"
-          aria-label="Activity diagram: a scheduled job starts one Feed's run; GamePix is off without its sid and GameDistribution unless its switch is on. The Feed's adapter downloads and validates its catalog; the shared sync stops the run when there are no valid entries or under 80% of that Feed's last good run; the adapter applies its filters and maps Categories; the shared sync hides duplicates of active Games from an earlier Feed, writes Games and records the run. After a successful run, when storage is set, a thumbnails job copies art missing a key into R2, writes each key, and queues one cache-purge."
+          aria-label="Activity diagram: a scheduled job starts one Feed's run; GamePix is off without its sid, and Playgama and GameDistribution unless their switches are on. The Feed's adapter downloads and validates its catalog; the shared sync stops the run when there are no valid entries or under 80% of that Feed's last good run; the adapter applies its filters and maps Categories; the shared sync hides duplicates of active Games from an earlier Feed, writes Games and records the run. After a successful run, when storage is set, a thumbnails job copies art missing a key into R2, writes each key, and queues one cache-purge."
         >
           <defs>
             <marker id="arrow-pg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -67,7 +67,7 @@
             <path class="flow dashed" d="M270 204 V238" stroke="#1d1d1f" stroke-dasharray="6 4" fill="none" marker-end="url(#arrow-pg)" />
             <circle cx="270" cy="250" r="11" fill="none" stroke="currentColor" stroke-width="1.5" />
             <circle class="solid" cx="270" cy="250" r="6" fill="#1d1d1f" />
-            <text class="label" x="290" y="234">[GamePix no sid, GameDistribution off]</text>
+            <text class="label" x="290" y="234">[the Feed is switched off]</text>
             <text class="label" x="290" y="256">Feed off</text>
           </g>
 
@@ -226,14 +226,15 @@
             configured Feed by hand.
           </li>
           <li>
-            <b>The <code>sid</code> gate.</b> Without <code>GAMEPIX_SID</code> the GamePix Feed is
+            <b>The Feed switches.</b> Without <code>GAMEPIX_SID</code> the GamePix Feed is
             off: the worker registers no GamePix sync, removes any GamePix schedule and logs one line
             at boot, so no GamePix Game is ever written. The owner only gets a <code>sid</code> by
             signing up with GamePix and reading its terms, so setting it is the go-ahead (ADR 0021).
             GameDistribution is off unless <code>GAMEDISTRIBUTION_FEED=on</code>, which also needs
             <code>SITE_URL</code> or the worker refuses to boot; off, it behaves like GamePix without
-            its <code>sid</code> (ADR 0035). Playgama always runs, with a warning when its
-            <code>clid</code> is missing.
+            its <code>sid</code> (ADR 0035). Playgama is off unless
+            <code>PLAYGAMA_FEED=on</code>, which waits for its written permission; on, it runs with a
+            warning when its <code>clid</code> is missing.
           </li>
           <li>
             <b>The Feed's adapter downloads its catalog,</b> one page at a time with a 60-second
