@@ -148,7 +148,8 @@ export async function listIndexableGamesLikePages(
               from game_tags a cross join lateral (
                 select game_id from game_tags where tag_id = a.tag_id offset 0) b
               where a.game_id = g.id and b.game_id <> g.id) shared
-            group by shared.other_id) scored
+            group by shared.other_id
+            having sum(w) + 3 * (largest.category_id is not null)::int >= ${closeMatchMinScore}) scored
           where scored.score + 3 * (
               select count(*) from game_categories c
               where c.game_id = scored.other_id and c.category_id = largest.category_id

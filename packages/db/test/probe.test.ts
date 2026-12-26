@@ -1,5 +1,6 @@
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import { it } from 'vitest';
+import { listIndexableGamesLikePages as listOld } from './probe-old.js';
 import { applyMigrations, createPrismaClient, listIndexableGamesLikePages } from '../src/index.js';
 
 const n = `(substr(g.slug, 6)::int - 1)`;
@@ -10,9 +11,9 @@ const shapes: Record<string, { categories: string; tags: string }> = {
     categories: `c.n = ${n} % 17`,
     tags: `t.n = 0 and (${n} % 17 = 0 or ${n} < 119)`,
   },
-  'one Category of 17, 10 Tags each shared by at most 7 of a Category': {
+  'one Category of 17, 10 Tags each shared by the same 7 of a Category': {
     categories: `c.n = ${n} % 17`,
-    tags: `t.n in (select k * 100 + (${n} / 17 / 7 + k * (${n} / 17 % 7)) % 100 from generate_series(0, 9) k)`,
+    tags: `t.n in (select k * 100 + ${n} / 17 / 7 from generate_series(0, 9) k)`,
   },
   'two Categories of 17, 5 Tags of 1000': {
     categories: `c.n in (${n} % 17, ${n} / 17 % 17)`,
@@ -24,7 +25,11 @@ const shapes: Record<string, { categories: string; tags: string }> = {
 it('probe', async () => {
   const postgres = await new PostgreSqlContainer('postgres:18-alpine').start();
   applyMigrations(postgres.getConnectionUri());
-  const prisma = createPrismaClient(postgres.getConnectionUri());
+  const prisma = createPrismaClient(postgres.getConnectionUri(), {
+    connectionTimeoutMillis: 10_000,
+    query_timeout: 25_000,
+  });
+  await prisma.$executeRawUnsafe(`ALTER DATABASE test SET statement_timeout = '25s'`);
   const run = (sql: string) => prisma.$executeRawUnsafe(sql);
   for (const table of ['games', 'game_categories', 'game_tags']) {
     await run(`ALTER TABLE ${table} SET (autovacuum_enabled = false)`);
@@ -47,18 +52,49 @@ it('probe', async () => {
     const ids = (await prisma.game.findMany({ select: { id: true }, take: 500 })).map(
       ({ id }) => id,
     );
-    for (const statistics of ['stale', 'fresh']) {
+    for (const statistics of ['none', 'misleading', 'fresh']) {
+      if (statistics === 'none') {
+        for (const table of ['game_categories', 'game_tags']) {
+          await prisma.$queryRawUnsafe(
+            `SELECT pg_clear_relation_stats('public', '${table}')::text`,
+          );
+        }
+      }
+      if (statistics === 'misleading') {
+        await run('CREATE TABLE kept_c AS SELECT * FROM game_categories');
+        await run('CREATE TABLE kept_t AS SELECT * FROM game_tags');
+        await run('TRUNCATE game_categories, game_tags');
+        await run(
+          'INSERT INTO game_categories (game_id, category_id) SELECT id, (SELECT min(id::text)::uuid FROM categories) FROM games',
+        );
+        await run(
+          'INSERT INTO game_tags (game_id, tag_id) SELECT id, (SELECT min(id::text)::uuid FROM tags) FROM games',
+        );
+        await run('ANALYZE game_categories, game_tags');
+        await run('TRUNCATE game_categories, game_tags');
+        await run('INSERT INTO game_categories SELECT * FROM kept_c');
+        await run('INSERT INTO game_tags SELECT * FROM kept_t');
+        await run('DROP TABLE kept_c, kept_t');
+      }
       if (statistics === 'fresh') await run('ANALYZE');
-      const time = async (options: Parameters<typeof listIndexableGamesLikePages>[1]) => {
-        const startedAt = performance.now();
-        const { length } = await listIndexableGamesLikePages(prisma, options);
-        return `${Math.round(performance.now() - startedAt)}ms/${length}`;
-      };
-      console.log(
-        `PROBE ${shape} | ${statistics} | page ${await time({ limit: 201 })} | whole ${await time({ limit: 8000 })} | batch ${await time({ gameIds: ids, limit: 500 })} | one ${await time({ gameIds: ids.slice(0, 1), limit: 1 })}`,
-      );
+      for (const [version, list] of Object.entries({
+        old: listOld,
+        new: listIndexableGamesLikePages,
+      })) {
+        const time = async (options: Parameters<typeof listIndexableGamesLikePages>[1]) => {
+          const startedAt = performance.now();
+          const result = await list(prisma, options).then(
+            ({ length }) => String(length),
+            () => 'timeout',
+          );
+          return `${Math.round(performance.now() - startedAt)}ms/${result}`;
+        };
+        console.log(
+          `PROBE ${shape} | ${statistics} | ${version} | page ${await time({ limit: 201 })} | batch ${await time({ gameIds: ids, limit: 500 })} | one ${await time({ gameIds: ids.slice(0, 1), limit: 1 })}`,
+        );
+      }
     }
   }
   await prisma.$disconnect();
   await postgres.stop();
-}, 600_000);
+}, 1_500_000);
