@@ -140,11 +140,13 @@ export async function listIndexableGamesLikePages(
             select shared.other_id, sum(w) as score
             from (
               select b.game_id as other_id, 3 as w
-              from game_categories a join game_categories b on b.category_id = a.category_id
+              from game_categories a cross join lateral (
+                select game_id from game_categories where category_id = a.category_id offset 0) b
               where a.game_id = g.id and b.game_id <> g.id and a.category_id <> largest.category_id
               union all
               select b.game_id, 1
-              from game_tags a join game_tags b on b.tag_id = a.tag_id
+              from game_tags a cross join lateral (
+                select game_id from game_tags where tag_id = a.tag_id offset 0) b
               where a.game_id = g.id and b.game_id <> g.id) shared
             group by shared.other_id) scored
           where scored.score + 3 * (
