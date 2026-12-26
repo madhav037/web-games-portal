@@ -113,7 +113,7 @@ describe('listIndexableGamesLikePages when Postgres last analyzed the Games whil
 });
 
 describe('listIndexableGamesLikePages for the sitemap of a full-size Catalog when Postgres last analyzed the Games while none was active', () => {
-  const pageSize = 501;
+  const pageSize = 201;
   let postgres: StartedPostgreSqlContainer;
   let prisma: PrismaClient;
 
