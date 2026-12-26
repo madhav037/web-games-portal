@@ -117,11 +117,15 @@ export async function listIndexableGamesLikePages(
   // shortcut: checks each Game's close matches on every call, stopping at the page limit; move to a table the worker fills after each Feed sync if the load test needs it
   return db.$queryRaw<GamesLikePage[]>`
     select g.id, g.slug, g.updated_at as "updatedAt"
-    from games g
-    where g.status = 'active'
-      ${gameIds === undefined ? Prisma.empty : Prisma.sql`and g.id = any(${gameIds}::uuid[])`}
-      ${afterSlug === undefined ? Prisma.empty : Prisma.sql`and g.slug > ${afterSlug}`}
-      and (
+    from (
+      select id, slug, updated_at
+      from games
+      where status = 'active'
+        ${gameIds === undefined ? Prisma.empty : Prisma.sql`and id = any(${gameIds}::uuid[])`}
+        ${afterSlug === undefined ? Prisma.empty : Prisma.sql`and slug > ${afterSlug}`}
+      order by slug
+      offset 0) g
+    where (
         select count(*) from (
           select scored.other_id
           from (
